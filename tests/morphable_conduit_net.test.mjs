@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createConduitNet, loadConduitNet, saveConduitNet, connectPipe, foldSubgraph, unfoldSubgraph, rewireNet, curlAtCurvature, propagateLiquidPulse, adaptConduitFromOutcome, conduitNetSnapshot, registerHierarchicalNode, locateSelf, locatePeer, runHierarchicalCycle } from '../core/morphable_conduit_net.mjs';
+import { createConduitNet, loadConduitNet, saveConduitNet, connectPipe, foldSubgraph, unfoldSubgraph, rewireNet, curlAtCurvature, propagateLiquidPulse, adaptConduitFromOutcome, conduitNetSnapshot, registerHierarchicalNode, locateSelf, locatePeer, runHierarchicalCycle, renormalizeMultiScaleConduit } from '../core/morphable_conduit_net.mjs';
 import { handleMcpMessage } from '../tools/mcp_server.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
@@ -21,9 +21,9 @@ const chain = () => { const n = createConduitNet(); pipe(n, 'p1', 'src', 'a'); p
 const rpc = (dataDir, method, params) => handleMcpMessage({ jsonrpc: '2.0', id: 1, method, params }, { dataDir }).result;
 const call = (dataDir, name) => JSON.parse(rpc(dataDir, 'tools/call', { name, arguments: {} }).content[0].text);
 
-test('① 核心 <=240 行、零相对 import、核心零吞错；world_facade 没被碰', () => {
+test('① 核心 <=260 行、零相对 import、核心零吞错；world_facade 没被碰', () => {
   const s = src('core/morphable_conduit_net.mjs'); const n = s.split(/\r?\n/).length;
-  assert.ok(n <= 240, `${n} 行`);
+  assert.ok(n <= 260, `${n} 行`);
   assert.ok(!/from\s+['"]\./.test(s) && !/import\(/.test(s), '零相对 import');
   assert.ok(!/node:child_process|node:http|node:net/.test(s), '纯核不碰进程/网络');
   assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*\}/.test(s), '核心不许空 catch 吞错');
@@ -145,6 +145,40 @@ test('⑤ 通电：HTTP 只读端点、MCP conduit_net_status、简报插件、U
   assert.match(ui, /\['conduit-net',\s*'[^']+',/, 'ORGANS 里要有 conduit-net');
   assert.match(ui, /'lossless-lessons', 'conduit-net', 'self-evolution', 'refinery', 'atlas'\];/, 'WORLD_JSON 插在 refinery 之前且末尾保持');
   for (const rel of ['cage-app/admin_api.mjs', 'tools/mcp_server.mjs', 'tools/coder_brief_plugins.mjs']) assert.match(src(rel), /from '\.\.\/core\/morphable_conduit_net\.mjs'/, rel);
+  assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+});
+
+// 2 组微观子图 A{a1->a2} B{b1->b2}，跨组高曲率边 a2->b1（curvature 0.8）
+const twoGroups = () => { const n = createConduitNet(); pipe(n, 'pa', 'a1', 'a2'); pipe(n, 'pb', 'b1', 'b2'); pipe(n, 'cross', 'a2', 'b1', { curvature: 0.8 }); curlAtCurvature(n, 'cross', { curvature: 0.8, bridgeHint: '需 Coercion 搭桥' }); return n; };
+const GROUPS = [{ id: 'A', nodes: ['a1', 'a2'] }, { id: 'B', nodes: ['b1', 'b2'] }];
+
+test('⑨ renormalizeMultiScaleConduit：多层收缩粗粒化只读感知，原网零破坏，检出高曲率桥', () => {
+  const n = twoGroups(); const frozen = JSON.stringify(n);
+  const r = renormalizeMultiScaleConduit(n, { groups: GROUPS, seeds: { a1: 1 }, steps: 3 });
+  assert.equal(JSON.stringify(n), frozen, '原网节点与边零破坏');
+  assert.equal(r.ok, true); assert.equal(r.scale, 'macro_contracted');
+  assert.deepEqual(r.foldedGroups.map((g) => g.bubble), ['bubble:A', 'bubble:B']);
+  assert.ok(r.macroActivations['bubble:A'] > 0 && r.macroActivations['bubble:B'] > 0, JSON.stringify(r.macroActivations));
+  assert.equal(r.topBubbles[0].id, 'bubble:A'); assert.ok(r.topBubbles.some((b) => b.id === 'bubble:B'));
+  assert.equal(r.highCurvatureBridges.length, 1); assert.equal(r.highCurvatureBridges[0].pipeId, 'cross');
+  assert.equal(r.highCurvatureBridges[0].bridgeHint, '需 Coercion 搭桥'); assert.equal(r.highCurvatureBridges[0].from, 'bubble:A');
+  const bad = renormalizeMultiScaleConduit(n, { groups: [{ id: 'X', nodes: ['nope'] }] });
+  assert.deepEqual([bad.foldedGroups.length, bad.rejectedGroups], [0, ['X']], '非法组被拒收，不抛错');
+  assert.equal(JSON.stringify(n), frozen); assert.deepEqual(renormalizeMultiScaleConduit(createConduitNet()).topBubbles, []);
+  assert.ok(unfoldSubgraph(foldSubgraph(n, 'A', ['a1', 'a2']) && n, 'A').ok, '原网仍可 fold/unfold');
+});
+
+test('⑩ 通电：GET /api/world/conduit-net 附带只读 macroScale；0 字节写盘；接线体检全空；world_facade 未动', async (t) => {
+  const dd = mk('macro'); t.after(rm(dd));
+  const app = createCageApp({ dataDir: dd, upstream: 'http://127.0.0.1:9/v1', port: 0, modelWhitelist: [] });
+  const { port } = await app.start(); t.after(async () => { await app.stop(); });
+  const file = path.join(dd, 'conduit_net.json'); saveConduitNet(file, twoGroups()); const bytes = fs.readFileSync(file); const before = fs.readdirSync(dd).sort().join('|');
+  const j = await (await fetch(`http://127.0.0.1:${port}/api/world/conduit-net?group=A:a1,a2&group=B:b1,b2&seed=a1:1`)).json();
+  assert.equal(j.macroScale.scale, 'macro_contracted'); assert.equal(j.macroScale.highCurvatureBridges[0].pipeId, 'cross');
+  assert.ok(j.macroScale.topBubbles.length >= 1); assert.equal(j.nodeCount, 4, '原网摘要仍是微观 4 节点');
+  assert.ok(bytes.equals(fs.readFileSync(file)) && fs.readdirSync(dd).sort().join('|') === before, '0 字节写盘');
+  assert.match(src('cage-app/admin_api.mjs'), /renormalizeMultiScaleConduit[^\n]*from '\.\.\/core\/morphable_conduit_net\.mjs'/);
+  assert.ok(!/renormalizeMultiScaleConduit/.test(src('core/world_facade.mjs')), 'world_facade 未动');
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });
 

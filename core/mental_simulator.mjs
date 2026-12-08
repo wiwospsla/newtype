@@ -62,7 +62,7 @@ export function proposeCoordinateJump({ blockedRoutes = [], worldNodes = [], goa
 const IRREV = /rm\s+-rf|drop\s+(table|database)|force[-\s]?push|reset\s+--hard|format\s+[a-z]:|truncate\s+table|不可逆|删库/i;
 const hit = (pat, text) => { if (pat instanceof RegExp) { pat.lastIndex = 0; return pat.test(text); } const p = String(typeof pat === 'string' ? pat : pat?.pattern ?? pat?.text ?? pat?.rule ?? '').trim().toLowerCase(); return p !== '' && text.toLowerCase().includes(p); };
 /** 单步风险 = (历史同动作失败数 + 2×(1−节点可靠度)) / (历史同动作次数 + 2)：无历史时退化为 1−可靠度，历史越多越信回执 */
-const stepRisk = (s, hist) => { const h = hist.filter((r) => r.action === s.action); return r6((h.filter((r) => !r.ok).length + (1 - clamp01(num(s.reliability, 0.8))) * 2) / (h.length + 2)); };
+const stepRisk = (s, hist) => { if (!s.action) return r6(1 - clamp01(num(s.reliability, 0.8))); /* 空 action 无身份，绝不与同为空的无名回执串通 */ const h = hist.filter((r) => r.action === s.action); return r6((h.filter((r) => !r.ok).length + (1 - clamp01(num(s.reliability, 0.8))) * 2) / (h.length + 2)); };
 
 /** ③ Dyna-Mind 脑内反事实预演：不烧 token，用节点可靠度 + 历史回执失败率 + 负空间禁区快进推演每条候选路径 */
 export function simulatePathsCounterfactual({ candidatePaths = [], tabooPatterns = [], receiptHistory = [], maxRisk = 0.6 } = {}) {
@@ -78,7 +78,7 @@ export function simulatePathsCounterfactual({ candidatePaths = [], tabooPatterns
     // 缺硬前置（missingPre / unresolved / preSatisfied===false）的路径只能去补前置或先探查，绝不当 winner 行动方案
     const missingPre = [...new Set([...strs(p.missingPre), ...strs(p.unresolved)])];
     if (missingPre.length > 0 || p.preSatisfied === false) { const row = { id, verdict: 'NEEDS_PROBE_OR_PREREQ', missingPre, reason: `缺硬前置:${missingPre.join('/') || '(preSatisfied=false)'}，先补前置或探查` }; needsPrereq.push(row); prunedReasons.push(row); return; }
-    const succ = steps.reduce((a, s) => a * (1 - stepRisk(s, hist)), 1) * 0.5 ** strs(p.unresolved).length;
+    const succ = steps.reduce((a, s) => a * (1 - stepRisk(s, hist)), 1);
     const predictedRisk = r6(1 - succ); const expectedValue = r6(succ * num(p.gain, 1) - predictedRisk * num(p.failCost, 0.5) - 0.02 * steps.length);
     if (predictedRisk > maxRisk) { prunedReasons.push({ id, verdict: 'PRUNED_HIGH_RISK', reason: `预测风险 ${predictedRisk} > 上限 ${maxRisk}` }); return; }
     ranked.push({ ...p, id, steps, predictedRisk, expectedValue });

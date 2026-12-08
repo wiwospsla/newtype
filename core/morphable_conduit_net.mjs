@@ -219,6 +219,21 @@ export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}
   return { ok: true, mode, topDownExcited, lateralResonance, locallyAbsorbed, escalatedErrors, awakenedL3: [...woke].sort() };
 }
 
+/** 多层收缩感知（重整化群 / 泡理论，纯只读）：在浅拷贝快照上按 groups 逐组 foldSubgraph（后一组可把前一组的 bubble:<g> 当成员 → 多层嵌套），再在粗粒度泡网跑 propagateLiquidPulse；原 net 零改动，想看微观细节对原网 unfold 即可。groups 接受 [{id,nodes}] 或 {id:[nodes]} */
+export function renormalizeMultiScaleConduit(net, { groups = [], seeds = {}, steps = 3 } = {}) {
+  const coarse = { ...net, nodes: { ...net.nodes }, pipes: { ...net.pipes }, folded: { ...net.folded } };
+  const spec = Array.isArray(groups) ? groups : Object.entries(isRec(groups) ? groups : {}).map(([id, nodes]) => ({ id, nodes }));
+  const foldedGroups = []; const rejectedGroups = [];
+  for (const g of spec) {
+    const r = foldSubgraph(coarse, g?.id, g?.nodes);
+    if (r.ok) foldedGroups.push({ group: g.id, bubble: r.bubble, members: r.members }); else rejectedGroups.push(String(g?.id ?? '?'));
+  }
+  const macroActivations = propagateLiquidPulse(coarse, { seeds, steps }).activations;
+  const topBubbles = Object.entries(macroActivations).filter(([id]) => coarse.nodes[id]?.bubble).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([id, activation]) => ({ id, activation, members: [...list(coarse.nodes[id].members)] }));
+  const highCurvatureBridges = Object.values(coarse.pipes).filter((p) => (p.curvature ?? 0) >= 0.6).sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => ({ pipeId: p.id, from: p.from, to: p.to, curvature: p.curvature, impedance: r6(impedance(p.curvature)), bridgeHint: p.bridgeHint || '高曲率阻塞：需 Lean 元 Coercion 搭桥，或见微知著换坐标跃迁' }));
+  return { ok: true, scale: 'macro_contracted', foldedGroups, rejectedGroups, macroActivations, highCurvatureBridges, topBubbles };
+}
+
 /** 只读摘要：供 API / MCP / UI */
 export function conduitNetSnapshot(net) {
   const pipes = Object.values(net.pipes);

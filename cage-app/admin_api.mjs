@@ -70,7 +70,7 @@ import { COGNITIVE_FIBERS, manifoldSelfCheck } from '../core/cognitive_manifold.
 import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.mjs';
 import { TRANSPARENCY_MODES, normalizeWHNF, abduceFromSmallClue, createMetaState, openScope } from '../core/lean_meta_state.mjs';
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs';
-import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
+import { loadConduitNet, conduitNetSnapshot, renormalizeMultiScaleConduit } from '../core/morphable_conduit_net.mjs';
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 import { findConclusionProvenance } from './ace_playbook.mjs';
@@ -347,7 +347,12 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         }
         case '/api/world/conduit-net': { // 立体神经传导网只读摘要：读 conduit_net.json（缺文件/坏盘=空网），绝不写盘
           const file = path.join(dataDir, 'conduit_net.json');
-          send(res, 200, { persisted: fs.existsSync(file), ...conduitNetSnapshot(loadConduitNet(file)) });
+          const net = loadConduitNet(file); // macroScale：多层收缩粗粒化只读视图。?group=名:节点,节点（可重复）；缺省按层级节点的 column 自动分组；?seed=节点:强度,… 作为激发种子
+          const gq = u.searchParams.getAll('group').map((s) => { const i = s.indexOf(':'); return i > 0 ? { id: s.slice(0, i).trim(), nodes: s.slice(i + 1).split(',').map((x) => x.trim()).filter(Boolean) } : null; }).filter(Boolean);
+          const byCol = {}; for (const n of Object.values(net.nodes)) if (n && [1, 2, 3].includes(n.layer)) (byCol[n.column ?? 'general'] ??= []).push(n.id);
+          const groups = gq.length ? gq : Object.entries(byCol).filter(([, ids]) => ids.length >= 2).map(([id, nodes]) => ({ id, nodes }));
+          const seeds = Object.fromEntries(String(u.searchParams.get('seed') || '').split(',').map((s) => s.split(':')).filter((p) => p[0]?.trim()).map((p) => [p[0].trim(), Number(p[1] ?? 1)]));
+          send(res, 200, { persisted: fs.existsSync(file), ...conduitNetSnapshot(net), macroScale: renormalizeMultiScaleConduit(net, { groups, seeds }) });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘

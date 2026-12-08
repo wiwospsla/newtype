@@ -43,6 +43,9 @@ test('② 势面裁剪：分出视界内 / 视界外，residualR 显式列缺失
   assert.deepEqual(r.frontier, ['B', 'A']);
   assert.deepEqual(r.residualR.sort(), ['missing:zzz', 'sorry:S']);
   assert.equal(projectPurposePotential().reachableGoal, false, '空入参不崩');
+  assert.equal(r.graphConnected, true, '有节点通向目标 → 图相连');
+  const island = projectPurposePotential({ worldNodes: [{ id: 'Z', pre: [], post: ['unrelated'], reliability: 0.9 }], goalPosts: ['goal'], knownFacts: [] });
+  assert.equal(island.graphConnected, false, '全部节点势能 0（没有任何路通向目标）→ 不算相连'); assert.equal(island.reachableGoal, false);
 });
 
 test('③ 换坐标跃迁：常规路全堵才触发，只借正交维度的辅助引理，最多 3 个', () => {
@@ -90,6 +93,16 @@ test('④ 反事实预演：撞红线 / 不可逆 / 历史高失败率的死路�
   const none = simulatePathsCounterfactual({ candidatePaths: [candidatePaths[3]] });
   assert.deepEqual([none.winner, none.verdict], [null, 'NO_SAFE_PATH']);
   assert.equal(simulatePathsCounterfactual({ candidatePaths: [candidatePaths[0]], maxRisk: 0.01 }).verdict, 'NO_SAFE_PATH', 'maxRisk 真起作用');
+});
+
+test('④b 空 action 不与无名回执串通：5 条无 action 失败回执 + 无 action 且 reliability 0.9 的步骤 → 风险严格 0.1', () => {
+  const receiptHistory = [1, 2, 3, 4, 5].map(() => ({ status: 500 }));
+  const r = simulatePathsCounterfactual({ candidatePaths: [{ id: 'anon', steps: [{ reliability: 0.9 }] }], receiptHistory });
+  assert.equal(r.verdict, 'WINNER', JSON.stringify(r.prunedReasons)); assert.equal(r.winner.predictedRisk, 0.1);
+  const named = simulatePathsCounterfactual({ candidatePaths: [{ id: 'n', steps: [st('real_act')] }], receiptHistory });
+  assert.equal(named.winner.predictedRisk, 0.1, '有名动作也不被无名回执污染');
+  const same = simulatePathsCounterfactual({ candidatePaths: [{ id: 'n', steps: [st('real_act')] }], receiptHistory: [1, 2, 3].map(() => ({ action: 'real_act', status: 500 })) });
+  assert.ok(same.prunedReasons.some((p) => p.id === 'n') || same.winner.predictedRisk > 0.5, '同名回执仍然生效');
 });
 
 test('⑤ 行为树编译：Selector[Sequence{pre,steps,rollback}, fallback]；无胜者拒绝编译', () => {

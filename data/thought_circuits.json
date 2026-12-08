@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-1c28f208",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s5.0:run_node_test | s6.0:r",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":147,\"offset\":1,\"rel_path\":\"core/user_data_upload.mj）踩雷：[core/user_data_upload.mjs lines 1-147 of 197] 1: // core/user_data_up"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "51e1c8d9f4a7",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "1c28f208e536",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T09:33:36.269Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T09:34:11.225Z"
-  },
-  {
-    "id": "tc-087d2141",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] FREEZE_STATE: 锁定 TEST_NOT_GREEN#true 不再来回切换，合并 A/B 两侧改动后再",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":147,\"offset\":1,\"rel_path\":\"core/user_data_upload.mj）踩雷：[core/user_data_upload.mjs lines 1-147 of 197] 1: // core/user_data_up"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "2f5aae05ef68",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "087d2141c9da",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T09:34:27.731Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T09:34:35.200Z"
-  },
-  {
     "id": "tc-fb2f098f",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:tools/rescue_chat_codebase.mjs、MISSING_FILE:tests/chat_codebase_resc",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|tools",
@@ -595,13 +537,13 @@
     "conclusionHash": "438b42f2ff71",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 405,
+    "reuseCount": 411,
     "contentHash": "07f6d45e9560",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T10:15:32.098Z",
-    "hits": 410,
-    "lastHitAt": "2026-12-08T17:00:46.865Z",
-    "lastReinforcedAt": "2026-12-08T17:00:59.198Z"
+    "hits": 416,
+    "lastHitAt": "2026-12-08T17:06:27.987Z",
+    "lastReinforcedAt": "2026-12-08T17:06:53.265Z"
   },
   {
     "id": "tc-eddc0474",
@@ -1170,13 +1112,13 @@
     "conclusionHash": "49ddb4e38283",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 436,
+    "reuseCount": 453,
     "contentHash": "304523b58504",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:02:57.201Z",
-    "hits": 445,
-    "lastHitAt": "2026-12-08T17:00:59.274Z",
-    "lastReinforcedAt": "2026-12-08T17:01:16.270Z"
+    "hits": 462,
+    "lastHitAt": "2026-12-08T17:07:56.244Z",
+    "lastReinforcedAt": "2026-12-08T17:08:09.001Z"
   },
   {
     "id": "tc-1e69324a",
@@ -1577,8 +1519,8 @@
     "contentHash": "7dc805403bff",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:22:37.033Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-08T15:37:18.838Z"
+    "hits": 8,
+    "lastHitAt": "2026-12-08T17:05:13.136Z"
   },
   {
     "id": "tc-803411ea",
@@ -1688,13 +1630,13 @@
     "conclusionHash": "98704b6eef24",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 391,
+    "reuseCount": 408,
     "contentHash": "7a0af974bfae",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:53:33.547Z",
-    "hits": 398,
-    "lastHitAt": "2026-12-08T17:00:59.274Z",
-    "lastReinforcedAt": "2026-12-08T17:01:16.259Z"
+    "hits": 415,
+    "lastHitAt": "2026-12-08T17:07:56.244Z",
+    "lastReinforcedAt": "2026-12-08T17:08:08.992Z"
   },
   {
     "id": "tc-3bc0a8f3",
@@ -2632,8 +2574,8 @@
     "contentHash": "984341a2b77b",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T12:23:45.190Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:24:23.095Z"
+    "hits": 4,
+    "lastHitAt": "2026-12-08T17:06:53.273Z"
   },
   {
     "id": "tc-641d8a94",
@@ -2714,14 +2656,14 @@
     "executableProbe": "",
     "conclusionHash": "",
     "verificationLevel": "L0_DRAFT",
-    "weight": 9,
-    "reuseCount": 16,
+    "weight": 10,
+    "reuseCount": 27,
     "contentHash": "1f315ea32229",
     "sourceModel": "deepseek-chat",
     "ts": "2026-12-08T12:27:25.197Z",
-    "hits": 17,
-    "lastHitAt": "2026-12-08T17:00:59.274Z",
-    "lastReinforcedAt": "2026-12-08T17:01:16.264Z"
+    "hits": 28,
+    "lastHitAt": "2026-12-08T17:07:56.244Z",
+    "lastReinforcedAt": "2026-12-08T17:08:08.996Z"
   },
   {
     "id": "tc-bf1b580b",
@@ -5086,8 +5028,8 @@
     "contentHash": "863f5d2c5bb6",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T16:12:33.894Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-08T16:12:59.765Z"
+    "hits": 6,
+    "lastHitAt": "2026-12-08T17:06:58.517Z"
   },
   {
     "id": "tc-7a1f984a",
@@ -5716,5 +5658,63 @@
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T17:01:16.277Z",
     "hits": 0
+  },
+  {
+    "id": "tc-a18c9c0d",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s9.0:run_node_test [VSM 阻尼]",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":41,\"offset\":55,\"rel_path\":\"core/mental_simulator.mj）踩雷：[core/mental_simulator.mjs lines 55-95 of 131] 55: cands.push({ id: n."
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "b82853d8da4e",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "a18c9c0d8fd6",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T17:07:09.624Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-08T17:07:38.513Z"
+  },
+  {
+    "id": "tc-20027b49",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s9.0:run_node_test | s11.0:",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":140,\"offset\":92,\"rel_path\":\"core/morphable_conduit_）踩雷：[core/morphable_conduit_net.mjs lines 92-227 of 227] 92: /** 闭式液态 + 层扩"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "26789a536501",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "20027b492068",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T17:07:43.007Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-08T17:08:09.006Z"
   }
 ]
