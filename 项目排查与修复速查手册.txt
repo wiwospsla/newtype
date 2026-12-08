@@ -1,6 +1,6 @@
 ================================================================================
 《NewType 项目排查、维护与修 Bug 速查手册》（方便任意 AI / 工程师直接上手修）
-更新时间：2026-12-08 | 基线：119 份测试套件 678/678 全绿（0 fail）| 零外部 npm 依赖
+更新时间：2026-12-08 | 基线：126 份测试套件 740/740 全绿（0 fail）| 零外部 npm 依赖
 ================================================================================
 
 【一、不可触碰的 6 条硬红线（动手前先读）】
@@ -19,10 +19,11 @@
 【二、核心活控制回路地图（定位 → 切 Mode 选策略 → 执行 → 五路精确回流）】
 --------------------------------------------------------------------------------
 1. 活世界模型与外部数据层（自主运转的心脏）：
-   - core/living_world_atlas.mjs     多世界模型联邦 + 主观逻辑(b,d,u) + tickAtlas 自主运转 + 重叠涌现新领域(CALICO ×0.7防过自信)
-   - core/epistemic_refinery.mjs     杂乱外部数据炼油厂 + 血统防火墙(防 AI 自产垃圾认知坍塌) + 大包五查 + 三角验证 + 半衰期
-   - core/lossless_extractor.mjs     O-Funnel 0字节原石封存 + 6槽位经验教训 + 显式剩余 r + 主体双向自定位(KNOWN_TRAP/REUSABLE_PATTERN/RESIDUAL_FRONTIER)
-   - core/cognitive_abstraction_flywheel.mjs 立体认知升维飞轮（大包《经验树》挂/合/分/枯 + 《一致性即经验发现》效率分 e + Wake-Sleep L1案例→L2参数化原语→L3冲突分叉原理，runSleepCycle，ALL_KILLED）
+   - core/living_world_atlas.mjs     多世界模型联邦 + 5大世界模型分类(WORLD_MODEL_TYPES) + 主观逻辑(b,d,u) + tickAtlas 自主运转 + elaborateExternalIntoAtlas(sorry洞进觅食队列) + Typed局部保真胶合 + CALICO×0.7，ALL_KILLED
+   - core/lean_meta_state.mjs        Lean 4【元】态认知核（TransparencyMode 4级展开 / Coercion 4路异构桥接 / WHNF+E-graph等价归并 / LocalContext vs ScopedEnvExtension隔离 / 4层单子栈+sorry洞 / abduceFromSmallClue见微知著溯因），ALL_KILLED
+   - core/epistemic_refinery.mjs     杂乱外部数据炼油厂 + 血统防火墙 + 大包五查 + 三角验证 + 3路反AI垃圾搜索意识(compileForagingQueries/rankForagedResults)，ALL_KILLED
+   - core/lossless_extractor.mjs     O-Funnel 0字节原石封存 + 6槽位经验教训 + 显式剩余 r + 可逆DAG剪枝蒸馏与等价复验门禁(distillTraceWithEquivalenceGate)，ALL_KILLED
+   - core/cognitive_abstraction_flywheel.mjs 立体认知升维飞轮（挂/合/分/枯 + 效率分 e + Lean 4 RefinedDiscrTree + 5大元经验类型与模型路由 + 外置经验包一键挂载），ALL_KILLED
    - core/idle_worker.mjs            后台空闲自转（遇人活动立即让路，驱动 world_atlas.json 自动 tickAtlas）
 
 2. 多维认知纤维与立体神经传导网（连接世界模型与态）：
@@ -41,6 +42,10 @@
    - tools/caged_coder.mjs           穿过 18900 笼子的执行器（759行，微内核源已抽离至 tools/coder_microkernel_sources.mjs 统一走 effect_bus；接收 activeStrategy 真控 maxReadStreak/自动事务/mode_stack + 单一出口 finalizeResult）
    - core/repo_map.mjs               外部 5 维立体认知核（多语言 JS/TS/Py/Go/HTML + 双向 importedBy 爆炸半径 + PageRank 枢纽排名 + 路由/持久化流向 + 只读 git log 返工热点与隐性共改对 + UserTrace 小白口语 2-hop 子图定位）
    - core/self_calibration.mjs       立体自认知核（observableChannels 能获什么 / 5 类 blindSpots 盲什么 / acquisitionPlaybook 怎么补盲 + Brier 校准，ALL_KILLED）
+   - core/user_alignment_diagnostician.mjs 统御官反向诊断核（5类错位 + Lean元需求权重树1.0/0.7/0.3 + 聊天记录&烂代码防滑轨审计），ALL_KILLED
+   - core/user_data_upload.mjs       3层分级授权 + 零隐私PII清洗 + 维护诊断摘要(buildMaintenanceDigest) + 标准.zip打包，ALL_KILLED
+   - tools/rescue_chat_codebase.mjs  「聊天记录 + 烂代码」一键抢救审计 + 四段式小白人话翻译(narrateAuditForHuman)
+   - tools/forge_specialist.mjs      「外部杂乱资料 → 勤恳领域专才」一键铸造器（含3路觅食计划 + Lean低维战术纪律）
    - tools/onboard_legacy.mjs        陌生仓库空降探路器（第 1 秒三态分拣：现状 / 教训含 FIXME+Git热点 / 经验含高频复用枢纽 + externalCognition 5 维图谱）
    - tools/coder_brief_plugins.mjs   可热拔插开场简报插件表（全走 effect_bus，含立体自认知 + 外部立体定位 + 统御官共振 + 立体飞轮，支持 disabledPlugins 热拔插）
    - tools/coder_microkernel_sources.mjs 全部 13 个微内核知识源注册表，统一向 effect_bus 发射效应（unroutedCount === 0）

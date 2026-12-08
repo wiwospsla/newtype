@@ -1,11 +1,12 @@
 // tools/forge_specialist.mjs — 一键把外部杂乱经验铸造成“勤恳领域专才”档案（CLI + ESM 导出 forgeSpecialist）。
+// 每个 sorry 洞出生即编译 3 路反 AI 垃圾觅食查询（profile.foragingPlan）；战报 atlasSummary 透出 missingWorldTypes。
 // 只串联已有核心：epistemic_refinery(血统防火墙) → lean_meta_state(Coercion/WHNF/E-graph/sorry) → living_world_atlas(精化+自转落盘)
 // → cognitive_abstraction_flywheel(L1→L2/L3) → self_calibration(盲区) + Lean 低维战术纪律；零 npm 依赖，不吞错，原子写盘。
 // CLI: node tools/forge_specialist.mjs --domain <名> --in items.json --out <dataDir> [--repo <dir>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRefineryStore, refineExternalItem } from '../core/epistemic_refinery.mjs';
+import { createRefineryStore, refineExternalItem, compileForagingQueries } from '../core/epistemic_refinery.mjs';
 import { createMetaState, runMetaPipeline } from '../core/lean_meta_state.mjs';
 import { createWorldAtlas, elaborateExternalIntoAtlas, tickAtlas, saveWorldAtlas, atlasSnapshot } from '../core/living_world_atlas.mjs';
 import { createFlywheelStore, EXPERIENCE_META_TYPES, mountL1Case, runSleepCycle, saveFlywheelStore, flywheelSnapshot, routeModelForExperienceType } from '../core/cognitive_abstraction_flywheel.mjs';
@@ -70,9 +71,9 @@ export function forgeSpecialist({ domain, rawItems = [], repoDir = null, outData
   const modelRouting = Object.keys(EXPERIENCE_META_TYPES).map((t) => routeModelForExperienceType(t, { availableModels }));
   // ⑥ 专才档案原子落盘（coder_brief_plugins 与 GET /api/world/lean-meta 只读它）
   const sorryHoles = state.sorryHoles.map((h) => ({ id: h.id, key: h.key, label: h.label, text: h.text, scope: h.scope, isSorry: true }));
-  const profile = { version: 1, domain: dom, forgedAt: now, activeScopes: [...state.openScopes], sorryHoles, tacticalDiscipline: [...TACTICAL_DISCIPLINE], selfModel: { blindSpots: self.blindSpots, acquisitionPlaybook: self.acquisitionPlaybook, briefLine: self.briefLine }, modelRouting, counts: { facts: facts.length, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, quarantined: refinery.stats.quarantined } };
+  const profile = { version: 1, domain: dom, forgedAt: now, activeScopes: [...state.openScopes], sorryHoles, foragingPlan: sorryHoles.map((h) => ({ holeId: h.id, ...compileForagingQueries(h, { domain: dom }) })).filter((p) => p.ok), tacticalDiscipline: [...TACTICAL_DISCIPLINE], selfModel: { blindSpots: self.blindSpots, acquisitionPlaybook: self.acquisitionPlaybook, briefLine: self.briefLine }, modelRouting, counts: { facts: facts.length, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, quarantined: refinery.stats.quarantined } };
   const profilePath = writeJsonAtomic(path.join(outDataDir, 'specialist_profile.json'), profile);
-  return { ok: true, domain: dom, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, atlasSummary: atlasSnapshot(atlas), flywheelSummary, sorryHoles, tacticalDiscipline: [...TACTICAL_DISCIPLINE], modelRouting, selfModel: profile.selfModel, profilePath };
+  return { ok: true, domain: dom, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, atlasSummary: atlasSnapshot(atlas), flywheelSummary, sorryHoles, tacticalDiscipline: [...TACTICAL_DISCIPLINE], modelRouting, selfModel: profile.selfModel, foragingPlan: profile.foragingPlan, profilePath };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

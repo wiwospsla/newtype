@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOURCE_RELIABILITY, CALICO_OVERLAP_DISCOUNT, createWorldAtlas, loadWorldAtlas, saveWorldAtlas, upsertWorldNode, tickAtlas, readUmweltFromAtlas, atlasSnapshot } from '../core/living_world_atlas.mjs';
+import { WORLD_MODEL_TYPES, elaborateExternalIntoAtlas, SOURCE_RELIABILITY, CALICO_OVERLAP_DISCOUNT, createWorldAtlas, loadWorldAtlas, saveWorldAtlas, upsertWorldNode, tickAtlas, readUmweltFromAtlas, atlasSnapshot } from '../core/living_world_atlas.mjs';
 import { handleMcpMessage } from '../tools/mcp_server.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
@@ -25,9 +25,47 @@ function federation({ conflict = false } = {}) {
 }
 const call = (dataDir, name, args) => JSON.parse(handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { dataDir }).result.content[0].text);
 
-test('① 核心 <=235 行、零相对 import、常量冻结；world_facade 没被碰', () => {
+test('⑥ 5 大世界模型分类 + missingWorldTypes + 非法 atlas 必拒收 + 已证实占坑 tick 后出洞', () => {
+  assert.ok(Object.isFrozen(WORLD_MODEL_TYPES));
+  assert.deepEqual([...WORLD_MODEL_TYPES], ['physical_causal', 'structural_topo', 'social_epistemic', 'temporal_event', 'normative_boundary']);
+  const a = createWorldAtlas();
+  assert.deepEqual(atlasSnapshot(a).missingWorldTypes, [...WORLD_MODEL_TYPES], '空联邦：5 类全缺');
+  upsertWorldNode(a, 'd', { id: 'n1', ref: 'r1', worldType: 'temporal_event' });
+  upsertWorldNode(a, 'd', { id: 'n2', ref: 'r2' });
+  upsertWorldNode(a, 'd', { id: 'n3', ref: 'r3', worldType: 'bogus' });
+  assert.deepEqual([a.worlds.d.nodes.n1.worldType, a.worlds.d.nodes.n2.worldType, a.worlds.d.nodes.n3.worldType], ['temporal_event', 'physical_causal', 'physical_causal'], '默认与非法值都回落 physical_causal');
+  upsertWorldNode(a, 'd', { id: 'n1', ref: 'r9' });
+  assert.equal(a.worlds.d.nodes.n1.worldType, 'temporal_event', '再次写入不传 worldType = 沿用旧分类');
+  upsertWorldNode(a, 'd', { id: 'n1', ref: 'r10', worldType: 'nope' });
+  assert.equal(a.worlds.d.nodes.n1.worldType, 'physical_causal', '显式传非法值 = 回落');
+  upsertWorldNode(a, 'd', { id: 'n1', ref: 'r11', worldType: 'temporal_event' });
+  elaborateExternalIntoAtlas(a, 'e', [{ id: 'h1' }], { worldType: 'normative_boundary' });
+  assert.deepEqual([a.worlds.e.nodes.h1.isSorry, a.worlds.e.nodes.h1.worldType], [true, 'normative_boundary']);
+  elaborateExternalIntoAtlas(a, 'f', [{ id: 's1', ref: 'x1' }, { id: 's2', ref: 'x2', worldType: 'social_epistemic' }], { worldType: 'structural_topo' });
+  assert.deepEqual([a.worlds.f.nodes.s1.worldType, a.worlds.f.nodes.s2.worldType], ['structural_topo', 'social_epistemic'], '逐条 worldType 优先于批量默认');
+  const snap = atlasSnapshot(a);
+  assert.deepEqual(snap.byWorldType, { physical_causal: 2, structural_topo: 1, social_epistemic: 1, temporal_event: 1, normative_boundary: 1 });
+  assert.deepEqual(snap.missingWorldTypes, []);
+  assert.deepEqual(atlasSnapshot(federation()).missingWorldTypes, ['structural_topo', 'social_epistemic', 'temporal_event', 'normative_boundary']);
+  for (const bad of [null, undefined, {}, [], 'x', { worlds: [] }]) {
+    assert.deepEqual(upsertWorldNode(bad, 'd', { id: 'n', ref: 'r' }), { ok: false, error: 'INVALID_WORLD_NODE' });
+    assert.deepEqual(tickAtlas(bad), { ok: false, error: 'INVALID_ATLAS' });
+    assert.deepEqual(elaborateExternalIntoAtlas(bad, 'd', []), { ok: false, error: 'INVALID_ATLAS' });
+    assert.deepEqual(atlasSnapshot(bad), { ok: false, readOnly: true, error: 'INVALID_ATLAS' });
+  }
+  const b = createWorldAtlas(); elaborateExternalIntoAtlas(b, 'p', [{ id: 'h' }]);
+  assert.equal(b.sorryHoles.length, 1);
+  upsertWorldNode(b, 'p', { id: 'h', ref: 'rr', sourceTier: 'physical_test' });
+  assert.equal(b.sorryHoles.length, 1, 'upsert 本身不清洗占坑清单');
+  tickAtlas(b);
+  assert.equal(b.sorryHoles.length, 0, 'tickAtlas 的 pruneHoles 必须把已证实占坑清出（杀 drop_first_if_guard）');
+  const c = createWorldAtlas(); tickAtlas(c);
+  assert.equal(c.sorryHoles, undefined, '从没占坑过的联邦不凭空长出 sorryHoles');
+});
+
+test('① 核心 <=265 行、零相对 import、常量冻结；world_facade 没被碰', () => {
   const s = src('core/living_world_atlas.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 235, `${s.split(/\r?\n/).length} 行`);
+  assert.ok(s.split(/\r?\n/).length <= 265, `${s.split(/\r?\n/).length} 行`);
   assert.ok(!/^\s*import\b[^;]*from\s+['"]\.{1,2}\//m.test(s) && !/\bimport\s*\(|\brequire\(/.test(s), '只许 node:fs / node:path');
   assert.ok(Object.isFrozen(SOURCE_RELIABILITY) && SOURCE_RELIABILITY.guess === 0.15 && SOURCE_RELIABILITY.physical_test === 0.95 && CALICO_OVERLAP_DISCOUNT === 0.7);
   assert.ok(!/living_world_atlas|world_atlas/.test(src('core/world_facade.mjs')), 'world_facade.mjs 必须保持不碰');

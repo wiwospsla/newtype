@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ORIGIN_TIERS, LICENSE_TIERS, createRefineryStore, loadRefineryStore, saveRefineryStore, refineExternalItem, recordSourceOutcome, applySourceDecay, refinerySnapshot } from '../core/epistemic_refinery.mjs';
+import { compileForagingQueries, rankForagedResults, ORIGIN_TIERS, LICENSE_TIERS, createRefineryStore, loadRefineryStore, saveRefineryStore, refineExternalItem, recordSourceOutcome, applySourceDecay, refinerySnapshot } from '../core/epistemic_refinery.mjs';
 import { handleMcpMessage } from '../tools/mcp_server.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -19,9 +19,9 @@ const T0 = Date.UTC(2025, 0, 1); const DAY = 86400_000;
 /** 一条合格的外部条目；按需覆盖字段 */
 const item = (o = {}) => ({ sourceId: 'src-a', sourceRef: 'https://example.test/a', claim: 'Node 20 下 fs.rename 必须先写 tmp 再替换', boundary: '仅限 Windows 与 NTFS', origin: 'community', topicKey: 'atomic-write', now: T0, ...o });
 
-test('① 核心 <=185 行、零相对 import、常量冻结；world_facade 没被碰', () => {
+test('① 核心 <=245 行、零相对 import、常量冻结；world_facade 没被碰', () => {
   const s = src('core/epistemic_refinery.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 185, `${s.split(/\r?\n/).length} 行`);
+  assert.ok(s.split(/\r?\n/).length <= 245, `${s.split(/\r?\n/).length} 行`);
   assert.ok(!/from\s+['"]\./.test(s) && !/import\(/.test(s), '零相对 import');
   assert.ok(!/node:child_process|node:http|node:net/.test(s), '纯核不碰进程/网络');
   assert.ok(Object.isFrozen(ORIGIN_TIERS) && Object.isFrozen(LICENSE_TIERS));
@@ -149,4 +149,33 @@ test('⑤ 通电：HTTP 端点只读、MCP 工具、UI 同步、接线体检全�
   assert.match(src('cage-app/admin_api.mjs'), /from '\.\.\/core\/epistemic_refinery\.mjs'/);
   assert.match(src('tools/mcp_server.mjs'), /from '\.\.\/core\/epistemic_refinery\.mjs'/);
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+});
+
+test('⑦ 反 AI 垃圾觅食：3 路正交查询 + AI 水文 0 分被拦 + 一手现场排最前', () => {
+  for (const empty of ['', '   ', null, undefined, {}, { label: ' ' }]) assert.deepEqual(compileForagingQueries(empty), { ok: false, error: 'EMPTY_HOLE' });
+  const q = compileForagingQueries({ id: 'h1', label: 'Windows CRLF 导致 edit_file 匹配失败', constraints: ['forbid:silent_drop'] }, { domain: 'winops' });
+  assert.deepEqual([q.ok, q.domain, q.topic], [true, 'winops', 'Windows CRLF 导致 edit_file 匹配失败']);
+  assert.deepEqual(Object.keys(q.queries), ['authoritative', 'firstHandIssues', 'counterexamples']);
+  assert.match(q.queries.authoritative, /official documentation/); assert.match(q.queries.firstHandIssues, /github issues/); assert.match(q.queries.firstHandIssues, /postmortem/);
+  for (const w of ['pitfall', 'breaks when', 'data loss']) assert.ok(q.queries.counterexamples.includes(w), w);
+  for (const v of Object.values(q.queries)) assert.ok(v.includes('Windows CRLF') && v.includes('forbid:silent_drop') && v.startsWith('winops'), v);
+  assert.equal(new Set(Object.values(q.queries)).size, 3, '3 路查询互不相同');
+  const g = compileForagingQueries('  x  ');
+  assert.deepEqual([g.domain, g.topic, g.queries.authoritative.startsWith('"x"')], ['general', 'x', true]);
+  const docs = [
+    { id: 'ai', title: 'Windows CRLF edit_file 匹配失败 best practices', text: '总之非常重要 top 10 ERR_X 复现步骤 v1.2.3', origin: 'ai_generated', url: 'u1' },
+    { id: 'issue', title: 'Windows CRLF edit_file 匹配失败', text: '复现步骤: v2.3.1 报错 ENOENT，CRLF 导致匹配失败，踩坑 data loss', origin: 'human_primary', url: 'u2' },
+    { id: 'blog', title: 'Windows CRLF edit_file 匹配失败 指南', text: '总之 非常重要 best practices top 10', origin: 'community', url: 'u3' },
+  ];
+  const r = rankForagedResults(docs, 'Windows CRLF edit_file 匹配失败');
+  assert.deepEqual([r.ok, r.blockedSlopCount, r.ranked.map((d) => d.id)], [true, 1, ['issue', 'blog', 'ai']]);
+  const [issue, blog, ai] = r.ranked;
+  assert.deepEqual([ai.forageScore, ai.blockedSlop, blog.blockedSlop, issue.blockedSlop], [0, true, false, false], 'AI 水文即使塞满一手信号词也是 0 分');
+  assert.deepEqual([issue.firstHandSignals, blog.firstHandSignals, blog.slopHits >= 3, blog.forageScore], [4, 0, true, 0], '营销套话扣到 0 且不会出负分');
+  assert.ok(issue.forageScore > blog.forageScore && issue.url === 'u2');
+  const off = rankForagedResults([{ id: 'off', title: '无关内容 abc', text: 'ENOENT v1.2.3 复现', origin: 'human_primary' }, docs[1]], 'Windows CRLF edit_file 匹配失败');
+  assert.deepEqual(off.ranked.map((d) => d.id), ['issue', 'off'], '主题不重合的一手文档排在对口文档后面');
+  assert.deepEqual(rankForagedResults(), { ok: true, ranked: [], blockedSlopCount: 0 });
+  assert.deepEqual(rankForagedResults('x', 'y'), { ok: true, ranked: [], blockedSlopCount: 0 });
+  assert.equal(rankForagedResults([null, 7, { title: 'a' }], 'a').ranked.length, 1, '非对象条目被丢弃');
 });

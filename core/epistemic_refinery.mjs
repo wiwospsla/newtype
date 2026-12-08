@@ -146,3 +146,45 @@ export function refinerySnapshot(store) {
     originTiers: ORIGIN_TIERS, licenseTiers: LICENSE_TIERS,
   };
 }
+
+// ===== 3 路反 AI 垃圾互联网觅食：先把 sorry 洞编译成正交精准查询（权威 / 一手现场 / 反例），再给回收的网页按一手信号打分；AI 水文直接 0 分 =====
+const holeTopic = (h) => (isRec(h) ? str(h.label) || str(h.hypothesis) || str(h.id) : str(h)).replace(/["\r\n]+/g, ' ').trim().slice(0, 120);
+const SLOP = /总之|非常重要|不容错过|终极指南|best practices|top \d+|top ten|ultimate guide|you won'?t believe/gi;
+// 一手信号：报错码 / 版本号 / 复现步骤 / 反例边界词。纯营销水文几乎不含这四类
+const SIGNALS = [/\b(?:E[A-Z]{3,}|0x[0-9a-f]{4,}|HTTP [45]\d\d|[A-Z]{2,}_[A-Z_]{2,})\b/, /\bv?\d+\.\d+(?:\.\d+)?\b/, /复现|重现|步骤|reproduc|steps to|stack ?trace/i, /反例|失效|踩坑|丢数据|breaks when|pitfall|data loss|regression/i];
+const words = (t) => {
+  const s = str(t).toLowerCase(); const out = new Set(s.match(/[a-z0-9_]{2,}/g) ?? []);
+  for (const run of s.match(/[\u4e00-\u9fff]+/g) ?? []) for (let i = 0; i + 1 < run.length; i += 1) out.add(run.slice(i, i + 2));
+  return out;
+};
+
+/** sorry 洞 → 3 路正交查询：authoritative(FormalProof 官方规范) / firstHandIssues(ProbabilisticHeuristic 真实报错现场) / counterexamples(主动找反例与失效边界) */
+export function compileForagingQueries(sorryHole, { domain = 'general' } = {}) {
+  const topic = holeTopic(sorryHole);
+  if (!topic) return { ok: false, error: 'EMPTY_HOLE' };
+  const dom = str(domain) || 'general';
+  const cons = isRec(sorryHole) && Array.isArray(sorryHole.constraints) ? sorryHole.constraints.map(str).filter(Boolean).slice(0, 3).join(' ') : '';
+  const q = [dom === 'general' ? '' : dom, `"${topic}"`, cons].filter(Boolean).join(' ');
+  return { ok: true, domain: dom, topic, queries: {
+    authoritative: `${q} official documentation specification RFC reference 官方文档 规范`,
+    firstHandIssues: `${q} github issues postmortem 复盘 stack trace error reproduce -"best practices" -"top 10"`,
+    counterexamples: `${q} pitfall "breaks when" "data loss" 反例 失效边界`,
+  } };
+}
+
+/** 回收网页打分：forageScore = 来源权重 × (1+0.25×一手信号数) × 主题重合 − 套话扣分；ai_generated 直接 0 分并标 blockedSlop */
+export function rankForagedResults(docs = [], sorryHole = '') {
+  const q = words(holeTopic(sorryHole)); let blockedSlopCount = 0;
+  const ranked = (Array.isArray(docs) ? docs : []).filter(isRec).map((d, i) => {
+    const text = `${str(d.title)} ${str(d.text)}`; const origin = str(d.origin);
+    const base = { id: str(d.id) || `doc_${i}`, title: str(d.title), origin, url: str(d.url) };
+    if (origin === 'ai_generated') { blockedSlopCount += 1; return { ...base, forageScore: 0, blockedSlop: true }; }
+    const signals = SIGNALS.filter((re) => re.test(text)).length; const dt = words(text);
+    let n = 0; for (const w of q) if (dt.has(w)) n += 1;
+    const slop = (text.match(SLOP) ?? []).length; const weight = Object.hasOwn(ORIGIN_TIERS, origin) ? ORIGIN_TIERS[origin] : 0.3;
+    const score = weight * (1 + 0.25 * signals) * (q.size ? n / q.size : 0) - Math.min(0.6, 0.2 * slop);
+    return { ...base, forageScore: Math.round(Math.max(0, score) * 1e4) / 1e4, blockedSlop: false, firstHandSignals: signals, slopHits: slop };
+  });
+  ranked.sort((a, b) => b.forageScore - a.forageScore || Number(a.blockedSlop) - Number(b.blockedSlop) || a.id.localeCompare(b.id));
+  return { ok: true, ranked, blockedSlopCount };
+}

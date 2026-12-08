@@ -5,6 +5,8 @@ import path from 'node:path';
 
 export const SOURCE_RELIABILITY = Object.freeze({ physical_test: 0.95, rfc_spec: 0.90, wiki_doc: 0.75, experience: 0.50, guess: 0.15 });
 export const CALICO_OVERLAP_DISCOUNT = 0.7;
+/** 5 大世界模型分类：物理因果 / 结构拓扑 / 社会认知 / 时间事件 / 规范边界（非法值一律回落 physical_causal） */
+export const WORLD_MODEL_TYPES = Object.freeze(['physical_causal', 'structural_topo', 'social_epistemic', 'temporal_event', 'normative_boundary']);
 const U_FLOOR = 0.45; // 涌现节点的最低不确定度：新规律在外部验证前不许装熟
 const U_CONFLICT = 0.6;
 const EMERGENT = 'emergent:';
@@ -18,6 +20,7 @@ const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const allNodes = (atlas) => Object.values(atlas.worlds).flatMap((w) => Object.values(w.nodes));
 const concepts = (n) => uniq([...n.tags, ...n.pre, ...n.post].map((c) => c.toLowerCase()));
 const validAtlas = (a) => isRec(a) && isRec(a.worlds);
+const normType = (t) => (WORLD_MODEL_TYPES.includes(t) ? t : 'physical_causal');
 const T_MODES = ['reducible', 'instances', 'default', 'all'];
 const cons = (n) => (Array.isArray(n.constraints) ? n.constraints : []);
 const getNode = (atlas, dom, id) => (Object.hasOwn(atlas.worlds, dom) && Object.hasOwn(atlas.worlds[dom].nodes, id) ? atlas.worlds[dom].nodes[id] : undefined);
@@ -64,19 +67,20 @@ const refuted = (n) => n.epistemic.d > n.epistemic.b;
 const hasTag = (n, c) => n.tags.some((t) => t.toLowerCase() === c);
 
 /** 写入/融合一个世界节点：缺 domain/id/ref 拒收；不同 ref 才算独立证据（同 ref 重复提交不重复计票） */
-export function upsertWorldNode(atlas, domain, { id, label, pre = [], action = '', post = [], tags = [], constraints = [], sourceTier = 'experience', ref = '', supports = true, extendability = 0.5 } = {}) {
+export function upsertWorldNode(atlas, domain, { id, label, pre = [], action = '', post = [], tags = [], constraints = [], sourceTier = 'experience', ref = '', supports = true, extendability = 0.5, worldType } = {}) {
   const dom = str(domain); const nid = str(id); const rf = str(ref);
   if (!validAtlas(atlas) || !dom || !nid || !rf || dom === '__proto__' || nid === '__proto__') return { ok: false, error: 'INVALID_WORLD_NODE' };
   const rel = SOURCE_RELIABILITY[sourceTier] ?? 0.15;
   const world = (atlas.worlds[dom] ??= { nodes: {} });
   const old = world.nodes[nid];
+  const wt = worldType === undefined ? normType(old?.worldType) : normType(worldType); // 未传 = 沿用旧分类；传了非法值 = 回落 physical_causal
   const ev = supports === false ? { b: 0, d: rel, u: r6(1 - rel) } : { b: rel, d: 0, u: r6(1 - rel) };
   const epistemic = !old ? ev : old.refs.includes(rf) ? old.epistemic : fuse(old.epistemic, ev);
   const edges = [...strs(pre).map((p) => ({ type: 'causes', from: p, to: nid })), ...(supports === false ? [{ type: 'refutes', from: rf, to: nid }] : [])];
   const n = { id: nid, domain: dom, label: str(label) || old?.label || nid, pre: strs(pre), action: str(action), post: strs(post), tags: strs(tags),
     sourceTier: SOURCE_RELIABILITY[sourceTier] === undefined ? 'guess' : sourceTier, epistemic, extendability: r6(clamp01(extendability)),
     refs: [...(old?.refs ?? []).filter((x) => x !== rf), rf].slice(-10), edges: uniq([...(old?.edges ?? []), ...edges].map((e) => JSON.stringify(e))).map((s) => JSON.parse(s)), upstreamRefuted: false,
-    constraints: strs(constraints).length ? strs(constraints) : [...(old?.constraints ?? [])], isSorry: false }; // 有真 ref 的写入 = 占坑被证实
+    constraints: strs(constraints).length ? strs(constraints) : [...(old?.constraints ?? [])], isSorry: false, worldType: wt }; // 有真 ref 的写入 = 占坑被证实
   setReliability(n);
   world.nodes[nid] = n;
   return { ok: true, node: n };
@@ -144,7 +148,7 @@ export function tickAtlas(atlas, { now = Date.now(), uncertaintyThreshold = 0.45
 }
 
 /** 外部条目精化进世界模型：有 ref => upsertWorldNode；无 ref 但有 id => isSorry 占坑（b=0,d=0,u=1,reliability=0），记入 sorryHoles，绝不冒充已证实 */
-export function elaborateExternalIntoAtlas(atlas, domain, claims, { scope = domain } = {}) {
+export function elaborateExternalIntoAtlas(atlas, domain, claims, { scope = domain, worldType } = {}) {
   const dom = str(domain);
   if (!validAtlas(atlas)) return { ok: false, error: 'INVALID_ATLAS' };
   if (!dom || dom === '__proto__' || !Array.isArray(claims)) return { ok: false, error: 'INVALID_ELABORATION_INPUT' };
@@ -154,7 +158,7 @@ export function elaborateExternalIntoAtlas(atlas, domain, claims, { scope = doma
     const id = isRec(c) ? str(c.id) : '';
     if (!id || id === '__proto__') { rejected.push({ index, error: 'INVALID_CLAIM' }); return; }
     if (str(c.ref)) {
-      const r = upsertWorldNode(atlas, dom, c);
+      const r = upsertWorldNode(atlas, dom, { ...c, worldType: c.worldType ?? worldType });
       if (!r.ok) { rejected.push({ index, error: r.error }); return; }
       r.node.scope = sc; committed += 1; return;
     }
@@ -162,7 +166,7 @@ export function elaborateExternalIntoAtlas(atlas, domain, claims, { scope = doma
     if (old && old.isSorry !== true) { rejected.push({ index, id, error: 'ALREADY_ESTABLISHED' }); return; }
     const w = (atlas.worlds[dom] ??= { nodes: {} });
     w.nodes[id] = { id, domain: dom, label: str(c.label) || id, pre: strs(c.pre), action: str(c.action), post: strs(c.post), tags: strs(c.tags), constraints: strs(c.constraints), sourceTier: 'guess',
-      epistemic: { b: 0, d: 0, u: 1 }, reliability: 0, extendability: r6(clamp01(c.extendability ?? 0.5)), refs: [], edges: [], upstreamRefuted: false, isSorry: true, scope: sc };
+      epistemic: { b: 0, d: 0, u: 1 }, reliability: 0, extendability: r6(clamp01(c.extendability ?? 0.5)), refs: [], edges: [], upstreamRefuted: false, isSorry: true, scope: sc, worldType: normType(c.worldType ?? worldType) };
     if (!old) sorryAdded += 1;
     if (!atlas.sorryHoles.some((h) => h.domain === dom && h.id === id)) atlas.sorryHoles.push({ domain: dom, id, scope: sc });
   });
@@ -213,7 +217,10 @@ export function readUmweltFromAtlas(atlas, { cues = [], intent = '', minReliabil
 export function atlasSnapshot(atlas) {
   if (!validAtlas(atlas)) return { ok: false, readOnly: true, error: 'INVALID_ATLAS' };
   const domains = Object.entries(atlas.worlds).map(([domain, w]) => ({ domain, nodeCount: Object.keys(w.nodes).length, emergent: domain.startsWith(EMERGENT) })).sort((a, b) => a.domain.localeCompare(b.domain));
+  const byWorldType = Object.fromEntries(WORLD_MODEL_TYPES.map((t) => [t, 0])); // 涌现节点是推导物，不算“已建起”的世界模型
+  for (const [d, w] of Object.entries(atlas.worlds)) if (!d.startsWith(EMERGENT)) for (const n of Object.values(w.nodes)) byWorldType[normType(n.worldType)] += 1;
   return { ok: true, readOnly: true, version: atlas.version, ticks: atlas.ticks, worldCount: domains.length, nodeCount: allNodes(atlas).length, domains,
+    byWorldType, missingWorldTypes: WORLD_MODEL_TYPES.filter((t) => byWorldType[t] === 0),
     emergentDomains: domains.filter((d) => d.emergent).map((d) => d.domain), overlapsCount: (atlas.overlaps ?? []).length, conflictsCount: (atlas.gluingConflicts ?? []).length,
     foragingCount: (atlas.foragingQueue ?? []).length, foragingTop: (atlas.foragingQueue ?? []).slice(0, 5) };
 }

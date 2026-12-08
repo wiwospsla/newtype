@@ -41,6 +41,17 @@ test('① 铸造：脏数据被血统防火墙拦、等价经验被 E-graph 合�
   const prof = JSON.parse(fs.readFileSync(r.profilePath, 'utf8'));
   assert.deepEqual([prof.domain, prof.activeScopes, prof.sorryHoles.length], ['winops', ['winops'], 1]);
   assert.equal(forgeSpecialist({ domain: '', rawItems: [], outDataDir: out }).error, 'INVALID_FORGE_INPUT');
+  // 专才出生即带 3 路反 AI 垃圾觅食计划；战报透出尚未建起的世界模型类型
+  assert.deepEqual(prof.foragingPlan, r.foragingPlan, '档案与战报的 foragingPlan 一致');
+  assert.equal(r.foragingPlan.length, 1, '每个 sorry 洞恰好一份觅食计划');
+  const fp = r.foragingPlan[0];
+  assert.deepEqual([fp.holeId, fp.ok, fp.domain, Object.keys(fp.queries)], [r.sorryHoles[0].id, true, 'winops', ['authoritative', 'firstHandIssues', 'counterexamples']]);
+  assert.match(fp.topic, /缓存/); assert.match(fp.queries.counterexamples, /pitfall/);
+  assert.deepEqual(r.atlasSummary.missingWorldTypes, ['structural_topo', 'social_epistemic', 'temporal_event', 'normative_boundary']);
+  const bwt = r.atlasSummary.byWorldType;
+  assert.ok(bwt.physical_causal >= 2 && Object.entries(bwt).every(([k, v]) => k === 'physical_causal' || v === 0), `默认全落 physical_causal: ${JSON.stringify(bwt)}`);
+  const lines = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tools', 'forge_specialist.mjs'), 'utf8').split(/\r?\n/).length;
+  assert.ok(lines <= 160, `forge_specialist ${lines} 行`);
 });
 
 test('② 通电：简报插件经 effect_bus 注入 [Lean元·态认知]（unroutedCount===0）；缺档案不污染、不写盘', (t) => {

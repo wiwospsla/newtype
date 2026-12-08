@@ -12,8 +12,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 855,
-    "totalCount": 890,
+    "passCount": 856,
+    "totalCount": 891,
     "failedCount": 20,
     "passRate": 0.96,
     "failedBranch": [
@@ -23,13 +23,13 @@
     ],
     "createdAt": "2026-12-05T12:17:31.682Z",
     "lastFailedPlanId": "mp-7a4dc7115fa7",
-    "updatedAt": "2026-12-08T10:18:01.035Z",
+    "updatedAt": "2026-12-08T10:30:33.985Z",
     "circuitIds": [
       "tc-6fb9b799",
       "tc-26f48919",
       "tc-9ae40d75"
     ],
-    "lastPlanId": "mp-f84bb74aa069"
+    "lastPlanId": "mp-5443e0877078"
   },
   {
     "key": "research|medium",
@@ -216,22 +216,22 @@
       "EVIDENCE_FIRST",
       "GLASS_BOARD"
     ],
-    "passCount": 754,
-    "totalCount": 764,
-    "failedCount": 4,
+    "passCount": 760,
+    "totalCount": 771,
+    "failedCount": 5,
     "passRate": 0.99,
     "failedBranch": [
       "BRAKE_3Q>CIRCUIT>EXPERIENCE>ROOT_CAUSE>EVIDENCE_FIRST>GLASS_BOARD"
     ],
     "createdAt": "2026-12-06T06:07:51.808Z",
     "circuitIds": [
-      "tc-7a0af974",
       "tc-9ae40d75",
-      "tc-6fb9b799"
+      "tc-6fb9b799",
+      "tc-26f48919"
     ],
-    "lastPlanId": "mp-a7ffca02cb13",
-    "updatedAt": "2026-12-08T09:59:52.157Z",
-    "lastFailedPlanId": "mp-0d0079388d55"
+    "lastPlanId": "mp-027e2e041e72",
+    "updatedAt": "2026-12-08T10:43:33.273Z",
+    "lastFailedPlanId": "mp-cf79ccf7b979"
   },
   {
     "key": "code|high",
@@ -273,8 +273,8 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1285,
-    "totalCount": 1304,
+    "passCount": 1296,
+    "totalCount": 1315,
     "failedCount": 6,
     "passRate": 0.99,
     "failedBranch": [
@@ -284,13 +284,13 @@
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
     "lastFailedPlanId": "mp-8feae4769603",
-    "updatedAt": "2026-12-08T10:24:00.057Z",
+    "updatedAt": "2026-12-08T10:40:43.142Z",
     "circuitIds": [
-      "tc-9ae40d75",
       "tc-7a0af974",
+      "tc-9ae40d75",
       "tc-6fb9b799"
     ],
-    "lastPlanId": "mp-de9f90606b08"
+    "lastPlanId": "mp-956e7fcebb5f"
   },
   {
     "key": "audit|low",

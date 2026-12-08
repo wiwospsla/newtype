@@ -18,7 +18,7 @@ test('① 行数门禁 + 零 import（lean 核）+ 零相对 import（atlas 核�
   const s = src('core/lean_meta_state.mjs'); const a = src('core/living_world_atlas.mjs');
   assert.ok(s.split(/\r?\n/).length <= 245, `${s.split(/\r?\n/).length} 行`);
   assert.ok(noRelImport(s), 'lean_meta_state 必须零 import');
-  assert.ok(a.split(/\r?\n/).length <= 235, `${a.split(/\r?\n/).length} 行`);
+  assert.ok(a.split(/\r?\n/).length <= 265, `${a.split(/\r?\n/).length} 行`);
   assert.ok(!/^\s*import\b[^;]*from\s+['"]\.{1,2}\//m.test(a) && !/\bimport\s*\(|\brequire\(/.test(a));
   assert.ok(!/lean_meta_state|living_world_atlas/.test(src('core/world_facade.mjs')), 'world_facade.mjs 必须保持不碰');
   assert.deepEqual(L.TRANSPARENCY_MODES, ['reducible', 'instances', 'default', 'all']);

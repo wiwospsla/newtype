@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SLOTS, createExtractorStore, loadExtractorStore, saveExtractorStore, captureRawSpans, expandSpan, extractLessonStructure, localizeSubject, extractorSnapshot } from '../core/lossless_extractor.mjs';
+import { distillTraceWithEquivalenceGate, SLOTS, createExtractorStore, loadExtractorStore, saveExtractorStore, captureRawSpans, expandSpan, extractLessonStructure, localizeSubject, extractorSnapshot } from '../core/lossless_extractor.mjs';
 import { feedRunOutcomeToAtlas } from '../tools/act_guard.mjs';
 import { handleMcpMessage } from '../tools/mcp_server.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
@@ -23,9 +23,9 @@ const LOG = 'TAP version 13\r\n# Subtest: atomic write\nnot ok 1 - rename 失败
 const FULL = { context: 'node --test atomic', expectation: 'tests_green', reality: 'not ok 1', delta: '期望绿实际红', rootCause: 'EPERM rename 目标被占用', lesson: '先写 tmp 再 rename' };
 const ERR_NO_ID = { ok: false, error: 'DANGLING_SPAN_REF' };
 
-test('① 核心 <=190 行、零相对 import、常量冻结；world_facade 没被碰', () => {
+test('① 核心 <=245 行、零相对 import、常量冻结；world_facade 没被碰', () => {
   const s = src('core/lossless_extractor.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 190, `${s.split(/\r?\n/).length} 行`);
+  assert.ok(s.split(/\r?\n/).length <= 245, `${s.split(/\r?\n/).length} 行`);
   assert.ok(!/from\s+['"]\./.test(s) && !/import\(/.test(s), '零相对 import');
   assert.ok(!/node:child_process|node:http|node:net/.test(s), '纯核不碰进程/网络');
   assert.ok(Object.isFrozen(SLOTS));
@@ -221,4 +221,40 @@ test('⑥ 边界：非字符串入参必须被强转成字符串；缺文件必�
   fs.readFileSync = (...a) => { reads++; return realRead(...a); };
   try { assert.deepEqual(loadExtractorStore(missing), { version: 1, spans: {}, lessons: {} }); } finally { fs.readFileSync = realRead; }
   assert.equal(reads, 0, '文件不存在时不许触碰 readFileSync（existsSync 守卫要生效）');
+});
+
+test('⑦ 可逆 DAG 无损蒸馏：封存 0 字节 + mainPath/boundaryGuards/residualR + 失真自动 UNFOLD_RESIDUAL', () => {
+  const s = createExtractorStore();
+  assert.deepEqual(distillTraceWithEquivalenceGate(s, {}), { ok: false, error: 'EMPTY_TRACE' });
+  assert.deepEqual(distillTraceWithEquivalenceGate(s, { traceSteps: [] }), { ok: false, error: 'EMPTY_TRACE' });
+  assert.deepEqual(distillTraceWithEquivalenceGate({}, { traceSteps: [1] }), { ok: false, error: 'INVALID_STORE' });
+  assert.deepEqual(distillTraceWithEquivalenceGate(s, { traceSteps: [1], replayVerifier: 'x' }), { ok: false, error: 'BAD_REPLAY_VERIFIER' });
+  assert.equal(Object.keys(s.spans).length, 0, '拒收路径不许残留封存');
+  const steps = [
+    { kind: 'read_file', target: 'a.mjs', text: '读 a' }, { kind: 'read_file', target: 'a.mjs', text: '读 a' },
+    { kind: 'edit_file', target: 'a.mjs', text: '改 a' }, { kind: 'edit_file', target: 'a.mjs', text: '改 a' },
+    { kind: 'run_node_test', ok: false, text: 'fail 2 ENOENT' },
+    { kind: 'edit_file', target: 'a.mjs', text: '再改 a' }, { kind: 'run_node_test', text: 'pass 5 fail 0' },
+  ];
+  const idx = (a) => a.map((x) => x.index);
+  const r = distillTraceWithEquivalenceGate(s, { traceSteps: steps, domain: 'winops' });
+  assert.deepEqual([r.ok, r.verdict, r.unfoldAction], [true, 'UNVERIFIED_CAPSULE', null]);
+  assert.deepEqual([idx(r.capsule.mainPath), idx(r.capsule.boundaryGuards), idx(r.capsule.residualR.steps)], [[2, 5, 6], [4], [0, 1, 3]], '"fail 0" 不是失败；撞墙步进守卫；重复空读/重试进剩余');
+  assert.deepEqual(r.capsule.residualR.steps.map((x) => x.reason), ['READ_ONLY_NO_STATE_CHANGE', 'READ_ONLY_NO_STATE_CHANGE', 'DUPLICATE_RETRY']);
+  assert.deepEqual([r.capsule.boundaryGuards[0].guard, r.capsule.residualR.omittedCount, r.capsule.residualR.omissionRate, r.capsule.residualR.unfolded, r.compressionRatio, r.capsule.domain], ['COUNTEREXAMPLE_BOUNDARY', 3, 0.429, false, 0.571, 'winops']);
+  assert.equal(r.capsule.sourceSpanIds.length, 1);
+  const back = expandSpan(s, r.capsule.sourceSpanIds[0]);
+  assert.deepEqual([back.fullText, back.intact], [steps.map((x) => JSON.stringify(x)).join('\n'), true], '原始轨迹 0 字节封存且可无损还原');
+  const calls = [];
+  const ok = distillTraceWithEquivalenceGate(createExtractorStore(), { traceSteps: steps, replayVerifier: (c) => { calls.push(c.residualR.unfolded); return true; } });
+  assert.deepEqual([ok.verdict, ok.unfoldAction, calls], ['DISTILL_VERIFIED', null, [false]], '一次通过不展开');
+  calls.length = 0;
+  const un = distillTraceWithEquivalenceGate(createExtractorStore(), { traceSteps: steps, replayVerifier: (c) => { calls.push(c.residualR.unfolded); return c.residualR.unfolded; } });
+  assert.deepEqual([un.ok, un.verdict, un.unfoldAction, calls], [true, 'UNFOLDED_TO_PRESERVE_EQUIVALENCE', 'UNFOLD_RESIDUAL', [false, true]], '失真 => 先验压缩版，再验展开版');
+  assert.deepEqual([idx(un.capsule.mainPath), idx(un.capsule.boundaryGuards), un.capsule.residualR.omittedCount, un.capsule.residualR.unfolded, un.compressionRatio], [[0, 1, 2, 3, 5, 6], [4], 0, true, 1]);
+  const bad = distillTraceWithEquivalenceGate(createExtractorStore(), { traceSteps: steps, replayVerifier: () => false });
+  assert.deepEqual([bad.ok, bad.error, bad.unfoldAction], [false, 'EQUIVALENCE_NOT_RESTORABLE', 'UNFOLD_RESIDUAL']);
+  const long = Array.from({ length: 65 }, (_, i) => ({ kind: 'edit_file', target: `f${i}`, text: `e${i}` }));
+  const l = distillTraceWithEquivalenceGate(createExtractorStore(), { traceSteps: long });
+  assert.deepEqual([l.capsule.sourceSpanIds.length, l.capsule.mainPath.length, l.capsule.mainPath[64].spanId === l.capsule.sourceSpanIds[2], l.capsule.mainPath[29].spanId === l.capsule.sourceSpanIds[0], l.compressionRatio], [3, 65, true, true, 1]);
 });

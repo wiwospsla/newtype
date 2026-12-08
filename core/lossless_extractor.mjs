@@ -105,3 +105,45 @@ export function extractorSnapshot(store) {
   const ls = Object.values(store?.lessons ?? {});
   return { ok: true, readOnly: true, spanCount: Object.keys(store?.spans ?? {}).length, lessonCount: ls.length, trapCount: ls.filter((l) => l.polarity === 'trap').length, patternCount: ls.filter((l) => l.polarity === 'pattern').length, residualLessonIds: ls.filter((l) => l.residual.hasResidual).map((l) => l.id), lessons: ls.slice(0, 20).map((l) => ({ id: l.id, polarity: l.polarity, domain: l.domain, spanIds: l.spanIds, completenessRatio: l.residual.completenessRatio, missingSlots: l.residual.missingSlots, efficiency: l.efficiency.value, lesson: l.slots.lesson.slice(0, 120) })) };
 }
+
+// ===== 可逆 DAG 无损蒸馏 + 等价复验门禁（Par for the Proof / LeanPolish）：原始轨迹 0 字节封存，剪枝只改“视图”，失真就把剩余 r 补回 =====
+const TRACE_SPAN_LINES = 30;
+const STATE_KIND = /^(edit|write|modify|patch|apply|state_change|transition|verify|test|run_node_test|run_test)/i;
+const FAIL_RE = /\b(error|fail(ed|ure)?|exception|denied|ENOENT|EACCES|timeout)\b|失败|报错|撞墙/i;
+const stepText = (s) => (isRec(s) ? [s.action, s.result, s.output, s.text, s.message].map(str).filter(Boolean).join(' ') : str(s));
+function classifyStep(s) {
+  const o = isRec(s) ? s : {}; const kind = str(o.kind ?? o.type ?? o.tool); const status = str(o.status ?? o.outcome); const text = stepText(s);
+  const failed = o.ok === false || /^(fail|error)/i.test(status) || (o.ok === undefined && !status && FAIL_RE.test(text.replace(/\b(fail|error)s?\s*[:=]?\s*0\b/gi, '')));
+  const changed = o.changed === true || STATE_KIND.test(kind) || (!kind && !isRec(s) && /^(edit|write|modify|patch|apply|verify|test)/i.test(text));
+  return { failed, changed, key: `${kind}|${str(o.target ?? o.path ?? o.file)}|${text}` };
+}
+
+/** 先 0 字节封存完整轨迹，再拆 mainPath（状态跃迁/修改/验证通过）+ boundaryGuards（撞墙失败步，绝不丢）+ residualR（被剪的重复空读/无效重试）；replayVerifier(capsule)===false 即触发 UNFOLD_RESIDUAL 补回再复验 */
+export function distillTraceWithEquivalenceGate(store, { traceSteps = [], domain = 'general', replayVerifier = null } = {}) {
+  if (!Array.isArray(traceSteps) || !traceSteps.length) return { ok: false, error: 'EMPTY_TRACE' };
+  if (!isRec(store) || !isRec(store.spans)) return { ok: false, error: 'INVALID_STORE' };
+  if (replayVerifier !== null && typeof replayVerifier !== 'function') return { ok: false, error: 'BAD_REPLAY_VERIFIER' };
+  const raw = traceSteps.map((s) => JSON.stringify(s) ?? 'null').join('\n');
+  const cap = captureRawSpans(store, raw, { origin: 'physical_test', sourceRef: `trace:${sha(raw).slice(0, 12)}`, domain, maxLinesPerSpan: TRACE_SPAN_LINES });
+  if (!cap.ok) return cap;
+  const seen = new Set(); const mainPath = []; const boundaryGuards = []; const dropped = [];
+  traceSteps.forEach((step, index) => {
+    const c = classifyStep(step); const item = { index, step, spanId: cap.spanIds[Math.floor(index / TRACE_SPAN_LINES)] };
+    if (c.failed) { boundaryGuards.push({ ...item, guard: 'COUNTEREXAMPLE_BOUNDARY' }); return; }
+    if (c.changed && !seen.has(c.key)) { seen.add(c.key); mainPath.push(item); return; }
+    dropped.push({ ...item, reason: c.changed ? 'DUPLICATE_RETRY' : 'READ_ONLY_NO_STATE_CHANGE' });
+  });
+  const build = (main, resid, unfolded) => ({ domain: str(domain) || 'general', mainPath: main, boundaryGuards, residualR: { steps: resid, omittedCount: resid.length, omissionRate: round(resid.length / traceSteps.length), unfolded }, sourceSpanIds: cap.spanIds });
+  const ratio = (c) => round((c.mainPath.length + c.boundaryGuards.length) / traceSteps.length);
+  let capsule = build(mainPath, dropped, false); let verdict = 'UNVERIFIED_CAPSULE'; let unfoldAction = null;
+  if (replayVerifier) {
+    if (replayVerifier(capsule) !== false) verdict = 'DISTILL_VERIFIED';
+    else {
+      unfoldAction = 'UNFOLD_RESIDUAL';
+      capsule = build([...mainPath, ...dropped].sort((a, b) => a.index - b.index), [], true);
+      if (replayVerifier(capsule) === false) return { ok: false, error: 'EQUIVALENCE_NOT_RESTORABLE', unfoldAction, capsule, compressionRatio: ratio(capsule) };
+      verdict = 'UNFOLDED_TO_PRESERVE_EQUIVALENCE';
+    }
+  }
+  return { ok: true, verdict, unfoldAction, capsule, compressionRatio: ratio(capsule) };
+}
