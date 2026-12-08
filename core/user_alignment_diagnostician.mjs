@@ -81,7 +81,7 @@ function checkValueGaps(valueGaps) {
 
 const CORE_RE = /必须|绝不|禁止|严禁|不许|不能|红线|保证|一定|must|never|forbidden|require/i;
 const DEP_RE = /\/api\/[a-z0-9_]|\.(?:mjs|js|ts|tsx|py|go|html|json)\b|预算|端口|接口|兼容|不超|字段|格式/i;
-const DONE_RE = /已完成|已实现|已添加|已修复|已创建|implemented|added|fixed/i;
+const DONE_RE = /已(?:经)?(?:完成|实现|添加|修复|创建|加上|搞定|做好|补齐|支持)|搞定了|做好了|加上了|修好了|写好了|\b(?:implemented|added|fixed|created|done)\b/i;
 const BUILTIN = new Set(['fs', 'path', 'os', 'crypto', 'child_process', 'url', 'util', 'http', 'https', 'events', 'stream', 'zlib', 'assert', 'readline']);
 const roleOf = (r) => (/^(assistant|ai)$/i.test(String(r)) ? 'assistant' : /^(user|用户)$/i.test(String(r)) ? 'user' : null);
 

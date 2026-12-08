@@ -10,6 +10,7 @@ const EXT = /\.(mjs|cjs|js|ts|tsx|py|go|html)$/;
 const CAP = 400; // 最多遍历多少个源码文件，防超大仓库拖死
 const MAX_BYTES = 400000; // 单文件只读前 400K 字符
 const ENTRY = /^(index|main|app|server|cli|__main__)\.\w+$/;
+const TEST_FILE = /(?:^|\/)[^/]+\.(?:test|spec)\.\w+$/i; // 测试文件天然没人 import，不算前任写的死零件
 const TRY_EXT = ['.mjs', '.js', '.cjs', '.ts', '.tsx', '.html'];
 const LINES = (s) => s.split(/\r?\n/);
 const byC = (a, b) => b.centrality - a.centrality || (a.file < b.file ? -1 : 1);
@@ -99,7 +100,7 @@ function walk(root, dir, out, bad, depth = 0) {
   }
 }
 
-const ROUTE_RES = [/\bcase\s*['"`](\/[^'"`\s]*)['"`]/g, /\.(?:get|post|put|delete|patch)\(\s*['"`](\/[^'"`\s]*)['"`]/g, /@\w+\.route\(\s*['"]([^'"]+)['"]/g, /\bfetch\(\s*['"`](\/[^'"`\s]*)['"`]/g];
+const ROUTE_RES = [/\bcase\s*['"`](\/[^'"`\s]*)['"`]/g, /\.(?:get|post|put|delete|patch)\(\s*['"`](\/[^'"`\s]*)['"`]/g, /@\w+\.route\(\s*['"]([^'"]+)['"]/g, /\bfetch\(\s*['"`](\/[^'"`\s]*)['"`]/g, /={2,3}\s*['"`](\/[A-Za-z][^'"`\s]*)['"`]/g, /\b(?:startsWith|includes)\(\s*['"`](\/api\/[^'"`\s]*)['"`]/g]; // 后两条：原生 Node `pathname === '/x'` / `url.startsWith('/api/x')`
 const FILE_RE = /['"`]([\w./\\-]+\.(?:json|sqlite3?|db))['"`]/g;
 const TABLE_RE = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(\w+)/gi;
 /** 维2：入口路由（case/app.get/@app.route/fetch）与持久化目标（.json/.sqlite/.db/CREATE TABLE） */
@@ -191,7 +192,7 @@ export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
   for (const f of ranked) { const a = areaOf(f.file); const o = areas.get(a) ?? { area: a, fileCount: 0, keyFiles: [], routes: [] }; o.fileCount++; if (o.keyFiles.length < 3) o.keyFiles.push(f.file); areas.set(a, o); }
   for (const r of routes) areas.get(areaOf(r.file))?.routes.push(r.route);
   const hubs = ranked.filter((f) => f.importedBy.length).slice(0, 8).map((f) => ({ file: f.file, importedBy: f.importedBy.length, centrality: f.centrality }));
-  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html')).map((f) => f.file);
+  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html') && !TEST_FILE.test(f.file)).map((f) => f.file);
   const edgeCount = all.reduce((n, f) => n + f.imports.length, 0);
   return { ok: true, readOnly: true, fileCount: files.length, edgeCount, totalFound: paths.length, files, allFiles: ranked, promptText, hubs, orphans, routes, persistence, gitSignals: analyzeGitSignals(root), featureMap: [...areas.values()].sort((a, b) => b.fileCount - a.fileCount), unreadable };
 }

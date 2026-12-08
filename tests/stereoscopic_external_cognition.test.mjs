@@ -190,3 +190,13 @@ test('⑦ git 边界：只改 1 次的文件不进 hotspots；共改恰好 2 次
   assert.deepEqual(g.hotspots.map((h) => [h.file, h.changes]).sort(), [['api.js', 3], ['ui.html', 2]]);
   assert.deepEqual(g.coChangePairs.map((p) => [p.pair, p.count]), [['api.js <-> ui.html', 2]]);
 });
+
+test('⑨ 原生 Node 路由（=== / == / startsWith / includes）必被抽出；根目录 acceptance/smoke 测试文件不算孤儿，真死零件仍报', () => {
+  const server = "import http from 'node:http';\nhttp.createServer((req, res) => {\n  const u = new URL(req.url, 'http://x');\n  if (u.pathname === '/api/export-csv') return res.end('a');\n  if (u.pathname == '/api/ping') return res.end('p');\n  if (req.url.startsWith('/api/orders')) return res.end('b');\n  if (req.url.includes('/api/inc')) return res.end('c');\n  res.end('ok');\n}).listen(0);\n";
+  const ws = put(tmp('native'), { 'server.mjs': server, 'acceptance.test.mjs': "import test from 'node:test';\ntest('a', () => {});\n", 'smoke.test.mjs': "import test from 'node:test';\ntest('s', () => {});\n", 'e2e.spec.js': 'export const s = 1;\n', 'dead.mjs': 'export const dead = 1;\n' });
+  const m = buildRepoMap(ws); const routes = m.routes.map((r) => r.route);
+  for (const r of ['/api/export-csv', '/api/ping', '/api/orders', '/api/inc']) assert.ok(routes.includes(r), `缺原生路由 ${r}：${routes}`);
+  assert.ok(m.routes.every((r) => r.file === 'server.mjs'));
+  assert.ok(m.allFiles.some((f) => f.file === 'acceptance.test.mjs') && m.allFiles.some((f) => f.file === 'smoke.test.mjs'), '测试文件仍在全量索引里');
+  assert.deepEqual(m.orphans, ['dead.mjs'], `只剩真死零件：${m.orphans}`);
+});

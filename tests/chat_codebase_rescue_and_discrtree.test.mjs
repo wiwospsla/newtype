@@ -112,6 +112,18 @@ function messyRepo(imp = '') {
   return root;
 }
 
+test('④b 口语完成宣称（已经…了 / 修好了）：前任说“我已经完成了 /api/export-csv”但磁盘没有 → priorAiLies 必抓', () => {
+  const repoMap = { routes: [{ route: '/api/export' }], allFiles: [{ file: 'server.mjs', imports: [] }] };
+  const chat = [{ role: 'user', text: '要一个 CSV 导出' }, { role: 'assistant', text: '我已经完成了 /api/export-csv 导出接口，放心用吧' }, { role: 'assistant', text: '已经修好了 order.mjs' }, { role: 'assistant', text: '我已经搞定了所有问题' }];
+  const c = extractWeightedUserIntent(chat).priorAiClaims;
+  assert.deepEqual(c.map((x) => [x.routes, x.files]), [[['/api/export-csv'], []], [[], ['order.mjs']]], '无路由/文件名的口语“搞定了”不算可核验声称');
+  const r = auditChatAgainstCodebase({ chatTurns: chat, repoMap });
+  assert.deepEqual(r.priorAiLies.map((l) => l.missing), [['/api/export-csv'], ['order.mjs']]);
+  assert.match(r.priorAiLies[0].evidence, /\/api\/export-csv/);
+  assert.equal(r.verdict, 'DRIFTED_FROM_INTENT');
+  assert.deepEqual(auditChatAgainstCodebase({ chatTurns: chat, repoMap: { routes: [{ route: '/api/export-csv' }], allFiles: [{ file: 'order.mjs' }] } }).priorAiLies, [], '磁盘上真有就不冤枉');
+});
+
 test('⑤ 端到端：烂仓 + 聊天记录 → 抓前任撒谎 / 意图漂移 / 孤儿与 FIXME / 按权重修复单', () => {
   const root = messyRepo(); const before = fs.readdirSync(root).sort();
   const r = rescueChatCodebase({ repoDir: root, chatTurns: CHAT, externalPack: { name: 'p', origin: 'curated', cases: CASES } });
