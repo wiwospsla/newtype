@@ -32,9 +32,9 @@ const summarize = (m) => ({ routes: m.routes.map((r) => r.route), files: m.allFi
 const turnsText = (t) => (Array.isArray(t) ? t.map((x) => `${x?.role}: ${x?.text}`).join('\n') : String(t ?? ''));
 
 /** 经笼子 OpenAI 兼容端点请求活统御官；返回 JSON 对象，失败抛错由调用方记录并降级 */
-async function askCage(cageUrl, chatTurns, summary) {
+async function askCage(cageUrl, chatTurns, summary, model) {
   const sys = '你是统御官：只根据聊天记录与代码摘要，输出一个 JSON 对象 {"coreAxioms":[],"dependentParams":[],"surfacePrefs":[],"priorAiClaims":[],"subtext":[]}，每项为字符串（可含 /api/ 路由或文件名），priorAiClaims 是前任 AI 声称已完成的事，subtext 是用户的言外之意。只输出 JSON。';
-  const res = await fetch(cageUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ model: 'default', temperature: 0, messages: [{ role: 'system', content: sys }, { role: 'user', content: `聊天记录:\n${turnsText(chatTurns)}\n\n代码摘要:\n${JSON.stringify(summary)}` }] }) });
+  const res = await fetch(cageUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ model, temperature: 0, messages: [{ role: 'system', content: sys }, { role: 'user', content: `聊天记录:\n${turnsText(chatTurns)}\n\n代码摘要:\n${JSON.stringify(summary)}` }] }) });
   if (!res.ok) throw new Error(`CAGE_HTTP_${res.status}`);
   const content = String((await res.json())?.choices?.[0]?.message?.content ?? '');
   const a = content.indexOf('{'); const b = content.lastIndexOf('}');
@@ -43,14 +43,14 @@ async function askCage(cageUrl, chatTurns, summary) {
 }
 
 /** Neuro-Symbolic 异步版：活统御官（semanticExtractor 或 cageUrl）只产出意图，磁盘 0/1 核验仍由硬笼子做；活统御官失败/超时/空结果 → 回落 heuristic_fallback 并在 semanticError 留痕 */
-export async function rescueChatCodebaseAsync({ repoDir, chatTurns = [], level = 'L1', userTaboos = [], externalPack = null, semanticExtractor = null, cageUrl = '', availableTools = TOOLS } = {}) {
+export async function rescueChatCodebaseAsync({ repoDir, chatTurns = [], level = 'L1', userTaboos = [], externalPack = null, semanticExtractor = null, cageUrl = '', availableTools = TOOLS, model = process.env.CAGE_MODEL || 'deepseek-chat' } = {}) {
   const p = prepare(repoDir, availableTools);
   if (!p.ok) return p;
   let semanticIntent = null; let semanticError = null;
   if (typeof semanticExtractor === 'function' || cageUrl) {
     try {
       const summary = summarize(p.repoMap);
-      semanticIntent = typeof semanticExtractor === 'function' ? await semanticExtractor(chatTurns, summary) : await askCage(String(cageUrl), chatTurns, summary);
+      semanticIntent = typeof semanticExtractor === 'function' ? await semanticExtractor(chatTurns, summary) : await askCage(String(cageUrl), chatTurns, summary, model);
     } catch (e) { semanticError = String(e?.message ?? e); }
   }
   const r = finish(p, { repoDir, chatTurns, externalPack, userTaboos, level, semanticIntent });

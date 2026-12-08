@@ -241,6 +241,29 @@ test('⑩ semanticExtractor 抛错 / 返回空 / 无 cage 可连 → 安全降�
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('⑩b cageUrl 请求体里真实发出调用方传入的 model（不再写死 default）；不传时用 CAGE_MODEL/deepseek-chat', async () => {
+  const http = await import('node:http');
+  const bodies = [];
+  const server = http.createServer((req, res) => {
+    let raw = ''; req.on('data', (c) => { raw += c; });
+    req.on('end', () => { bodies.push(JSON.parse(raw)); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ choices: [{ message: { content: '{"coreAxioms":["x"]}' } }] })); });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const cageUrl = `http://127.0.0.1:${server.address().port}/v1/chat/completions`;
+  const root = messyRepo();
+  const saved = process.env.CAGE_MODEL; delete process.env.CAGE_MODEL;
+  try {
+    await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT, cageUrl, model: 'my-custom-model-x' });
+    await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT, cageUrl });
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[0].model, 'my-custom-model-x');
+    assert.equal(bodies[1].model, 'deepseek-chat');
+  } finally {
+    if (saved !== undefined) process.env.CAGE_MODEL = saved;
+    server.close(); fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('⑧ checkArchitectureHealth 全空', () => {
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });
