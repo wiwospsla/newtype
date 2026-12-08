@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LEVELS, translateForLevel, buildCounterfactualConfirm } from '../core/epistemic_translator.mjs';
+import { LEVELS, translateForLevel, buildCounterfactualConfirm, narrateAuditForHuman } from '../core/epistemic_translator.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 import { loadSceneWorld } from '../core/scene_world_kernel.mjs';
 import { onboardLegacyRepo } from '../tools/onboard_legacy.mjs';
@@ -63,6 +63,40 @@ test('② translateForLevel：L0/L1/L2/L3 四档降解 + 非法 level 拒收 + �
   for (const bad of ['L4', 'l1', '', null, undefined === 1]) assert.deepEqual(translateForLevel(PAYLOAD, bad), { ok: false, error: 'INVALID_LEVEL' });
   assert.deepEqual(translateForLevel([], 'L1'), { ok: false, error: 'BAD_PAYLOAD' });
   const circ = {}; circ.self = circ; assert.equal(translateForLevel(circ, 'L1').error, 'BAD_PAYLOAD');
+});
+
+test('②a narrateAuditForHuman：L1 四段人话保留数字与证据锚点；L0 隐藏路径；权重 1.0→0.7→0.3；非法 level/非对象拒收；不改输入', () => {
+  const AUDIT = {
+    ok: true, verdict: 'DRIFTED_FROM_INTENT',
+    userIntentHierarchy: { coreAxioms: [{ text: '绝对不许外部依赖', weight: 1 }, { text: '必须保留导出功能', weight: 1 }], dependentParams: [{ text: '端口用 18900', weight: 0.7 }], surfacePrefs: [] },
+    priorAiLies: [{ claim: '已完成 /api/checkout', missing: ['/api/checkout'], evidence: '磁盘核验：repoMap 未找到 /api/checkout' }],
+    specDrifts: [{ kind: 'MISSING_ON_DISK', weight: 1, text: '必须保留导出功能', missing: ['export.mjs'], evidence: '磁盘核验：repoMap 未找到 export.mjs' }],
+    componentDefects: [{ kind: 'ORPHAN_DEAD_CODE', file: 'src/old.mjs', line: 0, text: '没有任何文件 import 它', evidence: 'repoMap.orphans 含 src/old.mjs' }, { kind: 'FIXME', file: 'server.mjs', line: 3, text: 'FIXME 没接', evidence: 'server.mjs:3 FIXME 没接' }],
+    fixOrder: [{ order: 1, weight: 0.3, action: '处理部件缺陷 src/old.mjs', evidence: 'e3' }, { order: 2, weight: 1, action: '补齐/修正：必须保留导出功能', evidence: '磁盘核验：repoMap 未找到 export.mjs' }, { order: 3, weight: 0.7, action: '核验并重做前任声称已完成的：已完成 /api/checkout', evidence: 'e2' }],
+  };
+  const frozen = JSON.stringify(AUDIT);
+  const r = narrateAuditForHuman(AUDIT);
+  assert.deepEqual([r.ok, r.level, Object.keys(r.sections)], [true, 'L1', ['whatYouWant', 'priorAiLies', 'brokenParts', 'nextStepsAndDecision']]);
+  assert.equal(JSON.stringify(AUDIT), frozen, '不许改输入');
+  const s = r.sections;
+  assert.ok(s.whatYouWant.includes('2 条') && s.whatYouWant.includes('绝对不许外部依赖') && s.whatYouWant.includes('1 条关键条件') && s.whatYouWant.includes('1 条目前在代码里没做到'), s.whatYouWant);
+  assert.ok(s.priorAiLies.includes('1 处') && s.priorAiLies.includes('已完成 /api/checkout') && s.priorAiLies.includes('磁盘上找不到 /api/checkout'), s.priorAiLies);
+  assert.ok(s.brokenParts.includes('2 处') && s.brokenParts.includes('死零件') && s.brokenParts.includes('src/old.mjs:0') && s.brokenParts.includes('server.mjs:3'), s.brokenParts);
+  const n = s.nextStepsAndDecision;
+  assert.ok(n.indexOf('权重 1.0') < n.indexOf('权重 0.7') && n.indexOf('权重 0.7') < n.indexOf('权重 0.3'), `顺序必须 1.0→0.7→0.3：${n}`);
+  assert.ok(n.includes('证据：磁盘核验：repoMap 未找到 export.mjs') && n.includes('只需你拍板 1 件事') && n.includes('「补齐/修正：必须保留导出功能」'), n);
+  assert.ok(r.plainText.includes('代码已经偏离你的要求') && [s.whatYouWant, s.priorAiLies, s.brokenParts, n].every((x) => r.plainText.includes(x)));
+  const z = narrateAuditForHuman(AUDIT, { level: 'L0' });
+  assert.equal(z.level, 'L0'); assert.ok(!/\.mjs|\/api\/checkout/.test(z.plainText), `L0 必须隐藏路径：${z.plainText}`);
+  assert.ok(z.sections.priorAiLies.includes('1 处') && z.sections.brokenParts.includes('2 处') && z.sections.nextStepsAndDecision.includes('权重 1.0'), 'L0 不稀释数字');
+  const ax = (n) => ({ ok: true, verdict: 'ALIGNED', userIntentHierarchy: { coreAxioms: Array.from({ length: n }, (_, i) => ({ text: `底线${i + 1}` })) }, priorAiLies: [], specDrifts: [], componentDefects: [], fixOrder: [] });
+  const three = narrateAuditForHuman(ax(3)).sections.whatYouWant; const five = narrateAuditForHuman(ax(5)).sections.whatYouWant;
+  assert.ok(three.includes('3 条') && three.includes('3）底线3') && !three.includes('另有'), `恰好 3 条不许出现"另有"：${three}`);
+  assert.ok(five.includes('5 条') && five.includes('另有 2 条') && !five.includes('底线4'), `5 条只列前 3 条并写明另有 2 条：${five}`);
+  const clean = narrateAuditForHuman({ ok: true, verdict: 'ALIGNED', userIntentHierarchy: {}, priorAiLies: [], specDrifts: [], componentDefects: [], fixOrder: [] });
+  assert.ok(clean.sections.priorAiLies.includes('没发现') && clean.sections.brokenParts.includes('没发现') && clean.sections.nextStepsAndDecision.includes('暂时没有要修的') && clean.plainText.includes('对得上'));
+  for (const bad of ['L4', 'l1', '', null]) assert.deepEqual(narrateAuditForHuman(AUDIT, { level: bad }), { ok: false, error: 'INVALID_LEVEL' });
+  for (const bad of [null, undefined, 'x', 7, []]) assert.deepEqual(narrateAuditForHuman(bad), { ok: false, error: 'BAD_AUDIT_REPORT' });
 });
 
 test('②b buildCounterfactualConfirm：正例抠出 X/Y/Z；inferred 优先；含糊话保守兜底；空输入拒收', () => {

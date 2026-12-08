@@ -140,7 +140,51 @@ export function buildTieredUploadBundle(dataDir, { tiers = ['tier1_metrics', 'ti
   const valid = [...new Set(Array.isArray(tiers) ? tiers.filter((t) => typeof t === 'string' && Object.hasOwn(UPLOAD_TIERS, t)) : [])];
   if (!valid.length) return { ok: false, error: 'INVALID_TIERS' };
   const r = buildUploadBundle(dataDir, { includeFiles: [...new Set(valid.flatMap((t) => UPLOAD_TIERS[t]))], extraData, userConsent });
-  return r.ok ? { ...r, tiers: valid } : r;
+  if (!r.ok) return r;
+  if (!valid.includes('tier1_metrics')) return { ...r, tiers: valid };
+  const red = redactText(JSON.stringify(buildMaintenanceDigest(dataDir), null, 2)); // 含 tier1 自动附维护摘要，整份再脱敏
+  const file = { name: MAINTENANCE_DIGEST_FILE, bytes: Buffer.byteLength(red.text), sha256: sha256(red.text), content: red.text }; const files = [...r.files, file];
+  return { ...r, files, tiers: valid, redactedCount: r.redactedCount + red.count, totalBytes: r.totalBytes + file.bytes, sha256: sha256(JSON.stringify(files.map((f) => [f.name, f.sha256]))) };
+}
+export const MAINTENANCE_DIGEST_FILE = 'maintenance_digest.json';
+const META_KEYS = ['FormalProof', 'ProbabilisticHeuristic', 'NonlinearDynamic', 'TacitEmbodied', 'ValueNormative'];
+const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v); const arr = (v) => (Array.isArray(v) ? v : []);
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+/** 只读读 JSON：缺文件 => missing；坏 JSON => corrupt（都记进 digest.sources，不吞）；其他 I/O 错误原样抛 */
+function readState(dir, name) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(dir, name), 'utf8'); } catch (e) { if (e?.code === 'ENOENT') return { state: 'missing', data: null }; throw e; }
+  try { return { state: 'ok', data: JSON.parse(raw.replace(/^\uFEFF/, '')) }; } catch { return { state: 'corrupt', data: null }; }
+}
+/** 维护者一眼看懂的诊断摘要：纯只读不写盘；所有文本过 redactText；缺/坏文件写进 sources 而不是装没事 */
+export function buildMaintenanceDigest(dataDir) {
+  const R = (s) => redactText(s).text;
+  const S = { tel: readState(dataDir, 'tool_telemetry.json'), bank: readState(dataDir, 'attention_bank.json'), fw: readState(dataDir, 'abstraction_flywheel.json'), ev: readState(dataDir, 'self_evolution_archive.json') };
+  const highFailTools = Object.entries(isRec(S.tel.data) ? S.tel.data : {}).map(([name, s]) => ({ name: R(name), calls: num(s?.calls), fails: num(s?.fails) }))
+    .filter((t) => t.calls >= 2 && t.fails / t.calls >= 0.25).map((t) => ({ ...t, failRate: Math.round((t.fails / t.calls) * 1000) / 1000 }))
+    .sort((a, b) => b.failRate - a.failRate || b.calls - a.calls || a.name.localeCompare(b.name));
+  const bd = isRec(S.bank.data) ? S.bank.data : {};
+  const items = [...Object.entries(isRec(bd.items) ? bd.items : {}), ...Object.entries(isRec(bd.archived) ? bd.archived : {})].filter(([, v]) => isRec(v));
+  const provenLiftCount = items.filter(([, v]) => v.causalGrade === 'PROVEN_LIFT').length;
+  const pollutantIds = items.filter(([, v]) => v.causalGrade === 'POLLUTANT').map(([k]) => R(k));
+  const ed = isRec(S.ev.data) ? S.ev.data : {};
+  const entries = arr(ed.entries).filter(isRec); const hist = arr(ed.strategyHistory).filter(isRec);
+  const rank = (e) => (e.passed ? 1e9 : 0) + num(e.score); const best = entries.reduce((m, e) => (m === null || rank(e) > rank(m) ? e : m), null);
+  const evolutionHealth = { committed: hist.filter((h) => h.verdict === 'COMMITTED').length, rejected: hist.filter((h) => h.verdict !== 'COMMITTED').length, bestScore: best ? num(best.score) : null, nichesCount: new Set(entries.map((e) => String(e.niche ?? 'default'))).size };
+  const cases = arr(isRec(S.fw.data) ? S.fw.data.l1Cases : []).filter(isRec);
+  const metaTypeCoverage = Object.fromEntries(META_KEYS.map((k) => [k, cases.filter((c) => (c.metaType ?? 'ProbabilisticHeuristic') === k).length])); const metaTypeGaps = META_KEYS.filter((k) => metaTypeCoverage[k] === 0);
+  const sources = Object.fromEntries(Object.entries({ 'tool_telemetry.json': S.tel, 'attention_bank.json': S.bank, 'abstraction_flywheel.json': S.fw, 'self_evolution_archive.json': S.ev }).map(([k, v]) => [k, v.state]));
+  const bad = Object.entries(sources).filter(([, s]) => s === 'corrupt').map(([k]) => k);
+  const acts = [
+    ...(pollutantIds.length ? [`隔离/删除 ${pollutantIds.length} 条污染经验（净增益为负，会拖低通过率）：${pollutantIds.slice(0, 3).join('、')}`] : []),
+    ...highFailTools.slice(0, 2).map((t) => `先查工具 ${t.name}：失败率 ${Math.round(t.failRate * 100)}%（${t.fails}/${t.calls} 次失败）`),
+    ...(bad.length ? [`修复已损坏的数据文件：${bad.join('、')}`] : []),
+    ...(S.bank.state === 'ok' && provenLiftCount === 0 ? ['注意力账本里还没有任何被证明有净增益的经验：先跑带 lift 记录的真任务'] : []),
+    ...(evolutionHealth.rejected > evolutionHealth.committed ? [`自迭代拒收(${evolutionHealth.rejected})多于采纳(${evolutionHealth.committed})：检查改造补丁是否缺证据或退化`] : []),
+    ...(S.fw.state === 'ok' && metaTypeGaps.length ? [`经验飞轮元类型空白：${metaTypeGaps.join('、')}，补对应类型的案例`] : []),
+    ...Object.entries(sources).filter(([, s]) => s === 'missing').slice(0, 1).map(([k]) => `还没有 ${k}：先跑一轮真任务让它产生数据`),
+  ].map(R).slice(0, 5);
+  return { ok: true, readOnly: true, generatedAt: new Date().toISOString(), sources, highFailTools, provenLiftCount, pollutantCount: pollutantIds.length, evolutionHealth, metaTypeCoverage, metaTypeGaps, topMaintenanceActions: acts };
 }
 
 /** 标准 .zip：安全校验同 packUploadArchive；staging 在 os.tmpdir()；tar -a（bsdtar 按后缀打 zip）先写 .tmp.zip，tar -tf 回读 0 红线文件后原子改名 */
@@ -155,7 +199,7 @@ export function packUploadZip(dataDir, bundle, { outZipPath } = {}) {
     const manifest = { bundleId: bundle.bundleId, createdAt: bundle.createdAt ?? new Date().toISOString(), sha256: bundle.sha256, fileCount: bundle.files.length, redactedCount: bundle.redactedCount ?? 0, tiers: bundle.tiers ?? [] };
     fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
     for (const f of bundle.files) fs.writeFileSync(path.join(stage, f.name), f.content, 'utf8');
-    fs.mkdirSync(path.dirname(out), { recursive: true });
+    const dir = path.dirname(out); if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     execFileSync('tar', ['-a', '-cf', tmp, '-C', stage, '.'], { stdio: 'pipe' });
     const entries = execFileSync('tar', ['-tf', tmp], { encoding: 'utf8', stdio: 'pipe' })
       .split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
@@ -180,7 +224,7 @@ export function packUploadArchive(dataDir, bundle) {
     const manifest = { bundleId: bundle.bundleId, createdAt: bundle.createdAt ?? new Date().toISOString(), sha256: bundle.sha256, fileCount: bundle.files.length, redactedCount: bundle.redactedCount ?? 0 };
     fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
     for (const f of bundle.files) fs.writeFileSync(path.join(stage, f.name), f.content, 'utf8');
-    fs.mkdirSync(path.dirname(out), { recursive: true });
+    const dir = path.dirname(out); if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     execFileSync('tar', ['-czf', tmp, '-C', stage, '.'], { stdio: 'pipe' });
     const entries = execFileSync('tar', ['-tzf', tmp], { encoding: 'utf8', stdio: 'pipe' })
       .split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));

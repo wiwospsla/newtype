@@ -79,6 +79,76 @@ function checkValueGaps(valueGaps) {
   return [{ kind: 'VALUE_TRADEOFF_GAP', claim: `有 ${gaps.length} 处价值取舍你还没说清`, evidence: gaps.slice(0, 5), ask: `「${gaps[0]}」两头只能保一头：你优先哪一边？` }];
 }
 
+const CORE_RE = /必须|绝不|禁止|严禁|不许|不能|红线|保证|一定|must|never|forbidden|require/i;
+const DEP_RE = /\/api\/[a-z0-9_]|\.(?:mjs|js|ts|tsx|py|go|html|json)\b|预算|端口|接口|兼容|不超|字段|格式/i;
+const DONE_RE = /已完成|已实现|已添加|已修复|已创建|implemented|added|fixed/i;
+const BUILTIN = new Set(['fs', 'path', 'os', 'crypto', 'child_process', 'url', 'util', 'http', 'https', 'events', 'stream', 'zlib', 'assert', 'readline']);
+const roleOf = (r) => (/^(assistant|ai)$/i.test(String(r)) ? 'assistant' : /^(user|用户)$/i.test(String(r)) ? 'user' : null);
+
+function normalizeTurns(chatTurns) {
+  if (Array.isArray(chatTurns)) return chatTurns.filter((t) => t && typeof t.text === 'string' && roleOf(t.role)).map((t) => ({ role: roleOf(t.role), text: t.text }));
+  const turns = [];
+  for (const ln of String(chatTurns ?? '').split(/\r?\n/)) {
+    const m = /^\s*(user|用户|assistant|ai)\s*[:：]\s*(.*)$/i.exec(ln);
+    if (m) turns.push({ role: roleOf(m[1]), text: m[2] });
+    else if (ln.trim()) { if (turns.length) turns[turns.length - 1].text += `\n${ln}`; else turns.push({ role: 'user', text: ln }); }
+  }
+  return turns;
+}
+
+/** Lean 元需求权重树：只从 user 发言抽需求（coreAxioms 1.0 / dependentParams 0.7 / surfacePrefs 0.3）；assistant 声称已完成且带路由/文件名的话只进 priorAiClaims（不当真，留给磁盘核验） */
+export function extractWeightedUserIntent(chatTurns) {
+  const out = { ok: true, coreAxioms: [], dependentParams: [], surfacePrefs: [], priorAiClaims: [] };
+  for (const t of normalizeTurns(chatTurns)) {
+    if (t.role === 'user') {
+      for (const c of t.text.split(/[。！？!?；;，,、\n]+/).map((s) => s.trim()).filter(Boolean)) {
+        const [kind, weight] = CORE_RE.test(c) ? ['coreAxioms', 1.0] : DEP_RE.test(c) ? ['dependentParams', 0.7] : ['surfacePrefs', 0.3];
+        out[kind].push({ text: c, weight, ...mentions(c) });
+      }
+    } else {
+      for (const s of t.text.split(/[。！？!?；;\n]+/)) { const m = mentions(s); if (DONE_RE.test(s) && (m.routes.length || m.files.length)) out.priorAiClaims.push({ text: s.trim(), ...m }); }
+    }
+  }
+  return out;
+}
+
+/** 聊天记录 + 烂代码体检：前任 AI 谎言（声称做了磁盘上没有）/ 意图漂移 / 部件缺陷（triBucket.lessons + orphans）；fixOrder 按 1.0→0.7→0.3；每条结论带磁盘铁证，绝不附和 */
+export function auditChatAgainstCodebase({ chatTurns, repoMap, triBucket = null, selfModel = null, userTaboos = [] } = {}) {
+  if (!repoMap) return { ok: false, error: 'NO_REPO_MAP' };
+  const intent = extractWeightedUserIntent(chatTurns);
+  const fileList = list(repoMap.allFiles ?? repoMap.files);
+  const routes = list(repoMap.routes).map((r) => String(r?.route ?? r).toLowerCase());
+  const files = fileList.map((f) => norm(f?.file ?? f)); const known = new Set(files.map(extOf));
+  const gone = (m) => [...m.routes.filter((r) => !routes.some((x) => x === r || x.startsWith(`${r}/`))), ...m.files.filter((n) => known.has(extOf(n)) && !files.some((f) => f === n || f.endsWith(`/${n}`)))];
+  const ev = (m) => `磁盘核验：repoMap 未找到 ${m.join(', ')}（现有路由: ${routes.slice(0, 5).join(', ') || '无'}）`;
+  const priorAiLies = intent.priorAiClaims.map((c) => ({ claim: c.text, missing: gone(c) })).filter((x) => x.missing.length).map((x) => ({ ...x, evidence: ev(x.missing) }));
+  const specDrifts = [];
+  for (const it of [...intent.coreAxioms, ...intent.dependentParams]) {
+    const missing = gone(it);
+    if (missing.length) specDrifts.push({ kind: 'MISSING_ON_DISK', weight: it.weight, text: it.text, missing, evidence: ev(missing) });
+    if (it.weight === 1 && /外部依赖|第三方|npm|external dep/i.test(it.text) && /绝不|禁止|严禁|不许|不能|不要|never|forbidden/i.test(it.text)) {
+      const bad = fileList.flatMap((f) => list(f?.imports).map(String).filter((s) => !/^(\.|\/|node:)/.test(s) && !BUILTIN.has(s.split('/')[0])).map((s) => `${norm(f.file)} -> ${s}`));
+      if (bad.length) specDrifts.push({ kind: 'REDLINE_VIOLATED', weight: 1, text: it.text, missing: [], evidence: `磁盘上引入了外部依赖: ${bad.slice(0, 5).join('; ')}` });
+    }
+  }
+  for (const c of intent.priorAiClaims) for (const t of list(userTaboos).map(txt).filter(Boolean)) if (c.text.toLowerCase().includes(t.toLowerCase())) specDrifts.push({ kind: 'AI_CLAIM_HITS_TABOO', weight: 1, text: c.text, missing: [], evidence: `前任声称的做法撞红线「${t}」` });
+  const componentDefects = [
+    ...list(triBucket?.lessons).map((l) => ({ kind: String(l.kind), file: String(l.file ?? '.'), line: l.line ?? 0, text: String(l.text ?? ''), evidence: `${l.file ?? '.'}:${l.line ?? 0} ${l.text ?? ''}` })),
+    ...list(repoMap.orphans).map((f) => ({ kind: 'ORPHAN_DEAD_CODE', file: norm(f), line: 0, text: '没有任何文件 import 它且不是入口：前任 AI 写了却没接进主流程', evidence: `repoMap.orphans 含 ${norm(f)}` })),
+  ];
+  const fixOrder = [
+    ...specDrifts.map((d) => ({ weight: d.weight, action: `补齐/修正：${d.text}`, evidence: d.evidence })),
+    ...priorAiLies.filter((l) => !specDrifts.some((d) => l.missing.some((m) => d.missing.includes(m)))).map((l) => ({ weight: 0.7, action: `核验并重做前任声称已完成的：${l.claim}`, evidence: l.evidence })),
+    ...componentDefects.map((d) => ({ weight: 0.3, action: `处理部件缺陷 ${d.file}：${d.text}`, evidence: d.evidence })),
+  ].sort((a, b) => b.weight - a.weight).map((x, i) => ({ order: i + 1, ...x }));
+  const blind = list(selfModel?.blindSpots).map((b) => (typeof b === 'string' ? b : b?.code)).filter(Boolean);
+  const verdict = priorAiLies.length || specDrifts.length ? 'DRIFTED_FROM_INTENT' : componentDefects.length ? 'ALIGNED_WITH_DEFECTS' : 'ALIGNED';
+  const lines = [...priorAiLies.map((l) => `前任 AI 声称「${l.claim}」，但${l.evidence}`), ...specDrifts.map((d) => `你的要求(权重${d.weight})「${d.text}」未满足：${d.evidence}`),
+    ...(componentDefects.length ? [`部件缺陷 ${componentDefects.length} 处，例：${componentDefects.slice(0, 3).map((d) => `${d.file}(${d.kind})`).join('、')}`] : []), ...(blind.length ? [`执行者自身盲区：${blind.join('、')}，先补盲再动手`] : [])];
+  const anchoredReplyToUser = lines.length ? `只认磁盘核验结果：\n${lines.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '磁盘与你的要求暂无冲突。';
+  return { ok: true, userIntentHierarchy: { coreAxioms: intent.coreAxioms, dependentParams: intent.dependentParams, surfacePrefs: intent.surfacePrefs }, priorAiLies, specDrifts, componentDefects, verdict, anchoredReplyToUser, fixOrder };
+}
+
 /** 反向诊断：返回 { ok, aligned, verdict, findings, directFeedbackToUser, highVoIQuestion }；findings 按 MISALIGNMENT_KINDS 优先级排好 */
 export function diagnoseUserMisalignment({ rawCommand = '', repoMap = null, locatedSubgraph = null, selfModel = null, userTaboos = [], entrenchedBeliefs = [], valueGaps = [] } = {}) {
   const cmd = String(rawCommand ?? '').trim();

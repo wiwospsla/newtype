@@ -61,6 +61,44 @@ export function buildCounterfactualConfirm(fuzzyText, inferred = {}) {
   return { ok: true, confirmQuestion: `你的意思是：遇到「${guardCondition}」时不要「${avoid}」，而是「${instead}」，对吗？`, inferredGoal, guardCondition };
 }
 
+const list = (v) => (Array.isArray(v) ? v : []);
+const W = (w) => (Number.isFinite(Number(w)) ? Number(w).toFixed(1) : '0.3');
+const VERDICT_ZH = { DRIFTED_FROM_INTENT: '代码已经偏离你的要求', ALIGNED_WITH_DEFECTS: '方向没偏，但有部件问题', ALIGNED: '代码和你的要求对得上' };
+const defectZh = (k) => (k === 'ORPHAN_DEAD_CODE' ? '死零件' : /test/i.test(String(k)) ? '缺测试' : '雷区');
+/**
+ * 把 auditChatAgainstCodebase 的产出翻成小白四段话：whatYouWant / priorAiLies / brokenParts / nextStepsAndDecision。
+ * 数字与证据锚点原样保留；L0 额外隐藏文件路径/代码。level 非法 => INVALID_LEVEL；auditReport 非对象 => BAD_AUDIT_REPORT。
+ */
+export function narrateAuditForHuman(auditReport, { level = 'L1' } = {}) {
+  if (!LEVELS.includes(level)) return { ok: false, error: 'INVALID_LEVEL' };
+  if (!isRec(auditReport)) return { ok: false, error: 'BAD_AUDIT_REPORT' };
+  const a = auditReport; const L0 = level === 'L0';
+  const t = (s) => (L0 ? plain(s).replace(/\/[\w-]+(?:\/[\w.-]+)+/g, '某接口') : str(s)); // L0 连接口路径一并隐藏
+  const h = isRec(a.userIntentHierarchy) ? a.userIntentHierarchy : {};
+  const axioms = list(h.coreAxioms).map((x) => t(x?.text ?? x)).filter(Boolean);
+  const deps = list(h.dependentParams).length; const drifts = list(a.specDrifts).length;
+  const whatYouWant = (axioms.length
+    ? `我理解你真正要的底线有 ${axioms.length} 条：${axioms.slice(0, 3).map((s, i) => `${i + 1}）${s}`).join('；')}${axioms.length > 3 ? `……（另有 ${axioms.length - 3} 条）` : ''}。`
+    : '聊天记录里没抓到明确的底线要求。') + (deps ? `另有 ${deps} 条关键条件要一起满足。` : '') + (drifts ? `其中 ${drifts} 条目前在代码里没做到。` : '');
+  const lies = list(a.priorAiLies);
+  const priorAiLies = lies.length
+    ? `前任 AI 嘴上说做完、实际代码里没有的有 ${lies.length} 处：${lies.slice(0, 5).map((l, i) => `${i + 1}）说「${t(l?.claim)}」，${L0 ? `但实际代码里压根没有（缺 ${list(l?.missing).length} 处）` : `但磁盘上找不到 ${list(l?.missing).join('、') || '对应实现'}`}`).join('；')}。`
+    : '没发现前任 AI 谎报完成的地方。';
+  const defs = list(a.componentDefects);
+  const brokenParts = defs.length
+    ? `部件问题共 ${defs.length} 处：${defs.slice(0, 6).map((d, i) => `${i + 1}）${defectZh(d?.kind)}${L0 ? '' : `（${str(d?.file, '.')}:${d?.line ?? 0}）`}：${t(d?.text) || '见证据'}`).join('；')}${defs.length > 6 ? `；另有 ${defs.length - 6} 处略` : ''}。`
+    : '没发现死零件、雷区或缺测试的部件。';
+  const fix = [...list(a.fixOrder)].sort((x, y) => Number(y?.weight) - Number(x?.weight));
+  const steps = fix.slice(0, 6).map((f, i) => `${i + 1}）[权重 ${W(f?.weight)}] ${t(f?.action)}${L0 || !f?.evidence ? '' : `（证据：${str(f.evidence)}）`}`);
+  const decision = fix.length
+    ? `只需你拍板 1 件事：第 1 步「${t(fix[0]?.action)}」是不是你最在乎的？不是就告诉我先修哪条，其余我按权重顺序继续。`
+    : '只需你确认 1 件事：现在可以按现状继续开发吗？';
+  const nextStepsAndDecision = fix.length ? `修复顺序（先 1.0，再 0.7，最后 0.3）：${steps.join('；')}。${decision}` : `暂时没有要修的。${decision}`;
+  const sections = { whatYouWant, priorAiLies, brokenParts, nextStepsAndDecision };
+  const plainText = [`【结论】${VERDICT_ZH[a.verdict] ?? '暂无结论'}`, `【1 你要的】${whatYouWant}`, `【2 前任 AI 的谎】${priorAiLies}`, `【3 坏掉的部件】${brokenParts}`, `【4 接下来】${nextStepsAndDecision}`].join('\n');
+  return { ok: true, level, sections, plainText };
+}
+
 /** 把架构体检结果（reverseDeps/orphans/fakeWired）转成翻译 payload：端点与 MCP 工具未显式给 payload 时共用 */
 export function payloadFromHealth(health = {}) {
   const lists = { 反向依赖: health.reverseDeps ?? [], 孤儿模块: health.orphans ?? [], 假接入: health.fakeWired ?? [] };

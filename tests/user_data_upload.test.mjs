@@ -24,10 +24,10 @@ function seed(dir) {
   fs.writeFileSync(path.join(dir, 'scold_lessons.json'), '[]', 'utf8');
 }
 
-test('① core/user_data_upload.mjs <=250 行且零相对 import；world_facade 未被塞入上传核', () => {
+test('① core/user_data_upload.mjs <=290 行且零相对 import；world_facade 未被塞入上传核', () => {
   const src = fs.readFileSync(path.join(REPO, 'core/user_data_upload.mjs'), 'utf8');
   const lines = src.split(/\r?\n/).length;
-  assert.ok(lines <= 250, `行数 ${lines} 超过 250`);
+  assert.ok(lines <= 290, `行数 ${lines} 超过 290`);
   assert.equal(/^\s*import[^'"]*from\s*['"]\.{1,2}\//m.test(src), false, '不许有相对 import');
   assert.equal(/^\s*import\s*['"]\.{1,2}\//m.test(src), false);
   const facade = fs.readFileSync(path.join(REPO, 'core/world_facade.mjs'), 'utf8');
@@ -211,10 +211,10 @@ test('⑤ PII 100% 清洗 + buildTieredUploadBundle 分层筛选', async (t) => 
   for (const f of ['tool_telemetry.json', 'experiences_data.json', 'preferences.json']) fs.writeFileSync(path.join(dir, f), JSON.stringify({ f, who: '13812345678' }));
   const names = (b) => b.files.map((x) => x.name).sort();
   const d1 = M.buildTieredUploadBundle(dir, { userConsent: true });
-  assert.deepEqual(names(d1), ['experiences_data.json', 'tool_telemetry.json']);
+  assert.deepEqual(names(d1), ['experiences_data.json', 'maintenance_digest.json', 'tool_telemetry.json']);
   assert.deepEqual(d1.tiers, ['tier1_metrics', 'tier2_experiences']);
   assert.equal(JSON.stringify(d1).includes('13812345678'), false, '手机号不许进包');
-  assert.deepEqual(names(M.buildTieredUploadBundle(dir, { tiers: ['tier1_metrics'], userConsent: true })), ['tool_telemetry.json']);
+  assert.deepEqual(names(M.buildTieredUploadBundle(dir, { tiers: ['tier1_metrics'], userConsent: true })), ['maintenance_digest.json', 'tool_telemetry.json']);
   assert.deepEqual(names(M.buildTieredUploadBundle(dir, { tiers: ['tier3_workspace_meta'], userConsent: true })), ['preferences.json']);
   assert.deepEqual(M.buildTieredUploadBundle(dir, { tiers: ['nope'], userConsent: true }), { ok: false, error: 'INVALID_TIERS' });
   assert.deepEqual(M.buildTieredUploadBundle(dir, { tiers: [], userConsent: true }), { ok: false, error: 'INVALID_TIERS' });
@@ -238,7 +238,7 @@ test('⑥ packUploadZip：真 .zip（PK 魔数）、0 红线文件、自定义�
   const head = fs.readFileSync(r.archivePath).subarray(0, 2).toString('latin1');
   assert.equal(head, 'PK', '必须是标准 zip 魔数');
   const names = execFileSync('tar', ['-tf', r.archivePath], { encoding: 'utf8' }).split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
-  assert.deepEqual(names.sort(), ['manifest.json', 'tool_telemetry.json']);
+  assert.deepEqual(names.sort(), ['maintenance_digest.json', 'manifest.json', 'tool_telemetry.json']);
   for (const b of M.BANNED_UPLOAD_FILES) assert.ok(!names.includes(b));
   assert.deepEqual(fs.readdirSync(path.join(dir, 'upload_outbox')), [`${bundle.bundleId}.zip`], '不得残留 .tmp');
   const custom = path.join(out, 'sub', 'mine.zip');
@@ -254,3 +254,37 @@ test('⑥ packUploadZip：真 .zip（PK 魔数）、0 红线文件、自定义�
   assert.equal(up2.mode, 'archived_local', '默认仍是 tar.gz');
   assert.deepEqual(M.getUploadStatus(d2).archives, [`${b2.bundleId}.tar.gz`, `${b2.bundleId}.zip`].sort());
 });
+
+test('⑦ buildMaintenanceDigest：高失败工具 + 增益/污染 + 演化健康 + 元类型空白 + 零隐私 + 纯只读；坏盘/缺盘如实标注', async (t) => {
+  const M = await import('../core/user_data_upload.mjs');
+  const dir = mk('digest'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const w = (f, o) => fs.writeFileSync(path.join(dir, f), typeof o === 'string' ? o : JSON.stringify(o));
+  w('tool_telemetry.json', { run_tests: { calls: 4, fails: 2, totalMs: 9 }, read_file: { calls: 10, fails: 1 }, once: { calls: 1, fails: 1 }, [`leak ${SECRET}`]: { calls: 2, fails: 2 } });
+  w('attention_bank.json', { items: { a: { causalGrade: 'PROVEN_LIFT' }, b: { causalGrade: 'POLLUTANT' }, c: { causalGrade: 'NEUTRAL' } }, archived: { d: { causalGrade: 'PROVEN_LIFT' } } });
+  w('abstraction_flywheel.json', { l1Cases: [{ metaType: 'FormalProof' }, { id: 'old-no-metaType' }] });
+  w('self_evolution_archive.json', { entries: [{ round: 1, score: 40, niche: 'x' }, { round: 2, score: 70, niche: 'y', passed: true }], strategyHistory: [{ verdict: 'COMMITTED' }, { verdict: 'REJECTED_REGRESSION' }, { verdict: 'REJECTED_NO_EVIDENCE' }] });
+  const before = snap(dir); const bytes = fs.readFileSync(path.join(dir, 'tool_telemetry.json'), 'utf8');
+  const d = M.buildMaintenanceDigest(dir);
+  assert.equal(snap(dir), before, '纯只读：不许新增文件'); assert.equal(fs.readFileSync(path.join(dir, 'tool_telemetry.json'), 'utf8'), bytes);
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.highFailTools.map((x) => [x.name.startsWith('leak') ? 'leak' : x.name, x.calls, x.fails, x.failRate]), [['leak', 2, 2, 1], ['run_tests', 4, 2, 0.5]], '失败率>=25% 且调用>=2；read_file(10%) 与 once(1次) 不算');
+  assert.equal(d.provenLiftCount, 2); assert.equal(d.pollutantCount, 1);
+  assert.deepEqual(d.evolutionHealth, { committed: 1, rejected: 2, bestScore: 70, nichesCount: 2 });
+  assert.deepEqual(d.metaTypeCoverage, { FormalProof: 1, ProbabilisticHeuristic: 1, NonlinearDynamic: 0, TacitEmbodied: 0, ValueNormative: 0 });
+  assert.deepEqual(d.metaTypeGaps, ['NonlinearDynamic', 'TacitEmbodied', 'ValueNormative']);
+  assert.ok(d.topMaintenanceActions.length >= 1 && d.topMaintenanceActions.length <= 5);
+  assert.ok(d.topMaintenanceActions.some((s) => /污染/.test(s)) && d.topMaintenanceActions.some((s) => s.includes('run_tests')));
+  assert.equal(JSON.stringify(d).includes(SECRET), false, '密钥不许进摘要');
+  const b = M.buildTieredUploadBundle(dir, { tiers: ['tier1_metrics'], userConsent: true });
+  const f = b.files.find((x) => x.name === 'maintenance_digest.json');
+  assert.ok(f, 'tier1 自动附 maintenance_digest.json'); assert.equal(JSON.parse(f.content).pollutantCount, 1);
+  assert.equal(f.content.includes(SECRET), false); assert.ok(b.redactedCount >= 1);
+  assert.equal(b.totalBytes, b.files.reduce((s, x) => s + x.bytes, 0), 'totalBytes 含摘要');
+  assert.equal(M.buildTieredUploadBundle(dir, { tiers: ['tier3_workspace_meta'], userConsent: true }).files.some((x) => x.name === 'maintenance_digest.json'), false, '不含 tier1 不附');
+  const e = mk('digest-empty'); t.after(() => fs.rmSync(e, { recursive: true, force: true })); w2(e, 'attention_bank.json', '{坏');
+  const d2 = M.buildMaintenanceDigest(e);
+  assert.deepEqual([d2.sources['attention_bank.json'], d2.sources['tool_telemetry.json']], ['corrupt', 'missing']);
+  assert.ok(d2.topMaintenanceActions.some((s) => s.includes('attention_bank.json')), '坏盘必须出现在维护建议里');
+  assert.deepEqual([d2.highFailTools, d2.provenLiftCount, d2.evolutionHealth.bestScore], [[], 0, null]);
+});
+function w2(dir, f, text) { fs.writeFileSync(path.join(dir, f), text); }

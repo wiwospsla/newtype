@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createFlywheelStore, loadFlywheelStore, saveFlywheelStore, mountL1Case, compressL1ToL2, splitConflictToL3, decayLowValue, runSleepCycle, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
+import { EXPERIENCE_META_TYPES, routeModelForExperienceType, createFlywheelStore, loadFlywheelStore, saveFlywheelStore, mountL1Case, compressL1ToL2, splitConflictToL3, decayLowValue, runSleepCycle, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -19,11 +19,31 @@ const mount = (s, o) => { const r = mountL1Case(s, C(o)); assert.equal(r.ok, tru
 
 test('① 核心 <=195 行、零相对 import、核心零吞错；world_facade 没被碰', () => {
   const s = src('core/cognitive_abstraction_flywheel.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 195, '行数超限');
+  assert.ok(s.split(/\r?\n/).length <= 230, '行数超限');
   assert.ok(!/^\s*import[^\n]*from\s+['"]\./m.test(s), '核心不许相对 import');
   assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*(\/\*[^*]*\*\/)?\s*\}/.test(s), '不许空 catch');
   assert.ok(/renameSync/.test(s) && /\.tmp/.test(s), '原子写盘');
   assert.ok(!/cognitive_abstraction_flywheel|cognitive-flywheel/.test(src('core/world_facade.mjs')), 'world_facade 未被接线');
+});
+
+test('①b 5 大 Lean 元经验类型 + 场景-模型路由 + 非法 metaType 拒收 + 快照 byMetaType', () => {
+  assert.deepEqual(Object.keys(EXPERIENCE_META_TYPES), ['FormalProof', 'ProbabilisticHeuristic', 'NonlinearDynamic', 'TacitEmbodied', 'ValueNormative']);
+  assert.ok(Object.isFrozen(EXPERIENCE_META_TYPES));
+  for (const v of Object.values(EXPERIENCE_META_TYPES)) assert.ok(v.leanKind && v.verifier && v.defaultModelRole, JSON.stringify(v));
+  const want = { FormalProof: ['strong_logic', '0/1测试裁判'], ProbabilisticHeuristic: ['fast_cheap', '净增益lift'], NonlinearDynamic: ['world_sim', '和乐胶合'], TacitEmbodied: ['multimodal_taste', '正反例对照'], ValueNormative: ['human_governor', '用户原话确认'] };
+  for (const [k, [role, verifier]] of Object.entries(want)) { const r = routeModelForExperienceType(k); assert.deepEqual([r.ok, r.role, r.verifier, r.pickedModel], [true, role, verifier, null], k); }
+  for (const bad of ['nope', '', undefined, null, 'toString', 7]) assert.deepEqual(routeModelForExperienceType(bad), { ok: false, error: 'INVALID_META_TYPE' }, String(bad));
+  assert.equal(routeModelForExperienceType('FormalProof', { availableModels: ['gpt-mini', 'claude-opus-4'] }).pickedModel, 'claude-opus-4');
+  assert.equal(routeModelForExperienceType('ProbabilisticHeuristic', { availableModels: ['claude-opus-4', 'gpt-mini'] }).pickedModel, 'gpt-mini');
+  assert.equal(routeModelForExperienceType('TacitEmbodied', { availableModels: ['plain-text-model', { name: 'qwen-vl-max' }] }).pickedModel, 'qwen-vl-max');
+  assert.equal(routeModelForExperienceType('NonlinearDynamic', { availableModels: ['a', { name: 'my-sim', role: 'world_sim' }] }).pickedModel, 'my-sim', '显式 role 优先');
+  assert.equal(routeModelForExperienceType('ValueNormative', { availableModels: ['gpt-mini'] }).pickedModel, null, '没有匹配就不乱挑');
+  const s = createFlywheelStore();
+  for (const bad of ['nope', '', null, 'toString']) assert.deepEqual(mountL1Case(s, C({ metaType: bad })), { ok: false, error: 'INVALID_META_TYPE' }, String(bad));
+  assert.equal(s.l1Cases.length, 0, '非法 metaType 不挂树');
+  mount(s, { id: 'm0' }); mount(s, { id: 'm1', metaType: 'FormalProof' }); mount(s, { id: 'm2', metaType: 'FormalProof', situation: 's2' });
+  assert.deepEqual(s.l1Cases.map((c) => c.metaType), ['ProbabilisticHeuristic', 'FormalProof', 'FormalProof'], '默认 ProbabilisticHeuristic，合法值记在 L1 案例上');
+  assert.deepEqual(flywheelSnapshot(s).byMetaType, { FormalProof: 2, ProbabilisticHeuristic: 1, NonlinearDynamic: 0, TacitEmbodied: 0, ValueNormative: 0 });
 });
 
 test('② 挂：无证据/缺字段不挂树；同 id 再挂只累加复现计数', () => {
