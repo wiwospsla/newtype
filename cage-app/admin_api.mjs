@@ -50,7 +50,7 @@ import { LOGIC_CONTRACT, redescribeChainsToLogic, locateStateByLogic, projectLog
 import { CREATIVE_CONTRACT, breakFixationCK, recruitByExaptation, updateSteppingStoneGrid, evaluateCreativeBridge, promoteBridgeToNewAxis, buildCoCreativeProposal } from '../core/creative_bridge.mjs';
 import { SHIFT_CONTRACT, loadShiftBoard, summarizeShiftBoard } from '../core/shift_board.mjs';
 import { delSelfCheck } from '../core/multi_subject_del.mjs';
-import { idleSelfCheck } from '../core/idle_worker.mjs';
+import { idleSelfCheck, reconcilePredictionsWithReceipts } from '../core/idle_worker.mjs';
 import { createWorldAtlas, loadWorldAtlas, atlasSnapshot, readUmweltFromAtlas } from '../core/living_world_atlas.mjs';
 import { planFromAtlas } from '../core/umwelt_planner.mjs';
 import { MORPH_CONTRACT, createMorphPolicy, evaluateCageMorph, signalsFromQuery, morphSelfCheck } from '../core/adaptive_morph_cage.mjs';
@@ -407,7 +407,10 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const { paths } = derivePathsFromWorld({ worldNodes: nodes, goalPosts, knownFacts: csv('known') });
           const sim = simulatePathsCounterfactual({ candidatePaths: paths, tabooPatterns: persistedTaboos(dataDir) });
           const jump = proposeCoordinateJump({ blockedRoutes: nodes.filter((n) => blockedIds.has(n.id)), worldNodes: nodes, goalPosts });
-          send(res, 200, { ok: true, readOnly: true, nodeCount: nodes.length, goalPosts, potential, jump, counterfactual: { verdict: sim.verdict, winner: sim.winner, prunedReasons: sim.prunedReasons }, behaviorTree: compileWinnerToBehaviorTree(sim.winner) });
+          const rf = path.join(dataDir, 'execution_receipts.jsonl'); // 只读：把本次预演的预测与网关真实回执对账（缺文件/坏行=空对账），corrections 只透出、不落盘
+          const receipts = fs.existsSync(rf) ? fs.readFileSync(rf, 'utf8').split(/\r?\n/).slice(-200).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+          const reconcile = reconcilePredictionsWithReceipts(sim.ranked.map((p) => ({ id: p.id, action: p.steps.at(-1)?.action, predictedRisk: p.predictedRisk })), receipts);
+          send(res, 200, { ok: true, readOnly: true, nodeCount: nodes.length, goalPosts, potential, jump, counterfactual: { verdict: sim.verdict, winner: sim.winner, prunedReasons: sim.prunedReasons }, behaviorTree: compileWinnerToBehaviorTree(sim.winner), reconcile });
           break;
         }
         case '/api/world/lean-meta': { // 只读：读 specialist_profile.json（缺文件=空态），?clue= 实时溯因；绝不写盘

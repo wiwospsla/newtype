@@ -99,7 +99,8 @@ export function calibrateSimulatorFromReceipt(prediction, actualReceipt) {
   const surpriseSignal = predictedOk !== real.ok; const predictionError = r6(Math.abs(pSucc - (real.ok ? 1 : 0)));
   const action = real.action || String(prediction.action ?? '');
   return { ok: true, predictionError, surpriseSignal, direction: !surpriseSignal ? 'CALIBRATED' : predictedOk ? 'OVER_OPTIMISTIC' : 'OVER_PESSIMISTIC',
-    learning: surpriseSignal ? { target: 'world_model_reliability', pathId: String(prediction.pathId ?? ''), action, delta: r6((real.ok ? 1 - pSucc : -pSucc) * 0.5) } : null, receiptRow: { action, ok: real.ok } };
+    learning: surpriseSignal ? { target: 'world_model_reliability', pathId: String(prediction.pathId ?? ''), action, delta: r6((real.ok ? 1 - pSucc : -pSucc) * 0.5) } : null, receiptRow: { action, ok: real.ok },
+    atlasFeedback: surpriseSignal ? { domain: String(prediction.domain || 'gateway_runtime'), id: String(prediction.id || `exec:${action}`), action, supports: real.ok, sourceTier: 'physical_test', ref: `surprise:${actualReceipt.hash ? `receipt#${actualReceipt.seq ?? ''}:${String(actualReceipt.hash).slice(0, 12)}` : prediction.pathId || action}`, surpriseDelta: r6((real.ok ? 1 - pSucc : -pSucc) * 0.5) } : null };
 }
 
 /** 从世界节点反推候选路径：对每个能产出目标 post 的节点，沿 pre 逐级拉最可靠的生产者成链；拉不到的前置记入 unresolved（预演时每缺一个成功率减半） */

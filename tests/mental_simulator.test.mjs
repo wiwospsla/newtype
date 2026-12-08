@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectPurposePotential, proposeCoordinateJump, simulatePathsCounterfactual, compileWinnerToBehaviorTree, calibrateSimulatorFromReceipt, derivePathsFromWorld } from '../core/mental_simulator.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
-import { createWorldAtlas, upsertWorldNode, saveWorldAtlas } from '../core/living_world_atlas.mjs';
+import { createWorldAtlas, upsertWorldNode, saveWorldAtlas, tickAtlas } from '../core/living_world_atlas.mjs';
+import { reconcilePredictionsWithReceipts } from '../core/idle_worker.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 
@@ -170,6 +171,44 @@ test('⑨ 通电：GET /api/world/mental-sim 返回 200 且不写盘；接线体
   assert.equal(j.potential.reachableGoal, true);
   assert.equal(j.jump.triggered, true); assert.deepEqual(j.jump.jumpCandidates.map((c) => c.id), ['wipe_app'], '堵了 deploy_app 就借正交维度 fs');
   assert.equal(ls(dd), snap, 'GET 不写盘、不新增文件'); assert.ok(bytes.equals(fs.readFileSync(path.join(dd, 'world_atlas.json'))), 'GET 0 字节写盘');
+  const h = checkArchitectureHealth(REPO);
+  assert.deepEqual(h, { ok: true, reverseDeps: [], orphans: [], fakeWired: [] }, JSON.stringify(h));
+  assert.ok(Array.isArray(j.reconcile.corrections) && j.reconcile.ok === true && j.reconcile.matchedCount === 0, '端点透出对账结果（无回执=空对账）');
+});
+
+test('⑩ 闭环：预演 0.9 稳过 → 真实回执 500 → surprise → corrections 喂回活世界模型后 reliability 真实下降', () => {
+  const rc = (o) => ({ seq: 7, kind: 'gateway_forward', model: 'm1', status: 200, hash: 'abcdef0123456789abcdef', ...o });
+  const pred = { id: 'exec:gateway_forward:m1', domain: 'gateway_runtime', action: 'gateway_forward', predictedRisk: 0.1 };
+  const r = reconcilePredictionsWithReceipts([pred], [rc({ status: 500 })]);
+  assert.deepEqual([r.ok, r.matchedCount, r.surpriseCount], [true, 1, 1]); assert.ok(r.meanError >= 0.8, String(r.meanError));
+  const c = r.corrections[0];
+  assert.deepEqual([c.supports, c.surpriseSignal, c.priority, c.sourceTier, c.domain, c.id, c.action], [false, true, 'high', 'physical_test', 'gateway_runtime', pred.id, 'gateway_forward']);
+  const atlas = createWorldAtlas();
+  assert.equal(upsertWorldNode(atlas, pred.domain, { id: pred.id, action: pred.action, ref: 'receipt#6:aaaaaaaaaaaa', sourceTier: 'physical_test', supports: true }).ok, true);
+  const before = atlas.worlds.gateway_runtime.nodes[pred.id].reliability; assert.ok(before > 0.5, String(before));
+  for (const x of r.corrections) assert.equal(upsertWorldNode(atlas, x.domain, x).ok, true);
+  tickAtlas(atlas, { now: 1 });
+  const after = atlas.worlds.gateway_runtime.nodes[pred.id].reliability;
+  assert.ok(after < before, `预演错 → 回执打脸 → 降权：${before} → ${after}`);
+  const cal = calibrateSimulatorFromReceipt(pred, rc({ status: 500 }));
+  assert.deepEqual([cal.surpriseSignal, cal.atlasFeedback.supports, cal.atlasFeedback.sourceTier, cal.atlasFeedback.id, cal.atlasFeedback.action], [true, false, 'physical_test', pred.id, 'gateway_forward']);
+  assert.ok(cal.atlasFeedback.surpriseDelta < 0 && /^surprise:receipt#7:abcdef012345$/.test(cal.atlasFeedback.ref), JSON.stringify(cal.atlasFeedback));
+  assert.equal(calibrateSimulatorFromReceipt({ predictedRisk: 0.1 }, { status: 200 }).atlasFeedback, null, '没意外就没有反哺载荷');
+  const hit = reconcilePredictionsWithReceipts([pred], [rc({ status: 200 })]); // 预测对：不报 surprise，但仍计入误差
+  assert.deepEqual([hit.matchedCount, hit.surpriseCount, hit.corrections.length, hit.meanError], [1, 0, 0, 0.1]);
+  const byTrace = reconcilePredictionsWithReceipts([{ ...pred, traceId: 'T2' }], [rc({ traceId: 'T1', status: 500 }), rc({ traceId: 'T2', seq: 8, status: 200 })]);
+  assert.deepEqual([byTrace.matchedCount, byTrace.surpriseCount], [1, 0], 'traceId 精确配对优先于 action');
+  const forged = reconcilePredictionsWithReceipts([pred], [rc({ status: 500, hash: '' }), { status: 500, kind: 'gateway_forward' }]);
+  assert.deepEqual([forged.matchedCount, forged.surpriseCount, forged.meanError], [0, 0, 0], '没有网关 hash 的回执不算数');
+  assert.deepEqual(reconcilePredictionsWithReceipts(null, undefined), { ok: true, matchedCount: 0, surpriseCount: 0, meanError: 0, corrections: [] });
+});
+
+test('⑪ 体量与接线：idle_worker <=150 行零 import；mental_simulator <=175；world_facade 未动；体检全空', () => {
+  const iw = read('core/idle_worker.mjs'); const ms = read('core/mental_simulator.mjs');
+  assert.ok(iw.split(/\r?\n/).length <= 150 && ms.split(/\r?\n/).length <= 175, `${iw.split(/\r?\n/).length}/${ms.split(/\r?\n/).length}`);
+  assert.ok(!/^\s*import\s/m.test(iw) && !/\bimport\s*\(/.test(iw), 'idle_worker 零相对 import');
+  assert.ok(!/mental_simulator|reconcilePredictions/.test(read('core/world_facade.mjs')), 'world_facade.mjs 未动');
+  assert.ok(read('cage-app/admin_api.mjs').includes('reconcilePredictionsWithReceipts('), '端点真调用，不是孤儿');
   const h = checkArchitectureHealth(REPO);
   assert.deepEqual(h, { ok: true, reverseDeps: [], orphans: [], fakeWired: [] }, JSON.stringify(h));
 });

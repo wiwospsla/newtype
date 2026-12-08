@@ -196,8 +196,8 @@
     "contentHash": "8470ce54e7ab",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T09:12:55.404Z",
-    "hits": 12,
-    "lastHitAt": "2026-12-08T15:17:35.054Z"
+    "hits": 18,
+    "lastHitAt": "2026-12-08T16:28:40.152Z"
   },
   {
     "id": "tc-f45b1586",
@@ -1055,13 +1055,13 @@
     "conclusionHash": "438b42f2ff71",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 345,
+    "reuseCount": 355,
     "contentHash": "07f6d45e9560",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T10:15:32.098Z",
-    "hits": 350,
-    "lastHitAt": "2026-12-08T16:20:43.419Z",
-    "lastReinforcedAt": "2026-12-08T16:20:55.404Z"
+    "hits": 360,
+    "lastHitAt": "2026-12-08T16:28:26.888Z",
+    "lastReinforcedAt": "2026-12-08T16:28:40.145Z"
   },
   {
     "id": "tc-eddc0474",
@@ -1630,13 +1630,13 @@
     "conclusionHash": "49ddb4e38283",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 376,
+    "reuseCount": 382,
     "contentHash": "304523b58504",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:02:57.201Z",
-    "hits": 384,
-    "lastHitAt": "2026-12-08T16:20:43.419Z",
-    "lastReinforcedAt": "2026-12-08T16:20:55.398Z"
+    "hits": 390,
+    "lastHitAt": "2026-12-08T16:27:37.241Z",
+    "lastReinforcedAt": "2026-12-08T16:27:58.107Z"
   },
   {
     "id": "tc-1e69324a",
@@ -2147,13 +2147,13 @@
     "conclusionHash": "98704b6eef24",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 327,
+    "reuseCount": 337,
     "contentHash": "7a0af974bfae",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:53:33.547Z",
-    "hits": 333,
-    "lastHitAt": "2026-12-08T16:20:43.419Z",
-    "lastReinforcedAt": "2026-12-08T16:20:55.391Z"
+    "hits": 343,
+    "lastHitAt": "2026-12-08T16:28:26.888Z",
+    "lastReinforcedAt": "2026-12-08T16:28:40.136Z"
   },
   {
     "id": "tc-3bc0a8f3",
@@ -3173,14 +3173,14 @@
     "executableProbe": "",
     "conclusionHash": "",
     "verificationLevel": "L0_DRAFT",
-    "weight": 4.5,
-    "reuseCount": 7,
+    "weight": 6.5,
+    "reuseCount": 11,
     "contentHash": "1f315ea32229",
     "sourceModel": "deepseek-chat",
     "ts": "2026-12-08T12:27:25.197Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-08T15:37:32.154Z",
-    "lastReinforcedAt": "2026-12-08T15:37:41.360Z"
+    "hits": 11,
+    "lastHitAt": "2026-12-08T16:28:26.888Z",
+    "lastReinforcedAt": "2026-12-08T16:28:40.140Z"
   },
   {
     "id": "tc-bf1b580b",
@@ -4738,8 +4738,8 @@
     "contentHash": "9492e3d2d997",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T15:04:53.967Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-08T16:19:41.473Z"
+    "hits": 9,
+    "lastHitAt": "2026-12-08T16:26:26.311Z"
   },
   {
     "id": "tc-8f93f491",
@@ -5255,8 +5255,8 @@
     "contentHash": "528792dcdd3e",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T15:47:19.590Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T15:47:24.727Z"
+    "hits": 2,
+    "lastHitAt": "2026-12-08T16:27:25.564Z"
   },
   {
     "id": "tc-31129a54",

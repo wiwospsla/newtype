@@ -73,6 +73,39 @@ export function idleSelfCheck() {
 }
 
 const RECEIPT_KINDS = new Set(['gateway_forward', 'protocol_convert', 'mcp_tool_exec']);
+const c01 = (x) => Math.min(1, Math.max(0, x));
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const numOr = (v, d) => (v == null || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+// 对账配对优先级：traceId（精确）> action（含 receipt.tool/kind）> kind；预测带 traceId 时，只与同 traceId 或没标 traceId 的回执配
+const PAIRERS = [
+  (p, r) => p.traceId != null && r.traceId != null && String(r.traceId) === String(p.traceId),
+  (p, r) => p.action && (p.traceId == null || r.traceId == null) && [r.action, r.tool, r.kind].includes(p.action),
+  (p, r) => p.kind && (p.traceId == null || r.traceId == null) && r.kind === p.kind,
+];
+
+/** 脑内预演预测 vs 网关签发回执（必须带 hash）对账：预测成功率与现实相反 = surpriseSignal，并产出高优先级 corrections
+ *  （字段即 living_world_atlas.upsertWorldNode 的入参；ref 加 surprise: 前缀，避免与 digest 已计票的同一条回执撞 ref 被当重复证据吞掉）。纯函数，不读盘写盘。 */
+export function reconcilePredictionsWithReceipts(predictions = [], receipts = []) {
+  const rs = (Array.isArray(receipts) ? receipts : []).filter((r) => r && typeof r === 'object' && typeof r.hash === 'string' && r.hash);
+  const used = new Set(); const corrections = []; let matchedCount = 0; let errSum = 0;
+  for (const p of Array.isArray(predictions) ? predictions : []) {
+    if (!p || typeof p !== 'object') continue;
+    let idx = -1;
+    for (const pair of PAIRERS) { idx = rs.findIndex((r, i) => !used.has(i) && pair(p, r)); if (idx >= 0) break; }
+    if (idx < 0) continue;
+    used.add(idx); matchedCount += 1;
+    const r = rs[idx]; const st = r.status ?? r.httpStatus;
+    const ok = st != null && st !== '' && Number.isFinite(Number(st)) ? Number(st) < 400 : typeof r.ok === 'boolean' ? r.ok : !r.error;
+    const pSucc = c01(numOr(p.predictedSuccess ?? p.successProb, 1 - c01(numOr(p.predictedRisk, 0.5))));
+    const predictedOk = typeof p.predictedOk === 'boolean' ? p.predictedOk : pSucc >= 0.5;
+    const predictionError = r6(Math.abs(pSucc - (ok ? 1 : 0))); errSum += predictionError;
+    if (predictedOk === ok) continue;
+    const action = String(p.action || r.action || r.kind || '');
+    corrections.push({ domain: String(p.domain || 'gateway_runtime'), id: String(p.id || `exec:${r.kind}:${r.model}`), action, supports: ok, sourceTier: 'physical_test',
+      ref: `surprise:receipt#${r.seq}:${r.hash.slice(0, 12)}`, surpriseSignal: true, priority: 'high', predictionError, surpriseDelta: r6((ok ? 1 - pSucc : -pSucc) * 0.5) });
+  }
+  return { ok: true, matchedCount, surpriseCount: corrections.length, meanError: matchedCount ? r6(errSum / matchedCount) : 0, corrections };
+}
 
 /** 只读消化网关签发的执行收据：seq > sinceSeq 的前 maxLines 条 → 活世界节点观测（不改原文件；文件缺失/损坏行安全跳过）。
  *  从最旧未消化的一条开始分批，lastSeq 只推进到真正看过的最后一条，下个 tick 接着消化，不会漏。 */
