@@ -1,8 +1,9 @@
 ================================================================================
 NewType — AI 与开源贡献者全量维修与扩展总纲
 （AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt · 读完这一份即可直接修 Bug、加模块、过验收）
-基线日期：2026-12-07 | 运行时：Node.js >= 22 ESM（零外部 npm 依赖）
-基线健康：41 份核心测试套件 271/271 全绿 · 0 反向依赖 · 0 孤儿 · 0 fakeWired
+基线日期：2026-12-08 | 运行时：Node.js >= 22 ESM（零外部 npm 依赖）
+基线健康：130 份测试套件 775/775 全绿 · 0 反向依赖 · 0 孤儿 · 0 fakeWired
+推荐用法：先用大模型（Claude/Gemini 等）通读架构与修核心，再用便宜小模型（DeepSeek 等）套进 18900 Cage 笼子网关高频干活。
 ================================================================================
 
 【第 1 节 · 接手后 30 秒冷启动指令（别问人，先跑这 4 条命令看真相）】
@@ -24,7 +25,16 @@ NewType — AI 与开源贡献者全量维修与扩展总纲
 --------------------------------------------------------------------------------
 核心分层（单向依赖：tools / cage-app -> core；core 内部所有新核保持零相对 import！）：
 
-1. core/（52 个独立纯核，按职责分组，全部零外部 npm 依赖）：
+1. core/（68 个独立纯核，按职责分组，全部零外部 npm 依赖）：
+   - 活世界与 Lean 4【元】态认知：core/living_world_atlas.mjs (5大世界模型分类/主观逻辑/Typed胶合/sorry洞),
+     core/lean_meta_state.mjs (TransparencyMode/Coercion/WHNF+E-graph/LocalContext vs ScopedEnvExtension/见微知著溯因),
+     core/epistemic_refinery.mjs (血统防火墙/五查/三角验证/3路反AI垃圾觅食),
+     core/lossless_extractor.mjs (0字节原石/可逆DAG蒸馏+等价复验门禁),
+     core/cognitive_abstraction_flywheel.mjs (Wake-Sleep L1->L2->L3 / Lean4 RefinedDiscrTree / 5大元经验类型与模型路由),
+     core/self_evolution_archive.mjs (DGM垫脚石/EFE双支点探索/强制注意力转移/Anytime-Valid门禁),
+     core/morphable_conduit_net.mjs (可收缩变形卷曲分层神经传导网), core/cognitive_manifold.mjs (开放认知纤维),
+     core/repo_map.mjs (外部5维立体认知), core/user_alignment_diagnostician.mjs (统御官反向诊断+Neuro-Symbolic语义插槽),
+     core/user_data_upload.mjs (3层零隐私PII清洗+维护诊断摘要+.zip打包)
    - 反黑箱与验证：compute_stripper.mjs (105行, BAML+CRANE算力剥皮), verify_gate.mjs (150行, 剥注释变异/属性/ddmin),
      verified_seal.mjs (481行, Ed25519防篡改), data_contract.mjs (108行, 哈希链与守恒断言), tape.mjs (95行, 确定性重放磁带)
    - 认知调度中枢：cognitive_hub.mjs (149行, 神经电流/物理偏差Δ/OPEN-DAG/3T并发仲裁),
@@ -55,8 +65,13 @@ NewType — AI 与开源贡献者全量维修与扩展总纲
    - admin_api.mjs (297行)：全部免口令只读 /api/world/* 观测端点（严禁写盘！）；
    - user_ui.html (1427行)：Easy（统御官一句话三连直连 + 五维罗盘 + 系统活状态）+ Hard（5大原面板 + 全量白盒JSON）。
 
-3. tools/（15 个可执行工具与桥接器）：
-   - caged_coder.mjs (561行)：真实受笼执行主循环（3T并发 + 物理偏差Δ + 微内核机会主义池 + VSM阻尼 + 长链消息折叠）；
+3. tools/（24 个可执行工具与桥接器）：
+   - tools/caged_coder.mjs (<=755行)：真实受笼执行主循环（3T并发 + 物理偏差Δ + 微内核机会主义池 + VSM阻尼 + 大仓自适应 READ_PARALYSIS + 长链折叠）；
+   - tools/act_guard.mjs (<=145行)：多文件事务检查点 + PPA预演 + 五路回流(abstraction_flywheel.json) + NEW_ORPHAN_CREATED 孤儿守门；
+   - tools/rescue_chat_codebase.mjs (<=170行)：聊天记录+烂代码抢救 + Neuro-Symbolic 活统御官 + 硬事实包直喂自由聪明嘴巴(buildFreeMouthPrompt/talkWithFreeMouth)；
+   - tools/route_external_lib.mjs (<=145行)：外部高质量专家库零膨胀懒加载路由寻路器；
+   - tools/forge_specialist.mjs (<=160行)：外部杂乱资料一键铸造领域专才（含3路觅食计划与Lean战术纪律）；
+   - tools/coder_brief_plugins.mjs & tools/coder_microkernel_sources.mjs：可热拔插简报与13个微内核源（统一走 core/effect_bus.mjs）；
    - mcp_server.mjs (170行)：标准 MCP stdio 服务端（自动剥离 Windows UTF-8 BOM，暴露 12+ 把工具）；
    - ingest_to_logic.mjs (164行)：自然语言/Markdown/JSON/目录导入 → 自动抽链 → 显性逻辑落盘 explicit_logic.json；
    - onboard_legacy.mjs (74行)：空降陌生仓库摸地形（识别 .test./.spec. 与 test/*.js，检出 missingNodeModules）；

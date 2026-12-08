@@ -1,6 +1,6 @@
 ================================================================================
 《NewType 项目排查、维护与修 Bug 速查手册》（方便任意 AI / 工程师直接上手修）
-更新时间：2026-12-08 | 基线：126 份测试套件 740/740 全绿（0 fail）| 零外部 npm 依赖
+更新时间：2026-12-08 | 基线：130 份测试套件 775/775 全绿（0 fail）| 零外部 npm 依赖
 ================================================================================
 
 【一、不可触碰的 6 条硬红线（动手前先读）】
@@ -39,17 +39,18 @@
    - core/self_evolution_archive.mjs DGM 垫脚石档案库 + EFE 信念驱动探索(selectNextFocusWithEFE: 实用+认知探索双支点) + 强制注意力转移(ATTENTION_SHIFT_NEW_BASIN防镜面锁定) + 自认知改造策略 + Anytime-Valid 防退化门禁(REJECTED_REGRESSION)
 
 4. 执行器与自转引擎（薄外壳 + 事务保护 + 五路回流）：
-   - tools/caged_coder.mjs           穿过 18900 笼子的执行器（759行，微内核源已抽离至 tools/coder_microkernel_sources.mjs 统一走 effect_bus；接收 activeStrategy 真控 maxReadStreak/自动事务/mode_stack + 单一出口 finalizeResult）
-   - core/repo_map.mjs               外部 5 维立体认知核（多语言 JS/TS/Py/Go/HTML + 双向 importedBy 爆炸半径 + PageRank 枢纽排名 + 路由/持久化流向 + 只读 git log 返工热点与隐性共改对 + UserTrace 小白口语 2-hop 子图定位）
-   - core/self_calibration.mjs       立体自认知核（observableChannels 能获什么 / 5 类 blindSpots 盲什么 / acquisitionPlaybook 怎么补盲 + Brier 校准，ALL_KILLED）
-   - core/user_alignment_diagnostician.mjs 统御官反向诊断核（5类错位 + Lean元需求权重树1.0/0.7/0.3 + 聊天记录&烂代码防滑轨审计），ALL_KILLED
-   - core/user_data_upload.mjs       3层分级授权 + 零隐私PII清洗 + 维护诊断摘要(buildMaintenanceDigest) + 标准.zip打包，ALL_KILLED
-   - tools/rescue_chat_codebase.mjs  「聊天记录 + 烂代码」一键抢救审计 + 四段式小白人话翻译(narrateAuditForHuman)
-   - tools/forge_specialist.mjs      「外部杂乱资料 → 勤恳领域专才」一键铸造器（含3路觅食计划 + Lean低维战术纪律）
-   - tools/onboard_legacy.mjs        陌生仓库空降探路器（第 1 秒三态分拣：现状 / 教训含 FIXME+Git热点 / 经验含高频复用枢纽 + externalCognition 5 维图谱）
-   - tools/coder_brief_plugins.mjs   可热拔插开场简报插件表（全走 effect_bus，含立体自认知 + 外部立体定位 + 统御官共振 + 立体飞轮，支持 disabledPlugins 热拔插）
+   - tools/caged_coder.mjs           穿过 18900 笼子的执行器（<=755行，SWALLOWED_CATCH=0；微内核源已抽离至 tools/coder_microkernel_sources.mjs 统一走 effect_bus；大仓>=30文件自适应放宽 READ_PARALYSIS 至 8 步 + 跟踪新建文件防孤儿 + 单一出口 finalizeResult）
+   - core/repo_map.mjs               外部 5 维立体认知核（多语言 JS/JSX/TS/TSX/Py/Go/HTML + 双向 importedBy 爆炸半径 + PageRank 枢纽 + 原生 pathname/Express 路由流向 + 静态目录引用与噪声孤儿过滤 + git log 热点与共改对 + UserTrace 2-hop 定位，ALL_KILLED）
+   - core/self_calibration.mjs       立体自认知核（observableChannels / 5 类 blindSpots / acquisitionPlaybook / evaluateToolCognition 工具认知 Affordance 与调用记忆演化 + Brier 校准，ALL_KILLED）
+   - core/user_alignment_diagnostician.mjs 统御官反向诊断核（5类错位 + Lean元需求权重树1.0/0.7/0.3 + Neuro-Symbolic 活语义插槽 normalizeSemanticIntent + 聊天记录&烂代码防滑轨审计），ALL_KILLED
+   - core/user_data_upload.mjs       3层分级授权 + 零隐私PII清洗 + 维护诊断摘要(buildMaintenanceDigest) + 标准.zip打包（已接入 POST /api/upload/run），ALL_KILLED
+   - tools/rescue_chat_codebase.mjs  「聊天记录 + 烂代码」一键抢救审计 + Neuro-Symbolic 活统御官(rescueChatCodebaseAsync) + 硬事实包直喂自由聪明嘴巴(buildEvidencePacket / buildFreeMouthPrompt 可定制人格/语气/每段字数 / talkWithFreeMouth)，ALL_KILLED
+   - tools/route_external_lib.mjs    外部高质量开源专家库零膨胀懒加载路由寻路器（Don't Retrieve, Navigate 章节级抽卡，ALL_KILLED）
+   - tools/forge_specialist.mjs      「外部杂乱资料 → 勤恳领域专才」一键铸造器（含3路反AI垃圾觅食计划 + Lean低维战术纪律）
+   - tools/onboard_legacy.mjs        陌生仓库空降探路器（支持 Client/Server Monorepo 多子包探测 + 三态分拣 + externalCognition 5 维图谱）
+   - tools/coder_brief_plugins.mjs   可热拔插开场简报插件表（全走 effect_bus，开场直喂真实路由入口/孤儿/定位坐标 + 立体自认知 + 统御官反向诊断与共振 + 飞轮 + Lean元态认知）
    - tools/coder_microkernel_sources.mjs 全部 13 个微内核知识源注册表，统一向 effect_bus 发射效应（unroutedCount === 0）
-   - tools/act_guard.mjs             多文件事务检查点 + PPA预演/rollback_cost + 失败原文无损封存 + 五路回流(atlas/lossless/conduit/refinery/attention_bank) + harnessSelfCheck
+   - tools/act_guard.mjs             <=145行：多文件事务检查点 + PPA预演 + 失败原文无损封存 + 五路回流(atlas/lossless/conduit/refinery/attention_bank/abstraction_flywheel.json) + detectCreatedOrphans(NEW_ORPHAN_CREATED守门) + harnessSelfCheck
    - tools/self_evolving_loop.mjs    tester<->coder 双角色自转 + INNER_OUTER_JUDGE_MISMATCH 检测 + 致命基础设施故障(HTTP 401/402/403/429)1轮熔断止损(haltedByInfra) + EFE 双支点探索 + 物理最佳垫脚石自动快照与退化恢复(snapshotFiles)
 
 ================================================================================
@@ -77,6 +78,9 @@
    只读体检：GET http://127.0.0.1:18900/api/world/health
              GET http://127.0.0.1:18900/api/world/atlas
              GET http://127.0.0.1:18900/api/world/self-evolution
+             GET http://127.0.0.1:18900/api/world/lean-meta
+             GET http://127.0.0.1:18900/api/world/alignment-check
+             GET http://127.0.0.1:18900/api/world/mouth-prompt?tone=真诚&maxParagraphChars=120
              GET http://127.0.0.1:18900/api/world/conduit-net
              GET http://127.0.0.1:18900/api/world/lossless-lessons
 
@@ -103,5 +107,6 @@
 --------------------------------------------------------------------------------
 1. `core/niche_restructurer.mjs` 与 `tools/act_guard.mjs` 的独立变异测试各余 1–2 个边界变异体（`gt_to_gte` / `drop_first_if_guard`），补 2 条边界断言即可 100% ALL_KILLED。
 2. 全仓 54 处 `SWALLOWED_CATCH` 告警均位于次要只读/兜底路径（4 大核心运行文件已清零），可按需逐步转为具名日志降级。
-3. 造桥大赛公平起跑线实战：L1 已在 0 提示下靠 DGM 自迭代达成 3/3 过关（9800 元），现已修完 `INNER_OUTER_JUDGE_MISMATCH` 与物理垫脚石恢复，可随时重跑 L1 压价冲击 < 5238 元与 L2 大峡谷。
+3. 造桥大赛公平起跑线实测记录：L1「小水沟」3/3 全过、0 断杆、造价 3915（官方 89.65 分，超 DeepSeek 原版 +22.64）；L2「大峡谷」2/2 全过、0 断杆、造价 23853（44.51 分）；L3-L6 待后续继续攻关。
+4. 独立 0 外部依赖对抗压测套件：`tests/zero_external_full_stress_suite.test.mjs`（10 项全绿）+ `tests/realworld_fullstack_matrix.test.mjs`（5 大真实全栈矩阵），改动核心后优先跑这两份即可快速照出 90% 盲区。
 ================================================================================
