@@ -67,6 +67,7 @@ import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.m
 import { EFFECT_KINDS, createEffectBus, emitEffects, drainStepEffects, busAuditReport } from '../core/effect_bus.mjs';
 import { COGNITIVE_FIBERS, manifoldSelfCheck } from '../core/cognitive_manifold.mjs';
 import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.mjs';
+import { TRANSPARENCY_MODES, normalizeWHNF, abduceFromSmallClue, createMetaState, openScope } from '../core/lean_meta_state.mjs';
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs';
 import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
@@ -389,6 +390,20 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const scope = String(u.searchParams.get('scope') || '').split(',').map((s) => s.trim()).filter(Boolean);
           const sections = querySectionsByScope(dataDir, scope);
           send(res, 200, { ok: true, scope, sections: sections.length, glue: checkGlue(sections) });
+          break;
+        }
+        case '/api/world/lean-meta': { // 只读：读 specialist_profile.json（缺文件=空态），?clue= 实时溯因；绝不写盘
+          const state = createMetaState();
+          const pf = path.join(dataDir, 'specialist_profile.json');
+          let profile = null;
+          if (fs.existsSync(pf)) {
+            try { profile = JSON.parse(fs.readFileSync(pf, 'utf8')); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+          }
+          for (const s of Array.isArray(profile?.activeScopes) ? profile.activeScopes : []) openScope(state, s);
+          if (Array.isArray(profile?.sorryHoles)) state.sorryHoles = profile.sorryHoles.filter((h) => h && typeof h === 'object');
+          const clue = u.searchParams.get('clue') ?? '';
+          const abduction = clue.trim() ? abduceFromSmallClue(state, { clue, domain: u.searchParams.get('domain') || profile?.domain || 'general' }) : null;
+          send(res, abduction && !abduction.ok ? 400 : 200, { ok: !abduction || abduction.ok, readOnly: true, transparencyModes: TRANSPARENCY_MODES, whnf: clue ? normalizeWHNF(clue) : '', hasProfile: Boolean(profile), domain: profile?.domain ?? null, activeScopes: [...state.openScopes], sorryHoles: state.sorryHoles.length, tacticalDiscipline: profile?.tacticalDiscipline ?? [], abduction });
           break;
         }
         default:

@@ -18,6 +18,13 @@ const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const allNodes = (atlas) => Object.values(atlas.worlds).flatMap((w) => Object.values(w.nodes));
 const concepts = (n) => uniq([...n.tags, ...n.pre, ...n.post].map((c) => c.toLowerCase()));
 const validAtlas = (a) => isRec(a) && isRec(a.worlds);
+const T_MODES = ['reducible', 'instances', 'default', 'all'];
+const cons = (n) => (Array.isArray(n.constraints) ? n.constraints : []);
+const getNode = (atlas, dom, id) => (Object.hasOwn(atlas.worlds, dom) && Object.hasOwn(atlas.worlds[dom].nodes, id) ? atlas.worlds[dom].nodes[id] : undefined);
+const opposes = (x, y) => y === `!${x}` || x === `!${y}` || (x.startsWith('forbid:') && y === `require:${x.slice(7)}`) || (x.startsWith('require:') && y === `forbid:${x.slice(8)}`);
+/** 两节点约束里直接互斥的条目（'x' vs '!x'、'forbid:x' vs 'require:x'） */
+const constraintClash = (a, b) => uniq(cons(a).flatMap((x) => cons(b).filter((y) => opposes(x, y)).map((y) => `${x}≠${y}`)));
+const pruneHoles = (atlas) => { if (Array.isArray(atlas.sorryHoles)) atlas.sorryHoles = atlas.sorryHoles.filter((h) => getNode(atlas, h.domain, h.id)?.isSorry === true); };
 
 export function createWorldAtlas() { return { version: 1, worlds: {}, overlaps: [], foragingQueue: [], ticks: 0 }; }
 
@@ -57,7 +64,7 @@ const refuted = (n) => n.epistemic.d > n.epistemic.b;
 const hasTag = (n, c) => n.tags.some((t) => t.toLowerCase() === c);
 
 /** 写入/融合一个世界节点：缺 domain/id/ref 拒收；不同 ref 才算独立证据（同 ref 重复提交不重复计票） */
-export function upsertWorldNode(atlas, domain, { id, label, pre = [], action = '', post = [], tags = [], sourceTier = 'experience', ref = '', supports = true, extendability = 0.5 } = {}) {
+export function upsertWorldNode(atlas, domain, { id, label, pre = [], action = '', post = [], tags = [], constraints = [], sourceTier = 'experience', ref = '', supports = true, extendability = 0.5 } = {}) {
   const dom = str(domain); const nid = str(id); const rf = str(ref);
   if (!validAtlas(atlas) || !dom || !nid || !rf || dom === '__proto__' || nid === '__proto__') return { ok: false, error: 'INVALID_WORLD_NODE' };
   const rel = SOURCE_RELIABILITY[sourceTier] ?? 0.15;
@@ -68,7 +75,8 @@ export function upsertWorldNode(atlas, domain, { id, label, pre = [], action = '
   const edges = [...strs(pre).map((p) => ({ type: 'causes', from: p, to: nid })), ...(supports === false ? [{ type: 'refutes', from: rf, to: nid }] : [])];
   const n = { id: nid, domain: dom, label: str(label) || old?.label || nid, pre: strs(pre), action: str(action), post: strs(post), tags: strs(tags),
     sourceTier: SOURCE_RELIABILITY[sourceTier] === undefined ? 'guess' : sourceTier, epistemic, extendability: r6(clamp01(extendability)),
-    refs: [...(old?.refs ?? []).filter((x) => x !== rf), rf].slice(-10), edges: uniq([...(old?.edges ?? []), ...edges].map((e) => JSON.stringify(e))).map((s) => JSON.parse(s)), upstreamRefuted: false };
+    refs: [...(old?.refs ?? []).filter((x) => x !== rf), rf].slice(-10), edges: uniq([...(old?.edges ?? []), ...edges].map((e) => JSON.stringify(e))).map((s) => JSON.parse(s)), upstreamRefuted: false,
+    constraints: strs(constraints).length ? strs(constraints) : [...(old?.constraints ?? [])], isSorry: false }; // 有真 ref 的写入 = 占坑被证实
   setReliability(n);
   world.nodes[nid] = n;
   return { ok: true, node: n };
@@ -98,9 +106,16 @@ export function tickAtlas(atlas, { now = Date.now(), uncertaintyThreshold = 0.45
     for (const nA of Object.values(atlas.worlds[A].nodes)) for (const nB of Object.values(atlas.worlds[B].nodes)) {
       const cb = new Set(concepts(nB));
       const shared = concepts(nA).filter((c) => cb.has(c));
-      if (!shared.length) continue; // ② 无共享骨架 = 无重叠
-      const conflict = refuted(nA) !== refuted(nB) && ((nA.action !== '' && nA.action === nB.action) || shared.some((c) => hasTag(nA, c) && hasTag(nB, c)));
+      if (!shared.length || nA.isSorry || nB.isSorry) continue; // ② 无共享骨架 = 无重叠；未证实的 sorry 占坑不参与涌现
       const dE = `${EMERGENT}${A}+${B}`; const eid = `${nA.id}~${nB.id}`;
+      const clash = constraintClash(nA, nB);
+      if (clash.length) { // Typed 局部保真胶合：约束直接互斥 => 阻断伪涌现，撤掉旧涌现节点，双方标冲突
+        nA.gluingConflict = true; nB.gluingConflict = true;
+        if (atlas.worlds[dE]) { delete atlas.worlds[dE].nodes[eid]; if (!Object.keys(atlas.worlds[dE].nodes).length) delete atlas.worlds[dE]; }
+        conflicts.push({ domains: [A, B], nodes: [nA.id, nB.id], shared, kind: 'constraint_clash', clashes: clash, proposal: `类型化胶合失败：区分 ${clash.join(' / ')} 在 ${A} 与 ${B} 中的适用条件，禁止直接涌现` });
+        continue;
+      }
+      const conflict = refuted(nA) !== refuted(nB) && ((nA.action !== '' && nA.action === nB.action) || shared.some((c) => hasTag(nA, c) && hasTag(nB, c)));
       const w = (atlas.worlds[dE] ??= { nodes: {} });
       const d = w.nodes[eid]?.epistemic.d ?? 0;
       const b = Math.min(Math.floor(Math.min(nA.reliability, nB.reliability) * CALICO_OVERLAP_DISCOUNT * 1e6) / 1e6, r6(1 - U_FLOOR - d)); // 向下取整：绝不因舍入越过打折线
@@ -117,14 +132,42 @@ export function tickAtlas(atlas, { now = Date.now(), uncertaintyThreshold = 0.45
     }
   }
   // ③ 盲区觅食队列：高 u / 上游被证伪 / 胶合冲突，按优先级排队（每次重算，幂等）
-  const queue = allNodes(atlas).filter((n) => n.epistemic.u >= uncertaintyThreshold || n.upstreamRefuted || n.gluingConflict).map((n) => ({
-    domain: n.domain, id: n.id, u: n.epistemic.u, upstreamRefuted: n.upstreamRefuted, gluingConflict: Boolean(n.gluingConflict),
-    reason: n.gluingConflict ? 'GLUING_CONFLICT' : n.upstreamRefuted ? 'UPSTREAM_REFUTED' : 'HIGH_UNCERTAINTY',
-    priority: r6(n.epistemic.u + (n.upstreamRefuted ? 0.3 : 0) + (n.gluingConflict ? 0.3 : 0) + n.extendability * 0.1),
+  const queue = allNodes(atlas).filter((n) => n.epistemic.u >= uncertaintyThreshold || n.upstreamRefuted || n.gluingConflict || n.isSorry === true).map((n) => ({
+    domain: n.domain, id: n.id, u: n.epistemic.u, upstreamRefuted: n.upstreamRefuted, gluingConflict: Boolean(n.gluingConflict), isSorry: n.isSorry === true,
+    reason: n.gluingConflict ? 'GLUING_CONFLICT' : n.upstreamRefuted ? 'UPSTREAM_REFUTED' : n.isSorry === true ? 'SORRY_HOLE' : 'HIGH_UNCERTAINTY',
+    priority: r6(n.epistemic.u + (n.upstreamRefuted ? 0.3 : 0) + (n.gluingConflict ? 0.3 : 0) + (n.isSorry === true ? 0.5 : 0) + n.extendability * 0.1),
   })).sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id)).slice(0, 50);
+  pruneHoles(atlas); // 已被真 ref 证实的占坑自动出洞清单
   atlas.overlaps = overlaps; atlas.gluingConflicts = conflicts; atlas.foragingQueue = queue; atlas.lastTickAt = Number(now);
   atlas.ticks += 1;
   return { ok: true, ticks: atlas.ticks, worldCount: Object.keys(atlas.worlds).length, emergentDomains: [...emergent].sort(), conflictsCount: conflicts.length, foragingCount: queue.length };
+}
+
+/** 外部条目精化进世界模型：有 ref => upsertWorldNode；无 ref 但有 id => isSorry 占坑（b=0,d=0,u=1,reliability=0），记入 sorryHoles，绝不冒充已证实 */
+export function elaborateExternalIntoAtlas(atlas, domain, claims, { scope = domain } = {}) {
+  const dom = str(domain);
+  if (!validAtlas(atlas)) return { ok: false, error: 'INVALID_ATLAS' };
+  if (!dom || dom === '__proto__' || !Array.isArray(claims)) return { ok: false, error: 'INVALID_ELABORATION_INPUT' };
+  const sc = str(scope) || dom; let committed = 0; let sorryAdded = 0; const rejected = [];
+  if (!Array.isArray(atlas.sorryHoles)) atlas.sorryHoles = [];
+  claims.forEach((c, index) => {
+    const id = isRec(c) ? str(c.id) : '';
+    if (!id || id === '__proto__') { rejected.push({ index, error: 'INVALID_CLAIM' }); return; }
+    if (str(c.ref)) {
+      const r = upsertWorldNode(atlas, dom, c);
+      if (!r.ok) { rejected.push({ index, error: r.error }); return; }
+      r.node.scope = sc; committed += 1; return;
+    }
+    const old = getNode(atlas, dom, id);
+    if (old && old.isSorry !== true) { rejected.push({ index, id, error: 'ALREADY_ESTABLISHED' }); return; }
+    const w = (atlas.worlds[dom] ??= { nodes: {} });
+    w.nodes[id] = { id, domain: dom, label: str(c.label) || id, pre: strs(c.pre), action: str(c.action), post: strs(c.post), tags: strs(c.tags), constraints: strs(c.constraints), sourceTier: 'guess',
+      epistemic: { b: 0, d: 0, u: 1 }, reliability: 0, extendability: r6(clamp01(c.extendability ?? 0.5)), refs: [], edges: [], upstreamRefuted: false, isSorry: true, scope: sc };
+    if (!old) sorryAdded += 1;
+    if (!atlas.sorryHoles.some((h) => h.domain === dom && h.id === id)) atlas.sorryHoles.push({ domain: dom, id, scope: sc });
+  });
+  pruneHoles(atlas);
+  return { ok: true, committed, sorryAdded, rejected };
 }
 
 const tokens = (text) => {
@@ -135,8 +178,9 @@ const tokens = (text) => {
 };
 
 /** 按态读出使用世界：纯只读（绝不改 atlas），含刚涌现的新领域；affordances 只收高可靠且未被证伪的 */
-export function readUmweltFromAtlas(atlas, { cues = [], intent = '', minReliability = 0.35, maxItems = 6 } = {}) {
+export function readUmweltFromAtlas(atlas, { cues = [], intent = '', minReliability = 0.35, maxItems = 6, transparency = 'default' } = {}) {
   if (!validAtlas(atlas)) return { ok: false, readOnly: true, error: 'INVALID_ATLAS' };
+  if (!T_MODES.includes(transparency)) return { ok: false, readOnly: true, error: 'INVALID_TRANSPARENCY' };
   const q = tokens([...(Array.isArray(cues) ? cues : [cues]), intent].join(' '));
   const cap = Math.max(1, Math.floor(Number(maxItems) || 6));
   const hits = [];
@@ -146,13 +190,22 @@ export function readUmweltFromAtlas(atlas, { cues = [], intent = '', minReliabil
     if (score > 0) hits.push({ n, score });
   }
   hits.sort((a, b) => b.score * (b.n.reliability + 0.01) - a.score * (a.n.reliability + 0.01) || a.n.id.localeCompare(b.n.id));
-  const brief = ({ n, score }) => ({ domain: n.domain, id: n.id, label: n.label, action: n.action, pre: [...n.pre], post: [...n.post], reliability: n.reliability, u: n.epistemic.u, extendability: n.extendability, score });
+  const brief = ({ n, score }) => { // 透明度分级：reducible < instances < default < all（只读副本，绝不回写 atlas）
+    const base = { domain: n.domain, id: n.id, label: n.label, isSorry: n.isSorry === true };
+    if (transparency === 'reducible') return base;
+    const inst = { ...base, pre: [...n.pre], post: [...n.post], constraints: [...cons(n)] };
+    if (transparency === 'instances') return inst;
+    const def = { ...inst, action: n.action, reliability: n.reliability, u: n.epistemic.u, extendability: n.extendability, score };
+    return transparency === 'all' ? { ...def, ...structuredClone({ tags: n.tags, refs: n.refs, edges: n.edges, epistemic: n.epistemic }) } : def;
+  };
   const emergent = (h) => h.n.provenance === 'emergent_overlap';
+  const matched = new Set(hits.map((h) => h.n.domain));
   return {
     ok: true, readOnly: true, matchedDomains: uniq(hits.map((h) => h.n.domain)).sort(),
     affordances: hits.filter((h) => !emergent(h) && h.n.reliability >= minReliability && !h.n.upstreamRefuted && !refuted(h.n)).slice(0, cap).map(brief),
     emergentHints: hits.filter(emergent).slice(0, cap).map((h) => ({ ...brief(h), status: '待验证跨界规律' })),
     epistemicGaps: hits.filter((h) => h.n.epistemic.u >= 0.45 || h.n.upstreamRefuted || h.n.gluingConflict).slice(0, cap).map((h) => ({ ...brief(h), probe: `先外部验证：${h.n.label}（u=${h.n.epistemic.u}）` })),
+    activeSorryHoles: allNodes(atlas).filter((n) => n.isSorry === true && matched.has(n.domain)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, cap).map((n) => ({ ...brief({ n, score: hits.find((h) => h.n === n)?.score ?? 0 }), probe: `先求证（sorry 占坑，不可当已证实）：${n.label}` })),
   };
 }
 

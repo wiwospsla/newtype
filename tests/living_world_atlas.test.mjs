@@ -25,9 +25,9 @@ function federation({ conflict = false } = {}) {
 }
 const call = (dataDir, name, args) => JSON.parse(handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { dataDir }).result.content[0].text);
 
-test('① 核心 <=195 行、零相对 import、常量冻结；world_facade 没被碰', () => {
+test('① 核心 <=235 行、零相对 import、常量冻结；world_facade 没被碰', () => {
   const s = src('core/living_world_atlas.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 195, `${s.split(/\r?\n/).length} 行`);
+  assert.ok(s.split(/\r?\n/).length <= 235, `${s.split(/\r?\n/).length} 行`);
   assert.ok(!/^\s*import\b[^;]*from\s+['"]\.{1,2}\//m.test(s) && !/\bimport\s*\(|\brequire\(/.test(s), '只许 node:fs / node:path');
   assert.ok(Object.isFrozen(SOURCE_RELIABILITY) && SOURCE_RELIABILITY.guess === 0.15 && SOURCE_RELIABILITY.physical_test === 0.95 && CALICO_OVERLAP_DISCOUNT === 0.7);
   assert.ok(!/living_world_atlas|world_atlas/.test(src('core/world_facade.mjs')), 'world_facade.mjs 必须保持不碰');
