@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-73b62ed5",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/lean_meta_state.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":200,\"offset\":1,\"rel_path\":\"core/living_world_atlas.）踩雷：[core/living_world_atlas.mjs lines 1-178 of 178] 1: // core/living_wor"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "73b62ed51632",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T10:10:12.997Z",
-    "hits": 0
-  },
-  {
     "id": "tc-cf6d497b",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/lean_meta_state.test.mjs、TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH:",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -1202,8 +1174,8 @@
     "contentHash": "7dc805403bff",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:22:37.033Z",
-    "hits": 8,
-    "lastHitAt": "2026-12-08T17:05:13.136Z"
+    "hits": 10,
+    "lastHitAt": "2026-12-08T17:37:55.237Z"
   },
   {
     "id": "tc-803411ea",
@@ -4711,8 +4683,8 @@
     "contentHash": "863f5d2c5bb6",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T16:12:33.894Z",
-    "hits": 6,
-    "lastHitAt": "2026-12-08T17:06:58.517Z"
+    "hits": 9,
+    "lastHitAt": "2026-12-08T17:38:50.730Z"
   },
   {
     "id": "tc-7a1f984a",
@@ -5714,5 +5686,34 @@
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T17:32:14.562Z",
     "hits": 0
+  },
+  {
+    "id": "tc-fa87c15b",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test [VSM 阻尼]",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"rel_path\":\"core/field_to_chain_bridge.mjs\"}）踩雷：[core/field_to_chain_bridge.mjs lines 1-115 of 115] 1: // core/field_t"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "abd403a7602a",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "fa87c15b681e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T17:39:18.124Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-08T17:39:44.545Z"
   }
 ]

@@ -25925,5 +25925,23 @@
     "contentHash": "be5f149e9c07",
     "schemaVersion": 1,
     "ts": "2026-12-08T17:30:58.161Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：core/field_to_chain_bridge.mjs:2: // 物理失败回执 → 归因边排斥尖刺 s_e+ = min(1, s_e + eta*severity*share)，曲率 κ_e+ = min(1, κ_0 + beta*s_e+)；",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fd5c9f631d07",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T17:39:33.801Z"
   }
 ]

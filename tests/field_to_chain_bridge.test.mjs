@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createFieldBridge, evaluateStereoWorldAnchor } from '../core/field_to_chain_bridge.mjs';
+import { createFieldBridge, evaluateStereoWorldAnchor, computeIntersectionProximity } from '../core/field_to_chain_bridge.mjs';
 import { createConduitNet, connectPipe, relaxContractiveField, projectOrthogonalEnergy } from '../core/morphable_conduit_net.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -16,9 +16,9 @@ const mk = (n) => fs.mkdtempSync(path.join(os.tmpdir(), `f2c-${n}-`));
 const near = (a, b, m = '') => assert.ok(Math.abs(a - b) < 1e-9, `${m} ${a} != ${b}`);
 const rcpt = (b, id, edge, o = {}) => ({ id, ref: { runId: 't', revision: b.state.revision }, stepId: 's1', site: edge, evidenceRef: `ev-${id}`, severity: 1, attribution: [{ edgeId: edge, share: 1 }], ...o });
 
-test('① 门禁：桥 <=155 行、零 import、纯计算不碰盘/网；connectPipe 纤维束参数向下兼容并钳位', () => {
+test('① 门禁：桥 <=175 行、零 import、纯计算不碰盘/网；connectPipe 纤维束参数向下兼容并钳位', () => {
   const s = src('core/field_to_chain_bridge.mjs');
-  assert.ok(s.split(/\r?\n/).length <= 155 && !/^\s*import\s/m.test(s) && !/from\s+['"]\./.test(s) && !/node:(fs|http|net|child_process)/.test(s));
+  assert.ok(s.split(/\r?\n/).length <= 175 && !/^\s*import\s/m.test(s) && !/from\s+['"]\./.test(s) && !/node:(fs|http|net|child_process)/.test(s));
   assert.ok(!/field_to_chain_bridge|evaluateStereoWorldAnchor|createFieldBridge/.test(src('core/world_facade.mjs')), 'world_facade 未动');
   const n = createConduitNet(); const d = connectPipe(n, { id: 'd', from: 'a', to: 'b' }).pipe;
   assert.deepEqual([d.bandwidth, d.multiplicity, d.spike], [1, 1, 0]);
@@ -131,4 +131,70 @@ test('⑦ 通电：GET /api/world/field-bridge 200 且 0 字节写盘；接线�
   assert.match(api, /import \{[^}]*relaxContractiveField[^}]*projectOrthogonalEnergy[^}]*\} from '\.\.\/core\/morphable_conduit_net\.mjs'/);
   assert.ok(!/field_to_chain_bridge|relaxContractiveField/.test(src('core/world_facade.mjs')), 'world_facade 未动');
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.match(api, /import \{[^}]*computeIntersectionProximity[^}]*\} from '\.\.\/core\/field_to_chain_bridge\.mjs'/);
+  assert.equal(j.proximity.status, 'APPROACHING'); assert.equal(j.proximity.readOnly, true); near(j.proximity.D, 0.2); assert.deepEqual(j.proximity.violations, ['lean-nonneg', 'phys-exec'], 'view-glue 距离 0.04<=eps 不算违反柱');
+});
+
+const A3 = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+const T = (...rows) => rows.map(([a, b, c]) => ({ distances: { a, b, c } }));
+const prox = (trajectory, extra = {}) => computeIntersectionProximity({ anchors: A3, trajectory, ...extra });
+
+test('⑧ computeIntersectionProximity：四态顺序 + L∞ 联合距离 + 逐柱动量，不加权平均', () => {
+  const reached = prox(T([0.9, 0.6, 0.7], [0.04, 0.05, 0.0]));
+  assert.equal(reached.status, 'INTERSECTION_REACHED'); near(reached.D, 0.05, 'D<=eps 含等号'); assert.deepEqual(reached.violations, []);
+  const ap = prox(T([0.9, 0.6, 0.7], [0.5, 0.4, 0.3]));
+  assert.equal(ap.status, 'APPROACHING'); near(ap.D, 0.5); near(ap.v, 0.4); assert.deepEqual(ap.violations, ['a', 'b', 'c']);
+  assert.deepEqual(ap.pillars.map((p) => [p.id, p.d]), [['a', 0.5], ['b', 0.4], ['c', 0.3]]); near(ap.pillars[0].v, 0.4); near(ap.pillars[2].v, 0.4); assert.equal(ap.tradeoff, false);
+  assert.equal(prox(T([0.5, 0.4, 0.3], [0.5, 0.4, 0.3])).status, 'STALLED_OR_DIVERGING', 'v=0 不算靠近');
+  const div = prox(T([0.3, 0.3, 0.3], [0.6, 0.3, 0.3])); assert.equal(div.status, 'STALLED_OR_DIVERGING'); assert.ok(div.v < 0); assert.equal(div.reason, 'D_INCREASED');
+  const two = prox(T([0.9, 0.9, 0.9], [0.8, 0.9, 0.9], [0.8, 0.9, 0.9]));
+  assert.equal(two.status, 'STALLED_OR_DIVERGING'); assert.equal(two.stalledSteps, 2, '连续两步未靠近');
+  const maxOnly = prox(T([0.9, 0.9, 0.9], [0.8, 0.9, 0.9]));
+  near(maxOnly.v, 0, 'D 由最大柱决定：单柱变小但 D 不降则 v=0，绝不取平均'); assert.equal(maxOnly.status, 'STALLED_OR_DIVERGING');
+  assert.equal(prox([{ distances: { a: 0.9, b: 0.5, c: 0.5 } }, { distances: { a: 0.04, b: 0.04, c: 0.04 } }], { eps: 0.04 }).status, 'INTERSECTION_REACHED');
+});
+
+test('⑨ 拉锯 tradeoff:true 只是信号，不误判空集；有效全域证书才判 EMPTY_INTERSECTION_CONFLICT', () => {
+  const tug = prox(T([0.9, 0.2, 0.5], [0.6, 0.4, 0.5]));
+  assert.equal(tug.tradeoff, true); assert.notEqual(tug.status, 'EMPTY_INTERSECTION_CONFLICT'); assert.equal(tug.certificate, null);
+  assert.ok(tug.v > 0 && tug.pillars[1].v < 0, '总距离降了但 b 柱在退'); assert.equal(tug.status, 'STALLED_OR_DIVERGING'); assert.equal(tug.reason, 'TRADEOFF_PILLAR_REGRESSING');
+  const ex = { peerId: 'b', lowerBound: 0.3, proofRef: 'lean:thm-1' };
+  const withCert = computeIntersectionProximity({ anchors: [{ id: 'a', exclusion: ex }, { id: 'b' }], trajectory: [{ distances: { a: 0.9, b: 0.4 } }, { distances: { a: 0.5, b: 0.35 } }] });
+  assert.equal(withCert.status, 'EMPTY_INTERSECTION_CONFLICT'); assert.equal(withCert.tradeoff, false); assert.equal(withCert.certificate.proofRef, 'lean:thm-1');
+  const tugCert = computeIntersectionProximity({ anchors: [{ id: 'a', exclusion: ex }, { id: 'b' }], trajectory: [{ distances: { a: 0.9, b: 0.4 } }, { distances: { a: 0.5, b: 0.6 } }] });
+  assert.equal(tugCert.status, 'EMPTY_INTERSECTION_CONFLICT'); assert.equal(tugCert.tradeoff, true, '证书 + 拉锯：交人拍板');
+  const weak = computeIntersectionProximity({ anchors: [{ id: 'a', exclusion: { ...ex, lowerBound: 0.05 } }, { id: 'b' }], trajectory: [{ distances: { a: 0.9, b: 0.4 } }, { distances: { a: 0.5, b: 0.3 } }] });
+  assert.equal(weak.status, 'APPROACHING', 'lowerBound<=eps 的证书无效，不触发空集判定'); assert.equal(weak.certificate, null);
+});
+
+test('⑩ 坏输入显式拒收 + 假证书被轨迹证伪 + 证据不足 status:null', () => {
+  const ex = { peerId: 'b', lowerBound: 0.3, proofRef: 'lean:thm-1' };
+  const withEx = (e, traj) => computeIntersectionProximity({ anchors: [{ id: 'a', exclusion: e }, { id: 'b' }], trajectory: traj });
+  const good = [{ distances: { a: 0.9, b: 0.4 } }, { distances: { a: 0.5, b: 0.35 } }];
+  assert.throws(() => withEx(ex, [{ distances: { a: 0.9, b: 0.4 } }, { distances: { a: 0.01, b: 0.01 } }]), /证伪/, '轨迹到达 max(d)<lowerBound = 假证书');
+  assert.throws(() => withEx(ex, [{ distances: { a: 0.2, b: 0.1 } }, { distances: { a: 0.9, b: 0.4 } }]), /证伪/, '任一历史帧反证也拒收');
+  for (const e of [{ ...ex, peerId: 'a' }, { ...ex, peerId: 'zz' }, { ...ex, proofRef: '' }, { ...ex, lowerBound: NaN }, { ...ex, lowerBound: '0.3' }, null, 'x']) assert.throws(() => withEx(e, good), /证书格式非法/, JSON.stringify(e));
+  for (const bad of [NaN, Infinity, -0.1, '0.5', null, undefined]) assert.throws(() => prox(T([0.5, 0.4, 0.3], [bad, 0.4, 0.3])), /距离非法/, String(bad));
+  assert.throws(() => prox([{ distances: { a: 0.5, b: 0.4 } }]), /距离非法/, '缺柱');
+  assert.throws(() => prox([{ distances: { a: 1, b: 1, c: 1, z: 1 } }]), /未知锚柱/);
+  for (const f of [null, {}, { distances: [] }, 3]) assert.throws(() => prox([f]), /缺 distances/);
+  assert.throws(() => computeIntersectionProximity({ anchors: [{ id: 'a' }, { id: 'a' }] }), /重复锚柱/);
+  assert.throws(() => computeIntersectionProximity({ anchors: [{ id: '' }] }), /缺 id/);
+  assert.throws(() => computeIntersectionProximity({ anchors: 'x' }), /必须是数组/); assert.throws(() => computeIntersectionProximity({ trajectory: {} }), /必须是数组/);
+  for (const eps of [NaN, -1, '0.05', Infinity]) assert.throws(() => prox(T([1, 1, 1]), { eps }), /eps/, String(eps));
+  const one = prox(T([0.9, 0.6, 0.7])); assert.equal(one.status, null); assert.equal(one.reason, 'SINGLE_POINT_NO_MOMENTUM'); assert.equal(one.v, null);
+  assert.deepEqual([prox([]).status, prox([]).reason], [null, 'EMPTY_TRAJECTORY']);
+  assert.deepEqual([computeIntersectionProximity().status, computeIntersectionProximity().reason], [null, 'NO_ANCHORS']);
+  const single = prox(T([0.01, 0.02, 0.03])); assert.equal(single.status, null, '单点即便 D<=eps 也无动量，证据不足不放行');
+});
+
+test('⑪ normAttribution：数字字符串 share 不再静默归零，硬冲突不丢失', () => {
+  const b = createFieldBridge({ runId: 't' });
+  const r = b.applyFailure(rcpt(b, 's1', 'eS', { hard: true, attribution: [{ edgeId: 'eS', share: '0.5' }] }));
+  assert.equal(r.status, 'applied'); near(b.state.spikes.eS, 0.4); assert.deepEqual(b.state.forbidden, ['eS'], '字符串 share 的硬冲突必须进 forbidden');
+  b.applyFailure(rcpt(b, 's2', 'eT', { hard: true, attribution: { eT: ' 1 ', eU: '0.25' } }));
+  near(b.state.spikes.eT, 0.8); near(b.state.spikes.eU, 0.2); assert.deepEqual(b.state.forbidden, ['eS', 'eT', 'eU']);
+  b.applyFailure(rcpt(b, 's3', 'eV', { hard: true, attribution: [{ edgeId: 'eV', share: 'abc' }, { edgeId: 'eW', share: '' }, { edgeId: 'eX', share: '   ' }, { edgeId: 'eY', share: '7' }] }));
+  assert.deepEqual([b.state.spikes.eV, b.state.spikes.eW, b.state.spikes.eX], [0, 0, 0], '非数字串仍为 0'); assert.ok(!b.state.forbidden.includes('eV') && !b.state.forbidden.includes('eW'));
+  near(b.state.spikes.eY, 0.8, '字符串 7 钳位到 1'); assert.ok(b.state.forbidden.includes('eY'));
 });

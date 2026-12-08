@@ -71,7 +71,7 @@ import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.
 import { TRANSPARENCY_MODES, normalizeWHNF, abduceFromSmallClue, createMetaState, openScope } from '../core/lean_meta_state.mjs';
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs';
 import { loadConduitNet, conduitNetSnapshot, renormalizeMultiScaleConduit, createConduitNet, connectPipe, relaxContractiveField, projectOrthogonalEnergy } from '../core/morphable_conduit_net.mjs';
-import { createFieldBridge, evaluateStereoWorldAnchor } from '../core/field_to_chain_bridge.mjs';
+import { createFieldBridge, evaluateStereoWorldAnchor, computeIntersectionProximity } from '../core/field_to_chain_bridge.mjs';
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 import { findConclusionProvenance } from './ace_playbook.mjs';
@@ -365,7 +365,8 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const dual = bridge.dualMetaStep({ modelProposal: { id: 'm1', edges: ['eZ'] }, leanCheck: { ok: false, missingPre: ['hB_nonneg'], evidenceRef: 'demo-lean' } });
           const anchors = [{ id: 'lean-nonneg', pillar: 'LeanPillar', domain: 'math', invariants: ['nonneg', 'monotone'], keywords: ['budget', 'sum'] }, { id: 'phys-exec', pillar: 'ExecPillar', domain: 'runtime', invariants: ['idempotent'], keywords: ['retry', 'timeout'] }, { id: 'view-glue', pillar: 'GluePillar', domain: 'sheaf', invariants: ['cocycle'], keywords: ['view', 'merge'] }];
           const stereo = evaluateStereoWorldAnchor({ scene: 'budget sum with retry and merge of views', clues: ['retry storm'], anchors, methods: [{ name: 'logical_proof', result: 'pass' }, { name: 'physical_exec', result: 'pass' }] });
-          send(res, 200, { ok: true, readOnly: true, stereo, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
+          const proximity = computeIntersectionProximity({ anchors: anchors.map((a) => ({ id: a.id })), trajectory: [{ distances: { 'lean-nonneg': 0.9, 'phys-exec': 0.6, 'view-glue': 0.7 } }, { distances: { 'lean-nonneg': 0.5, 'phys-exec': 0.4, 'view-glue': 0.3 } }, { distances: { 'lean-nonneg': 0.2, 'phys-exec': 0.1, 'view-glue': 0.04 } }] });
+          send(res, 200, { ok: true, readOnly: true, stereo, proximity, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘

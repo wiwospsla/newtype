@@ -10,7 +10,7 @@ const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** 归因规整：接受 [{edgeId,share,baseCurvature?}] 或 {edgeId:share}；丢弃非法边，返回 [{edgeId,share,base}] */
 function normAttribution(a) {
   const rows = Array.isArray(a) ? a : isRec(a) ? Object.entries(a).map(([edgeId, share]) => ({ edgeId, share })) : [];
-  return rows.filter((r) => isRec(r) && isStr(r.edgeId)).map((r) => ({ edgeId: r.edgeId, share: clamp(num(r.share, 0), 0, 1), base: clamp(num(r.baseCurvature, 0), 0, 1) }));
+  return rows.filter((r) => isRec(r) && isStr(r.edgeId)).map((r) => ({ edgeId: r.edgeId, share: clamp(num(typeof r.share === 'string' && r.share.trim() !== '' ? Number(r.share) : r.share, 0), 0, 1), base: clamp(num(r.baseCurvature, 0), 0, 1) }));
 }
 
 export function createFieldBridge({ runId = 'run-1', beta = 0.4, eta = 0.8, lambda = 1.0, externalProposer = null } = {}) {
@@ -84,6 +84,45 @@ export function createFieldBridge({ runId = 'run-1', beta = 0.4, eta = 0.8, lamb
 
   const snapshot = () => ({ ok: true, readOnly: true, runId: state.runId, revision: state.revision, spikes: { ...state.spikes }, baseCurvatures: { ...state.baseCurvatures }, curvatures: { ...state.curvatures }, forbidden: [...state.forbidden], promoted: [...state.promoted], sorryHoles: [...state.sorry], receiptCount: state.seenReceipts.size, params: { beta, eta, lambda }, externalProposer: typeof externalProposer === 'function' });
   return { state, applyFailure, scoreRouteEnergy, propose, dualMetaStep, snapshot };
+}
+
+const bad = (m) => { throw new TypeError(`computeIntersectionProximity: ${m}`); };
+
+/** 连续靠近 / 交点距离刻度（纯函数）：连续在态、离散在定，独立锚柱绝不加权平均。
+ * trajectory=[{distances:{锚柱id:d>=0}}]；锚柱可带上游全域排斥证书 exclusion:{peerId,lowerBound,proofRef}（断言 max(d_自己,d_peer)>=lowerBound 恒成立）。
+ * D_t=max_i d_i（L∞）；v_t=D_{t-1}-D_t、v_i=d_i(t-1)-d_i(t)（正=靠近）；状态顺序：REACHED(D<=eps) → EMPTY_INTERSECTION_CONFLICT(有效证书) → APPROACHING(v>0 且各 v_i>=0) → STALLED_OR_DIVERGING。
+ * 拉锯 tradeoff 只是信号；单点/无锚柱/空轨迹 status:null+reason；坏帧/NaN/负值/重复锚柱/坏证书/被轨迹证伪的证书一律 throw。 */
+export function computeIntersectionProximity({ trajectory = [], anchors = [], eps = 0.05 } = {}) {
+  if (typeof eps !== 'number' || !Number.isFinite(eps) || eps < 0) bad('eps 必须是 >=0 的有限数');
+  if (!Array.isArray(trajectory) || !Array.isArray(anchors)) bad('trajectory / anchors 必须是数组');
+  const ids = [];
+  for (const a of anchors) { if (!isRec(a) || !isStr(a.id)) bad('锚柱缺 id'); if (ids.includes(a.id)) bad(`重复锚柱 ${a.id}`); ids.push(a.id); }
+  const frames = trajectory.map((f, k) => {
+    const d = isRec(f) && isRec(f.distances) ? f.distances : bad(`第 ${k} 帧缺 distances`);
+    if (Object.keys(d).some((id) => !ids.includes(id))) bad(`第 ${k} 帧含未知锚柱`);
+    return ids.map((id) => { const x = d[id]; if (typeof x !== 'number' || !Number.isFinite(x) || x < 0) bad(`第 ${k} 帧 ${id} 距离非法：${String(x)}`); return x; });
+  });
+  const certs = anchors.filter((a) => a.exclusion !== undefined).map((a) => {
+    const x = a.exclusion; const ia = ids.indexOf(a.id);
+    if (!isRec(x) || !isStr(x.peerId) || !isStr(x.proofRef) || typeof x.lowerBound !== 'number' || !Number.isFinite(x.lowerBound) || x.peerId === a.id || !ids.includes(x.peerId)) bad(`锚柱 ${a.id} 的排斥证书格式非法`);
+    const ip = ids.indexOf(x.peerId); const effective = x.lowerBound > eps;
+    if (effective && frames.some((f) => Math.max(f[ia], f[ip]) < x.lowerBound)) bad(`锚柱 ${a.id} 的排斥证书被轨迹证伪（存在帧 max(d)<lowerBound）`);
+    return { anchorId: a.id, peerId: x.peerId, lowerBound: x.lowerBound, proofRef: x.proofRef, effective };
+  });
+  const n = frames.length; const out = (o) => ({ ok: true, readOnly: true, eps, frames: n, ...o });
+  if (ids.length === 0) return out({ status: null, reason: 'NO_ANCHORS' });
+  if (n === 0) return out({ status: null, reason: 'EMPTY_TRAJECTORY' });
+  const Ds = frames.map((f) => Math.max(...f)); const last = frames[n - 1]; const prev = frames[n - 2];
+  const pillars = ids.map((id, i) => ({ id, d: last[i], v: n > 1 ? prev[i] - last[i] : null }));
+  let stalledSteps = 0; for (let k = n - 1; k >= 1 && Ds[k - 1] - Ds[k] <= 0; k--) stalledSteps++;
+  const certificate = certs.find((c) => c.effective) ?? null;
+  const base = { D: Ds[n - 1], violations: ids.filter((id, i) => last[i] > eps), pillars, tradeoff: n > 1 && pillars.some((p) => p.v > 0) && pillars.some((p) => p.v < 0), stalledSteps, certificate };
+  if (n < 2) return out({ ...base, v: null, status: null, reason: 'SINGLE_POINT_NO_MOMENTUM' });
+  const v = Ds[n - 2] - Ds[n - 1];
+  if (base.D <= eps) return out({ ...base, v, status: 'INTERSECTION_REACHED', reason: 'D<=eps' });
+  if (certificate) return out({ ...base, v, status: 'EMPTY_INTERSECTION_CONFLICT', reason: 'VALID_GLOBAL_EXCLUSION_CERTIFICATE' });
+  if (v > 0 && pillars.every((p) => p.v >= 0)) return out({ ...base, v, status: 'APPROACHING', reason: 'ALL_PILLARS_CLOSING' });
+  return out({ ...base, v, status: 'STALLED_OR_DIVERGING', reason: v < 0 ? 'D_INCREASED' : v > 0 ? 'TRADEOFF_PILLAR_REGRESSING' : 'NO_PROGRESS' });
 }
 
 const lc = (v) => String(v ?? '').toLowerCase();
