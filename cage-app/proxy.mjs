@@ -42,7 +42,7 @@ import { readStandingPolicies, rollbackPolicy, POLICY_FILE, PREDICT_FILE } from 
 // ★ 世界体检只读端点（/api/world/health|zoom|projection）：把 core/world_facade 接进真实运行期入口，供一键检查「有没有假通电」
 import { createWorldAdminApi, ownsPath as isWorldAdminPath } from './admin_api.mjs';
 // ★ 后台空闲自代谢：人一发令（任何进网关的请求）立刻让道；只跑 R0/R1 只读任务；定时器全部 unref，stop() 清掉
-import { createIdleWorker, digestReceiptsIntoObservations } from '../core/idle_worker.mjs';
+import { createIdleWorker, digestReceiptsIntoObservations, reconcilePredictionsWithReceipts } from '../core/idle_worker.mjs';
 import { atlasIdleTask } from '../core/living_world_atlas.mjs';
 import { loadWorldAtlas, saveWorldAtlas, upsertWorldNode, tickAtlas } from '../core/living_world_atlas.mjs';
 // ★ 用户数据上传安全核：POST /api/upload/config、/api/upload/run 都要管理口令；红线私密文件物理封杀、密钥脱敏、未勾选同意一律拒收
@@ -299,14 +299,29 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   // 执行收据 → 活世界模型：空闲时把网关签发的新收据（不可伪造）作为 physical_test 证据喂进 world_atlas.json；重启后从头重放也安全（同 ref 不重复计票）
   let receiptCursor = -1;
   const receiptDigestTask = { id: 'receipt_digest', riskLevel: 'R1', run: ({ now = Date.now() } = {}) => {
-    const d = digestReceiptsIntoObservations(path.join(dataDir, 'execution_receipts.jsonl'), { sinceSeq: receiptCursor });
-    if (!d.observations.length) { receiptCursor = d.lastSeq; return { skipped: 'NO_NEW_RECEIPTS' }; }
+    const rcFile = path.join(dataDir, 'execution_receipts.jsonl');
+    const d = digestReceiptsIntoObservations(rcFile, { sinceSeq: receiptCursor });
+    const tailJsonl = (f, n) => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch (e) { logger.warn('receipt_digest_failed', { err: String(e?.message || e), file: path.basename(f), stage: 'parse_line' }); return null; } }).filter(Boolean); } catch (e) { if (e?.code !== 'ENOENT') logger.warn('receipt_digest_failed', { err: String(e?.message || e), file: path.basename(f), stage: 'read' }); return []; } };
+    const preds = tailJsonl(path.join(dataDir, 'mental_predictions.jsonl'), 50); // 只读消费最新预测；文件不存在 = 空
+    if (!d.observations.length && !preds.length) { receiptCursor = d.lastSeq; return { skipped: 'NO_NEW_RECEIPTS' }; }
     const file = path.join(dataDir, 'world_atlas.json');
     if (fs.existsSync(file)) { try { JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { skipped: 'BAD_DISK' }; } } // 坏盘留给人处理，不覆盖
     const atlas = loadWorldAtlas(file);
     for (const o of d.observations) upsertWorldNode(atlas, o.domain, o);
+    // 预演预测 vs 收据对账 → corrections 真写回 atlas（supports 与现实相反 => 反证票 => reliability 下降）；同 ref 已计过的跳过，所以每 tick 重算也幂等
+    let corrected = 0;
+    if (preds.length) {
+      for (const c of reconcilePredictionsWithReceipts(preds, tailJsonl(rcFile, 200)).corrections) {
+        const old = atlas.worlds[c.domain]?.nodes?.[c.id];
+        if (old?.refs?.includes(c.ref)) continue;
+        // upsertWorldNode 会用入参覆盖 pre/post/tags，所以旧节点的因果骨架必须原样带回，否则 projectPurposePotential 的因果深度会被清零
+        const keep = old ? { label: old.label, pre: old.pre, post: old.post, tags: old.tags, constraints: old.constraints, extendability: old.extendability, worldType: old.worldType, action: old.action || c.action } : {};
+        if (upsertWorldNode(atlas, c.domain, { ...c, ...keep }).ok) corrected += 1;
+      }
+    }
+    if (!d.observations.length && !corrected) { receiptCursor = d.lastSeq; return { skipped: 'NO_NEW_RECEIPTS' }; }
     tickAtlas(atlas, { now }); saveWorldAtlas(file, atlas); receiptCursor = d.lastSeq;
-    return { digested: d.observations.length, lastSeq: d.lastSeq };
+    return { digested: d.observations.length, corrected, lastSeq: d.lastSeq };
   } };
   const idleWorker = createIdleWorker({ minIdleMs: Number(process.env.CAGE_IDLE_MIN_MS || 30000), maxStepsPerTick: 2, tasks: [{ id: 'peek_upstream_alerts', riskLevel: 'R0', run: () => { readList(dataDir, 'experiences_data.json'); } }, atlasIdleTask(dataDir), receiptDigestTask] });
   let idleTimer = null;

@@ -30,6 +30,18 @@ export function atomicWriteJson(file, data) {
   return atomicWriteFile(file, `${text}\n`);
 }
 
+/** 读 JSON 并严格区分三态：文件不存在 MISSING / 解析成功 OK / 半写截断或损坏 CORRUPTED（绝不把坏文件当成全新空库）；不抛错 */
+export function readJsonSafeWithCorruptionCheck(file) {
+  let text;
+  try { text = fs.readFileSync(path.resolve(String(file)), 'utf8'); } catch (err) {
+    if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') return { status: 'MISSING', data: null };
+    return { status: 'CORRUPTED', code: 'READ_ERROR', error: String(err?.message ?? err) };
+  }
+  try { return { status: 'OK', data: JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text) }; } catch (err) {
+    return { status: 'CORRUPTED', code: 'JSON_TRUNCATED_OR_CORRUPT', error: String(err?.message ?? err), bytes: Buffer.byteLength(text, 'utf8') };
+  }
+}
+
 const readHolder = (lockPath) => { try { const h = JSON.parse(fs.readFileSync(lockPath, 'utf8')); return h && typeof h === 'object' ? h : null; } catch { return null; } };
 /** kill(pid, 0) 只探测不发信号：ESRCH = 进程已死；EPERM = 进程活着只是无权发信号，同样算存活 */
 const pidAlive = (pid) => {

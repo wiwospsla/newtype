@@ -73,6 +73,7 @@ import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/
 import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
+import { findConclusionProvenance } from './ace_playbook.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -112,6 +113,9 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           send(res, 200, { ok: true, selfModel: eng.loadSelfModel(), workingMemory: eng.loadWorkingMemory(), focusedBrief: eng.buildFocusedBrief(), nextIdleProposal: proposal });
           break;
         }
+        case '/api/world/conclusion-provenance': // 只读：模型 B 按结论文本反查依据（原话编号 + 原文片段），不写盘
+          send(res, 200, findConclusionProvenance(dataDir, u.searchParams.get('q') || ''));
+          break;
         case '/api/world/stripper': {
           const { COMPUTE_OPS, routeCapability } = getFacade().stripper;
           send(res, 200, { ok: true, ops: Object.keys(COMPUTE_OPS), sampleRoute: routeCapability({ hasError: true, hasCode: true }) });

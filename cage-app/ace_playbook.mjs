@@ -34,6 +34,9 @@ function writeAll(dataDir, list) {
 const coreOf = (e) => Object.fromEntries(FIELDS.map((k) => [k, txt(e?.[k], WIDTHS[k])]));
 const branchKeyOf = (e) => String(e?.pivotPoint || e?.trigger || e?.contentHash || '').toLowerCase().replace(/\s+/g, '');
 const shouldArchive = (e) => num(e?.harmfulCount) >= 3 && num(e?.harmfulCount) > num(e?.helpfulCount);
+/** 证据指针归一：[{ quoteId, quoteText, model }]，至少要有原话编号或原文片段，最多留 10 条 */
+const evRefsOf = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object')
+  .map((x) => ({ quoteId: txt(x.quoteId, 40), quoteText: txt(x.quoteText, 400), model: txt(x.model, 60) })).filter((x) => x.quoteId || x.quoteText).slice(0, 10);
 
 /** ACE 增量原子加条：{ id, trigger, temptingTrap, pivotPoint, action, anchor, helpfulCount, harmfulCount, archived, quoteRef, updatedAt, contentHash } */
 export function upsertDeltaEntry(dataDir, entry = {}) {
@@ -53,12 +56,16 @@ export function upsertDeltaEntry(dataDir, entry = {}) {
     hit.harmfulCount = num(hit.harmfulCount) + delta.harmfulCount;
     for (const k of FIELDS) if (!hit[k] && core[k]) hit[k] = core[k];
     hit.quoteRef = hit.quoteRef || txt(entry?.quoteRef, 120);
+    const addRefs = evRefsOf(entry?.evidenceRefs); // 同结论再来一份证据：只追加不重复，旧证据分毫不动
+    if (addRefs.length) { const old = evRefsOf(hit.evidenceRefs); const seen = new Set(old.map((x) => `${x.quoteId}|${x.quoteText}`)); hit.evidenceRefs = [...old, ...addRefs.filter((x) => !seen.has(`${x.quoteId}|${x.quoteText}`))].slice(0, 10); }
+    if (!hit.model && txt(entry?.model, 60)) hit.model = txt(entry.model, 60);
     hit.updatedAt = now;
     hit.archived = hit.archived === true || shouldArchive(hit);
     writeAll(dataDir, list);
     return { ok: true, action: 'merged', total: list.length, archived: hit.archived === true, entry: hit };
   }
-  const rec = { id: `ace-${contentHash.slice(0, 8)}`, ...core, ...delta, archived: false, quoteRef: txt(entry?.quoteRef, 120), updatedAt: now, contentHash };
+  const refs = evRefsOf(entry?.evidenceRefs); const model = txt(entry?.model, 60);
+  const rec = { id: `ace-${contentHash.slice(0, 8)}`, ...core, ...delta, archived: false, quoteRef: txt(entry?.quoteRef, 120), updatedAt: now, contentHash, ...(refs.length ? { evidenceRefs: refs } : {}), ...(model ? { model } : {}) };
   rec.archived = shouldArchive(rec);
   writeAll(dataDir, [...list, rec]);
   return { ok: true, action: 'inserted', total: list.length + 1, archived: rec.archived === true, entry: rec };
@@ -157,4 +164,25 @@ export function buildExternalCheatsheet(dataDir, queryText, limit = 6) {
     '③ 走到上面任一「分叉决策点」就明确说一句「这里我换了方向，因为…」，别默默顺着错路往下写。',
   ].join('\n');
   return { ok: true, query: txt(queryText, 400), limit: k, count: picked.length, items: picked, prompt };
+}
+
+const bigrams = (s) => { const t = String(s || '').replace(/[\s\p{P}]/gu, '').toLowerCase(); const o = new Set(); for (let i = 0; i + 1 < t.length; i += 1) o.add(t.slice(i, i + 2)); return o; };
+/** 跨模型因果证据反查（只读不写盘）：模型 B 拿结论文本来问「依据是什么」→ 命中账本里带 evidenceRefs 的结论，返回原话编号 + 原文片段。
+ *  命中口径：问句是结论字段的子串（或反过来），或问句 2 字组 >= 60% 落在该条结论字段里；归档条目照样可查（归档只是不出战，依据不能丢） */
+export function findConclusionProvenance(dataDir, conclusionQuery) {
+  const q = txt(conclusionQuery, 400).toLowerCase();
+  if (q.length < 2) return { ok: true, found: false, evidenceRefs: [] };
+  const qg = bigrams(q); let best = null; let bestScore = 0;
+  for (const e of readAll(dataDir)) {
+    const evs = evRefsOf(e.evidenceRefs);
+    if (!evs.length) continue;
+    const fields = [e.action, e.pivotPoint, e.trigger, e.temptingTrap].map((v) => txt(v, 400).toLowerCase()).filter(Boolean);
+    let score = 0;
+    if (fields.some((f) => f.includes(q) || (f.length >= 6 && q.includes(f)))) score = 1;
+    else if (qg.size) { const fg = bigrams(fields.join('')); let hit = 0; for (const g of qg) if (fg.has(g)) hit += 1; if (hit / qg.size >= 0.6) score = hit / qg.size; }
+    if (score > bestScore) { best = { e, evs }; bestScore = score; }
+  }
+  if (!best) return { ok: true, found: false, evidenceRefs: [] };
+  const { e, evs } = best;
+  return { ok: true, found: true, entryId: e.id, conclusion: txt(e.action, 400), model: txt(e.model, 60) || evs[0].model || '', evidenceRefs: evs };
 }

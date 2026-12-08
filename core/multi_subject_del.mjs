@@ -73,6 +73,28 @@ export function checkSubjectCoherence(world, subjectId, { action = '', reliesOn 
   return { ok: violations.length === 0, subjectId: s.id, violations };
 }
 
+/** 多模型并行抽取合并：缺非空 verbatimRef 的值拒入（rejectedNoEvidence）；同 slot 值一致 = AGREED；值不一致 = CONFLICT 并保留全部候选与原文指针，绝不多数票静默选一个 */
+export function mergeVerifiedExtractions(claims = []) {
+  const rejectedNoEvidence = [];
+  const bySlot = new Map();
+  for (const c of Array.isArray(claims) ? claims : []) {
+    if (!isRec(c)) continue;
+    const slot = String(c.slot ?? '').trim();
+    const verbatimRef = String(c.verbatimRef ?? '').trim();
+    if (!slot || !verbatimRef) { rejectedNoEvidence.push(c); continue; }
+    if (!bySlot.has(slot)) bySlot.set(slot, []);
+    bySlot.get(slot).push({ agentId: c.agentId, value: c.value, verbatimRef });
+  }
+  const merged = [];
+  for (const [slot, list] of bySlot) {
+    const same = list.every((x) => JSON.stringify(x.value) === JSON.stringify(list[0].value));
+    merged.push(same
+      ? { slot, status: 'AGREED', value: list[0].value, evidence: list.map((x) => ({ agentId: x.agentId, verbatimRef: x.verbatimRef })) }
+      : { slot, status: 'CONFLICT', candidates: list });
+  }
+  return { merged, rejectedNoEvidence };
+}
+
 /** 跨行业内存演示（不写盘）：同一套函数跑医疗 / 小说 / 商家 / 合法放行 四个场景，供只读端点与 MCP 展示 */
 export function delSelfCheck() {
   const med = createDelWorld('医疗', [{ id: '医生', role: 'doctor' }, { id: '检验科', role: 'lab' }]);
