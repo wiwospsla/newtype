@@ -3,13 +3,11 @@
 // 账本形态 { focusLimit, items: { id: { id, sti, text, kind, cue, verbatimRef } }, archived: { id: item } }：冷条目只搬进 archived，绝不物理删除，可原样恢复。
 import fs from 'node:fs';
 import path from 'node:path';
-
 const DEFAULT_FOCUS = 7;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const emptyBank = (focusLimit = DEFAULT_FOCUS) => ({ focusLimit, items: {}, archived: {} });
 const limitOf = (v, d = DEFAULT_FOCUS) => Math.max(1, Math.floor(fin(v, d)));
-
 /** 圈 1：挑原石门控。没有逐字证据直接拒收；撞出预测误差 / 带真实干预反馈 / 补核心集盲区才放行，其余是冗余噪音 */
 export function filterRawStone(candidate, existingCues = []) {
   const c = isObj(candidate) ? candidate : {};
@@ -32,7 +30,6 @@ export function saveAttentionBank(filePath, bank) {
   catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   return out;
 }
-
 /** 缺文件 = 空账本；文件在但 JSON 坏了/形状不对 = 抛错（不静默吞，免得把坏账当空账覆盖掉） */
 export function loadAttentionBank(filePath, opts = {}) {
   const lim = limitOf(opts?.focusLimit);
@@ -41,8 +38,8 @@ export function loadAttentionBank(filePath, opts = {}) {
   if (!isObj(raw)) throw new Error(`attention bank 格式非法: ${filePath}`);
   return { focusLimit: limitOf(raw.focusLimit, lim), items: isObj(raw.items) ? raw.items : {}, archived: isObj(raw.archived) ? raw.archived : {} };
 }
-
-const ranked = (bank) => Object.entries(bank.items).sort(([ia, a], [ib, b]) => fin(b.sti, 0) - fin(a.sti, 0) || (ia < ib ? -1 : 1));
+const quarantined = (i) => i?.grade === 'QUARANTINED_REGRESSION';
+const ranked = (bank) => Object.entries(bank.items).filter(([, i]) => !quarantined(i)).sort(([ia, a], [ib, b]) => fin(b.sti, 0) - fin(a.sti, 0) || (ia < ib ? -1 : 1));
 /** 活跃焦点窗：按 sti 降序取前 focusLimit 个 id（同分按 id 字典序，结果稳定） */
 export const focusWindow = (bank) => ranked(bank).slice(0, bank.focusLimit).map(([id]) => id);
 
@@ -80,7 +77,7 @@ export const tokenOverlap = (a, b) => { const B = lexTokens(b); let n = 0; for (
 /** 精准定向电流：只返回与 queryText 真有词元重合（overlap>=1）的高 STI 避坑条目；POLLUTANT 永远隔离；完全无关返回 []。
  *  排序分 = overlap*3 + sti + (meanLift>0 ? 2 : 0) */
 export function topRelevantAvoidItems(bank, queryText, { n = 3, minSti = 2 } = {}) {
-  return Object.values(bank.items).filter((i) => isObj(i) && i.kind === 'avoid' && i.causalGrade !== 'POLLUTANT' && fin(i.sti, 0) >= minSti)
+  return Object.values(bank.items).filter((i) => isObj(i) && i.kind === 'avoid' && i.causalGrade !== 'POLLUTANT' && !quarantined(i) && fin(i.sti, 0) >= minSti)
     .map((i) => ({ i, ov: tokenOverlap(`${i.id} ${i.text ?? ''} ${i.cue ?? ''}`, queryText) })).filter((x) => x.ov >= 1)
     .map((x) => ({ ...x, score: x.ov * 3 + fin(x.i.sti, 0) + (fin(x.i.causalStats?.meanLift, 0) > 0 ? 2 : 0) }))
     .sort((a, b) => b.score - a.score || (a.i.id < b.i.id ? -1 : 1)).slice(0, Math.max(0, fin(n, 3))).map((x) => x.i);
@@ -114,4 +111,22 @@ export function assignCounterfactualCredit(baselineOutcome, withoutExpOutcome) {
   if (withExp && !without) return { delta: 1, verdict: 'CAUSAL_HELP' };
   if (!withExp && without) return { delta: -1, verdict: 'CAUSAL_HARM' };
   return { delta: 0, verdict: 'NO_CAUSAL_EFFECT' };
+}
+
+/** 跨会话退化门禁：第 N 轮 baselineScore vs 第 N+K 轮 currentScore。净退化（delta < -tolerance）= 本轮注入过的活跃经验全部打 grade=QUARANTINED_REGRESSION，
+ *  focusWindow / topRelevantAvoidItems 不再放行它们（仍留在 items 里可审计，不物理删除）。未退化 = KEEP_ACTIVE，不动账本。就地修改 bank。 */
+export function evaluateExperienceRegressionGate(bank, { baselineScore, currentScore, tolerance = 0.02, touchedIds = [] } = {}) {
+  if (!isObj(bank) || !isObj(bank.items)) return { ok: false, error: 'INVALID_BANK' };
+  if (!Number.isFinite(baselineScore) || !Number.isFinite(currentScore)) return { ok: false, error: 'INVALID_SCORE' };
+  const tol = Math.max(0, fin(tolerance, 0.02)); const delta = Math.round((currentScore - baselineScore) * 1e6) / 1e6;
+  if (!(delta < -tol)) return { ok: true, regressed: false, action: 'KEEP_ACTIVE', delta, quarantinedIds: [] };
+  const quarantinedIds = [];
+  for (const id of new Set(Array.isArray(touchedIds) ? touchedIds.map(String) : [])) {
+    const it = bank.items[id];
+    if (!isObj(it) || quarantined(it)) continue;
+    Object.assign(it, { grade: 'QUARANTINED_REGRESSION', rollbackCount: fin(it.rollbackCount, 0) + 1, regressionDelta: delta });
+    quarantinedIds.push(id);
+  }
+  bank.rollbackCount = fin(bank.rollbackCount, 0) + quarantinedIds.length;
+  return { ok: true, regressed: true, action: 'ROLLBACK_QUARANTINED', delta, quarantinedIds, rollbackCount: bank.rollbackCount };
 }

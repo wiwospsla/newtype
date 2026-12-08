@@ -97,3 +97,16 @@ export function buildCompass(input = {}, extraHints = []) {
   const actions = list(inp.actions).length ? inp.actions : [{ id: 'proceed', label: String(inp.eventText ?? '').trim() || '按现有事实继续' }];
   return { ...locate, whatIf: projectNextStates({ currentSummary: inp.eventText, actions, negativePatterns: hints }) };
 }
+
+/** 决策信息价值：decisionVoI = Σ(prob × bestUtilityAfter) − currentBestUtility − cost。
+ *  changesDecision = 期望效用高于现状 或 能排除至少一条路；会改变决定的探针排前，同组按 decisionVoI 降序，“查了也不改决定”的沉底。纯函数。 */
+export function rankProbesByDecisionVoI(probes = [], { currentBestUtility = 0 } = {}) {
+  const num = (v, d) => { const x = v === '' || v == null ? NaN : Number(v); return Number.isFinite(x) ? x : d; };
+  const base = num(currentBestUtility, 0);
+  return list(probes).filter((p) => p && typeof p === 'object').map((p, i) => {
+    const outs = list(p.outcomes).filter((o) => o && typeof o === 'object');
+    const eu = outs.reduce((s, o) => s + Math.max(0, num(o.prob, 0)) * num(o.bestUtilityAfter, 0), 0);
+    const eliminatesCount = new Set(outs.flatMap((o) => strs(o.eliminates))).size; const cost = Math.max(0, num(p.cost, 0.1));
+    return { id: String(p.id ?? `p${i + 1}`), question: String(p.question ?? ''), cost, expectedUtility: r3(eu), eliminatesCount, decisionVoI: r3(eu - base - cost), changesDecision: eu > base || eliminatesCount > 0, order: i };
+  }).sort((a, b) => Number(b.changesDecision) - Number(a.changesDecision) || b.decisionVoI - a.decisionVoI || a.order - b.order).map(({ order, ...r }) => r);
+}

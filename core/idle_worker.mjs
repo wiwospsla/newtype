@@ -71,3 +71,26 @@ export function idleSelfCheck() {
   w.markHumanActive(0);
   return { contract: IDLE_CONTRACT, humanActive: w.runIdleTick({ now: 500 }), busy: w.runIdleTick({ now: 5000, isBusy: true }), idle: w.runIdleTick({ now: 5000 }), status: w.status() };
 }
+
+const RECEIPT_KINDS = new Set(['gateway_forward', 'protocol_convert', 'mcp_tool_exec']);
+
+/** 只读消化网关签发的执行收据：seq > sinceSeq 的前 maxLines 条 → 活世界节点观测（不改原文件；文件缺失/损坏行安全跳过）。
+ *  从最旧未消化的一条开始分批，lastSeq 只推进到真正看过的最后一条，下个 tick 接着消化，不会漏。 */
+export function digestReceiptsIntoObservations(receiptsFile, { maxLines = 50, sinceSeq = -1 } = {}) {
+  const since = Number.isInteger(sinceSeq) ? sinceSeq : -1;
+  const cap = Math.max(1, Math.floor(Number(maxLines) || 50));
+  const out = { ok: true, lastSeq: since, observations: [] };
+  let text;
+  try { text = process.getBuiltinModule('node:fs').readFileSync(String(receiptsFile), 'utf8'); } catch { return out; }
+  let seen = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line || seen >= cap) continue;
+    let r = null; try { r = JSON.parse(line); } catch { continue; }
+    if (!r || !Number.isInteger(r.seq) || r.seq <= since) continue;
+    seen += 1; out.lastSeq = Math.max(out.lastSeq, r.seq);
+    if (!RECEIPT_KINDS.has(r.kind) || typeof r.hash !== 'string' || !r.hash) continue;
+    const status = Number(r.status) || 0;
+    out.observations.push({ domain: 'gateway_runtime', id: `exec:${r.kind}:${r.model}`, action: r.kind, supports: status >= 200 && status < 400, sourceTier: 'physical_test', ref: `receipt#${r.seq}:${r.hash.slice(0, 12)}` });
+  }
+  return out;
+}

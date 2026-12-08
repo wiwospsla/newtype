@@ -11,6 +11,8 @@ import { runCageTool } from '../cage-app/mcp_bridge.mjs';
 import { verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createFlywheelStore, mountL1Case, compressL1ToL2, saveFlywheelStore } from '../core/cognitive_abstraction_flywheel.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
+import { digestReceiptsIntoObservations } from '../core/idle_worker.mjs';
+import { createWorldAtlas, upsertWorldNode, tickAtlas } from '../core/living_world_atlas.mjs';
 
 process.env.CAGE_WARDEN_TOKEN = 'cage-l2fw-test-warden-token';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,4 +104,87 @@ test('③ 架构体检全空；world_facade 未被触碰；builtin_locks / mcp_b
   assert.match(mb, /^import \{ appendExecutionReceipt \} from '\.\.\/core\/storage_runtime\.mjs';/m);
   const px = fs.readFileSync(path.join(REPO, 'cage-app/proxy.mjs'), 'utf8');
   assert.equal(px.split(/\r?\n/).join('\n').split("kind: 'protocol_convert'").length - 1, 2, 'proxy 协议转换回包必须有 2 处收据');
+});
+
+async function fakeUpstream(t, handler) {
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => { let body = null; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { body = null; } hits.push({ url: req.url, body }); handler(req, res, hits.length); });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.close(); server.closeAllConnections?.(); });
+  return { port: server.address().port, hits };
+}
+
+test('④ 真实 Anthropic 协议转换：OpenAI 请求 → Mock /v1/messages → 回包转回 OpenAI；execution_receipts.jsonl 真签 protocol_convert 收据且哈希链 ok', async (t) => {
+  const dir = freshDir(t);
+  const oa = await fakeUpstream(t, (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); });
+  const anth = await fakeUpstream(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ id: 'msg_l2', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: '来自 Anthropic 的回答' }], stop_reason: 'end_turn', usage: { input_tokens: 7, output_tokens: 5 } }));
+  });
+  const app = createCageApp({ dataDir: dir, upstream: `http://127.0.0.1:${oa.port}/v1`, port: 0, modelWhitelist: [], upstreamApiKey: 'sk-l2-test',
+    routeMap: [{ match: 'claude-', upstream: `http://127.0.0.1:${anth.port}/v1`, upstreamProtocol: 'anthropic' }] });
+  const { port } = await app.start();
+  t.after(() => app.stop());
+  const r = await reqJson(port, 'POST', '/v1/chat/completions', { model: 'claude-sonnet-5-5', stream: false, messages: [{ role: 'user', content: '协议转换收据测试' }] });
+  assert.equal(r.status, 200, r.text.slice(0, 300));
+  assert.match(JSON.parse(r.text).choices[0].message.content, /来自 Anthropic 的回答/, '回包必须转回 OpenAI 结构');
+  assert.equal(oa.hits.length, 0, 'claude 请求不得漏打到 OpenAI 上游');
+  assert.equal(anth.hits.length, 1);
+  assert.equal(anth.hits[0].url, '/v1/messages');
+  const file = path.join(dir, 'execution_receipts.jsonl');
+  const rows = readLines(file).map((l) => JSON.parse(l));
+  const conv = rows.filter((x) => x.kind === 'protocol_convert');
+  assert.equal(conv.length, 1, `必须真写入 1 条 protocol_convert 收据：${JSON.stringify(rows.map((x) => x.kind))}`);
+  assert.equal(conv[0].status, 200);
+  assert.ok(conv[0].bytes > 0);
+  assert.equal(verifyReceiptChain(file).ok, true);
+  assert.deepEqual(verifyReceiptChain(file), { ok: true, count: rows.length });
+});
+
+test('⑤ 回执 → 活世界模型闭环：真聊 200 + 502 → digestReceiptsIntoObservations → upsertWorldNode/tickAtlas，gateway_runtime 域长出 receipt# 节点，supports 真正改写 (b,d,u)', async (t) => {
+  const dir = freshDir(t);
+  const up = await fakeUpstream(t, (req, res, n) => {
+    if (n === 1) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'ok', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: '好' }, finish_reason: 'stop' }] })); return; }
+    res.writeHead(502, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'bad gateway' } }));
+  });
+  const app = createCageApp({ dataDir: dir, upstream: `http://127.0.0.1:${up.port}/v1`, port: 0, modelWhitelist: [] });
+  const { port } = await app.start();
+  t.after(() => app.stop());
+  assert.equal((await chat(port, '第一轮：成功')).status, 200);
+  const r2 = await chat(port, '第二轮：上游炸了');
+  assert.ok(r2.status >= 400, `第二轮应是失败态：${r2.status}`);
+  const file = path.join(dir, 'execution_receipts.jsonl');
+  const before = fs.readFileSync(file, 'utf8');
+  const rows = readLines(file).map((l) => JSON.parse(l));
+  assert.ok(rows.some((x) => x.status === 200) && rows.some((x) => x.status === 502), `收据必须同时有 200 与 502：${JSON.stringify(rows.map((x) => [x.kind, x.status]))}`);
+
+  const d = digestReceiptsIntoObservations(file, { maxLines: 50, sinceSeq: -1 });
+  assert.equal(d.ok, true);
+  assert.equal(d.lastSeq, rows.at(-1).seq);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, '消化是只读的，不得改动收据文件');
+  assert.ok(d.observations.length >= 2);
+  for (const o of d.observations) { assert.equal(o.domain, 'gateway_runtime'); assert.equal(o.sourceTier, 'physical_test'); assert.match(o.ref, /^receipt#\d+:[0-9a-f]{12}$/); assert.match(o.id, /^exec:(gateway_forward|protocol_convert|mcp_tool_exec):/); }
+  assert.ok(d.observations.some((o) => o.supports === true) && d.observations.some((o) => o.supports === false));
+  assert.deepEqual(digestReceiptsIntoObservations(file, { sinceSeq: d.lastSeq }), { ok: true, lastSeq: d.lastSeq, observations: [] }, '游标之后没有新收据');
+  assert.deepEqual(digestReceiptsIntoObservations(path.join(dir, 'nope.jsonl'), { sinceSeq: 7 }), { ok: true, lastSeq: 7, observations: [] }, '文件不存在安全返回');
+  assert.equal(digestReceiptsIntoObservations(file, { maxLines: 1 }).observations.length, 1, 'maxLines 限量');
+
+  const okOnly = createWorldAtlas();
+  for (const o of d.observations.filter((x) => x.supports)) assert.equal(upsertWorldNode(okOnly, o.domain, o).ok, true);
+  tickAtlas(okOnly);
+  const both = createWorldAtlas();
+  for (const o of d.observations) assert.equal(upsertWorldNode(both, o.domain, o).ok, true);
+  tickAtlas(both);
+  const nodes = Object.values(both.worlds.gateway_runtime.nodes);
+  assert.ok(nodes.length >= 1 && nodes.every((n) => n.refs.every((x) => x.startsWith('receipt#'))), 'gateway_runtime 域必须长出带 receipt# 证据指针的节点');
+  const mixed = nodes.find((n) => n.refs.length >= 2);
+  assert.ok(mixed, '同模型的 200 与 502 必须融合进同一节点');
+  const pure = okOnly.worlds.gateway_runtime.nodes[mixed.id];
+  assert.ok(pure.epistemic.b > 0 && pure.epistemic.d === 0, `只有成功证据：b>0 且 d=0 ${JSON.stringify(pure.epistemic)}`);
+  assert.ok(mixed.epistemic.d > 0, `502 的 supports:false 必须写进 d：${JSON.stringify(mixed.epistemic)}`);
+  assert.ok(mixed.epistemic.b < 1 && Math.abs(mixed.epistemic.b + mixed.epistemic.d + mixed.epistemic.u - 1) < 1e-4, '(b,d,u) 归一');
 });

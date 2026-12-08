@@ -68,10 +68,41 @@ export function planBackwardDag({ goalPosts = [], knownFacts = [], nodes = [], m
     if (!chosen.has(node.id)) { chosen.add(node.id); for (const p of node.pre) visit(p, depth + 1, node.id); picked.push(node); }
     state.set(post, 'done');
   };
-  const candidatePlans = []; // 同一目的态有 >=2 个产出者 => 交给 classifyPlanGaps 判断是否真有价值权衡
-  for (const g of goals) { const cs = known.has(g) ? [] : index.get(g) ?? []; if (cs.length >= 2) for (const c of cs) candidatePlans.push({ id: c.id, post: g, reliability: c.reliability, cost: c.cost, u: c.u }); }
-  for (const g of goals) visit(g, 0, 'GOAL');
-  const steps = picked.map((n, i) => ({ step: i + 1, nodeId: n.id, domain: n.domain, action: n.action, pre: n.pre, post: n.post, fallback: n.fallback, reliability: n.reliability, u: n.u,
+  let remaining = 2048; // Bounded AND/OR search, with branch-local facts and steps.
+  function* satisfy(posts, facts, route, active, depth, forced) {
+    const [post, ...rest] = posts;
+    if (post === undefined) { yield { facts, route }; return; }
+    if (facts.has(post) && !forced) { yield* satisfy(rest, facts, route, active, depth); return; }
+    if (active.has(post) || depth >= cap) return;
+    for (const node of forced ? [forced] : index.get(post) ?? []) {
+      if (remaining <= 0) return;
+      remaining--;
+      for (const branch of satisfy(node.pre, facts, route, new Set([...active, post]), depth + 1)) {
+        const nextFacts = new Set([...branch.facts, ...node.post]);
+        yield* satisfy(rest, nextFacts, [...branch.route, node], active, depth);
+      }
+    }
+  }
+  const solve = (posts, forced) => satisfy(posts, known, [], new Set(), 0, forced).next().value;
+  const solution = solve(goals);
+  const candidatePlans = []; if (solution) {
+    for (const goal of goals) {
+      const producers = known.has(goal) ? [] : index.get(goal) ?? [];
+      if (producers.length < 2) continue;
+      for (const producer of producers) {
+        const alternative = solve([goal, ...goals.filter((g) => g !== goal)], producer);
+        if (!alternative) continue;
+        const route = alternative.route; // Conservative chain score. Atlas reliability is not a calibrated probability.
+        const reliability = Math.max(0, 1 - route.reduce((sum, node) => sum + (1 - node.reliability), 0));
+        const cost = route.reduce((sum, node) => sum + node.cost, 0);
+        candidatePlans.push({ id: producer.id, post: goal, reliability, cost, u: Math.max(...route.map((node) => node.u)), nodeIds: route.map((node) => node.id) });
+      }
+    }
+  } else {
+    for (const g of goals) visit(g, 0, 'GOAL');
+    if (remaining <= 0) missingPre.push({ post: goals[0], neededBy: 'GOAL', reason: 'SEARCH_LIMIT' });
+  }
+  const steps = (solution?.route ?? picked).map((n, i) => ({ step: i + 1, nodeId: n.id, domain: n.domain, action: n.action, pre: n.pre, post: n.post, fallback: n.fallback, reliability: n.reliability, u: n.u,
     needsEvidence: n.needsEvidence, est: { P: r6(n.reliability), C: r6(1 - n.u), O: n.extendability, L: r6(1 - n.cost), I: n.u } }));
   return { ok: true, goalPosts: goals, steps, missingPre, candidatePlans, feasible: missingPre.length === 0 };
 }
@@ -79,7 +110,7 @@ export function planBackwardDag({ goalPosts = [], knownFacts = [], nodes = [], m
 const dominates = (a, b) => a.reliability >= b.reliability && a.cost <= b.cost && a.u <= b.u && (a.reliability > b.reliability || a.cost < b.cost || a.u < b.u);
 /** 互不支配（Pareto 前沿）：reliability 越大、cost 越小、u 越小越好；三项完全相同的只留第一个 */
 export function paretoFront(plans) {
-  const l = list(plans).filter(isRec).map((p) => ({ id: str(p.id), post: str(p.post), reliability: clamp01(p.reliability, 0.5), cost: clamp01(p.cost, 0.3), u: clamp01(p.u, 0.5) }));
+  const l = list(plans).filter(isRec).map((p) => ({ id: str(p.id), post: str(p.post), reliability: clamp01(p.reliability, 0.5), cost: Math.max(0, num(p.cost, 0.3)), u: clamp01(p.u, 0.5) }));
   return l.filter((p, i) => !l.some((q, j) => j !== i && (dominates(q, p) || (j < i && q.reliability === p.reliability && q.cost === p.cost && q.u === p.u))));
 }
 

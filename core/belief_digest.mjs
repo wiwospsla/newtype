@@ -15,7 +15,7 @@ export function createBeliefStore() {
 }
 
 /** 登记一条信念。缺 verbatimRef 拒收；同 scope 已有不同 claim 的有效信念时，旧的 validTo=now（确定性取代）。 */
-export function assertBelief(store, { id, claim, scope, validFrom, verbatimRef, derivedFrom = [], now } = {}) {
+export function assertBelief(store, { id, claim, scope, validFrom, verbatimRef, derivedFrom = [], supportGroups, now } = {}) {
   if (!str(verbatimRef)) return { ok: false, error: 'MISSING_VERBATIM_REF' };
   if (!str(id) || !str(claim) || !str(scope)) return { ok: false, error: 'MISSING_FIELDS' };
   if (Object.hasOwn(store.beliefs, id)) return { ok: false, error: 'DUPLICATE_ID' };
@@ -29,18 +29,24 @@ export function assertBelief(store, { id, claim, scope, validFrom, verbatimRef, 
       superseded.push(old.id);
     }
   }
+  const groups = Array.isArray(supportGroups) ? supportGroups.filter(Array.isArray).map((g) => g.map(str).filter(Boolean)).filter((g) => g.length) : [];
   const belief = {
     id, claim, scope, validFrom: validFrom ?? t, validTo: null, recordedAt: t,
     verbatimRef: str(verbatimRef), derivedFrom: [...derivedFrom],
+    ...(groups.length ? { supportGroups: groups } : {}),
   };
   store.beliefs[id] = belief;
   store.active[scope] = belief;
   return { ok: true, belief, superseded };
 }
 
-/** 一条下游结论是否仍有至少一个有效前提撑着（没有任何前提的根信念不属于“被推出来的”，不参与级联） */
+/** 一条信念依赖的全部前提 id（derivedFrom ∪ supportGroups 展平），用来沿反向边找下游 */
+const premisesOf = (b) => [...b.derivedFrom, ...(Array.isArray(b.supportGroups) ? b.supportGroups.flat() : [])];
+/** 是否仍被撑着：derivedFrom 任一前提有效（旧语义 some），或 supportGroups 中至少一整组前提全部有效（(A∧B)∨(C∧D)：组内 every，组间 some）。
+ *  没有任何前提的根信念不属于“被推出来的”，不参与级联 */
 function stillSupported(store, b) {
-  return b.derivedFrom.some((pid) => isActive(store.beliefs[pid]));
+  const on = (pid) => isActive(store.beliefs[pid]);
+  return b.derivedFrom.some(on) || (Array.isArray(b.supportGroups) && b.supportGroups.some((g) => g.length > 0 && g.every(on)));
 }
 
 /**
@@ -58,7 +64,7 @@ export function retractPremise(store, premiseId, now) {
   while (queue.length) {
     const cur = queue.shift();
     for (const b of Object.values(store.beliefs)) {
-      if (!isActive(b) || !b.derivedFrom.includes(cur)) continue;
+      if (!isActive(b) || !premisesOf(b).includes(cur)) continue;
       if (stillSupported(store, b)) { preserved.add(b.id); continue; }
       kill(b);
       preserved.delete(b.id);

@@ -25529,5 +25529,95 @@
     "contentHash": "f107a531119d",
     "schemaVersion": 1,
     "ts": "2026-12-08T15:43:48.114Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/proxy.mjs:1328: idleTimer = setInterval(() => { try { idleWorker.runIdleTick({ now: Date.now() }); } catch { /* 代谢失败不拖垮网关 ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ebf6c0d37fb5",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T15:46:59.410Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/builtin_locks.mjs:298: /** 扫描 messages 里的工具返回（role==='tool' 或 Anthropic tool_result），只要出现过非0退出/报错，自动提取成经验（防 AI 修完偷偷抹平） */",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "30b05990e3f6",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T15:47:10.057Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：core/niche_restructurer.mjs:92: if (!Number.isFinite(scoreBefore) || !Number.isFinite(scoreAfter)) throw new TypeError('recordExper",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a1f03bf48633",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T15:53:49.582Z"
+  },
+  {
+    "title": "调用 run_mutation_verify 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_mutation_verify 执行步骤时",
+    "trap": "中途发生真实报错：\"snippet\": \" [], supportGroups, now } = {}) {\\n if (false && (!str(verbatimRef))) return { ok: false, error: 'MI\"",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_mutation_verify"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fb2eca53178d",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:12:17.841Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ② 仓库不存在 / 参数缺失：显式失败不崩溃 (0.6579ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "347bf75687cd",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:12:34.326Z"
   }
 ]
