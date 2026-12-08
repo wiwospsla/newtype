@@ -34,7 +34,7 @@
    - core/niche_restructurer.mjs     ECAN 注意力账本 + recordExperienceLift(净增益归因，连续负增益打标 POLLUTANT 隔离) + topRelevantAvoidItems(定向电流防跨界污染)
    - core/epistemic_entrenchment.mjs 外部信念持久权重 + 无反证情绪施压物理防滑跪(HOLD_AND_ADVANCE)
    - core/mode_stack.mjs             8 个正交 Mode 动态叠加（builder/qa/cicd/sim_user/librarian/architect/product/postmortem）
-   - core/self_evolution_archive.mjs DGM 垫脚石档案库 + 自认知改造策略(proposeSelfModification) + Anytime-Valid 防退化门禁(REJECTED_REGRESSION)
+   - core/self_evolution_archive.mjs DGM 垫脚石档案库 + EFE 信念驱动探索(selectNextFocusWithEFE: 实用+认知探索双支点) + 强制注意力转移(ATTENTION_SHIFT_NEW_BASIN防镜面锁定) + 自认知改造策略 + Anytime-Valid 防退化门禁(REJECTED_REGRESSION)
 
 4. 执行器与自转引擎（薄外壳 + 事务保护 + 五路回流）：
    - tools/caged_coder.mjs           穿过 18900 笼子的执行器（接收 activeStrategy 真控 maxReadStreak/自动事务/mode_stack + 单一出口 finalizeResult）
@@ -79,8 +79,8 @@
   -> 已修：`tools/caged_coder.mjs` 引入 `testOutSig`（去耗时噪声哈希），有实质编辑或报错变化即清零 `stallStreak`。
 - [坑3] 失败死因被外层 `Error [exit code: 1]: ✖ testName (xxms)` 标题行抢答
   -> 已修：`tools/act_guard.mjs` 先剥 `Error [exit code: N]:` 前缀再跳 `✖/ℹ` 标题与纯标点行，直抓内层真断言/断裂行，并 0 字节封存原文到 `lossless_lessons.json`。
-- [坑4] 改崩后下一轮在残骸上越改越烂
-  -> 已修：`tools/self_evolving_loop.mjs` 传 `snapshotFiles: ['目标文件']`，刷新最高分自动原子快照、退化时下一轮前自动物理还原。
+- [坑4] 改崩后在残骸上越改越烂，或单标量贪心拉回锁死在局部死坑（如 9800 元钢桥）
+  -> 已修：`core/self_evolution_archive.mjs` 落地 `selectNextFocusWithEFE`（EFE 实用+认知探索双支点 + 连续 2 轮同盆地停滞触发 `ATTENTION_SHIFT_NEW_BASIN` 强制注意力转移），仅在同盆地低认知价值退化时由 `tools/self_evolving_loop.mjs` 的 `snapshotFiles` 物理恢复最佳垫脚石，高信息增益跨盆地探索绝不误杀拉回。
 - [坑5] 无关经验跨领域污染（如把 CRLF 避坑塞进造桥/小店任务）
   -> 已修：`core/niche_restructurer.mjs` 的 `topRelevantAvoidItems` + `recordExperienceLift(POLLUTANT隔离)` + `core/mediator_governor.mjs` 的 ART 双向共振 `mismatchResets`。
 - [坑6] `cage-app/user_ui.html` 新增器官打破 `WORLD_JSON` 末尾正则测试

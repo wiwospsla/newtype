@@ -23675,5 +23675,113 @@
     "contentHash": "22cf4a1db90a",
     "schemaVersion": 1,
     "ts": "2026-12-08T05:50:00.795Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: 关卡 1「小水沟」 造价 9800 / 预算 10000",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "5e96fa672df7",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:05:16.150Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：l1_probe.mjs:9: const lines = r.out.split('\\n').filter((l) => /members\\[|通过|失败|造价|合计/.test(l));",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a1136cec9a04",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:05:17.222Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: === n=4 deckY=0 bottomY=-1.2 cost=3726.68 checkOK=false runOK=false",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "288781889ac7",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:07:06.077Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: 候选 66 最便宜 680 deck_n5_wood",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4b35d17ba19b",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:08:15.282Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tests/self_evolution_archive.test.mjs:36: const e1 = recordSteppingStone(a, { round: 1, score: 80, rootCauses: ['TEST_FAILED'], art",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fdad0ccebe93",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:30:10.501Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tools/caged_coder.mjs:714: events.push({ source: name, ok: !(bad || testRed), ...(bad || testRed ? { error: errSig(name, out).repla",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0f85f1ccbb53",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:34:37.572Z"
   }
 ]

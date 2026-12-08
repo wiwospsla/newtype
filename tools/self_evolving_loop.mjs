@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { runCagedCodingTask } from './caged_coder.mjs';
 import { loadAttentionBank, saveAttentionBank, bumpAttention } from '../core/niche_restructurer.mjs';
 import { createClosureLedger, loadClosureLedger, addOpenLoop, closeLoop, saveClosureLedger, CLOSURE_CONTRACT } from '../core/closure_ledger.mjs';
-import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectParentSteppingStone, proposeSelfModification, applySelfModificationWithGate, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
+import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectNextFocusWithEFE, proposeSelfModification, applySelfModificationWithGate, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
 
 const READ_ONLY = new Set(['read_file', 'grep_code', 'inspect_exports', 'lookup_experience']);
 const LAST_FILE = 'self_loop_last.json';
@@ -19,6 +19,7 @@ export const SELF_LOOP_CONTRACT = Object.freeze({
 });
 
 const tail = (s, n = 600) => { const t = String(s ?? '').trim(); return t.length > n ? `…${t.slice(-n)}` : t; };
+const errSig = (o) => tail(o, 300).replace(/\d+/g, '#'); // 报错签名：抹掉数字/行号/耗时，只比结构
 
 /** 测试员核心：读 coder 本轮 trace + 验真结果，产出结构化交接单 */
 export function diagnoseRunForNextRound({ runResult = {}, verifyResult = {}, round = 1 } = {}) {
@@ -83,13 +84,15 @@ const restoreBestSnapshot = (workspace, dataDir, snapshotFiles) => mirror(path.j
 const stratLine = (s) => `[活跃策略·自迭代档案] maxReadStreak=${s.maxReadStreak} requireCheckpoint=${s.requireCheckpoint} preferScriptedGen=${s.preferScriptedGen} exploreMode=${s.exploreMode}`;
 
 /** 自迭代四步：①门禁验收上轮试行的自我改造 ②本轮入档垫脚石 ③退化则建议回滚最优父代 ④按自认知提出下一轮改造补丁。档案落盘失败不拦主循环 */
-function evolve(arch, file, { runRef, round, verify, runResult, diag, scores, pending, goal }) {
-  const out = { pending: null, hint: '', gate: null, rollback: false, proposed: null, isNewBest: false };
+function evolve(arch, file, { runRef, round, verify, runResult, diag, scores, pending, goal, epistemicValue = 0, niche = 'default' }) {
+  const out = { pending: null, hint: '', gate: null, rollback: false, proposed: null, isNewBest: false, mode: '', directive: '' };
   scores.push(verify.score);
   if (pending) out.gate = applySelfModificationWithGate(arch, { patch: pending.patch, beforeScore: pending.beforeScore, afterScore: verify.score, evidenceRef: `${runRef}:round${round}:score${pending.beforeScore}->${verify.score}` }).verdict;
-  out.isNewBest = recordSteppingStone(arch, { round, score: verify.score, passed: verify.ok, rootCauses: diag.rootCauses, strategy: arch.activeStrategy, artifactRef: runRef, note: String(goal).slice(0, 120) }).isNewBest;
-  const sel = selectParentSteppingStone({ entries: arch.entries.filter((e) => e.artifactRef === runRef) }); // 只在本目标的垫脚石里选父代
-  if (sel.shouldRollbackToBest) { out.rollback = true; out.hint = `\n[回滚建议·垫脚石档案] 本轮得分 ${sel.latest.score} 低于第 ${sel.best.round} 轮最优 ${sel.best.score}：先回到第 ${sel.best.round} 轮的做法再分叉，别在改崩的基础上越改越远。`; }
+  out.isNewBest = recordSteppingStone(arch, { round, score: verify.score, passed: verify.ok, rootCauses: diag.rootCauses, strategy: arch.activeStrategy, artifactRef: runRef, note: String(goal).slice(0, 120), epistemicValue, niche }).isNewBest;
+  const mine = arch.entries.filter((e) => e.artifactRef === runRef); const focus = selectNextFocusWithEFE({ entries: mine }); // 只在本目标的垫脚石里选；EFE 多支点决定回滚/探索/转移
+  out.mode = focus.mode; out.directive = focus.attentionShiftDirective;
+  if (focus.shouldRollbackToBest) { const b = focus.pragmaticBest; out.rollback = true; out.hint = `\n[回滚建议·垫脚石档案] 本轮得分 ${mine.at(-1).score} 低于第 ${b.round} 轮最优 ${b.score}：先回到第 ${b.round} 轮的做法再分叉，别在改崩的基础上越改越远。`; }
+  else if (focus.mode === 'EXPLORE_EPISTEMIC_FRONTIER') out.hint = `\n[探索前沿·保护支点] 本轮得分虽低于最优 ${focus.pragmaticBest.score}，但揭示了新信息（epistemicValue=${mine.at(-1).epistemicValue}）：不回滚，沿此新线索继续深挖。`;
   if (!verify.ok && out.gate !== 'REJECTED_REGRESSION') {
     const m = proposeSelfModification(arch, { harnessSelfCheck: runResult?.harnessSelfCheck ?? null, rootCauses: diag.rootCauses, scoreHistory: scores });
     if (m.shouldModify) { out.proposed = m.patch; out.pending = { patch: m.patch, reasons: m.reasons, beforeScore: verify.score }; }
@@ -100,10 +103,10 @@ function evolve(arch, file, { runRef, round, verify, runResult, diag, scores, pe
 
 /** 双角色自转：已绿直接收工；否则 tester 出修复单 → coder 执行 → tester 复验 + 沉淀 + 自迭代，最多 maxRounds 轮 */
 export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepseek-chat', goal, verifyFn, coderFn = runCagedCodingTask, maxRounds = 3, maxStepsPerRound = 12, snapshotFiles = [] } = {}) {
-  const history = []; let roundsRun = 0; let prevRun = {}; let pending = null; let hint = ''; const scores = [];
+  const history = []; let roundsRun = 0; let prevRun = {}; let pending = null; let hint = ''; const scores = []; let niche = 'default'; let shifts = 0; let directive = '';
   const archFile = path.join(dataDir, 'self_evolution_archive.json'); const arch = loadEvolutionArchive(archFile);
   const runRef = `selfloop:${crypto.createHash('sha1').update(String(goal)).digest('hex').slice(0, 10)}`;
-  let verify = await runVerify(verifyFn, { round: 0, phase: 'tester_pre_verify' });
+  let verify = await runVerify(verifyFn, { round: 0, phase: 'tester_pre_verify' }); let prevSig = errSig(verify.output);
   const snapDir = path.join(dataDir, 'best_snapshots'); let bestSnapScore = -Infinity; const snapOn = snapshotFiles.length > 0;
   for (const rel of snapshotFiles) { within(workspace, rel); within(snapDir, rel); } // 越界路径开局就抛
   if (snapOn && verify.score > 0 && !snapshotFiles.some((rel) => fs.existsSync(within(snapDir, rel))) && saveBestSnapshot(workspace, dataDir, snapshotFiles).length) {
@@ -119,14 +122,16 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
     roundsRun++;
     const brief = diagnoseRunForNextRound({ runResult: prevRun, verifyResult: verify, round: roundsRun });
     const effStrategy = { ...arch.activeStrategy, ...(pending?.patch ?? {}) };
-    const task = `${goal}\n\n[测试员→执行者·第 ${roundsRun} 轮交接单] 根因：${brief.rootCauses.join(',') || '无'}\n${brief.nextPromptPatch}${hint}\n${stratLine(effStrategy)}`;
+    const task = `${goal}\n\n${directive}[测试员→执行者·第 ${roundsRun} 轮交接单] 根因：${brief.rootCauses.join(',') || '无'}\n${brief.nextPromptPatch}${hint}\n${stratLine(effStrategy)}`;
     let runResult;
     try { runResult = await coderFn({ model, task, maxSteps: maxStepsPerRound, workspace, dataDir, activeStrategy: effStrategy }); }
     catch (e) { runResult = { ok: false, error: `CODER_THROW:${e?.message || e}`, trace: [] }; }
     verify = await runVerify(verifyFn, { round: roundsRun, phase: 'tester_re_verify' });
     const diag = diagnoseRunForNextRound({ runResult, verifyResult: verify, round: roundsRun });
     const deposited = deposit(dataDir, goal, diag, verify.ok);
-    const ev = evolve(arch, archFile, { runRef, round: roundsRun, verify, runResult, diag, scores, pending, goal });
+    const sig = errSig(verify.output); const epistemicValue = sig && sig !== prevSig ? 0.45 : 0.05; prevSig = sig; // 新报错签名=揭示新信息；重复同一报错=几乎无新增
+    const ev = evolve(arch, archFile, { runRef, round: roundsRun, verify, runResult, diag, scores, pending, goal, epistemicValue, niche });
+    directive = ev.mode === 'ATTENTION_SHIFT_NEW_BASIN' ? `${ev.directive}\n` : ''; if (directive) niche = `basin_${++shifts}`; // 转移后换新盆地标签，停滞计数才会归零
     let physicallyRestored = [];
     if (snapOn && ev.isNewBest) { if (verify.score > bestSnapScore) { saveBestSnapshot(workspace, dataDir, snapshotFiles); bestSnapScore = verify.score; } }
     else if (snapOn && ev.rollback) physicallyRestored = restoreBestSnapshot(workspace, dataDir, snapshotFiles);

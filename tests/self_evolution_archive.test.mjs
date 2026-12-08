@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createEvolutionArchive, loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectParentSteppingStone, proposeSelfModification, applySelfModificationWithGate, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
+import { createEvolutionArchive, loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectParentSteppingStone, selectNextFocusWithEFE, proposeSelfModification, applySelfModificationWithGate, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
 import { runSelfEvolvingLoop, selfLoopStatus } from '../tools/self_evolving_loop.mjs';
 import { createWorldAdminApi } from '../cage-app/admin_api.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -92,6 +92,36 @@ test('④ Anytime-Valid 门禁：退化=REJECTED_REGRESSION 不动策略；不�
   fs.writeFileSync(file, JSON.stringify({ version: 1, entries: 'x' })); assert.deepEqual(loadEvolutionArchive(file), empty);
   const snapA = evolutionArchiveSnapshot(a); const before = JSON.stringify(a);
   assert.deepEqual([snapA.readOnly, snapA.entryCount, snapA.committed, snapA.rejected, snapA.bestScore], [true, 1, 2, 2, 7]); assert.equal(JSON.stringify(a), before);
+});
+
+test('⑥a EFE 双支点：高 epistemicValue 跨盆地探索(135 steel_heavy → 20 wood_truss ev0.7) = EXPLORE_EPISTEMIC_FRONTIER 且绝不回滚；同盆地低价值崩盘才 EXPLOIT 回滚', () => {
+  const a = createEvolutionArchive();
+  recordSteppingStone(a, { round: 1, score: 135, niche: 'steel_heavy' });
+  const e2 = recordSteppingStone(a, { round: 2, score: 20, epistemicValue: 0.7, niche: 'wood_truss' });
+  assert.deepEqual([e2.efeScore, e2.epistemicValue, e2.niche], [48, 0.7, 'wood_truss']);
+  const f = selectNextFocusWithEFE(a);
+  assert.equal(f.mode, 'EXPLORE_EPISTEMIC_FRONTIER'); assert.equal(f.shouldRollbackToBest, false);
+  assert.deepEqual([f.pragmaticBest.score, f.pragmaticBest.niche, f.epistemicBest.niche, f.selectedParent.round], [135, 'steel_heavy', 'wood_truss', 2], '两个 Pareto 支点并存，互不抹杀');
+  assert.deepEqual(evolutionArchiveSnapshot(a).niches, ['steel_heavy', 'wood_truss']); assert.equal(evolutionArchiveSnapshot(a).latestFocusMode, 'EXPLORE_EPISTEMIC_FRONTIER');
+  assert.equal(recordSteppingStone(a, { round: 3, score: 5, epistemicValue: 9, niche: '  ' }).epistemicValue, 1, 'epistemicValue 钳位 0..1，空 niche 回落 default');
+  const b = createEvolutionArchive(); recordSteppingStone(b, { round: 1, score: 135, niche: 'steel_heavy' }); recordSteppingStone(b, { round: 2, score: 20, epistemicValue: 0.1, niche: 'steel_heavy' });
+  const g = selectNextFocusWithEFE(b); assert.deepEqual([g.mode, g.shouldRollbackToBest, g.pragmaticBest.round], ['EXPLOIT_BEST_PARENT', true, 1]);
+  assert.deepEqual([selectNextFocusWithEFE(createEvolutionArchive()).ok, selectNextFocusWithEFE(createEvolutionArchive()).shouldRollbackToBest], [true, false]);
+});
+
+test('⑥b 强制注意力转移：同盆地连续 2 轮 135→135 = ATTENTION_SHIFT_NEW_BASIN，不回滚并输出指令；有增长/换盆地/窗口不足不误触发', () => {
+  const a = createEvolutionArchive();
+  recordSteppingStone(a, { round: 1, score: 135, niche: 'steel_heavy' }); recordSteppingStone(a, { round: 2, score: 135, niche: 'steel_heavy' });
+  const f = selectNextFocusWithEFE(a);
+  assert.equal(f.mode, 'ATTENTION_SHIFT_NEW_BASIN'); assert.equal(f.shouldRollbackToBest, false); assert.equal(f.selectedParent, null);
+  assert.match(f.attentionShiftDirective, /强制注意力转移/); assert.match(f.attentionShiftDirective, /steel_heavy/); assert.match(f.attentionShiftDirective, /严禁回滚/);
+  assert.equal(selectNextFocusWithEFE(a, { stallWindow: 3 }).mode, 'EXPLOIT_BEST_PARENT', '窗口 3 轮但只有 2 条 = 不判停滞');
+  const up = createEvolutionArchive(); recordSteppingStone(up, { round: 1, score: 100, niche: 'n' }); recordSteppingStone(up, { round: 2, score: 135, niche: 'n' });
+  assert.deepEqual([selectNextFocusWithEFE(up).mode, selectNextFocusWithEFE(up).shouldRollbackToBest], ['EXPLOIT_BEST_PARENT', false], '有实质增长不算停滞');
+  const sw = createEvolutionArchive(); recordSteppingStone(sw, { round: 1, score: 135, niche: 'a' }); recordSteppingStone(sw, { round: 2, score: 135, niche: 'b' });
+  assert.notEqual(selectNextFocusWithEFE(sw).mode, 'ATTENTION_SHIFT_NEW_BASIN', '换了盆地 = 已完成转移，不再重复触发');
+  const pass = createEvolutionArchive(); recordSteppingStone(pass, { round: 1, score: 100 }); recordSteppingStone(pass, { round: 2, score: 100, passed: true });
+  assert.notEqual(selectNextFocusWithEFE(pass).mode, 'ATTENTION_SHIFT_NEW_BASIN', '已通过不触发转移');
 });
 
 const READS = [1, 2, 3, 4].map((i) => ({ step: i, toolCalls: ['read_file'] })); const WRITE = [{ step: 1, toolCalls: ['write_file'] }];
