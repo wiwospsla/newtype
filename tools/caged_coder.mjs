@@ -27,11 +27,8 @@ import { unclogSystem2, probeSystem3Star, evaluateAlgedonic } from '../core/vsm_
 // 自认知外部校准：置信度不信嘴吹，按「原文证据 / node_modules 是否就绪 / 历史胜率」物理封顶后再喂给弃权门禁
 import { calibrateSelfConfidence } from '../core/self_calibration.mjs';
 import { probeUnknownRepo } from '../core/portable_sync.mjs';
-// 面向弱模型的 3 行可抄例：开场把冒泡的避坑项清场蒸馏后贴给模型；事中真实报错时由机会主义插件 worked_example_jit 即时投喂（拔掉零影响）
 import { packWeakModelFeed } from '../core/worked_example_distiller.mjs';
-// 逻辑再描述 + 创造桥：作为机会主义知识源挂进微内核池（举手才上场，不写死步骤）
 import { redescribeChainsToLogic } from '../core/logic_redescription.mjs';
-// 可变形笼子：按实时信号（缺环境/低确认度/测试失败/撞越界红线/漏项）声明式算出当前笼子形态，多形态叠加，挂进微内核机会主义池
 import { createMorphPolicy, evaluateCageMorph } from '../core/adaptive_morph_cage.mjs';
 import { retractPremise, createBeliefStore, assertBelief } from '../core/belief_digest.mjs';
 import { createSceneWorld, applyOverlayLayer, removeOverlayLayer } from '../core/scene_world_kernel.mjs';
@@ -42,9 +39,9 @@ import { entrenchmentStatus } from '../core/epistemic_entrenchment.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
 import { registerCoderMicrokernelSources } from './coder_microkernel_sources.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
-import { createEffectBus, emitEffects, drainStepEffects, drainBlockEffects, drainBriefEffects, busAuditReport } from '../core/effect_bus.mjs';
+import { createEffectBus, emitEffects, drainStepEffects, drainBlockEffects, drainBriefEffects, drainTelemetryEffects, busAuditReport } from '../core/effect_bus.mjs';
 import { assembleBriefViaEffectBus } from './coder_brief_plugins.mjs';
-import { createWorkspaceTx, preActCheck, feedRunOutcomeToAtlas, diagnoseHarnessSelf } from './act_guard.mjs';
+import { createWorkspaceTx, preActCheck, feedRunOutcomeToAtlas, diagnoseHarnessSelf, detectCreatedOrphans } from './act_guard.mjs';
 import { composeModes } from '../core/mode_stack.mjs';
 
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -160,6 +157,7 @@ const readJsonSafe = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf
 /** 一套工具执行器：备份栈 / 测试保护 / 真实测试输出账本都封在闭包里，互不串台 */
 export function createToolExecutor({ workspace = WORKSPACE, dataDir = process.env.CAGE_DATA_DIR || path.join(workspace, 'data'), protectTests = false } = {}) {
   const ws = path.resolve(workspace);
+  const createdFiles = new Set(); // 本轮 write_file 真新建（落盘前不存在）的相对路径，交卷时喂给孤儿守门员
   const backups = []; // 栈：{ rel, p, existed, content(Buffer|null), at }
   const testOutputs = []; // 本会话 run_node_test 的真实输出（record_verified_lesson 只认这里出现过的原文）
 
@@ -283,9 +281,11 @@ export function createToolExecutor({ workspace = WORKSPACE, dataDir = process.en
       }
       if (name === 'write_file') {
         const g = guardWrite(args.rel_path); if (g.err) return g.err;
+        const existedBefore = fs.existsSync(g.p);
         backup(args.rel_path, g.p);
         fs.mkdirSync(path.dirname(g.p), { recursive: true });
         fs.writeFileSync(g.p, String(args.content ?? ''), 'utf8');
+        if (!existedBefore) createdFiles.add(String(args.rel_path).replaceAll('\\', '/').replace(/^\.\//, '')); // 孤儿守门员：只记本轮真新建的文件
         let synWarn = '';
         if (/\.[cm]?js$/i.test(g.p)) { try { execFileSync(process.execPath, ['--check', g.p], { stdio: 'pipe', timeout: 5000 }); } catch (e) { synWarn = ` ⚠️ 语法预检失败: ${String(e.stderr || e.message).slice(0, 180)}`; } }
         return `OK: wrote ${args.rel_path} (${Buffer.byteLength(String(args.content ?? ''))} bytes)（已备份改前内容，可 rollback_file 还原；备份栈 ${backups.length} 条）${synWarn}`;
@@ -422,7 +422,7 @@ export function createToolExecutor({ workspace = WORKSPACE, dataDir = process.en
       return `Error [exit code: ${e.status ?? 1}]: ${String(e.stdout || '')}\n${String(e.stderr || e.message || e)}`.slice(0, 3500);
     }
   }
-  return { execTool, backups, testOutputs, actGuardErrors, tx, dataDir, workspace: ws, engineer: () => getFacade().createEngineer() }; // 有自主性的工程师个体：经 facade 端口取，账落 dataDir
+  return { execTool, backups, createdFiles, testOutputs, actGuardErrors, tx, dataDir, workspace: ws, engineer: () => getFacade().createEngineer() }; // 有自主性的工程师个体：经 facade 端口取，账落 dataDir
 }
 
 /** 工具报错签名：去掉数字/耗时后取一行，让“同一个错”在多次重试里签名一致（SOAR 僵局判定用） */
@@ -471,7 +471,10 @@ function preflight(task, eng, workspace) {
 export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSteps = 8, protectTests = false, dataDir, workspace, fetchImpl, activeStrategy = null } = {}) {
   const exec = createToolExecutor({ protectTests, ...(dataDir ? { dataDir } : {}), ...(workspace ? { workspace } : {}) });
   // 自迭代策略真生效：阅读瘫痪阈值 / 自动事务检查点 / 按状况叠加多 Mode（三头六臂）
-  const readCap = Math.max(2, Number(activeStrategy?.maxReadStreak) || 4);
+  // 陌生大仓（>=30 个源码文件，如 MERN 全栈）读 4 步摸不清前后端全貌：调用方没显式传 maxReadStreak 时自适应放宽到 8
+  let repoMapEarly = null; try { repoMapEarly = buildRepoMap(exec.workspace, { maxFiles: 60, maxChars: 900 }); } catch { /* 探不到就按小仓默认 */ }
+  const repoFileCount = Number(repoMapEarly?.totalFound || 0);
+  const readCap = Math.max(2, Number(activeStrategy?.maxReadStreak) || (repoFileCount >= 30 ? 8 : 4));
   const autoTx = activeStrategy?.requireCheckpoint === true ? exec.tx.beginCheckpoint('auto_strategy_tx') : null;
   const modeIds = ['builder', 'librarian'];
   if (activeStrategy?.exploreMode === 'divergent' || /架构|优化|重构|architect|refactor|optimi[sz]e/i.test(String(task))) modeIds.push('architect');
@@ -588,7 +591,9 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   let morphBlockedCount = 0; // 真实物理拦截次数：只在 MORPH_CAGE_BLOCKED 真拦下模型工具调用时 +1（不再是“策略里写了几个词”）
   const activeEffectsNow = () => ({ injectedBriefSections, creativeInjectedCount, jitInjectedCount, logicDistilledCount, morphBlockedCount });
   // 唯一出口：所有 return 只传“本出口特有字段”，公共尾巴由这里统一补齐，物理杜绝某个出口漏字段
-  const finalizeResult = (patch) => ({ ...patch, modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace }), ...selfDiagnosis() });
+  // 孤儿守门员：本轮新建且没被任何入口 import/require 的代码文件，经 effect_bus(TELEMETRY) 收束后并入 harnessSelfCheck.issues
+  let orphanGuardError = null; const createdOrphansNow = () => { try { const found = detectCreatedOrphans({ workspace: exec.workspace, createdFiles: [...exec.createdFiles] }); emitEffects(effectBus, 'created_orphan_guard', found.length ? { effects: [{ kind: 'TELEMETRY', key: 'createdOrphans', value: found }] } : { noOp: true }); return drainTelemetryEffects(effectBus).createdOrphans ?? []; } catch (e) { orphanGuardError = String(e?.message ?? e); return []; } };
+  const finalizeResult = (patch) => ({ ...patch, modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace, createdOrphans: createdOrphansNow() }), ...selfDiagnosis() });
   const finish = (passed, why) => { try { eng?.updateCompetence({ domain: [...edited][0]?.split('/')[0] || 'general', passed, strategy: why }); } catch { /* 个体账失败不影响交付 */ } };
   for (let step = 1; step <= maxSteps; step++) {
     if (msgChars(messages) > FOLD_CHAR_BUDGET) foldBigReads(messages); // 按真实上下文字节压力动态折叠（不再写死 step>=8）
@@ -732,20 +737,17 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
     notes.push(...stepFx.messages);
     if (notes.length) messages.push({ role: 'user', content: notes.join('\n') }); // 必须排在全部 tool 消息之后，保持 tool_calls 配对完整
   }
-  finish(false, 'max_steps');
-  events.push({ ok: false, error: 'max_steps_reached' });
+  finish(false, 'max_steps'); events.push({ ok: false, error: 'max_steps_reached' });
   tickBoard('post', 'max_steps', deviationNow(), `msg#${messages.length - 1}`);
   return finalizeResult({ ok: false, model, steps: maxSteps, trace, error: 'max_steps_reached', deviation: deviationNow() });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
   const arg = (n) => { const i = process.argv.indexOf(n); const v = i >= 0 ? process.argv[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
-  const task = arg('--task') || '';
+  const task = arg('--task') || ''; const model = arg('--model') || 'deepseek-chat'; const protectTests = process.argv.includes('--protect-tests');
   const workspace = arg('--workspace') ? path.resolve(arg('--workspace')) : undefined; // Bug A：之前这两个参数被吞，任务直接污染 D:\newtype
   const dataDir = arg('--data-dir') ? path.resolve(arg('--data-dir')) : undefined;
-  const model = arg('--model') || 'deepseek-chat';
   const maxSteps = arg('--max-steps') !== undefined ? Math.max(4, Number(arg('--max-steps')) || 16) : 16;
-  const protectTests = process.argv.includes('--protect-tests');
   if (!task) { console.error('用法: node tools/caged_coder.mjs --model deepseek-chat --max-steps 16 [--protect-tests] [--workspace <目录>] [--data-dir <目录>] --task "<任务>"'); process.exit(2); }
   const res = await runCagedCodingTask({ model, task, maxSteps, protectTests, workspace, dataDir });
   console.log(JSON.stringify(res, null, 2));

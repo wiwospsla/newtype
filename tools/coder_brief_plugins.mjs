@@ -52,12 +52,27 @@ export function locateCompass({ task, toolIds = [], missingCaps = [], facts = []
 }
 const compassLine = (r) => `[五维定位罗盘] 象限=${r.quadrant}｜P=${r.vector.P} C=${r.vector.C} O=${r.vector.O} L=${r.vector.L}｜${r.highestVoIProbe?.epistemicProbe ? `最高价值下一步探针：${r.highestVoIProbe.epistemicProbe}` : '无缺口探针，直奔目标：先 read_file 定位相关文件再改'}${r.warnings?.length ? `｜${r.warnings[0]}` : ''}`;
 
+/** 零提示大仓开天眼：真实路由（按文件分组）+ 业务死零件 + 任务定位到的前后端候选文件，最后附硬铁律；全部来自 buildRepoMap/locateFeatureSubgraph 的真实结果，空仓返回空串 */
+export function buildZeroHintLines(map, loc) {
+  const lines = [];
+  const byFile = new Map();
+  for (const r of list(map?.routes)) { if (!r?.file || !r?.route) continue; const a = byFile.get(r.file) ?? []; if (!a.includes(r.route)) a.push(r.route); byFile.set(r.file, a); }
+  if (byFile.size) lines.push(`[真实路由入口] ${[...byFile.entries()].slice(0, 8).map(([f, rs]) => `${f}: ${rs.slice(0, 6).join(', ')}${rs.length > 6 ? '...' : ''}`).join('；')}`);
+  const orphans = list(map?.orphans).slice(0, 6);
+  if (orphans.length) lines.push(`[业务死零件·没人 import/require] ${orphans.join(', ')}`);
+  const seeds = list(loc?.seeds); const matched = list(loc?.matchedFiles).slice(0, 8);
+  if (seeds.length) lines.push(`[任务定位·前后端候选文件] 种子: ${seeds.join(', ')}｜子图: ${matched.join(', ')}`);
+  if (!lines.length) return '';
+  lines.push('[零提示铁律] 优先直接修改上述真实路由入口与前端页面文件，严禁新建未 import/require 进主入口的平行孤儿路由或服务文件！');
+  return lines.join('\n');
+}
+
 /** 声明式插件表：id（拔插用）/ section（注入段名）/ priority（降序=简报里的先后）/ build(ctx)→字符串（空串=本次没话说）。ctx.s 是插件间共享的小黑板。 */
 export const BRIEF_PLUGINS = Object.freeze([
   { id: 'focus_window', section: '工程师聚焦窗', priority: 100, build: (c) => c.brief0 },
   { id: 'workspace_map', section: '世界模型·地图', priority: 95, build: (c) => (c.s.mapLine = buildWorkspaceMapLine(c.workspace, c.dataDir)) },
   // 结构依赖图：工作区 .mjs/.js 文件数在 [2,60] 才注入精简版（<=900 字）；太少没必要、太多会撑爆开场
-  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); const l = locateFeatureSubgraph(m, c.task); c.s.repoMap = m; c.s.located = l; if (!(m.totalFound >= 2 && m.totalFound <= 60)) return ''; const ext = l.seeds.length ? `\n[外部立体定位] 命中: ${l.matchedFiles.join(',')} | 爆炸半径(importedBy): ${l.blastRadius.join(',') || '无'} | 隐性共改: ${l.coChangeWarnings.map((p) => p.pair).join(';') || '无'}` : ''; return `[结构依赖图·RepoMap]\n${m.promptText}${ext}`; } },
+  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); const l = locateFeatureSubgraph(m, c.task); c.s.repoMap = m; c.s.located = l; if (!(m.totalFound >= 2)) return ''; const zero = buildZeroHintLines(m, l); const ext = l.seeds.length ? `\n[外部立体定位] 命中: ${l.matchedFiles.join(',')} | 爆炸半径(importedBy): ${l.blastRadius.join(',') || '无'} | 隐性共改: ${l.coChangeWarnings.map((p) => p.pair).join(';') || '无'}` : ''; return `[结构依赖图·RepoMap]\n${m.promptText}${ext}${zero ? `\n${zero}` : ''}`; } },
   { id: 'five_d_compass', section: '五维定位罗盘', priority: 85, build: (c) => { c.s.compass = locateCompass({ task: c.task, toolIds: list(c.toolForm?.toolIds), missingCaps: list(c.toolForm?.missingCaps), facts: c.s.mapLine ? ['工作区地图已列出'] : [] }); return c.s.compass ? compassLine(c.s.compass) : ''; } },
   // 上下分流下行拆包：>=2 条原子子任务才注入（带 commitId，最多 6 条），让模型按清单逐条核销
   { id: 'dispatch', section: '上下分流·原子子任务', priority: 80, build: (c) => (c.dispatch?.ok && c.dispatch.subTasks.length >= 2 ? `[上下分流·原子子任务] ${c.dispatch.subTasks.slice(0, 6).map((s) => `${s.commitId} ${s.text}`).join('；')}` : '') },
