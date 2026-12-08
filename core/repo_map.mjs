@@ -1,18 +1,18 @@
 // core/repo_map.mjs — 外部 5 维立体认知核（结构拓扑+爆炸半径+PageRank / 路由→持久化 / Git 共改 / 小白功能子图；零外部依赖 · 只读不写盘 · <=220 行；allFiles=全量检索索引，files 仍按 maxFiles 截断）
 // 用法：buildRepoMap(rootDir) → promptText 一行一个文件（按枢纽分降序）：`file (N行) -> imports:[...] | exports:[fn(a, { b })] | importedBy:N`
-// 另导出 analyzeGitSignals(rootDir) 与 locateFeatureSubgraph(map, 口语问题)；支持 .mjs/.js/.cjs/.ts/.tsx/.py/.go/.html。
+// 另导出 analyzeGitSignals(rootDir) 与 locateFeatureSubgraph(map, 口语问题)；支持 .mjs/.js/.jsx/.cjs/.ts/.tsx/.py/.go/.html。
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const SKIP = new Set(['node_modules', '.git', 'backups', '_newtype_data', 'tests']);
-const EXT = /\.(mjs|cjs|js|ts|tsx|py|go|html)$/;
+const EXT = /\.(mjs|cjs|js|jsx|ts|tsx|py|go|html)$/;
 const CAP = 400; // 最多遍历多少个源码文件，防超大仓库拖死
 const MAX_BYTES = 400000; // 单文件只读前 400K 字符
-const ENTRY = /^(index|main|app|server|cli|__main__)\.\w+$/;
+const ENTRY = /^(index|main|app|server|cli|__main__)\.\w+$/; const NOISE = /\.config\.\w+$|\.min\.\w+$|(?:^|\/)seed[\w.-]*\.\w+$/; // NOISE=配置/压缩第三方库/种子脚本：天然没人 import，不算死零件
 const TEST_FILE = /(?:^|\/)[^/]+\.(?:test|spec)\.\w+$/i; // 测试文件天然没人 import，不算前任写的死零件
 const SERVER_RE = /\bhttp\.createServer\b|\bcreateServer\s*\(|\.listen\s*\(|^#!|\b__name__\s*==\s*['"]__main__['"]|\bfunc\s+main\s*\(/m; // 真服务器监听/CLI 启动入口：没人 import 也不是死零件
-const TRY_EXT = ['.mjs', '.js', '.cjs', '.ts', '.tsx', '.html'];
+const TRY_EXT = ['.mjs', '.js', '.jsx', '.cjs', '.ts', '.tsx', '.html'];
 const LINES = (s) => s.split(/\r?\n/);
 const byC = (a, b) => b.centrality - a.centrality || (a.file < b.file ? -1 : 1);
 /** 从 s[i]（必须是 '('）找配对的 ')' 下标；找不到返回 -1（括号嵌套如 `{ a = f(1) } = {}` 也能配对） */
@@ -196,7 +196,7 @@ export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
   for (const f of ranked) { const a = areaOf(f.file); const o = areas.get(a) ?? { area: a, fileCount: 0, keyFiles: [], routes: [] }; o.fileCount++; if (o.keyFiles.length < 3) o.keyFiles.push(f.file); areas.set(a, o); }
   for (const r of routes) areas.get(areaOf(r.file))?.routes.push(r.route);
   const hubs = ranked.filter((f) => f.importedBy.length).slice(0, 8).map((f) => ({ file: f.file, importedBy: f.importedBy.length, centrality: f.centrality }));
-  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html') && !TEST_FILE.test(f.file) && !servers.has(f.file)).map((f) => f.file);
+  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html') && !TEST_FILE.test(f.file) && !NOISE.test(f.file) && !servers.has(f.file)).map((f) => f.file);
   const edgeCount = all.reduce((n, f) => n + f.imports.length, 0);
   return { ok: true, readOnly: true, fileCount: files.length, edgeCount, totalFound: paths.length, files, allFiles: ranked, promptText, hubs, orphans, routes, persistence, gitSignals: analyzeGitSignals(root), featureMap: [...areas.values()].sort((a, b) => b.fileCount - a.fileCount), unreadable };
 }

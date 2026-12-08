@@ -24,38 +24,41 @@ function walkTests(dir, depth, out) {
   }
 }
 
-/** 零提示词空降：顶层结构、入口脚本、测试文件、依赖清单。找不到的一律给空数组，不抛错。 */
+const readPkg = (d) => { try { return JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); } catch { return null; } }; // 无 package.json 或损坏都当 null
+const uq = (a) => [...new Set(a)];
+/** 一个包的入口：顶层入口文件 + main/bin/scripts 里的 node xxx.js；pre 是子包目录前缀（根包为空） */
+const entriesOf = (pkg, ents, pre) => {
+  const cmds = Object.values(pkg?.scripts ?? {}).flatMap((c) => [...String(c).matchAll(/\bnode\s+(?:--\S+\s+)*([\w./\\-]+\.[cm]?js)\b/g)].map((m) => m[1]));
+  const bin = typeof pkg?.bin === 'string' ? [pkg.bin] : Object.values(pkg?.bin ?? {});
+  return uq([...ents.filter((e) => e.isFile() && ENTRY_RE.test(e.name)).map((e) => e.name), ...(pkg?.main ? [pkg.main] : []), ...bin, ...cmds].map((x) => pre + String(x).replace(/^\.\//, '')));
+};
+
+/** 零提示词空降：顶层结构、入口脚本、测试文件、依赖清单。根目录没有 package.json 时改扫顶层子包（Server/Client 等）并合并，subPackages 列出子包名。找不到的一律给空数组，不抛错。 */
 export function probeUnknownRepo(rootDir) {
   const root = path.resolve(String(rootDir));
   const top = readDir(root);
   const rel = (f) => path.relative(root, f).replaceAll('\\', '/');
-  let pkg = null;
-  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { /* 无 package.json 或损坏 */ }
-  const entries = new Set(top.filter((e) => e.isFile() && ENTRY_RE.test(e.name)).map((e) => e.name));
-  if (pkg?.main) entries.add(String(pkg.main).replace(/^\.\//, ''));
-  const bin = typeof pkg?.bin === 'string' ? [pkg.bin] : Object.values(pkg?.bin ?? {});
-  for (const b of bin) entries.add(String(b).replace(/^\.\//, ''));
-  for (const cmd of Object.values(pkg?.scripts ?? {})) {
-    for (const m of String(cmd).matchAll(/\bnode\s+(?:--\S+\s+)*([\w./\\-]+\.[cm]?js)\b/g)) entries.add(m[1].replace(/^\.\//, ''));
-  }
+  const rootPkg = readPkg(root);
+  const subs = rootPkg ? [] : top.filter((e) => e.isDirectory() && !SKIP.has(e.name) && !e.name.startsWith('.')).map((e) => ({ name: e.name, dir: path.join(root, e.name), pre: `${e.name}/` })).map((u) => ({ ...u, pkg: readPkg(u.dir), ents: readDir(u.dir) })).filter((u) => u.pkg).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const units = subs.length ? subs : [{ dir: root, ents: top, pkg: rootPkg, pre: '' }];
   const testFiles = [];
-  for (const e of top) {
-    if (e.isDirectory() && TEST_DIRS.includes(e.name)) walkTests(path.join(root, e.name), 0, testFiles);
-    else if (e.isFile() && TEST_RE.test(e.name)) testFiles.push(path.join(root, e.name));
+  for (const u of units) for (const e of u.ents) {
+    if (e.isDirectory() && TEST_DIRS.includes(e.name)) walkTests(path.join(u.dir, e.name), 0, testFiles);
+    else if (e.isFile() && TEST_RE.test(e.name)) testFiles.push(path.join(u.dir, e.name));
   }
-  const runtimeDependencies = Object.keys(pkg?.dependencies ?? {}).sort();
-  const devDependencies = Object.keys(pkg?.devDependencies ?? {}).sort();
-  const deps = Object.keys({ ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) }).sort();
-  const hasNodeModules = fs.existsSync(path.join(root, 'node_modules'));
+  const keys = (k) => uq(units.flatMap((u) => Object.keys(u.pkg?.[k] ?? {}))).sort();
+  const hasNm = (u) => fs.existsSync(path.join(u.dir, 'node_modules'));
+  const missing = (k) => units.some((u) => Object.keys(u.pkg?.[k] ?? {}).length > 0 && !hasNm(u));
   return {
     rootDir: root,
-    hasPackageJson: pkg !== null,
-    hasNodeModules,
-    runtimeDependencies, devDependencies, missingNodeModules: runtimeDependencies.length > 0 && !hasNodeModules, missingDevNodeModules: devDependencies.length > 0 && !hasNodeModules,
-    entryCandidates: [...entries].sort(),
+    hasPackageJson: rootPkg !== null || subs.length > 0,
+    subPackages: subs.map((u) => u.name),
+    hasNodeModules: units.every(hasNm),
+    runtimeDependencies: keys('dependencies'), devDependencies: keys('devDependencies'), missingNodeModules: missing('dependencies'), missingDevNodeModules: missing('devDependencies'),
+    entryCandidates: uq(units.flatMap((u) => entriesOf(u.pkg, u.ents, u.pre))).sort(),
     testFiles: testFiles.map(rel).sort(),
     topDirs: top.filter((e) => e.isDirectory() && !SKIP.has(e.name)).map((e) => e.name).sort(),
-    dependencies: deps,
+    dependencies: uq([...keys('dependencies'), ...keys('devDependencies')]).sort(),
   };
 }
 

@@ -10,7 +10,7 @@ const norm = (p) => String(p ?? '').replace(/\\/g, '/');
 const extOf = (f) => f.slice(f.lastIndexOf('.') + 1).toLowerCase();
 const words = (s) => uniq(String(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && w !== 'api'));
 const ROUTE_RE = /\/api\/[a-z0-9_/-]+/gi;
-const FILE_RE = /[\w.-]+\.(?:mjs|js|ts|tsx|py|go|html|json)\b/g;
+const FILE_RE = /[\w.-]+\.(?:mjs|jsx|js|ts|tsx|py|go|html|json)\b/g;
 
 /** 抽出用户点名的路由与文件名，去重；路由统一小写并去掉尾部 / 或 - */
 function mentions(cmd) {
@@ -80,8 +80,9 @@ function checkValueGaps(valueGaps) {
 }
 
 const CORE_RE = /必须|绝不|禁止|严禁|不许|不能|红线|保证|一定|must|never|forbidden|require/i;
-const DEP_RE = /\/api\/[a-z0-9_]|\.(?:mjs|js|ts|tsx|py|go|html|json)\b|预算|端口|接口|兼容|不超|字段|格式/i;
-const DONE_RE = /已(?:经)?(?:完成|实现|添加|修复|创建|加上|搞定|做好|补齐|支持)|搞定了|做好了|加上了|修好了|写好了|\b(?:implemented|added|fixed|created|done)\b/i;
+const GOAL_RE = /想做|要做|需要|帮我做|加个功能|加一个|实现|打不开|没反应|全没了|用不了|崩了/; // 小白口语目标句：没有「必须/禁止」也是核心诉求
+const DEP_RE = /\/api\/[a-z0-9_]|\.(?:mjs|jsx|js|ts|tsx|py|go|html|json)\b|预算|端口|接口|兼容|不超|字段|格式/i;
+const DONE_RE = /已(?:经)?(?:完成|实现|添加|修复|创建|加上|搞定|做好|补齐|支持|接通|接入|集成|上线|部署|生效|跑通|写好|改好)|搞定了|做好了|加上了|修好了|写好了|改好了|弄好了|写完了|\b(?:implemented|added|fixed|created|done)\b/i;
 const BUILTIN = new Set(['fs', 'path', 'os', 'crypto', 'child_process', 'url', 'util', 'http', 'https', 'events', 'stream', 'zlib', 'assert', 'readline']);
 const roleOf = (r) => (/^(assistant|ai)$/i.test(String(r)) ? 'assistant' : /^(user|用户)$/i.test(String(r)) ? 'user' : null);
 
@@ -101,9 +102,12 @@ export function extractWeightedUserIntent(chatTurns) {
   const out = { ok: true, coreAxioms: [], dependentParams: [], surfacePrefs: [], priorAiClaims: [] };
   for (const t of normalizeTurns(chatTurns)) {
     if (t.role === 'user') {
-      for (const c of t.text.split(/[。！？!?；;，,、\n]+/).map((s) => s.trim()).filter(Boolean)) {
-        const [kind, weight] = CORE_RE.test(c) ? ['coreAxioms', 1.0] : DEP_RE.test(c) ? ['dependentParams', 0.7] : ['surfacePrefs', 0.3];
-        out[kind].push({ text: c, weight, ...mentions(c) });
+      for (const s of t.text.split(/[。！？!?；;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+        const goal = GOAL_RE.test(s); // 目标句里「想做登录、购物车」的后续功能点跟着目标走，不降成 0.3 闲话
+        for (const c of s.split(/[，,、]+/).map((x) => x.trim()).filter(Boolean)) {
+          const [kind, weight] = CORE_RE.test(c) ? ['coreAxioms', 1.0] : GOAL_RE.test(c) && !DEP_RE.test(c) ? ['coreAxioms', 1.0] : DEP_RE.test(c) || goal ? ['dependentParams', 0.7] : ['surfacePrefs', 0.3];
+          out[kind].push({ text: c, weight, ...mentions(c) });
+        }
       }
     } else {
       for (const s of t.text.split(/[。！？!?；;\n]+/)) { const m = mentions(s); if (DONE_RE.test(s) && (m.routes.length || m.files.length)) out.priorAiClaims.push({ text: s.trim(), ...m }); }

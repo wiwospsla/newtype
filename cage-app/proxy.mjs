@@ -45,7 +45,7 @@ import { createWorldAdminApi, ownsPath as isWorldAdminPath } from './admin_api.m
 import { createIdleWorker } from '../core/idle_worker.mjs';
 import { atlasIdleTask } from '../core/living_world_atlas.mjs';
 // ★ 用户数据上传安全核：POST /api/upload/config、/api/upload/run 都要管理口令；红线私密文件物理封杀、密钥脱敏、未勾选同意一律拒收
-import { loadUploadConfig, saveUploadConfig, buildUploadBundle, uploadUserDataBundle } from '../core/user_data_upload.mjs';
+import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploadBundle, uploadUserDataBundle } from '../core/user_data_upload.mjs';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
 // 逐跳头 + 会和重建后的连接冲突的头；authorization / x-api-key / anthropic-version / anthropic-beta 等一律保留
@@ -827,9 +827,10 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       if (!wardenTokenOk(req)) return send(403, { ok: false, error: 'warden_token_required', message: '缺少授权：执行上传只认 x-warden-token 或管理会话 Cookie' });
       if (body.consent !== true) return send(400, { ok: false, error: 'CONSENT_REQUIRED', message: '必须勾选确认（consent:true）才会打包，绝不静默上传' });
       const config = loadUploadConfig(dataDir);
-      const bundle = buildUploadBundle(dataDir, { includeFiles: config.includeFiles, userConsent: true });
+      // 传 tiers（数组）走分层零隐私打包；不传 tiers/format 时与旧调用完全一致
+      const bundle = Array.isArray(body.tiers) ? buildTieredUploadBundle(dataDir, { tiers: body.tiers, userConsent: true }) : buildUploadBundle(dataDir, { includeFiles: config.includeFiles, userConsent: true });
       if (!bundle.ok) return send(400, bundle);
-      const r = await uploadUserDataBundle({ dataDir, config, bundle, dryRun: body.dryRun === true });
+      const r = await uploadUserDataBundle({ dataDir, config, bundle, dryRun: body.dryRun === true, format: body.format === 'zip' ? 'zip' : 'tar.gz' });
       return send(r.ok ? 200 : 502, r);
     }
     // 手动立即备份一次（口令 + CSRF 已在 handle 的统一海关验过，这里再兜一次）：返回本次快照清单与总数
