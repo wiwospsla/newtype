@@ -6,6 +6,7 @@ import { recordViolation, getCageSnapshot, getLevel } from '../core/adaptive_cag
 import { createOpenExpCard } from '../core/open_experience.mjs';
 import { stripAndParse } from '../core/compute_stripper.mjs';
 import { loadWorldAtlas, readUmweltFromAtlas } from '../core/living_world_atlas.mjs';
+import { loadFlywheelStore, queryByShapeDiscrTree } from '../core/cognitive_abstraction_flywheel.mjs';
 import { readMode } from './cage_mode.mjs';
 import { resolveAgent, buildAgentBlock } from './custom_agents.mjs'; // 极简纯只读/配置模块：只读 short_chains.json + 读写 custom_agents.json，零离线扫描
 // AI 侧模型与上游白名单（物理闸门：排在全部业务模式之前，shadow 也不许偷用未授权付费模型）
@@ -156,6 +157,7 @@ export function blockPriority(header) {
   if (/^\[(错题本|自学习进化护栏|AUDIT)/.test(h)) return 100;
   if (/^\[(开源经验库|用户自定义规则|用户定制规则|可移植思维回路)/.test(h)) return 70;
   if (/^\[活世界模型/.test(h)) return 65;
+  if (/^\[认知飞轮/.test(h)) return 62;
   return 40;
 }
 /** 把扁平 out 数组切成具名块（以 '[' 开头的串起新块），按优先级降序装入预算；被丢/被截的块名一律返回，绝不静默 */
@@ -580,6 +582,25 @@ export const deadLedgerAndExpPlugin = {
         if (hits.length) out.push('[活世界模型·当前态 · 只读，仅高可信规律]', ...hits.map((n, i) => `${i + 1}. [${n.domain}] ${String(n.label).slice(0, 40)}：${n.pre.length ? `前提 ${n.pre.join('+').slice(0, 60)} → ` : ''}${String(n.action).slice(0, 60)}${n.post.length ? ` → ${n.post.join('+').slice(0, 60)}` : ''}（可靠度 ${n.reliability}）`));
       }
     } catch { /* 世界模型读失败不拖垮聊天主干：整块不注入 */ }
+    // Lean4 RefinedDiscrTree 认知飞轮接进聊天热路径：只在 dataDir/abstraction_flywheel.json 已存在时只读读取（绝不建文件）；
+    // 用户原话里出现某个 L2 原语的 domain / actionPattern 就按它精确检索，否则通配取效率最高的；最多 3 条，Priority 62
+    try {
+      const fwFile = path.join(ctx.dataDir, 'abstraction_flywheel.json');
+      if (fs.existsSync(fwFile)) {
+        const fw = loadFlywheelStore(fwFile);
+        const said = String(curUserText || '').toLowerCase();
+        const prims = Object.values(fw.l2Primitives);
+        const hitP = prims.find((p) => said.includes(String(p.domain || '').toLowerCase()) && String(p.domain || '')) || prims.find((p) => String(p.actionPattern || '') && said.includes(String(p.actionPattern).toLowerCase()));
+        const r = queryByShapeDiscrTree(fw, { domain: hitP ? hitP.domain : '*', maxResults: 3 });
+        const l2 = [...r.exactMatches, ...r.wildcardMatches].slice(0, 3);
+        const l3 = r.l3Constraints.slice(0, 3);
+        if (l2.length || l3.length) {
+          out.push('[认知飞轮·精炼原语 · 只读，按效率分排序]',
+            ...l2.map((p, i) => `${i + 1}. [${p.domain}] ${String(p.actionPattern).slice(0, 50)}（效率分 ${p.efficiency}｜复现 ${p.uses} 次｜固定参数 ${Object.keys(p.invariants || {}).slice(0, 4).join('+') || '无'}）`),
+            ...l3.map((c) => `约束：${String(c.rule || c.id || '').slice(0, 100)}`));
+        }
+      }
+    } catch { /* 飞轮读失败不拖垮聊天主干：整块不注入 */ }
     if (cageMode === 'audit') out.push('[AUDIT 全量审查模式 · 强制原文引用]', `本轮回复必须附文件原文引用（文件路径 + 原文片段用 \`\`\` 代码块贴出），拿不出原文就明说没查，禁止编造；缺少原文引用的回复会被判 AUDIT_MISSING_EVIDENCE 并加压。`, PAO_VERIFY_RULE);
     // ★ 指令遵从天花板预算闸（Instruction Compliance Ceiling）：单轮 system 注入超过预算时，
     //   绝不硬塞 10,000+ 字把模型推理压垮，优先保留高优先级块并把压缩前后字数曝光到白盒 traceNotes

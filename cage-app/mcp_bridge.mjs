@@ -15,6 +15,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
+import { appendExecutionReceipt } from '../core/storage_runtime.mjs';
 import { queryExperienceTree } from './exp_tree.mjs';
 import { checkBridge } from './pao_bridge.mjs';
 export const MCP_SERVERS_FILE = 'mcp_servers.json', MCP_PROTOCOL_VERSION = '2024-11-05', SERVER_INFO = { name: 'cage-mcp-bridge', version: '1.0.0' };
@@ -245,8 +247,18 @@ export const MCP_TOOLS = [ // 方向A 对外暴露的 2 个标准 MCP 工具（D
   { name: 'query_experience_tree', description: '查笼子四层经验树（领域→情境→做法→案例/边界）：动手前先查对口经验避坑，返回正解 / 雷区 / 边界。', inputSchema: { type: 'object', properties: { query: { type: 'string', description: '当前要解决的问题或情境描述' }, limit: { type: 'number', description: '最多返回几条，默认 5' } }, required: ['query'] } },
   { name: 'verify_pao_bridge', description: '泡桥核验：核对 claim 引用的原文片段是否真在 evidenceFile 里（GREEN=命中可追溯 / YELLOW=对不上待复核 / RED=越界或不存在）。', inputSchema: { type: 'object', properties: { claim: { type: 'string', description: '结论一句话' }, evidenceFile: { type: 'string', description: '真实读过的文件绝对路径' }, evidenceQuote: { type: 'string', description: '该文件里一字不改的原文片段' } }, required: ['claim', 'evidenceFile', 'evidenceQuote'] } },
 ];
-/** 执行一个笼子能力；返回 { text, ...结构化数据 }，失败抛错由协议层转 isError */
+/** 执行一个笼子能力；返回 { text, ...结构化数据 }，失败抛错由协议层转 isError。执行成功后由网关侧自动签发 L2 工具执行收据（dataDir 非空且已存在才写；写失败只记 stderr，绝不阻断返回） */
 export function runCageTool(dataDir, allowedRoot, name, args = {}) {
+  const out = runCageToolCore(dataDir, allowedRoot, name, args);
+  try {
+    if (dataDir && fs.existsSync(String(dataDir))) {
+      const raw = JSON.stringify(out) || '';
+      appendExecutionReceipt(dataDir, { traceId: `mcp:${name}`, upstream: 'local_mcp', model: 'tool_runtime', status: 200, bytes: Buffer.byteLength(raw), bodySha12: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12), kind: 'mcp_tool_exec' });
+    }
+  } catch (e) { process.stderr.write(`[mcp_bridge] execution_receipt_failed: ${String(e?.message || e)}\n`); }
+  return out;
+}
+function runCageToolCore(dataDir, allowedRoot, name, args = {}) {
   if (name === 'query_experience_tree') {
     const query = String(args?.query || '');
     if (!query.trim()) throw new Error('query 必填：说清你当前要解决的问题，才查得到对口情境');

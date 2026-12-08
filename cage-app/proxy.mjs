@@ -470,6 +470,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       let body = text; let converted = null;
       if (status < 400) { try { converted = anthropicToOpenaiJson(JSON.parse(text), modelName); body = JSON.stringify(converted); } catch { body = text; } }
       try { res.writeHead(status, { ...JSON_H, 'content-length': Buffer.byteLength(body), 'x-cage-route': route.upstreamProtocol }); res.end(body); } catch { /* 客户端已走 */ }
+      try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(route.upstream), model: modelName, status, bytes: Buffer.byteLength(body), bodySha12: crypto.createHash('sha256').update(body).digest('hex').slice(0, 12), kind: 'protocol_convert' }); }
+      catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
       if (converted) noteQuotaUsage(dataDir, modelName, pickUsage(converted.usage) || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
       auditAs(status, body);
     };
@@ -529,6 +531,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         if (buf.trim()) onBlock(buf);
         push('data: [DONE]\n\n'); // 兜底收尾：上游没发 message_stop 也绝不让网页永远等下去
         try { res.end(); } catch { /* 客户端已走 */ }
+        try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(route.upstream), model: modelName, status, bytes: Buffer.byteLength(streamed), bodySha12: crypto.createHash('sha256').update(streamed).digest('hex').slice(0, 12), kind: 'protocol_convert' }); }
+        catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
         noteQuotaUsage(dataDir, modelName, usage || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
         auditAs(status, streamed);
       });
