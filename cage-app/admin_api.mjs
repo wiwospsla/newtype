@@ -71,6 +71,7 @@ import { TRANSPARENCY_MODES, normalizeWHNF, abduceFromSmallClue, createMetaState
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs';
 import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
+import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -347,6 +348,11 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘
           const file = path.join(dataDir, 'abstraction_flywheel.json');
           send(res, 200, { ok: true, readOnly: true, persisted: fs.existsSync(file), ...flywheelSnapshot(loadFlywheelStore(file)) });
+          break;
+        }
+        case '/api/world/mouth-prompt': { // 聪明嘴巴建议提示词预览：?persona=&tone=&maxParagraphChars=&extraRules=，纯计算不写盘
+          const q = (k) => u.searchParams.get(k) ?? undefined;
+          send(res, 200, { ...buildFreeMouthPrompt({ persona: q('persona'), tone: q('tone'), maxParagraphChars: q('maxParagraphChars'), extraRules: q('extraRules') }), readOnly: true, defaults: DEFAULT_MOUTH_STYLE });
           break;
         }
         case '/api/world/host-tools': // 一键检测本机可用命令行工具（纯只读不写盘）

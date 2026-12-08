@@ -84,6 +84,65 @@ function finish({ onboard, repoMap, selfModel }, { repoDir, chatTurns, externalP
   };
 }
 
+// ===== 硬事实包 → 自由聪明嘴巴：磁盘事实由硬笼子给，理解与表达交给活大模型自由发挥 =====
+export const DEFAULT_MOUTH_STYLE = Object.freeze({ persona: '资深技术合伙人（懂技术但不卖弄，直接对结果负责）', tone: '真诚、坦率、去客服腔、小白一听就懂，不滑跪不吹牛', maxParagraphChars: 120, extraRules: '' });
+
+/** 可定制 {persona,tone,maxParagraphChars,extraRules} → 极简建议系统提示词；两条反吹牛铁律永久锁死，不受自定义影响 */
+export function buildFreeMouthPrompt(style = {}) {
+  const s = style && typeof style === 'object' ? style : {};
+  const text = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d);
+  const n = Number(s.maxParagraphChars);
+  const merged = { persona: text(s.persona, DEFAULT_MOUTH_STYLE.persona), tone: text(s.tone, DEFAULT_MOUTH_STYLE.tone), maxParagraphChars: Number.isInteger(n) && n > 0 ? n : DEFAULT_MOUTH_STYLE.maxParagraphChars, extraRules: text(s.extraRules, '') };
+  const systemPrompt = [
+    `你的人格：${merged.persona}。语气：${merged.tone}。`,
+    `每段不超过 ${merged.maxParagraphChars} 个字，像真人一样自然对话；怎么理解用户、怎么组织表达完全由你自由发挥。`,
+    '【铁律1】严禁编造不在《硬事实包》里的路由、文件名或测试通过结果；包里没有的就直说没查到。',
+    '【铁律2】遇到高压催促但缺关键外部事实时，绝不滑跪乱答应：先扛下自己能干的活，再用 1 句人话问清唯一卡点。',
+    ...(merged.extraRules ? [`【补充要求】${merged.extraRules}`] : []),
+  ].join('\n');
+  return { ok: true, style: merged, systemPrompt };
+}
+
+/** 复用 prepare/finish 的扫描结果：极简事实包（不含源码）+ 规则版人话（降级用） */
+function scan({ repoDir, chatTurns, userTaboos, externalPack, availableTools }) {
+  const p = prepare(repoDir, availableTools);
+  if (!p.ok) return p;
+  const r = finish(p, { repoDir, chatTurns, externalPack, userTaboos, level: 'L1', semanticIntent: null });
+  if (!r.ok) return r;
+  const m = p.repoMap;
+  const packet = { ok: true, repoDir: r.repo.dir, totalFiles: m.totalFound, entries: m.allFiles.slice(0, 40).map((f) => f.file), testFiles: r.repo.tests, routes: r.repo.routes, hubs: m.hubs, orphans: m.orphans, priorAiLies: r.priorAiLies, componentDefects: r.componentDefects, userTaboos };
+  return { ok: true, packet, plainText: String(r.humanNarrative?.plainText ?? '') };
+}
+
+/** 喂给聪明嘴巴的《硬事实包》：只读扫描，绝不塞大段源码 */
+export function buildEvidencePacket({ repoDir, chatTurns = [], userTaboos = [], availableTools = TOOLS, externalPack = null } = {}) {
+  const s = scan({ repoDir, chatTurns, userTaboos, externalPack, availableTools });
+  return s.ok ? s.packet : s;
+}
+
+async function askMouth(cageUrl, model, systemPrompt, userContent) {
+  const res = await fetch(cageUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ model, temperature: 0.7, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }] }) });
+  if (!res.ok) throw new Error(`CAGE_HTTP_${res.status}`);
+  return String((await res.json())?.choices?.[0]?.message?.content ?? '');
+}
+
+/** 事实包 + 建议提示词 → 活大模型自由回复；没配/失败/空回复 → 降级为规则版人话，错误写进 mouthError（不吞、不崩） */
+export async function talkWithFreeMouth({ repoDir, chatTurns = [], cageUrl = '', model = process.env.CAGE_MODEL || 'deepseek-chat', style = {}, userTaboos = [], externalPack = null, customCaller = null } = {}) {
+  const sc = scan({ repoDir, chatTurns, userTaboos, externalPack, availableTools: TOOLS });
+  if (!sc.ok) return sc;
+  const prompt = buildFreeMouthPrompt(style);
+  const userContent = `《硬事实包》:\n${JSON.stringify(sc.packet)}\n\n聊天记录:\n${turnsText(chatTurns)}`;
+  let reply = ''; let mouthError = null;
+  if (typeof customCaller === 'function' || cageUrl) {
+    try {
+      reply = String(typeof customCaller === 'function' ? await customCaller({ systemPrompt: prompt.systemPrompt, userContent, packet: sc.packet, style: prompt.style }) : await askMouth(String(cageUrl), model, prompt.systemPrompt, userContent));
+      if (!reply.trim()) throw new Error('MOUTH_EMPTY_REPLY');
+    } catch (e) { mouthError = String(e?.message ?? e); reply = ''; }
+  } else mouthError = 'NO_MOUTH_CONFIGURED';
+  const live = reply.trim() !== '';
+  return { ok: true, mode: live ? 'free_mouth' : 'fallback_narrative', reply: live ? reply : sc.plainText, style: prompt.style, systemPrompt: prompt.systemPrompt, evidencePacket: sc.packet, mouthError };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   const repo = arg('--repo'); const chat = arg('--chat');

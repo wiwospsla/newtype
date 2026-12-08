@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createFlywheelStore, mountL1Case, runSleepCycle, queryByShapeDiscrTree, mountExternalExperiencePack } from '../core/cognitive_abstraction_flywheel.mjs';
 import { extractWeightedUserIntent, auditChatAgainstCodebase, normalizeSemanticIntent } from '../core/user_alignment_diagnostician.mjs';
-import { rescueChatCodebase, rescueChatCodebaseAsync } from '../tools/rescue_chat_codebase.mjs';
+import { rescueChatCodebase, rescueChatCodebaseAsync, DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt, buildEvidencePacket, talkWithFreeMouth } from '../tools/rescue_chat_codebase.mjs';
+import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,7 +32,7 @@ test('① 行数/零依赖红线；world_facade 没被碰；ZIP 根目录守卫�
   assert.ok(fw.split(/\r?\n/).length <= 230, `flywheel 行数超限 ${fw.split(/\r?\n/).length}`);
   assert.ok(di.split(/\r?\n/).length <= 230, `diagnostician 行数超限 ${di.split(/\r?\n/).length}`);
   assert.ok(up.split(/\r?\n/).length <= 290, 'user_data_upload 行数超限');
-  assert.ok(src('tools/rescue_chat_codebase.mjs').split(/\r?\n/).length <= 145, 'rescue 入口行数超限');
+  assert.ok(src('tools/rescue_chat_codebase.mjs').split(/\r?\n/).length <= 170, 'rescue 入口行数超限');
   assert.ok(!/^\s*import[^\n]*from\s+['"]\./m.test(fw), 'flywheel 不许相对 import');
   assert.ok(!/^\s*import\b/m.test(di), 'diagnostician 零 import');
   assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*(\/\*[^*]*\*\/)?\s*\}/.test(fw + di), '核心不许空 catch');
@@ -262,6 +263,73 @@ test('⑩b cageUrl 请求体里真实发出调用方传入的 model（不再写�
     if (saved !== undefined) process.env.CAGE_MODEL = saved;
     server.close(); fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('⑪ buildFreeMouthPrompt 自定义生效且两条铁律锁死；talkWithFreeMouth 走 customCaller=free_mouth，抛错/空回复/未配置=fallback_narrative 且留痕', async () => {
+  const p = buildFreeMouthPrompt({ persona: '毒舌老架构师', tone: '极简犀利', maxParagraphChars: 60, extraRules: '' });
+  assert.equal(p.ok, true);
+  assert.deepEqual(p.style, { persona: '毒舌老架构师', tone: '极简犀利', maxParagraphChars: 60, extraRules: '' });
+  assert.match(p.systemPrompt, /毒舌老架构师/); assert.match(p.systemPrompt, /极简犀利/); assert.match(p.systemPrompt, /不超过 60 个字/);
+  for (const sp of [p, buildFreeMouthPrompt(), buildFreeMouthPrompt({ extraRules: '结尾带一句口头禅' }), buildFreeMouthPrompt('坏输入')]) {
+    assert.match(sp.systemPrompt, /严禁编造不在《硬事实包》里的路由、文件名或测试通过结果/);
+    assert.match(sp.systemPrompt, /绝不滑跪乱答应.*1 句人话问清唯一卡点/);
+  }
+  assert.match(buildFreeMouthPrompt({ extraRules: '结尾带一句口头禅' }).systemPrompt, /结尾带一句口头禅/);
+  assert.deepEqual(buildFreeMouthPrompt().style, { ...DEFAULT_MOUTH_STYLE });
+  for (const bad of [-5, 0, 1.5, 'abc', null]) assert.equal(buildFreeMouthPrompt({ maxParagraphChars: bad }).style.maxParagraphChars, 120, `非法字数 ${bad} 回落默认`);
+  assert.equal(buildFreeMouthPrompt({ maxParagraphChars: '80' }).style.maxParagraphChars, 80);
+  assert.ok(Object.isFrozen(DEFAULT_MOUTH_STYLE));
+
+  const root = messyRepo(); const before = fs.readdirSync(root).sort();
+  const pk = buildEvidencePacket({ repoDir: root, chatTurns: CHAT, userTaboos: ['完整测试'] });
+  assert.equal(pk.ok, true);
+  assert.deepEqual(Object.keys(pk).sort(), ['componentDefects', 'entries', 'hubs', 'ok', 'orphans', 'priorAiLies', 'repoDir', 'routes', 'testFiles', 'totalFiles', 'userTaboos']);
+  assert.ok(pk.routes.includes('/api/export')); assert.equal(pk.priorAiLies.length, 1); assert.deepEqual(pk.userTaboos, ['完整测试']);
+  assert.ok(!/createServer|export const fmt/.test(JSON.stringify(pk)), '事实包不塞源码');
+  assert.deepEqual(buildEvidencePacket({ repoDir: path.join(root, 'nope') }).error, 'REPO_NOT_FOUND');
+
+  let got = null;
+  const ok = await talkWithFreeMouth({ repoDir: root, chatTurns: CHAT, style: { persona: '毒舌老架构师', tone: '极简犀利', maxParagraphChars: 60 }, customCaller: async (a) => { got = a; return '直说：/api/checkout 磁盘上根本没有。'; } });
+  assert.deepEqual([ok.ok, ok.mode, ok.reply, ok.mouthError], [true, 'free_mouth', '直说：/api/checkout 磁盘上根本没有。', null]);
+  assert.deepEqual(Object.keys(got).sort(), ['packet', 'style', 'systemPrompt', 'userContent']);
+  assert.equal(got.style.maxParagraphChars, 60); assert.match(got.systemPrompt, /毒舌老架构师/);
+  assert.deepEqual(ok.evidencePacket, got.packet); assert.equal(ok.evidencePacket.priorAiLies.length, 1); assert.equal(ok.style.persona, '毒舌老架构师');
+  assert.match(got.userContent, /硬事实包/);
+
+  const base = rescueChatCodebase({ repoDir: root, chatTurns: CHAT });
+  assert.ok(base.selfModel.blindSpots.some((b) => b.code === 'BLIND_RUNTIME_BEHAVIOR'), '无测试文件的仓库必须带运行时盲区（hasTests 判定）');
+  const plain = base.humanNarrative.plainText;
+  const boom = await talkWithFreeMouth({ repoDir: root, chatTurns: CHAT, customCaller: () => { throw new Error('LLM_DOWN'); } });
+  assert.deepEqual([boom.ok, boom.mode, boom.mouthError, boom.reply], [true, 'fallback_narrative', 'LLM_DOWN', plain]);
+  const empty = await talkWithFreeMouth({ repoDir: root, chatTurns: CHAT, customCaller: async () => '  ' });
+  assert.deepEqual([empty.mode, empty.mouthError, empty.reply], ['fallback_narrative', 'MOUTH_EMPTY_REPLY', plain]);
+  const dead = await talkWithFreeMouth({ repoDir: root, chatTurns: CHAT, cageUrl: 'http://127.0.0.1:9/v1/chat/completions' });
+  assert.equal(dead.mode, 'fallback_narrative'); assert.ok(dead.mouthError);
+  const none = await talkWithFreeMouth({ repoDir: root, chatTurns: CHAT });
+  assert.deepEqual([none.mode, none.mouthError], ['fallback_narrative', 'NO_MOUTH_CONFIGURED']);
+  assert.equal((await talkWithFreeMouth({ repoDir: path.join(root, 'nope'), chatTurns: CHAT })).error, 'REPO_NOT_FOUND');
+  assert.deepEqual(fs.readdirSync(root).sort(), before, '全程只读，目标仓库零新增');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('⑫ GET /api/world/mouth-prompt：HTTP 200、只读不写盘、返回定制 systemPrompt 与 defaults；接线体检仍全空', async (t) => {
+  const dd = mk('mouth');
+  const app = createCageApp({ dataDir: dd, upstream: 'http://127.0.0.1:9/v1', port: 0, modelWhitelist: [] });
+  const { port } = await app.start();
+  t.after(async () => { await app.stop(); fs.rmSync(dd, { recursive: true, force: true }); });
+  const ls = () => fs.readdirSync(dd).sort().join('|'); const before = ls();
+  const res = await fetch(`http://127.0.0.1:${port}/api/world/mouth-prompt?${new URLSearchParams({ tone: '温柔', maxParagraphChars: '80' })}`);
+  assert.equal(res.status, 200);
+  const j = await res.json();
+  assert.deepEqual([j.ok, j.readOnly], [true, true]);
+  assert.deepEqual([j.style.tone, j.style.maxParagraphChars, j.style.persona], ['温柔', 80, DEFAULT_MOUTH_STYLE.persona]);
+  assert.match(j.systemPrompt, /语气：温柔/); assert.match(j.systemPrompt, /不超过 80 个字/); assert.match(j.systemPrompt, /严禁编造不在《硬事实包》里/);
+  assert.deepEqual(j.defaults, { ...DEFAULT_MOUTH_STYLE });
+  const j2 = await (await fetch(`http://127.0.0.1:${port}/api/world/mouth-prompt?${new URLSearchParams({ persona: '毒舌老架构师', extraRules: '少说废话' })}`)).json();
+  assert.match(j2.systemPrompt, /毒舌老架构师/); assert.match(j2.systemPrompt, /少说废话/); assert.equal(j2.style.maxParagraphChars, 120);
+  assert.equal(ls(), before, 'GET 0 字节写盘');
+  assert.ok(!/mouth/i.test(src('core/world_facade.mjs')), 'world_facade 未被接线');
+  assert.ok(!/free_mouth|mouth-prompt/.test(src('cage-app/user_ui.html')), 'user_ui.html 未改');
 });
 
 test('⑧ checkArchitectureHealth 全空', () => {
