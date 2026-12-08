@@ -47,7 +47,7 @@ import { atlasIdleTask } from '../core/living_world_atlas.mjs';
 // ★ 用户数据上传安全核：POST /api/upload/config、/api/upload/run 都要管理口令；红线私密文件物理封杀、密钥脱敏、未勾选同意一律拒收
 import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploadBundle, uploadUserDataBundle } from '../core/user_data_upload.mjs';
 // ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
-import { acquireSingleWriterLock, createStructuredLogger } from '../core/storage_runtime.mjs';
+import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
@@ -410,6 +410,13 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const audit = Boolean(ctx && !ctx.skipAudit); // 只有生成类接口才做应答审计
       const tee = audit || upStatus >= 400; // 失败响应不管什么接口都要读出来（至少读到 MAX_RAW）用于告警归类
       const chunks = []; let size = 0;
+      // 网关执行收据：独立旁路计量完整回包（不受 MAX_RAW 截断影响）；监听先于 pipe 注册，所以收据一定在客户端收到结束之前落盘；出错只记 logger，绝不阻断主响应
+      const rcptHash = crypto.createHash('sha256'); let rcptBytes = 0;
+      upRes.on('data', (c) => { rcptHash.update(c); rcptBytes += c.length; });
+      upRes.on('end', () => {
+        try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(opts.upstream || upstream), model: modelName(), status: upStatus, bytes: rcptBytes, bodySha12: rcptHash.digest('hex').slice(0, 12) }); }
+        catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
+      });
       if (tee) upRes.on('data', (c) => { if (size < MAX_RAW) { chunks.push(c); size += c.length; } }); // tee 旁路，不影响 pipe
       upRes.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8');

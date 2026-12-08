@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { recordViolation, getCageSnapshot, getLevel } from '../core/adaptive_cage.mjs';
 import { createOpenExpCard } from '../core/open_experience.mjs';
 import { stripAndParse } from '../core/compute_stripper.mjs';
+import { loadWorldAtlas, readUmweltFromAtlas } from '../core/living_world_atlas.mjs';
 import { readMode } from './cage_mode.mjs';
 import { resolveAgent, buildAgentBlock } from './custom_agents.mjs'; // 极简纯只读/配置模块：只读 short_chains.json + 读写 custom_agents.json，零离线扫描
 // AI 侧模型与上游白名单（物理闸门：排在全部业务模式之前，shadow 也不许偷用未授权付费模型）
@@ -154,6 +155,7 @@ export function blockPriority(header) {
   const h = String(header || '');
   if (/^\[(错题本|自学习进化护栏|AUDIT)/.test(h)) return 100;
   if (/^\[(开源经验库|用户自定义规则|用户定制规则|可移植思维回路)/.test(h)) return 70;
+  if (/^\[活世界模型/.test(h)) return 65;
   return 40;
 }
 /** 把扁平 out 数组切成具名块（以 '[' 开头的串起新块），按优先级降序装入预算；被丢/被截的块名一律返回，绝不静默 */
@@ -167,16 +169,18 @@ export function packByPriority(out, budget) {
   }
   for (const g of groups) g.text = g.lines.join('\n');
   const order = [...groups].sort((a, b) => b.prio - a.prio || a.idx - b.idx);
-  const keep = new Map(); const dropped = []; let used = 0; let truncatedOnce = false;
+  const keep = new Map(); const dropped = []; const droppedDetails = []; let used = 0; let truncatedOnce = false;
+  // 考官标准 (a)：铁律块要么完整进 text，要么在 droppedDetails 里带 contentHash（原块完整正文 sha256 前 12 位）留痕，绝不无痕消失
+  const trace = (g, truncated) => droppedDetails.push({ name: g.name, prio: g.prio, truncated, contentHash: crypto.createHash('sha256').update(g.text).digest('hex').slice(0, 12) });
   for (const g of order) {
     if (used + g.text.length + 1 <= budget) { keep.set(g.idx, g.text); used += g.text.length + 1; continue; }
     const room = budget - used;
     if (!truncatedOnce && room >= 160) {
-      keep.set(g.idx, `${g.text.slice(0, room - 24)}…[已按预算裁切]`); used = budget; truncatedOnce = true; dropped.push(`${g.name}(截断)`);
-    } else dropped.push(g.name);
+      keep.set(g.idx, `${g.text.slice(0, room - 24)}…[已按预算裁切]`); used = budget; truncatedOnce = true; dropped.push(`${g.name}(截断)`); trace(g, true);
+    } else { dropped.push(g.name); trace(g, false); }
   }
   const text = groups.filter((g) => keep.has(g.idx)).map((g) => keep.get(g.idx)).join('\n');
-  return { text, dropped, groups: groups.map((g) => ({ name: g.name, prio: g.prio, len: g.text.length })) };
+  return { text, dropped, droppedDetails, groups: groups.map((g) => ({ name: g.name, prio: g.prio, len: g.text.length })) };
 }
 
 const ERR_TOOL_RE = /(exit code:\s*[1-9]|SyntaxError|ReferenceError|TypeError|ENOENT|EPERM|AssertionError|fail\s+[1-9]|Error:|failed|失败|报错|not defined|Cannot find)/i;
@@ -567,6 +571,15 @@ export const deadLedgerAndExpPlugin = {
     if (exps.length) out.push('[开源经验库 · 不准重踩]', ...exps.map((e, i) => `${i + 1}. 遇到「${String(e.scene || e.title).slice(0, 50)}」：别「${String(e.trap || '').slice(0, 70)}」→ 正解「${([e.howToSucceed, e.thinkingAngle].map((v) => String(v || '').trim()).find(Boolean) || '先读源码与真跑测试再动').slice(0, 80)}」`));
     if (rules.length) out.push('[用户自定义规则 · 必须遵守]', ...rules.map((r, i) => `${i + 1}. ${r.text.slice(0, 200)}`));
     if (lessons.length) out.push('[错题本 · 用户曾为此骂过你]', ...lessons.map((l, i) => `${i + 1}. ${(Number(l.freq) || 1) >= 2 ? `🔥×${Number(l.freq)} ` : ''}${l.userScold} → 应做：${deriveFix(l).slice(0, 80)}`));
+    // 活世界模型接进聊天热路径：只在 dataDir/world_atlas.json 已存在时只读读取（绝不建文件），按本轮用户原话取最多 3 条高可信规律，Priority 65
+    try {
+      const atlasFile = path.join(ctx.dataDir, 'world_atlas.json');
+      if (fs.existsSync(atlasFile)) {
+        const um = readUmweltFromAtlas(loadWorldAtlas(atlasFile), { intent: curUserText, maxItems: 3 });
+        const hits = um.ok ? um.affordances.slice(0, 3) : [];
+        if (hits.length) out.push('[活世界模型·当前态 · 只读，仅高可信规律]', ...hits.map((n, i) => `${i + 1}. [${n.domain}] ${String(n.label).slice(0, 40)}：${n.pre.length ? `前提 ${n.pre.join('+').slice(0, 60)} → ` : ''}${String(n.action).slice(0, 60)}${n.post.length ? ` → ${n.post.join('+').slice(0, 60)}` : ''}（可靠度 ${n.reliability}）`));
+      }
+    } catch { /* 世界模型读失败不拖垮聊天主干：整块不注入 */ }
     if (cageMode === 'audit') out.push('[AUDIT 全量审查模式 · 强制原文引用]', `本轮回复必须附文件原文引用（文件路径 + 原文片段用 \`\`\` 代码块贴出），拿不出原文就明说没查，禁止编造；缺少原文引用的回复会被判 AUDIT_MISSING_EVIDENCE 并加压。`, PAO_VERIFY_RULE);
     // ★ 指令遵从天花板预算闸（Instruction Compliance Ceiling）：单轮 system 注入超过预算时，
     //   绝不硬塞 10,000+ 字把模型推理压垮，优先保留高优先级块并把压缩前后字数曝光到白盒 traceNotes
@@ -579,7 +592,9 @@ export const deadLedgerAndExpPlugin = {
       finalSystem = packed.text;
       ctx.traceNotes = [...(Array.isArray(ctx.traceNotes) ? ctx.traceNotes : []),
         `指令遵从天花板预算裁剪：${rawSystem.length}字 → ${finalSystem.length}字（上限 ${budget}）`,
-        `dropped:${JSON.stringify(packed.dropped)}`];
+        `dropped:${JSON.stringify(packed.dropped)}`,
+        // 考官标准 (a)：每个被丢/被截的块带 sha256 前 12 位留痕。键名用 droppedHashes 而不是 dropped，避免破坏现有 /dropped:(\[...\])/ 解析器
+        `droppedHashes:${JSON.stringify(packed.droppedDetails.map((d) => `${d.name}#${d.contentHash}`))}`];
     }
     inject(ctx.body, ctx.protocol, finalSystem);
   },

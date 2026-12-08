@@ -72,6 +72,53 @@ export function validateModuleContract(mod, { required = ['id', 'run', 'snapshot
   return missing.length ? { ok: false, code: 'CONTRACT_VIOLATION', missing } : { ok: true, missing };
 }
 
+const ZERO_HASH = '0'.repeat(64);
+const sha256Hex = (s) => crypto.createHash('sha256').update(s).digest('hex');
+/** 只读文件尾部 64KB 取最后一条非空行（收据每条约 300 字节，不必整文件读） */
+const lastReceiptLine = (file) => {
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size; const len = Math.min(size, 65536);
+    const buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, size - len);
+    return buf.toString('utf8').split(/\r?\n/).filter(Boolean).at(-1) ?? '';
+  } catch (e) { if (e?.code === 'ENOENT') return ''; throw e; } finally { if (fd !== null) fs.closeSync(fd); }
+};
+/** 网关执行收据（防篡改哈希链）：hash = sha256(prevHash|payload)，由网关自己签发写 dataDir/execution_receipts.jsonl；模型拿不到写权限、也算不出下一条 hash */
+export function appendExecutionReceipt(dataDir, { traceId, upstream, model, status, bytes, bodySha12 = '', kind = 'gateway_forward' } = {}) {
+  const file = path.join(path.resolve(String(dataDir)), 'execution_receipts.jsonl');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const last = lastReceiptLine(file);
+  let prevHash = ZERO_HASH; let seq = 0;
+  if (last) {
+    let r = null; try { r = JSON.parse(last); } catch { r = null; } // 尾行已损坏：链头换成它的原文哈希，verifyReceiptChain 会在那一行报断点
+    prevHash = typeof r?.hash === 'string' ? r.hash : sha256Hex(last);
+    seq = Number.isInteger(r?.seq) ? r.seq + 1 : 0;
+  }
+  const payload = { seq, ts: new Date().toISOString(), traceId: String(traceId ?? ''), kind: String(kind), upstream: String(upstream ?? ''), model: String(model ?? ''),
+    status: Number(status) || 0, bytes: Number(bytes) || 0, bodySha12: String(bodySha12 ?? '') };
+  const receipt = { ...payload, prevHash, hash: sha256Hex(`${prevHash}|${JSON.stringify(payload)}`) };
+  fs.appendFileSync(file, `${JSON.stringify(receipt)}\n`);
+  return receipt;
+}
+/** 逐行校验：JSON 可解析 / seq 连续 / prevHash 接得上 / hash 重算一致；改任意 1 字节必在那一行（或其下一行）断开 */
+export function verifyReceiptChain(file) {
+  let text;
+  try { text = fs.readFileSync(path.resolve(String(file)), 'utf8'); } catch (e) { return e?.code === 'ENOENT' ? { ok: true, count: 0 } : { ok: false, brokenAt: 0, reason: 'READ_ERROR' }; }
+  const lines = text.split(/\r?\n/).filter((l) => l.length > 0);
+  let prev = ZERO_HASH;
+  for (let i = 0; i < lines.length; i += 1) {
+    let r = null; try { r = JSON.parse(lines[i]); } catch { r = null; }
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { ok: false, brokenAt: i, reason: 'BAD_JSON' };
+    const { prevHash, hash, ...payload } = r;
+    if (r.seq !== i) return { ok: false, brokenAt: i, reason: 'SEQ_MISMATCH' };
+    if (prevHash !== prev) return { ok: false, brokenAt: i, reason: 'PREV_HASH_MISMATCH' };
+    if (sha256Hex(`${prevHash}|${JSON.stringify(payload)}`) !== hash) return { ok: false, brokenAt: i, reason: 'HASH_MISMATCH' };
+    prev = hash;
+  }
+  return { ok: true, count: lines.length };
+}
+
 /** 结构化 JSONL 日志：{ ts, level, service, reqId, event, ...fields }；保留字段不许被 fields 覆盖；写盘失败只计数，绝不拖垮调用方 */
 export function createStructuredLogger({ file = null, service = 'newtype-cage' } = {}) {
   const byEvent = {}; const byLevel = {}; let total = 0; let writeErrors = 0;
