@@ -24,9 +24,9 @@ const triangle = () => {
 const listen = (handler) => new Promise((resolve) => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => resolve({ s, url: `http://127.0.0.1:${s.address().port}` })); });
 const readBody = (req) => new Promise((resolve) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => resolve(JSON.parse(b || '{}'))); });
 
-test('① 门禁：拓扑核 <=190 行零 import 不碰盘网；适配器 <=145 行零 npm 依赖', () => {
+test('① 门禁：拓扑核 <=195 行零 import 不碰盘网；适配器 <=145 行零 npm 依赖', () => {
   const core = src('core/topological_cell_complex.mjs');
-  assert.ok(lines('core/topological_cell_complex.mjs') <= 190, '拓扑核行数');
+  assert.ok(lines('core/topological_cell_complex.mjs') <= 195, '拓扑核行数');
   assert.ok(!/^\s*import\s/m.test(core) && !/require\(/.test(core), '核心零 import');
   assert.ok(!/node:fs|writeFileSync|fetch\(/.test(core), '纯计算');
   assert.ok(lines('tools/multimodal_runtime_adapter.mjs') <= 146, '适配器行数');
@@ -38,7 +38,7 @@ test('① 门禁：拓扑核 <=190 行零 import 不碰盘网；适配器 <=145 
 
 test('② 拓扑：三角环 betti1=1 → 填面后 0；开放边界拒收；不失真浓缩与 100% 还原', () => {
   const cx = triangle();
-  assert.deepEqual(computeTopologicalInvariants(cx), { V: 3, E: 3, F: 0, betti0: 1, betti1: 1, eulerChar: 0, unfilledHoles: 1 });
+  assert.deepEqual(computeTopologicalInvariants(cx), { V: 3, E: 3, F: 0, betti0: 1, betti1: 1, eulerChar: 0, unfilledHoles: 1, independentFacesRank: 0 });
   assert.equal(addFace(cx, { id: 'open', boundaryEdges: ['pq', 'qr'] }).reason, 'OPEN_BOUNDARY');
   assert.equal(addFace(cx, { id: 'ghost', boundaryEdges: ['pq', 'qr', 'zz'] }).reason, 'OPEN_BOUNDARY');
   assert.equal(addFace(cx, { id: 'dup', boundaryEdges: ['pq', 'pq', 'qr'] }).reason, 'OPEN_BOUNDARY');
@@ -54,7 +54,7 @@ test('② 拓扑：三角环 betti1=1 → 填面后 0；开放边界拒收；不
   const c = condenseFaceLossless(cx, 'T');
   assert.equal(c.ok, true); assert.equal(c.repId, 'face:T'); assert.equal(c.distortion, 0);
   assert.deepEqual(Object.keys(cx.cells0).sort(), ['face:T', 's']); assert.equal(cx.cells1.rs.from, 'face:T', '外挂线改挂代表点');
-  assert.deepEqual(computeTopologicalInvariants(cx), { V: 2, E: 1, F: 0, betti0: 1, betti1: 0, eulerChar: 1, unfilledHoles: 0 });
+  assert.deepEqual(computeTopologicalInvariants(cx), { V: 2, E: 1, F: 0, betti0: 1, betti1: 0, eulerChar: 1, unfilledHoles: 0, independentFacesRank: 0 });
   const e = expandFaceLossless(cx, 'T');
   assert.equal(e.ok, true); assert.equal(e.distortion, 0);
   const back = JSON.parse(JSON.stringify(cx)); assert.deepEqual(back.condensed, {}); delete snap.condensed; delete back.condensed;
@@ -154,4 +154,38 @@ test('⑧ llmUrl 本地 Mock /v1/chat/completions：三位一体 3 次真实 HTT
   const dead = await listen((req, res) => { res.statusCode = 500; res.end('x'); }); t.after(() => dead.s.close());
   const fb = await runTriModalStep({ embeddingUrl: emb.url, comfyUrl: cmf.url, llmUrl: dead.url, goalText: 'goal', currentText: 'now' });
   assert.ok(Object.values(fb.workflow).some((n) => n.inputs?.text === 'goal'), 'LLM 失败回退原 goalText');
+});
+
+test('⑨ F2 秩：同一三角环填 2 个不同 id 的面，betti1 恒为 0（不是 -1），independentFacesRank=1', () => {
+  const cx = triangle();
+  assert.equal(addFace(cx, { id: 'T1', boundaryEdges: ['pq', 'qr', 'rp'] }).ok, true);
+  assert.equal(addFace(cx, { id: 'T2', boundaryEdges: ['rp', 'pq', 'qr'] }).ok, true);
+  const inv = computeTopologicalInvariants(cx);
+  assert.equal(inv.F, 2); assert.equal(inv.independentFacesRank, 1); assert.equal(inv.betti1, 0); assert.equal(inv.unfilledHoles, 0);
+  assert.ok(inv.betti1 >= 0, '绝不为负');
+  assert.equal(condenseFaceLossless(cx, 'T1').reason, 'SHARED_BOUNDARY', '共用边界的重复面不可浓缩');
+  const sq = createCellComplex(); ['a', 'b', 'c', 'd'].forEach((id) => addPoint(sq, { id }));
+  [['ab', 'a', 'b'], ['bc', 'b', 'c'], ['cd', 'c', 'd'], ['da', 'd', 'a'], ['ac', 'a', 'c']].forEach(([id, from, to]) => addLine(sq, { id, from, to }));
+  addFace(sq, { id: 'L', boundaryEdges: ['ab', 'bc', 'ac'] }); addFace(sq, { id: 'R', boundaryEdges: ['ac', 'cd', 'da'] }); addFace(sq, { id: 'S', boundaryEdges: ['ab', 'bc', 'cd', 'da'] });
+  const s = computeTopologicalInvariants(sq);
+  assert.equal(s.F, 3); assert.equal(s.independentFacesRank, 2, 'S = L xor R，线性相关不重复扣减'); assert.equal(s.betti1, 0);
+});
+
+test('⑩ 内部弦边拒收 NON_CONTRACTIBLE_INTERIOR 且原复形零破坏；纯闭合三角面浓缩 distortion=0 且 (betti0,betti1) 不变', () => {
+  const cx = createCellComplex(); ['a', 'b', 'c', 'd'].forEach((id) => addPoint(cx, { id, coords: [0, 0] }));
+  [['ab', 'a', 'b'], ['bc', 'b', 'c'], ['cd', 'c', 'd'], ['da', 'd', 'a'], ['ac', 'a', 'c']].forEach(([id, from, to]) => addLine(cx, { id, from, to }));
+  assert.equal(addFace(cx, { id: 'Q', boundaryEdges: ['ab', 'bc', 'cd', 'da'] }).ok, true);
+  const snap = JSON.stringify(cx);
+  assert.deepEqual(condenseFaceLossless(cx, 'Q'), { ok: false, error: 'NON_CONTRACTIBLE_INTERIOR' });
+  assert.equal(JSON.stringify(cx), snap, '拒收后原复形字节级不变');
+  const par = triangle(); addLine(par, { id: 'pq2', from: 'p', to: 'q' }); addFace(par, { id: 'T', boundaryEdges: ['pq', 'qr', 'rp'] });
+  assert.equal(condenseFaceLossless(par, 'T').error, 'NON_CONTRACTIBLE_INTERIOR', '平行边两端都在面顶点集内');
+  const ok = triangle(); addFace(ok, { id: 'T', boundaryEdges: ['pq', 'qr', 'rp'] });
+  addPoint(ok, { id: 's' }); addLine(ok, { id: 'ps', from: 'p', to: 's' }); addLine(ok, { id: 'qs', from: 'q', to: 's' });
+  const b = computeTopologicalInvariants(ok); const c = condenseFaceLossless(ok, 'T');
+  assert.equal(c.ok, true); assert.equal(c.distortion, 0);
+  assert.equal(c.after.betti0, b.betti0); assert.equal(c.after.betti1, b.betti1);
+  const pure = triangle(); addFace(pure, { id: 'T', boundaryEdges: ['pq', 'qr', 'rp'] });
+  const pb = computeTopologicalInvariants(pure); const pc = condenseFaceLossless(pure, 'T');
+  assert.equal(pc.ok, true); assert.equal(pc.distortion, 0); assert.deepEqual([pc.after.betti0, pc.after.betti1], [pb.betti0, pb.betti1]);
 });

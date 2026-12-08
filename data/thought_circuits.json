@@ -3765,8 +3765,8 @@
     "contentHash": "9492e3d2d997",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T15:04:53.967Z",
-    "hits": 13,
-    "lastHitAt": "2026-12-08T17:47:52.352Z"
+    "hits": 14,
+    "lastHitAt": "2026-12-08T17:51:53.047Z"
   },
   {
     "id": "tc-8f93f491",
@@ -5679,14 +5679,15 @@
       "回读真实输出确认结论有据"
     ],
     "executableProbe": "",
-    "conclusionHash": "",
+    "conclusionHash": "ba7f9a12dd35",
     "verificationLevel": "L0_DRAFT",
     "weight": 1,
     "reuseCount": 0,
     "contentHash": "197146878720",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T17:48:03.132Z",
-    "hits": 0
+    "hits": 1,
+    "lastHitAt": "2026-12-08T17:52:19.923Z"
   },
   {
     "id": "tc-8470ce54",
@@ -5714,7 +5715,7 @@
     "contentHash": "8470ce54e7ab",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T17:48:31.385Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T17:48:50.300Z"
+    "hits": 5,
+    "lastHitAt": "2026-12-08T17:52:41.078Z"
   }
 ]

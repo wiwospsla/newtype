@@ -1,7 +1,8 @@
 // core/topological_cell_complex.mjs — 点/线/面拓扑胞腔复形（纯计算、不写盘、零 import）。
 // 0-cell 点=原子事实/状态；1-cell 线=有向因果桥 {from,to,weight,distance}；2-cell 面=由闭合 1-cell 环路围成的二维不变量（共识面）。三维各管各的，面绝不拍扁成点/线缩写。
-// betti0=连通分量数；betti1=E-V+betti0-F（未被面填补的 1 维环洞=尚未升华为 2-cell 不变量的思维盲区）；eulerChar=V-E+F。
+// betti0=连通分量数；betti1=max(0,(E-V+betti0)-independentFacesRank)，rank 为各面边界在 F2 上的真实线性独立秩（重复/相关面不重复扣减）；eulerChar=V-E+F。
 // 浓缩：自洽面(holonomyError<=0.1)是可收缩圆盘，把边界环+面压成一个代表点 face:<id>，外挂线改挂代表点；
+// 含内部弦边(非边界边两端都在面顶点集)拒收 NON_CONTRACTIBLE_INTERIOR；先在深拷贝商复形试算，betti0/betti1 有变拒收 TOPOLOGY_DISTORTION_REJECTED；
 // Δbetti0=Δbetti1=Δeuler=0（distortion=0）。原件整份存档在 cx.condensed，expandFaceLossless 100% 还原。
 export const HOLONOMY_LIMIT = 0.1;
 const isStr = (s) => typeof s === 'string' && s.trim() !== '';
@@ -63,11 +64,26 @@ function components(cx) {
   return new Set(Object.keys(p).map(find)).size;
 }
 
-/** 精确拓扑不变量：betti1 未填补环洞数即“思维盲区”数 */
+/** F2 高斯消元：各面边界边集合按对称差(XOR)消元，返回在 1-chain 空间中真实线性独立的秩（重复/线性相关面不重复计数） */
+function f2Rank(vectors) {
+  const basis = new Map(); let rank = 0;
+  for (const vec of vectors) {
+    const cur = new Set(vec);
+    while (cur.size) {
+      const pivot = [...cur].sort()[0]; const row = basis.get(pivot);
+      if (!row) { basis.set(pivot, cur); rank++; break; }
+      for (const e of row) { if (cur.has(e)) cur.delete(e); else cur.add(e); }
+    }
+  }
+  return rank;
+}
+
+/** 精确拓扑不变量：betti1=max(0,(E-V+betti0)-independentFacesRank)，未填补环洞数即“思维盲区”数 */
 export function computeTopologicalInvariants(cx) {
   const V = Object.keys(cx.cells0).length; const E = Object.keys(cx.cells1).length; const F = Object.keys(cx.cells2).length;
-  const betti0 = components(cx); const betti1 = E - V + betti0 - F;
-  return { V, E, F, betti0, betti1, eulerChar: V - E + F, unfilledHoles: betti1 };
+  const betti0 = components(cx); const independentFacesRank = f2Rank(Object.values(cx.cells2).map((g) => g.boundaryEdges));
+  const betti1 = Math.max(0, (E - V + betti0) - independentFacesRank);
+  return { V, E, F, betti0, betti1, eulerChar: V - E + F, unfilledHoles: betti1, independentFacesRank };
 }
 
 const gap = (a, b) => Math.abs(a.betti0 - b.betti0) + Math.abs(a.betti1 - b.betti1) + Math.abs(a.eulerChar - b.eulerChar);
@@ -84,20 +100,28 @@ export function condenseFaceLossless(cx, faceId) {
   const before = computeTopologicalInvariants(cx);
   const lines = face.boundaryEdges.map((e) => cx.cells1[e]);
   const vids = [...new Set(lines.flatMap((l) => [l.from, l.to]))]; const vset = new Set(vids);
+  if (Object.values(cx.cells1).some((l) => !bound.has(l.id) && vset.has(l.from) && vset.has(l.to))) return { ok: false, error: 'NON_CONTRACTIBLE_INTERIOR' };
   const pts = vids.map((v) => cx.cells0[v]); const dim = Math.max(0, ...pts.map((p) => p.coords.length));
   const coords = Array.from({ length: dim }, (_, i) => pts.reduce((s, p) => s + (p.coords[i] ?? 0), 0) / pts.length);
   const removed = { points: clone(pts), lines: clone(lines), face: clone(face) };
-  const rewired = [];
-  for (const l of Object.values(cx.cells1)) {
-    if (bound.has(l.id) || !(vset.has(l.from) || vset.has(l.to))) continue;
-    rewired.push({ id: l.id, from: l.from, to: l.to });
-    if (vset.has(l.from)) l.from = repId;
-    if (vset.has(l.to)) l.to = repId;
-  }
-  for (const e of bound) delete cx.cells1[e];
-  for (const v of vids) delete cx.cells0[v];
-  delete cx.cells2[faceId];
-  cx.cells0[repId] = { id: repId, label: repId, coords, rep: true, invariant: face.invariant };
+  const quotient = (c) => { // 把边界环+面压成代表点；返回被改挂的外挂线原端点
+    const rewired = [];
+    for (const l of Object.values(c.cells1)) {
+      if (bound.has(l.id) || !(vset.has(l.from) || vset.has(l.to))) continue;
+      rewired.push({ id: l.id, from: l.from, to: l.to });
+      if (vset.has(l.from)) l.from = repId;
+      if (vset.has(l.to)) l.to = repId;
+    }
+    for (const e of bound) delete c.cells1[e];
+    for (const v of vids) delete c.cells0[v];
+    delete c.cells2[faceId];
+    c.cells0[repId] = { id: repId, label: repId, coords: [...coords], rep: true, invariant: face.invariant };
+    return rewired;
+  };
+  const trial = clone({ cells0: cx.cells0, cells1: cx.cells1, cells2: cx.cells2 }); quotient(trial);
+  const probe = computeTopologicalInvariants(trial);
+  if (!(probe.betti0 === before.betti0 && probe.betti1 === before.betti1)) return { ok: false, error: 'TOPOLOGY_DISTORTION_REJECTED' };
+  const rewired = quotient(cx);
   const after = computeTopologicalInvariants(cx); const distortion = gap(before, after);
   cx.condensed[faceId] = { repId, before, after, distortion, removed, rewired };
   return { ok: true, repId, before, after, distortion };
