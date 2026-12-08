@@ -61,7 +61,9 @@ export function distillExpertDigest(dataDir) {
     const scene = deSpecialize(rawScene);
     const trap = deSpecialize(rawTrap);
     const how = deSpecialize(rawOk);
-    const dedupKey = `${scene.slice(0, 28)}::${trap.slice(0, 36)}`;
+    // 去重键：deSpecialize 归一化后的「场景+坑+正解」全文哈希（去标点空白大小写），不再只截前 28/36 字而漏掉后半段同义重复
+    const normFull = `${scene}::${trap}::${how}`.toLowerCase().replace(/[^\u4e00-\u9fffa-z0-9:]+/g, '');
+    const dedupKey = crypto.createHash('sha256').update(normFull).digest('hex').slice(0, 16);
     if (seenKeys.has(dedupKey)) continue;
     seenKeys.add(dedupKey);
 
@@ -69,8 +71,14 @@ export function distillExpertDigest(dataDir) {
     if (!buckets.has(dom.id)) buckets.set(dom.id, { title: dom.title, items: [] });
 
     // 统计同一雷区在用户骂句里被反复提及的频次，>=2 自动晋升为高频致命铁律
-    const kw = scene.match(/[\u4e00-\u9fff]{2,4}/g)?.[0] || '';
-    const relatedScolds = kw ? scolds.filter((s) => String(s.userScold || '').includes(kw)).length : 0;
+    // 多关键词集合交集：经验(场景+坑)的全部 2-4 字中文词 ∩ 骂句的中文词 >= 2（词集不足 2 个时 >= 1），一条骂句按其 freq 累计
+    const kwSet = new Set(`${scene} ${trap}`.match(/[\u4e00-\u9fff]{2,4}/g) || []);
+    const need = kwSet.size >= 2 ? 2 : 1;
+    const relatedScolds = kwSet.size ? scolds.reduce((n, s) => {
+      const words = new Set(String(s.userScold || '').match(/[\u4e00-\u9fff]{2,4}/g) || []);
+      let inter = 0; for (const w of words) if (kwSet.has(w)) inter++;
+      return inter >= need ? n + (Number(s.freq) || 1) : n;
+    }, 0) : 0;
     const freq = (Number(e.hits) || 1) + (relatedScolds >= 2 ? 1 : 0);
 
     buckets.get(dom.id).items.push({

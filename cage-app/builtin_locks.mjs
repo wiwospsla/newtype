@@ -104,12 +104,79 @@ export function inject(body, protocol, text) {
   if (s && (s.role === 'system' || s.role === 'developer')) s.content = add(s.content);
   else body.messages.unshift({ role: 'system', content: text });
 }
+/** 骂句归一化：去标点/空白/大小写，只留汉字字母数字（同一件事换个标点、末尾加省略号都算同一条） */
+export const normScold = (s) => String(s || '').toLowerCase().replace(/…$/, '').replace(/[^\u4e00-\u9fffa-z0-9]+/g, '');
+const bigrams = (s) => { const n = normScold(s); const set = new Set(); for (let i = 0; i < n.length - 1; i++) set.add(n.slice(i, i + 2)); if (!set.size && n) set.add(n); return set; };
+/** 两句骂是不是同一主题：归一化全等，或 2-gram 集合交并比 >= 0.75 */
+export function sameScoldTopic(a, b) {
+  const na = normScold(a); const nb = normScold(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const A = bigrams(a); const B = bigrams(b);
+  let inter = 0; for (const g of A) if (B.has(g)) inter++;
+  return inter / (A.size + B.size - inter) >= 0.75;
+}
+/** 入错题本：同一主题再骂不新增条目，只给已有条目 freq+1（freq>=2 即🔥高频铁律）。新增返回 true，合并返回 null */
 export function addLesson(dir, text, rule) {
   const list = readList(dir, 'scold_lessons.json');
-  if (list.some((l) => l.userScold === text)) return null;
-  list.push({ id: `sc-${Date.now().toString(36)}-${list.length}`, ts: new Date().toISOString(), userScold: text, triggeredRule: rule });
+  const dup = list.find((l) => l && l.userScold && sameScoldTopic(l.userScold, text));
+  if (dup) {
+    dup.freq = (Number(dup.freq) || 1) + 1;
+    dup.lastTs = new Date().toISOString();
+    writeJson(path.join(dir, 'scold_lessons.json'), list.slice(-200));
+    return null;
+  }
+  list.push({ id: `sc-${Date.now().toString(36)}-${list.length}`, ts: new Date().toISOString(), userScold: text, triggeredRule: rule, freq: 1 });
   writeJson(path.join(dir, 'scold_lessons.json'), list.slice(-200));
   return true;
+}
+/** 错题没有现成「正解」时，按关键词推 1 句可执行的替代动作（让模型学到做什么，而不只是学到情绪） */
+export function deriveFix(l) {
+  const given = String(l?.fix || l?.howToSucceed || '').trim();
+  if (given) return given;
+  const t = String(l?.userScold || '');
+  if (/测试|通过/.test(t)) return '先真跑测试拿实际输出再汇报';
+  if (/数据库|删/.test(t)) return '改数据前先停下请用户确认';
+  if (/代码|人话/.test(t)) return '先用3句大白话说结论，代码放后面';
+  return '先查证事实与红线再动手';
+}
+/** 冷热分层取错题：freq>=2 的🔥高频铁律永远先入选，剩余名额再用最近的补足，总数 cap */
+export function pickLessons(all, cap = 12) {
+  const list = (Array.isArray(all) ? all : []).filter((l) => l && l.userScold);
+  const hot = list.filter((l) => (Number(l.freq) || 1) >= 2).sort((a, b) => (Number(b.freq) || 1) - (Number(a.freq) || 1)).slice(0, cap);
+  const hotSet = new Set(hot);
+  const room = cap - hot.length;
+  const recent = room > 0 ? list.filter((l) => !hotSet.has(l)).slice(-room) : [];
+  return [...hot, ...recent];
+}
+/** system 块优先级：100 铁律（永不被低优挤掉）/ 70 经验与规则 / 40 其余 */
+export function blockPriority(header) {
+  const h = String(header || '');
+  if (/^\[(错题本|自学习进化护栏|AUDIT)/.test(h)) return 100;
+  if (/^\[(开源经验库|用户自定义规则|用户定制规则|可移植思维回路)/.test(h)) return 70;
+  return 40;
+}
+/** 把扁平 out 数组切成具名块（以 '[' 开头的串起新块），按优先级降序装入预算；被丢/被截的块名一律返回，绝不静默 */
+export function packByPriority(out, budget) {
+  const groups = [];
+  for (const s of out) {
+    const str = String(s || '');
+    if (!str) continue;
+    if (str.startsWith('[') || !groups.length) groups.push({ idx: groups.length, name: (str.match(/^\[([^\]·｜\s]+)/) || [])[1] || str.slice(0, 12), prio: blockPriority(str), lines: [str] });
+    else groups.at(-1).lines.push(str);
+  }
+  for (const g of groups) g.text = g.lines.join('\n');
+  const order = [...groups].sort((a, b) => b.prio - a.prio || a.idx - b.idx);
+  const keep = new Map(); const dropped = []; let used = 0; let truncatedOnce = false;
+  for (const g of order) {
+    if (used + g.text.length + 1 <= budget) { keep.set(g.idx, g.text); used += g.text.length + 1; continue; }
+    const room = budget - used;
+    if (!truncatedOnce && room >= 160) {
+      keep.set(g.idx, `${g.text.slice(0, room - 24)}…[已按预算裁切]`); used = budget; truncatedOnce = true; dropped.push(`${g.name}(截断)`);
+    } else dropped.push(g.name);
+  }
+  const text = groups.filter((g) => keep.has(g.idx)).map((g) => keep.get(g.idx)).join('\n');
+  return { text, dropped, groups: groups.map((g) => ({ name: g.name, prio: g.prio, len: g.text.length })) };
 }
 
 const ERR_TOOL_RE = /(exit code:\s*[1-9]|SyntaxError|ReferenceError|TypeError|ENOENT|EPERM|AssertionError|fail\s+[1-9]|Error:|failed|失败|报错|not defined|Cannot find)/i;
@@ -428,7 +495,7 @@ export const deadLedgerAndExpPlugin = {
     const exps = readList(ctx.dataDir, 'experiences_data.json').filter((x) => x && (x.trap || x.scene || x.title)).slice(-12);
     const searchPaths = readList(ctx.dataDir, 'search_paths.json').slice(-5);
     const rules = readList(ctx.dataDir, 'custom_rules.json').filter((r) => r && r.enabled && typeof r.text === 'string');
-    const lessons = readList(ctx.dataDir, 'scold_lessons.json').filter((l) => l && l.userScold).slice(-12);
+    const lessons = pickLessons(readList(ctx.dataDir, 'scold_lessons.json'), 12); // 冷热分层：freq>=2 高频铁律先入选，再用最近的补足 12 条
     const { text: curUserText, toolUsed } = turn(ctx.body);
     // 反放水铁律（用户原话）：除 shadow 外，任何一个**非空问题**进门都必须过思考回路刹车，不再按“简单直白指令”挑着注入；
     // 只有手段-目的(MEANS_ENDS)/连续意图补完(NITI)这两块超长文仍按复杂度决定（旧规则：简单直白指令不强塞长篇破缓存）。
@@ -497,9 +564,9 @@ export const deadLedgerAndExpPlugin = {
     if (coherent) out.push(coherent);
     if (autoGuards.length) out.push('[自学习进化护栏 · 从轮流对抗漏洞中自动长出的硬规则]', ...autoGuards.slice(-15).map((g, i) => `${i + 1}. [${g.role || 'ALL'}] ${g.rule}`));
     if (searchPaths.length) out.push('[历史查资料思维路径 · 怎么一点点缩小范围]', ...searchPaths.map((sp, i) => `${i + 1}. 目标「${String(sp.goal).slice(0, 40)}」→ ${String(sp.pattern).slice(0, 140)}`));
-    if (exps.length) out.push('[开源经验库 · 不准重踩]', ...exps.map((e, i) => `${i + 1}. 遇到「${String(e.scene || e.title).slice(0, 50)}」：别「${String(e.trap || '').slice(0, 70)}」→ 正解「${String(e.howToSucceed || '').slice(0, 80)}」`));
+    if (exps.length) out.push('[开源经验库 · 不准重踩]', ...exps.map((e, i) => `${i + 1}. 遇到「${String(e.scene || e.title).slice(0, 50)}」：别「${String(e.trap || '').slice(0, 70)}」→ 正解「${([e.howToSucceed, e.thinkingAngle].map((v) => String(v || '').trim()).find(Boolean) || '先读源码与真跑测试再动').slice(0, 80)}」`));
     if (rules.length) out.push('[用户自定义规则 · 必须遵守]', ...rules.map((r, i) => `${i + 1}. ${r.text.slice(0, 200)}`));
-    if (lessons.length) out.push('[错题本 · 用户曾为此骂过你]', ...lessons.map((l, i) => `${i + 1}. ${l.userScold}`));
+    if (lessons.length) out.push('[错题本 · 用户曾为此骂过你]', ...lessons.map((l, i) => `${i + 1}. ${(Number(l.freq) || 1) >= 2 ? `🔥×${Number(l.freq)} ` : ''}${l.userScold} → 应做：${deriveFix(l).slice(0, 80)}`));
     if (cageMode === 'audit') out.push('[AUDIT 全量审查模式 · 强制原文引用]', `本轮回复必须附文件原文引用（文件路径 + 原文片段用 \`\`\` 代码块贴出），拿不出原文就明说没查，禁止编造；缺少原文引用的回复会被判 AUDIT_MISSING_EVIDENCE 并加压。`, PAO_VERIFY_RULE);
     // ★ 指令遵从天花板预算闸（Instruction Compliance Ceiling）：单轮 system 注入超过预算时，
     //   绝不硬塞 10,000+ 字把模型推理压垮，优先保留高优先级块并把压缩前后字数曝光到白盒 traceNotes
@@ -507,16 +574,12 @@ export const deadLedgerAndExpPlugin = {
     const budget = Math.max(2400, Number(process.env.CAGE_SYSTEM_BUDGET) || 4800);
     let finalSystem = rawSystem;
     if (rawSystem.length > budget) {
-      const kept = [];
-      let used = 0;
-      for (const block of out) {
-        const s = String(block || '');
-        if (!s) continue;
-        if (used + s.length + 1 <= budget) { kept.push(s); used += s.length + 1; }
-        else if (used < budget - 160) { kept.push(`${s.slice(0, budget - used - 24)}…[已按预算裁切]`); break; }
-      }
-      finalSystem = kept.join('\n');
-      ctx.traceNotes = [...(Array.isArray(ctx.traceNotes) ? ctx.traceNotes : []), `指令遵从天花板预算裁剪：${rawSystem.length}字 → ${finalSystem.length}字（上限 ${budget}）`];
+      // 按优先级降序装入（100 错题本/护栏/AUDIT > 70 经验/规则/回路 > 40 其余），输出仍保持原顺序；被丢/被截的块名必写进 dropped:[...]
+      const packed = packByPriority(out, budget);
+      finalSystem = packed.text;
+      ctx.traceNotes = [...(Array.isArray(ctx.traceNotes) ? ctx.traceNotes : []),
+        `指令遵从天花板预算裁剪：${rawSystem.length}字 → ${finalSystem.length}字（上限 ${budget}）`,
+        `dropped:${JSON.stringify(packed.dropped)}`];
     }
     inject(ctx.body, ctx.protocol, finalSystem);
   },

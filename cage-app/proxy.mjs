@@ -882,12 +882,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       if (!rawText) return send(400, { ok: false, error: 'text 必填' });
       const scoldRe = /(不准|不许|禁止|不要再|别再|再说一遍|重踩|漏掉|漏记|跳过|蠢|垃圾|弱智|废物|cnm|tmd|去死|记不住|长记性|说谎|屁话|滑跪|刷题)/i;
       const lines = rawText.split(/\r?\n/).map((l) => l.replace(/^\d+\.\s*/, '').replace(/^-\s*[“"]?/, '').replace(/[”"]?$/, '').trim()).filter((l) => l.length >= 4);
-      let added = 0;
+      // addLesson 内部按归一化文本/2-gram 相似度去重：同一主题骂多次只累加 freq（>=2 晋升🔥高频铁律），绝不重复占预算位
+      let added = 0; let merged = 0;
       for (const line of lines) {
         const hit = scoldRe.exec(line);
-        if (hit && addLesson(dataDir, line.length > 160 ? `${line.slice(0, 160)}…` : line, hit[1])) added++;
+        if (!hit) continue;
+        if (addLesson(dataDir, line.length > 160 ? `${line.slice(0, 160)}…` : line, hit[1])) added++; else merged++;
       }
-      return send(200, { ok: true, scanned: lines.length, added, totalLessons: readList(dataDir, 'scold_lessons.json').length });
+      return send(200, { ok: true, scanned: lines.length, added, merged, totalLessons: readList(dataDir, 'scold_lessons.json').length });
     }
     if (u.pathname === '/api/exp/import') {
       try {
