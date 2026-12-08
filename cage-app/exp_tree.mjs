@@ -7,6 +7,8 @@ import path from 'node:path';
 import { classifyDomain, deSpecialize } from './exp_distiller.mjs';
 // ★ 零依赖同义词扩展 + BM25：用户换一套说法提问（「服务挂了报错」vs 经验里的「接口崩溃」）也能精准召回
 import { bm25Score, SEMANTIC_MIN_SCORE } from './semantic_rank.mjs';
+// ★ 检索热路径接 SQLite(WAL)+FTS5：cage_store.sqlite 存在时毫秒级全文检索并合并；不存在/查询为空/任何异常一律回落内存 JSON 检索
+import { searchExperiencesFts, openCageDb } from '../core/sqlite_store.mjs';
 
 /** 可信分级：L0_IMPORTED（外部导入，本机还没跑过）→ L1_LOCAL（本机自己沉淀）→ L2_VERIFIED（真实任务命中并跑通） */
 export const GRADE_IMPORTED = 'L0_IMPORTED';
@@ -185,8 +187,29 @@ export function queryExperienceTree(dataDir, queryText, limit = 5) {
       score: (literal + Math.min(3, semScore) + (Number(top.weight) || 0)) * decay,
     });
   });
+  mergeSqliteFts(dataDir, queryText, limit, hits, now);
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, limit);
+}
+
+/** SQLite FTS5 热路径：库文件存在且查询非空才走；只并入 engine=fts5 的命中并标 via:'sqlite_fts5'，其余情况原样不动（向下兼容） */
+function mergeSqliteFts(dataDir, queryText, limit, hits, now) {
+  const q = String(queryText || '').trim();
+  if (!dataDir || !q || typeof openCageDb !== 'function') return;
+  try {
+    if (!fs.existsSync(path.join(String(dataDir), 'cage_store.sqlite'))) return; // 绝不偷偷建库
+    const r = searchExperiencesFts(dataDir, q, Math.max(1, Number(limit) || 5));
+    if (!r || r.engine !== 'fts5' || !Array.isArray(r.hits)) return;
+    r.hits.forEach((h, i) => {
+      const situation = deSpecialize(String(h.scene || '')).slice(0, 48);
+      const practice = deSpecialize(String(h.action || '先查证再动手'));
+      const dup = hits.find((x) => x.situation === situation && x.practice === practice);
+      if (dup) { dup.via = 'sqlite_fts5'; return; } // 两路都命中：保留树里更丰富的字段，只标来源
+      const decay = computeDecayFactor(h.ts, h.grade || GRADE_LOCAL, now);
+      const dom = classifyDomain(`${h.scene} ${h.trap} ${h.action}`);
+      hits.push({ domain: dom.title, situation, disputed: false, doubtSignal: '', practice, trap: deSpecialize(String(h.trap || '')), boundary: '无已知反例', verificationGrade: String(h.grade || GRADE_LOCAL), ts: String(h.ts || ''), decay, literalHits: 0, semanticScore: 0, via: 'sqlite_fts5', score: (3 - i * 0.01) * decay });
+    });
+  } catch { /* FTS 任何故障都不拦检索：保持纯 JSON 结果 */ }
 }
 
 /**
@@ -204,7 +227,7 @@ export function promoteExperienceGrade(dataDir, id, { grade = GRADE_VERIFIED, ev
   cards[i] = card;
   fs.mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, 'experiences_data.json');
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(cards, null, 2), 'utf8');
   fs.renameSync(tmp, file);
   return { ok: true, id: want, before, verificationGrade: grade, card };
@@ -227,7 +250,8 @@ export function writeBackgroundAutoReport(dataDir) {
       `- **最近一次对抗结论**：${runs.at(-1) ? `${runs.at(-1).task.slice(0, 40)} (${runs.at(-1).accepted ? 'PASS' : 'REJECT'})` : '暂无'}`,
     ].join('\n');
     fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(path.join(dataDir, 'latest_report.md'), report + '\n', 'utf8');
+    const rf = path.join(dataDir, 'latest_report.md'); const rtmp = `${rf}.${process.pid}.${Date.now()}.tmp`; // 原子写
+    try { fs.writeFileSync(rtmp, report + '\n', 'utf8'); fs.renameSync(rtmp, rf); } catch (e) { fs.rmSync(rtmp, { force: true }); throw e; }
     fs.appendFileSync(path.join(dataDir, 'report_history.log'), `[${now}] 经验=${tree.totalNodes} 护栏=${guards.length} 对抗=${runs.length}\n`, 'utf8');
     return { ok: true, ts: now, report, rootDir };
   } catch (e) {

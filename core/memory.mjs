@@ -32,7 +32,8 @@ export function loadMemory(dir) {
 
 function saveMemory(dir, memory) {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(memoryFilePath(dir), JSON.stringify(memory, null, 2), 'utf8');
+  const file = memoryFilePath(dir); const tmp = `${file}.${process.pid}.${Date.now()}.tmp`; // 原子写：同目录 tmp + renameSync
+  try { fs.writeFileSync(tmp, JSON.stringify(memory, null, 2), 'utf8'); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 
 function nextId(list, prefix) {

@@ -44,11 +44,10 @@ export function writeWhitelist(dataDir, cfg = {}) {
   const enforced = src.enforced === undefined ? src.enabled !== false : src.enforced;
   if (typeof enforced !== 'boolean') throw new Error('writeWhitelist: enforced 必须是布尔值');
   const record = { enforced, allowedModels: toList(src.allowedModels), blockedUpstreams: toList(src.blockedUpstreams), updatedAt: new Date().toISOString() };
-  fs.mkdirSync(dir, { recursive: true }); const f = fileOf(dir); const tmp = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), 'utf8');
-  fs.renameSync(tmp, f);
+  fs.mkdirSync(dir, { recursive: true }); const f = fileOf(dir); const tmp = `${f}.${process.pid}.${Date.now()}.tmp`;
+  try { fs.writeFileSync(tmp, JSON.stringify(record, null, 2), 'utf8'); fs.renameSync(tmp, f); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   try {
-    if (record.enforced) fs.writeFileSync(markerOf(dir), JSON.stringify({ armedAt: record.updatedAt }), 'utf8');
+    if (record.enforced) { const mk = markerOf(dir); const mtmp = `${mk}.${process.pid}.${Date.now()}.tmp`; fs.writeFileSync(mtmp, JSON.stringify({ armedAt: record.updatedAt }), 'utf8'); fs.renameSync(mtmp, mk); }
     else fs.rmSync(markerOf(dir), { force: true });
   } catch { /* 证据写不动也不影响判定，绝不给放行留借口 */ }
   return record;

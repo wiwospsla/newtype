@@ -75,7 +75,8 @@ function loadState(stateDir, modelId) {
 
 function saveState(stateDir, modelId, state) {
   fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(statePath(stateDir, modelId), JSON.stringify(state, null, 2), 'utf8');
+  const file = statePath(stateDir, modelId); const tmp = `${file}.${process.pid}.${Date.now()}.tmp`; // 原子写：同目录 tmp + renameSync
+  try { fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8'); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 
 function recordHistory(state, entry) {

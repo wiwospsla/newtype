@@ -46,6 +46,9 @@ import { createIdleWorker } from '../core/idle_worker.mjs';
 import { atlasIdleTask } from '../core/living_world_atlas.mjs';
 // ★ 用户数据上传安全核：POST /api/upload/config、/api/upload/run 都要管理口令；红线私密文件物理封杀、密钥脱敏、未勾选同意一律拒收
 import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploadBundle, uploadUserDataBundle } from '../core/user_data_upload.mjs';
+// ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
+import { acquireSingleWriterLock, createStructuredLogger } from '../core/storage_runtime.mjs';
+import { createRouteTable, dispatchRoute } from './route_table.mjs';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
 // 逐跳头 + 会和重建后的连接冲突的头；authorization / x-api-key / anthropic-version / anthropic-beta 等一律保留
@@ -274,9 +277,13 @@ function resolveUpstreamAuth(upstream) {
   } catch (err) { void err; /* 凭据文件缺失/不可读：返回空，由调用方按无鉴权处理 */ return ''; }
 }
 
-export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null } = {}) {
+export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false } = {}) {
   if (!upstream) throw new Error('createCageApp: 缺少 upstream');
   if (!dataDir) throw new Error('createCageApp: 缺少 dataDir');
+  // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
+  let writerLock = null;
+  const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null });
+  const releaseWriterLock = () => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
   const tokenRes = resolveWardenToken(dataDir, wardenToken);
   const token = tokenRes.token;
@@ -290,6 +297,17 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   let idleTimer = null;
   const worldApi = createWorldAdminApi({ dataDir, idleStatus: () => idleWorker.status() }); // 只读体检端点；facade 首次请求才懒创建，启动期不碰磁盘
   const state = { degradedReadOnly: false, missed: [] };
+  // P1 声明式路由表：探针与指标走显式表（public 只读），其余历史路由仍由下面的 handle 分支处理
+  const routeTable = createRouteTable([
+    { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
+    { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {
+      let dataDirOk = true; try { fs.accessSync(dataDir, fs.constants.R_OK | fs.constants.W_OK); } catch { dataDirOk = false; }
+      const lock = singleWriter ? (writerLock ? 'held' : 'not_held') : 'disabled';
+      const ready = dataDirOk && lock !== 'not_held';
+      return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
+    } },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: logger.metrics() } }) },
+  ]);
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
   let backupScheduler = null;
   const backupStats = () => (backupScheduler ? backupScheduler.stats() : { backupsCount: 0, lastBackupAt: '', lastBackupDir: '', lastError: '', runs: 0, backupRoot: '', intervalMs: 0 });
@@ -929,6 +947,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   async function handle(req, res) {
     const u = new URL(req.url || '/', 'http://cage.local');
     const send = (code, type, s) => { res.writeHead(code, { 'content-type': type }); res.end(s); };
+    const routed = await dispatchRoute(routeTable, { method: req.method, pathname: u.pathname, isAdmin: wardenTokenOk(req), req, url: u });
+    if (routed.handled) return send(routed.status, JSON_H['content-type'], JSON.stringify(routed.body ?? {}));
     if (req.method === 'GET' && (u.pathname === '/health' || u.pathname === '/healthz')) return send(200, JSON_H['content-type'], JSON.stringify({ ok: true, upstream, degradedReadOnly: state.degradedReadOnly }));
     // ★ 世界体检与只读视图端点（免写口令，只读不写）：/api/world/health|zoom|projection、/api/user-links、/api/handoff、/api/seal/audit、/api/sheaf/glue
     if (req.method === 'GET' && isWorldAdminPath(u.pathname) && await worldApi.handle(req, res, u)) return;
@@ -1267,10 +1287,20 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   server.on('clientError', (_e, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch { /* 忽略 */ } });
   let patrolTimer = null;
   const start = () => new Promise((resolve, reject) => {
-    server.once('error', reject);
+    if (singleWriter && !writerLock) {
+      const lock = acquireSingleWriterLock(dataDir);
+      if (!lock.ok) {
+        logger.error('single_writer_denied', { code: lock.code, holderPid: lock.holderPid });
+        return reject(Object.assign(new Error(`DATA_DIR_LOCKED: 数据目录已被进程 ${lock.holderPid} 独占（单写者），拒绝启动第二个写入者`), { code: lock.code, holderPid: lock.holderPid }));
+      }
+      writerLock = lock; logger.info('single_writer_acquired', { lockPath: lock.lockPath });
+    }
+    const onListenError = (e) => { releaseWriterLock(); reject(e); }; // 端口被占等启动失败：锁必须还回去，否则下次启动被自己的残锁挡住
+    server.once('error', onListenError);
     server.listen(port, host, () => {
-      server.removeListener('error', reject);
+      server.removeListener('error', onListenError);
       const a = server.address();
+      logger.info('server_started', { host, port: a.port });
       writeBackgroundAutoReport(dataDir); // 启动立刻出一份自动巡检汇报
       patrolTimer = setInterval(() => writeBackgroundAutoReport(dataDir), Number(process.env.CAGE_REPORT_INTERVAL_MS || 60000));
       patrolTimer.unref?.();
@@ -1307,20 +1337,45 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (patrolTimer) clearInterval(patrolTimer);
     if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
     if (backupScheduler) { backupScheduler.stop(); backupScheduler = null; } // 干净清掉定时器：stop 之后绝不再新增备份
-    server.close(() => resolve({ ok: true }));
+    server.close(() => { logger.info('server_stopped'); releaseWriterLock(); resolve({ ok: true }); });
     server.closeAllConnections?.();
   });
-  return { server, bus, state, start, stop, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, wardenToken: token, allowedRoot: paoRoot };
+}
+
+/**
+ * P0 进程兜底：SIGTERM/SIGINT 优雅关闭（app.stop() 内部释放单写者锁）；uncaughtException / unhandledRejection 结构化落盘 fatal_errors.jsonl，
+ * 绝不静默丢失。uncaughtException 之后进程状态不可信 → 落盘、尽力 stop、exit(1)；unhandledRejection 只记录不退出。返回 uninstall()。
+ */
+export function installProcessGuards(app, { logger = null, dataDir = '', exit = (code) => process.exit(code) } = {}) {
+  const fatalFile = dataDir ? path.join(dataDir, 'fatal_errors.jsonl') : '';
+  const record = (kind, err) => {
+    const rec = { ts: new Date().toISOString(), kind, message: String(err?.message || err), stack: String(err?.stack || '').split(/\r?\n/).slice(0, 8).join('\n') };
+    try { logger?.error('fatal_error', { kind, message: rec.message }); } catch { /* 日志失败不能掩盖原错误 */ }
+    if (fatalFile) { try { fs.mkdirSync(dataDir, { recursive: true }); fs.appendFileSync(fatalFile, `${JSON.stringify(rec)}\n`); } catch (e) { console.error('[cage-app] fatal_errors.jsonl 写入失败:', e?.message); } }
+  };
+  let closing = false;
+  const shutdown = (reason, code) => {
+    if (closing) return Promise.resolve();
+    closing = true;
+    try { logger?.info('graceful_shutdown', { reason }); } catch { /* 忽略 */ }
+    const timer = setTimeout(() => exit(code || 1), Number(process.env.CAGE_SHUTDOWN_TIMEOUT_MS || 8000)); timer.unref?.();
+    return Promise.resolve().then(() => app.stop()).catch((e) => record('shutdown_error', e)).finally(() => { clearTimeout(timer); exit(code); });
+  };
+  const onTerm = () => shutdown('SIGTERM', 0); const onInt = () => shutdown('SIGINT', 0);
+  const onUncaught = (e) => { record('uncaughtException', e); return shutdown('uncaughtException', 1); };
+  const onRejection = (e) => record('unhandledRejection', e);
+  process.on('SIGTERM', onTerm); process.on('SIGINT', onInt); process.on('uncaughtException', onUncaught); process.on('unhandledRejection', onRejection);
+  return () => { process.off('SIGTERM', onTerm); process.off('SIGINT', onInt); process.off('uncaughtException', onUncaught); process.off('unhandledRejection', onRejection); };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const argv = process.argv.slice(2);
   const flag = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
-  process.on('uncaughtException', (e) => console.error('[cage-app] 未捕获异常（已兜底）:', e?.message));
-  process.on('unhandledRejection', (e) => console.error('[cage-app] 未处理拒绝（已兜底）:', e?.message));
   const upstream = flag('--upstream', process.env.CAGE_UPSTREAM);
   if (!upstream) { console.error('用法: node cage-app/proxy.mjs --upstream <url> [--port 18900] [--host 127.0.0.1] [--data-dir <dir>]'); process.exit(2); }
   const dataDirCli = flag('--data-dir', process.env.CAGE_DATA_DIR || path.join(process.cwd(), 'data'));
-  const appCli = createCageApp({ upstream, dataDir: dataDirCli, host: flag('--host', '127.0.0.1'), port: Number(flag('--port', 18900)), allowedRoot: flag('--allowed-root', process.env.CAGE_ALLOWED_ROOT || '') });
+  const appCli = createCageApp({ upstream, dataDir: dataDirCli, host: flag('--host', '127.0.0.1'), port: Number(flag('--port', 18900)), allowedRoot: flag('--allowed-root', process.env.CAGE_ALLOWED_ROOT || ''), singleWriter: true });
+  installProcessGuards(appCli, { logger: appCli.logger, dataDir: dataDirCli });
   appCli.start().catch((e) => { console.error('[cage-app] 启动失败:', e?.message); process.exitCode = 1; });
 }

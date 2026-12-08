@@ -48,7 +48,8 @@ function appendOpenCard(cardsDir, card) {
     }
   }
   if (!cards.some((c) => c.contentHash === card.contentHash)) cards.push(card);
-  fs.writeFileSync(file, JSON.stringify(cards, null, 2), 'utf8');
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`; // 原子写：同目录 tmp + renameSync
+  try { fs.writeFileSync(tmp, JSON.stringify(cards, null, 2), 'utf8'); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   return cards;
 }
 

@@ -23,7 +23,8 @@ export function loadCage(dir) {
 
 function saveCage(dir, state) {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(stateFile(dir), JSON.stringify(state, null, 2), 'utf8');
+  const file = stateFile(dir); const tmp = `${file}.${process.pid}.${Date.now()}.tmp`; // 原子写：同目录 tmp + renameSync
+  try { fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8'); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   return state;
 }
 

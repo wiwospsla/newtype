@@ -25,13 +25,15 @@ function lockPath(file, allowedRoot) {
   if (outside(root, real)) return { ok: false, root, abs, real, reason: `证据路径越界：${abs} 的真实物理路径 ${real} 不在 ${root} 内（软链接/junction 穿透一律拒读）` };
   return { ok: true, root, abs: real, real };
 }
-/** 真分段读：statSync 先看大小，再 openSync + readSync 只读前 2MB，绝不像 readFileSync 那样把整文件吞进内存 */
-function readHead(file, size) {
-  const want = Math.max(0, Math.min(size, MAX_READ)); const buf = Buffer.alloc(want); const fd = fs.openSync(file, 'r');
+/** 真分段读：先 openSync（NONBLOCK 防 FIFO 挂死），再对**同一个 fd** fstatSync 校验普通文件与真实大小 —— stat→open 之间被换文件（TOCTOU）也骗不过；只读前 2MB */
+function readHead(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
   try {
-    let got = 0;
+    const fst = fs.fstatSync(fd);
+    if (!fst.isFile()) { const e = new Error('not a regular file'); e.code = 'PAO_NOT_REGULAR'; throw e; }
+    const want = Math.min(fst.size, MAX_READ); const buf = Buffer.alloc(want); let got = 0;
     while (got < want) { const n = fs.readSync(fd, buf, got, want - got, got); if (n <= 0) break; got += n; }
-    return { text: buf.subarray(0, got).toString('utf8'), bytes: got };
+    return { text: buf.subarray(0, got).toString('utf8'), bytes: got, size: fst.size };
   } finally { fs.closeSync(fd); }
 }
 /** 泡：给什么输入就只用什么输入，跑完只吐「结论 + 证据文件 + 原文引用」，不偷看别处上下文 */
@@ -39,16 +41,19 @@ export function runBubble(name, input, fn) {
   const snapshot = JSON.parse(JSON.stringify(input ?? {})); const out = (typeof fn === 'function' ? fn(snapshot) : null) || {};
   return { bubble: String(name || 'bubble'), at: new Date().toISOString(), claim: String(out.claim || ''), evidenceFile: String(out.evidenceFile || ''), evidenceQuote: String(out.evidenceQuote || '') };
 }
-/** 桥：GREEN=原文命中可追溯 / YELLOW=文件在但引用对不上（待人工复核）/ RED=越界、不存在或读不了（防 AI 瞎编） */
-export function checkBridge({ claim = '', evidenceFile = '', evidenceQuote = '', allowedRoot = '' } = {}) {
-  const base = { ok: false, status: 'RED', claim: String(claim), evidenceFile: String(evidenceFile), evidenceQuote: String(evidenceQuote), fileHash: null, matched: false, allowedRoot: rootOf(allowedRoot), size: 0, bytesRead: 0, truncated: false };
-  if (!String(evidenceFile || '')) return { ...base, reason: '缺少 evidenceFile：没有证据文件一律拦下（禁止空口交差）' };
+/** 桥：GREEN=原文命中可追溯 / YELLOW=文件在但引用对不上（待人工复核）/ RED=越界、不存在或读不了（防 AI 瞎编）。readonlyEvidenceDirs 非空 = 证据必须落在这些只读目录内（防模型自产证据） */
+export function checkBridge({ claim = '', evidenceFile = '', evidenceQuote = '', allowedRoot = '', readonlyEvidenceDirs = [] } = {}) {
+  const base = { ok: false, status: 'RED', claim: String(claim), evidenceFile: String(evidenceFile), evidenceQuote: String(evidenceQuote), fileHash: null, matched: false, allowedRoot: rootOf(allowedRoot), size: 0, bytesRead: 0, truncated: false, code: null }; // code：RED 时的结构化错误码，门禁按它分支，别再匹配中文文案
+  if (!String(evidenceFile || '')) return { ...base, code: 'PAO_MISSING_FILE', reason: '缺少 evidenceFile：没有证据文件一律拦下（禁止空口交差）' };
   const lock = lockPath(evidenceFile, allowedRoot);
-  if (!lock.ok) return { ...base, allowedRoot: lock.root, realPath: lock.real || null, reason: lock.reason };
-  let st; try { st = fs.statSync(lock.abs); } catch (e) { return { ...base, reason: `证据文件不存在或读不了: ${lock.abs} (${e?.code || e?.message || 'error'})` }; }
-  if (!st.isFile()) return { ...base, reason: `证据路径不是普通文件: ${lock.abs}` };
-  let head; try { head = readHead(lock.abs, st.size); } catch (e) { return { ...base, size: st.size, reason: `证据文件读取失败: ${lock.abs} (${e?.code || e?.message || 'error'})` }; }
-  const meta = { size: st.size, bytesRead: head.bytes, truncated: st.size > head.bytes, realPath: lock.abs };
+  if (!lock.ok) return { ...base, code: 'PAO_PATH_ESCAPE', allowedRoot: lock.root, realPath: lock.real || null, reason: lock.reason };
+  if (Array.isArray(readonlyEvidenceDirs) && readonlyEvidenceDirs.length && !readonlyEvidenceDirs.some((d) => !outside(realOf(path.resolve(String(d))), lock.abs))) {
+    return { ...base, code: 'PAO_SELF_DEALING_FORBIDDEN', realPath: lock.abs, reason: `证据文件 ${lock.abs} 不在只读证据目录内（模型可写区的文件不能当证据，防自产自证）` };
+  }
+  let st; try { st = fs.statSync(lock.abs); } catch (e) { return { ...base, code: e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'PAO_FILE_NOT_FOUND' : 'PAO_READ_ERROR', reason: `证据文件不存在或读不了: ${lock.abs} (${e?.code || e?.message || 'error'})` }; }
+  if (!st.isFile()) return { ...base, code: 'PAO_READ_ERROR', reason: `证据路径不是普通文件: ${lock.abs}` };
+  let head; try { head = readHead(lock.abs); } catch (e) { return { ...base, code: 'PAO_READ_ERROR', size: st.size, reason: `证据文件读取失败: ${lock.abs} (${e?.code || e?.message || 'error'})` }; }
+  const meta = { size: head.size, bytesRead: head.bytes, truncated: head.size > head.bytes, realPath: lock.abs };
   const fileHash = sha12(head.text); const quote = String(evidenceQuote ?? '');
   if (!quote.trim()) return { ...base, ...meta, status: 'YELLOW', fileHash, reason: '文件存在，但没给 evidenceQuote，无法核对原文（防脑补）' };
   if (head.text.includes(quote)) return { ...base, ...meta, ok: true, status: 'GREEN', fileHash, matched: 'exact', reason: '证据原文命中，可追溯、不黑箱' };

@@ -117,7 +117,7 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
   }
   const finish = (ok) => {
     const report = { ok, roundsRun, history, finalVerify: verify, handoffRoleProtocol: 'tester<->coder', activeStrategy: arch.activeStrategy, ...(fatalError ? { fatalError, haltedByInfra: true } : {}) };
-    try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(path.join(dataDir, LAST_FILE), JSON.stringify({ at: Date.now(), goal: String(goal).slice(0, 200), ...report }, null, 1), 'utf8'); } catch { /* 状态落盘失败不影响报告 */ }
+    try { fs.mkdirSync(dataDir, { recursive: true }); const lf = path.join(dataDir, LAST_FILE); const tmp = `${lf}.${process.pid}.${Date.now()}.tmp`; try { fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), goal: String(goal).slice(0, 200), ...report }, null, 1), 'utf8'); fs.renameSync(tmp, lf); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } } catch { /* 状态落盘失败不影响报告 */ }
     return report;
   };
   while (!verify.ok && roundsRun < maxRounds) {
