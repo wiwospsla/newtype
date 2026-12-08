@@ -142,9 +142,35 @@ export function deriveFix(l) {
   if (/代码|人话/.test(t)) return '先用3句大白话说结论，代码放后面';
   return '先查证事实与红线再动手';
 }
-/** 冷热分层取错题：freq>=2 的🔥高频铁律永远先入选，剩余名额再用最近的补足，总数 cap */
-export function pickLessons(all, cap = 12) {
+/** 情境触发的主题词集合：中文取 2-gram，英文/数字取长度>=3 的词（小写）。像判别树的键，只做字面重合，不做模糊猜测 */
+const cueTokens = (s) => {
+  const out = new Set();
+  for (const seg of String(s ?? '').toLowerCase().split(/[^\u4e00-\u9fa5a-z0-9_]+/)) {
+    if (!seg) continue;
+    const zh = seg.match(/[\u4e00-\u9fa5]+/g) || [];
+    for (const z of zh) for (let i = 0; i + 1 < z.length; i++) out.add(z.slice(i, i + 2));
+    for (const w of seg.match(/[a-z0-9_]{3,}/g) || []) out.add(w);
+  }
+  return out;
+};
+/** 按情境取错题（人类错误学习：遇到相似情境才想起旧教训）：≤3 条高频铁律 + 与 query 真有 ≥2 个主题词重合的相关错题，总数 ≤ cap；
+ *  全都不相关且无铁律 → 只退回最近 2 条。宁缺毋滥，不拿无关旧骂句稀释模型。 */
+function pickLessonsByCue(list, cap, q) {
+  const hot = list.filter((l) => (Number(l.freq) || 1) >= 2).sort((a, b) => (Number(b.freq) || 1) - (Number(a.freq) || 1)).slice(0, Math.min(3, cap));
+  const hotSet = new Set(hot); const qt = cueTokens(q);
+  const rel = list.map((l, i) => {
+    const lt = cueTokens(Object.values(l).filter((v) => typeof v === 'string').join(' '));
+    let score = 0; for (const t of lt) if (qt.has(t)) score += 1;
+    return { l, i, score };
+  }).filter((x) => !hotSet.has(x.l) && x.score >= 2).sort((a, b) => b.score - a.score || b.i - a.i).slice(0, cap - hot.length).map((x) => x.l);
+  const picked = [...hot, ...rel];
+  return picked.length ? picked : list.slice(-2);
+}
+/** 冷热分层取错题：freq>=2 的🔥高频铁律永远先入选，剩余名额再用最近的补足，总数 cap；传 query 则改为按情境相关性精挑 */
+export function pickLessons(all, cap = 12, query = '') {
   const list = (Array.isArray(all) ? all : []).filter((l) => l && l.userScold);
+  const q = String(query ?? '').trim();
+  if (q) return pickLessonsByCue(list, Math.min(Math.max(1, Number(cap) || 12), 6), q);
   const hot = list.filter((l) => (Number(l.freq) || 1) >= 2).sort((a, b) => (Number(b.freq) || 1) - (Number(a.freq) || 1)).slice(0, cap);
   const hotSet = new Set(hot);
   const room = cap - hot.length;
@@ -501,8 +527,10 @@ export const deadLedgerAndExpPlugin = {
     const exps = readList(ctx.dataDir, 'experiences_data.json').filter((x) => x && (x.trap || x.scene || x.title)).slice(-12);
     const searchPaths = readList(ctx.dataDir, 'search_paths.json').slice(-5);
     const rules = readList(ctx.dataDir, 'custom_rules.json').filter((r) => r && r.enabled && typeof r.text === 'string');
-    const lessons = pickLessons(readList(ctx.dataDir, 'scold_lessons.json'), 12); // 冷热分层：freq>=2 高频铁律先入选，再用最近的补足 12 条
     const { text: curUserText, toolUsed } = turn(ctx.body);
+    // 库不大（≤6 条）本来就没有膨胀，原样全注入；库一大才按情境触发：≤3 条高频铁律 + 与当前问题真相关的错题，总数 ≤6
+    const lessonStore = readList(ctx.dataDir, 'scold_lessons.json');
+    const lessons = pickLessons(lessonStore, 6, lessonStore.filter((l) => l && l.userScold).length > 6 ? curUserText : '');
     // 反放水铁律（用户原话）：除 shadow 外，任何一个**非空问题**进门都必须过思考回路刹车，不再按“简单直白指令”挑着注入；
     // 只有手段-目的(MEANS_ENDS)/连续意图补完(NITI)这两块超长文仍按复杂度决定（旧规则：简单直白指令不强塞长篇破缓存）。
     const richMeta = cageMode === 'audit' || toolUsed || /(为什么|怎么|如何|架构|设计|修复|报错|查|搜|分析|bug|fail|error)/i.test(curUserText);
@@ -712,8 +740,11 @@ export const behaviorLockPlugin = {
     if (cageMode === 'audit') {
       inject(body, protocol, `[AUDIT · 全量审查模式] 本轮回复必须附「文件路径 + 原文引用（\`\`\` 代码块）」，缺原文引用的答复视为未完成。${PAO_VERIFY_RULE}`);
       // ① Grammar-Railed 槽位锁：audit 下的纯推理请求强制按四槽（真需求/错前提/先证伪/必要才做）输出严格 JSON
-      const fsm = applyFsmSchemaLock(body, protocol, cageMode);
-      ctx.fsmLocked = fsm.locked;
+      // 自由深度分析（x-warden-review / x-free-analysis）不套 JSON 壳：只保留上面的「原文引用」要求，别把聪明模型逼成只吐壳就停笔
+      const hdr = ctx.req?.headers || {};
+      const freeAnalysis = Boolean(String(hdr['x-warden-review'] || '').trim() || String(hdr['x-free-analysis'] || '').trim());
+      const fsm = freeAnalysis ? { locked: false } : applyFsmSchemaLock(body, protocol, cageMode);
+      ctx.fsmLocked = fsm.locked; ctx.fsmSkippedFreeAnalysis = freeAnalysis;
       if (fsm.locked) {
         inject(body, protocol, `${FSM_SLOT_LOCK} 本轮是纯推理请求，已注入严格 response_format(json_schema, strict) 槽位锁：只准输出 JSON，四槽缺一不可——user_real_need（用户真需求一句话）/ hidden_assumption_x（你暗中默认、可能错的前提）/ disprove_first（先证伪什么、拿什么证据证伪）/ only_if_needed_action（确认必要才做的动作）。答不出某一槽就说明没想清，不准动手也不准下结论。`);
       }

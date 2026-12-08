@@ -25817,5 +25817,41 @@
     "contentHash": "317a9edfcf53",
     "schemaVersion": 1,
     "ts": "2026-12-08T16:46:38.710Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ② 仓库不存在 / 参数缺失：显式失败不崩溃 (0.9251ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b41874f3f91e",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:57:59.231Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ④ GPT 反例 C：同 traceId 下动作 A 预测 + 动作 B 失败回执 → 拒绝错配；同动作才产出 corrections (0.6696ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "52dff3165b36",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T17:00:33.703Z"
   }
 ]

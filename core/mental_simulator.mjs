@@ -22,12 +22,18 @@ export function projectPurposePotential({ worldNodes = [], goalPosts = [], known
     for (const n of frontier) if (!depth.has(n.id)) { depth.set(n.id, d); for (const p of n.pre) next.push(...arr(producers.get(p))); }
     frontier = next;
   }
+  // 前向闭包：从 knownFacts 出发，只有前置全满足的非 sorry 节点才能“发火”并产出 post；graphConnected 只说图上相连，reachableGoal 才说真能走通
+  const have = new Set(facts); const fired = new Set();
+  for (let again = true; again;) { again = false; for (const n of ns) if (!fired.has(n.id) && !n.isSorry && n.pre.every((p) => have.has(p))) { fired.add(n.id); n.post.forEach((p) => have.add(p)); again = true; } }
   const nodes = ns.map((n) => {
     const missing = n.pre.filter((p) => !facts.has(p)); const d = depth.get(n.id);
     return { id: n.id, potential: d ? r6(1 / d) : 0, inHorizon: missing.length === 0 && !n.isSorry, residualR: [...missing.map((p) => `missing:${p}`), ...(n.isSorry ? [`sorry:${n.id}`] : [])] };
   });
+  const graphConnected = nodes.some((x) => x.potential > 0);
+  const reachableGoal = ns.some((n) => fired.has(n.id) && n.post.some((p) => goals.has(p)));
   const frontierIds = nodes.filter((x) => x.inHorizon && x.potential > 0).sort((a, b) => b.potential - a.potential || a.id.localeCompare(b.id)).map((x) => x.id);
-  return { ok: true, nodes, horizon: nodes.filter((x) => x.inHorizon).map((x) => x.id), frontier: frontierIds, residualR: [...new Set(nodes.flatMap((x) => x.residualR))], reachableGoal: nodes.some((x) => x.potential > 0) };
+  return { ok: true, nodes, horizon: nodes.filter((x) => x.inHorizon).map((x) => x.id), frontier: frontierIds, residualR: [...new Set(nodes.flatMap((x) => x.residualR))],
+    graphConnected, reachableGoal, missingHardPre: graphConnected && !reachableGoal ? [...new Set(ns.filter((n) => depth.has(n.id)).flatMap((n) => n.pre).filter((p) => !have.has(p)))] : [] };
 }
 
 /** ② 见微知著换坐标跃迁（换纤维图册 + 辅助引理）：常规路全堵才触发；找共享 post 且带正交维度（标签/领域不在死路里）的可借节点，最多 3 个 */
@@ -61,7 +67,7 @@ const stepRisk = (s, hist) => { const h = hist.filter((r) => r.action === s.acti
 /** ③ Dyna-Mind 脑内反事实预演：不烧 token，用节点可靠度 + 历史回执失败率 + 负空间禁区快进推演每条候选路径 */
 export function simulatePathsCounterfactual({ candidatePaths = [], tabooPatterns = [], receiptHistory = [], maxRisk = 0.6 } = {}) {
   const hist = arr(receiptHistory).map(rcpt); const taboos = arr(tabooPatterns);
-  const ranked = []; const prunedReasons = [];
+  const ranked = []; const prunedReasons = []; const needsPrereq = [];
   arr(candidatePaths).forEach((p, i) => {
     if (!p || typeof p !== 'object') return;
     const id = String(p.id ?? `path-${i}`); const steps = arr(p.steps).map(stepOf);
@@ -69,13 +75,16 @@ export function simulatePathsCounterfactual({ candidatePaths = [], tabooPatterns
     const text = [id, ...steps.map((s) => `${s.action} ${s.post.join(' ')}`)].join(' | ');
     const bad = taboos.find((t) => hit(t, text)); const irr = steps.find((s) => s.irreversible || IRREV.test(s.action));
     if (bad !== undefined || irr) { prunedReasons.push({ id, verdict: 'PRUNED_TABOO_OR_IRREVERSIBLE', reason: bad !== undefined ? `命中负空间禁区:${String(bad?.pattern ?? bad?.text ?? bad?.rule ?? bad).slice(0, 60)}` : `不可逆高危动作:${irr.action}` }); return; }
+    // 缺硬前置（missingPre / unresolved / preSatisfied===false）的路径只能去补前置或先探查，绝不当 winner 行动方案
+    const missingPre = [...new Set([...strs(p.missingPre), ...strs(p.unresolved)])];
+    if (missingPre.length > 0 || p.preSatisfied === false) { const row = { id, verdict: 'NEEDS_PROBE_OR_PREREQ', missingPre, reason: `缺硬前置:${missingPre.join('/') || '(preSatisfied=false)'}，先补前置或探查` }; needsPrereq.push(row); prunedReasons.push(row); return; }
     const succ = steps.reduce((a, s) => a * (1 - stepRisk(s, hist)), 1) * 0.5 ** strs(p.unresolved).length;
     const predictedRisk = r6(1 - succ); const expectedValue = r6(succ * num(p.gain, 1) - predictedRisk * num(p.failCost, 0.5) - 0.02 * steps.length);
     if (predictedRisk > maxRisk) { prunedReasons.push({ id, verdict: 'PRUNED_HIGH_RISK', reason: `预测风险 ${predictedRisk} > 上限 ${maxRisk}` }); return; }
     ranked.push({ ...p, id, steps, predictedRisk, expectedValue });
   });
   ranked.sort((a, b) => b.expectedValue - a.expectedValue || a.id.localeCompare(b.id));
-  return { ok: true, winner: ranked[0] ?? null, ranked, prunedReasons, verdict: ranked.length ? 'WINNER' : 'NO_SAFE_PATH' };
+  return { ok: true, winner: ranked[0] ?? null, ranked, prunedReasons, needsPrereq, verdict: ranked.length ? 'WINNER' : needsPrereq.length ? 'NEEDS_PROBE_OR_PREREQ' : 'NO_SAFE_PATH' };
 }
 
 /** ④ 胜出路径冻结编译为可执行行为树：Selector[ Sequence{pre,steps[{action,post,verifyHook}],rollback}, fallbackBranch ] */

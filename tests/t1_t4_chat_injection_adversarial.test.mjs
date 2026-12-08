@@ -194,8 +194,9 @@ test('T4 冷热分层抗遗忘：最早入库的 freq:4 铁律，被 25 条新�
   await chat(port);
   const sys = sysText(up.received.at(-1));
   const lines = lessonLines(sys);
-  assert.equal(lines.length, 12, '错题本仍然只占 12 位');
+  // Lean 式情境触发：库 >6 条时只注入「≤3 条高频铁律 + 与当前问题真相关的错题」，总数 ≤6；与当前问题无关的 25 条旧骂句不再硬塞满 12 位
+  assert.ok(lines.length >= 1 && lines.length <= 6, `错题本按情境精挑，最多 6 位，实际 ${lines.length}`);
   assert.ok(lines[0].includes('铁律哨兵') && lines[0].includes('🔥×4'), `高频铁律必须稳稳留在第 1 位：${lines[0]}`);
   assert.ok(sys.includes('铁律哨兵'));
-  assert.ok(lines.some((l) => l.includes('部署')) || lines.some((l) => l.includes('序列化')), '其余 11 位由最近新骂句补足');
+  assert.ok(lines.length < 12, '不再把与当前问题无关的新骂句一股脑灌满 12 位');
 });

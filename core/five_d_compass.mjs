@@ -100,13 +100,21 @@ export function buildCompass(input = {}, extraHints = []) {
 
 /** 决策信息价值：decisionVoI = Σ(prob × bestUtilityAfter) − currentBestUtility − cost。
  *  changesDecision = 期望效用高于现状 或 能排除至少一条路；会改变决定的探针排前，同组按 decisionVoI 降序，“查了也不改决定”的沉底。纯函数。 */
-export function rankProbesByDecisionVoI(probes = [], { currentBestUtility = 0 } = {}) {
+export function rankProbesByDecisionVoI(probes = [], { currentBestUtility = 0, includeNoProbe = false } = {}) {
   const num = (v, d) => { const x = v === '' || v == null ? NaN : Number(v); return Number.isFinite(x) ? x : d; };
   const base = num(currentBestUtility, 0);
-  return list(probes).filter((p) => p && typeof p === 'object').map((p, i) => {
+  const rows = list(probes).filter((p) => p && typeof p === 'object').map((p, i) => {
     const outs = list(p.outcomes).filter((o) => o && typeof o === 'object');
-    const eu = outs.reduce((s, o) => s + Math.max(0, num(o.prob, 0)) * num(o.bestUtilityAfter, 0), 0);
+    // 概率校验：结果概率之和 > 1 说明填错（例如两个结果各填 1），自动按 p/sumProb 归一化，杜绝虚增期望效用
+    const sumProb = outs.reduce((s, o) => s + Math.max(0, num(o.prob, 0)), 0); const probNormalized = sumProb > 1 + 1e-9;
+    const eu = outs.reduce((s, o) => s + (Math.max(0, num(o.prob, 0)) / (probNormalized ? sumProb : 1)) * num(o.bestUtilityAfter, 0), 0);
     const eliminatesCount = new Set(outs.flatMap((o) => strs(o.eliminates))).size; const cost = Math.max(0, num(p.cost, 0.1));
-    return { id: String(p.id ?? `p${i + 1}`), question: String(p.question ?? ''), cost, expectedUtility: r3(eu), eliminatesCount, decisionVoI: r3(eu - base - cost), changesDecision: eu > base || eliminatesCount > 0, order: i };
-  }).sort((a, b) => Number(b.changesDecision) - Number(a.changesDecision) || b.decisionVoI - a.decisionVoI || a.order - b.order).map(({ order, ...r }) => r);
+    const decisionVoI = r3(eu - base - cost);
+    return { id: String(p.id ?? `p${i + 1}`), question: String(p.question ?? ''), cost, expectedUtility: r3(eu), eliminatesCount, decisionVoI, changesDecision: eu > base || eliminatesCount > 0, worthProbing: decisionVoI > 0, probNormalized, order: i };
+  });
+  // 基准对比：「不探查」VoI=0。净 VoI<=0 的亏本探针（即使能排除一条劣势路线）不许排在净收益>0 或“跳过”之前
+  if (includeNoProbe) rows.push({ id: '__NO_PROBE__', question: '不探查，直接按现状决定', cost: 0, expectedUtility: r3(base), eliminatesCount: 0, decisionVoI: 0, changesDecision: false, worthProbing: false, probNormalized: false, order: -1 });
+  return rows.sort((a, b) => Number(b.worthProbing) - Number(a.worthProbing)
+    || (a.worthProbing ? Number(b.changesDecision) - Number(a.changesDecision) || b.decisionVoI - a.decisionVoI : b.decisionVoI - a.decisionVoI || Number(b.changesDecision) - Number(a.changesDecision))
+    || a.order - b.order).map(({ order, ...r }) => r);
 }

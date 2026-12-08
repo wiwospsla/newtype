@@ -83,6 +83,14 @@ const PAIRERS = [
   (p, r) => p.kind && (p.traceId == null || r.traceId == null) && r.kind === p.kind,
 ];
 
+// 动作/步骤严格绑定：即使 traceId 相同，预测与回执都指明了动作/kind 且不一致 = 验证的不是同一命题，一律拒绝错配
+const compat = (p, r) => {
+  const ra = r.action || r.tool ? [r.action, r.tool].filter(Boolean).map(String) : r.kind ? [String(r.kind)] : [];
+  const pa = p.action || p.kind;
+  if (pa && ra.length && !ra.includes(String(pa))) return false;
+  return !(p.kind && r.kind && String(p.kind) !== String(r.kind));
+};
+
 /** 脑内预演预测 vs 网关签发回执（必须带 hash）对账：预测成功率与现实相反 = surpriseSignal，并产出高优先级 corrections
  *  （字段即 living_world_atlas.upsertWorldNode 的入参；ref 加 surprise: 前缀，避免与 digest 已计票的同一条回执撞 ref 被当重复证据吞掉）。纯函数，不读盘写盘。 */
 export function reconcilePredictionsWithReceipts(predictions = [], receipts = []) {
@@ -91,7 +99,7 @@ export function reconcilePredictionsWithReceipts(predictions = [], receipts = []
   for (const p of Array.isArray(predictions) ? predictions : []) {
     if (!p || typeof p !== 'object') continue;
     let idx = -1;
-    for (const pair of PAIRERS) { idx = rs.findIndex((r, i) => !used.has(i) && pair(p, r)); if (idx >= 0) break; }
+    for (const pair of PAIRERS) { idx = rs.findIndex((r, i) => !used.has(i) && compat(p, r) && pair(p, r)); if (idx >= 0) break; }
     if (idx < 0) continue;
     used.add(idx); matchedCount += 1;
     const r = rs[idx]; const st = r.status ?? r.httpStatus;
