@@ -8,6 +8,7 @@ import { loadExtractorStore, saveExtractorStore, captureRawSpans, extractLessonS
 import { loadConduitNet, saveConduitNet, adaptConduitFromOutcome } from '../core/morphable_conduit_net.mjs';
 import { loadRefineryStore, saveRefineryStore, refineExternalItem } from '../core/epistemic_refinery.mjs';
 import { loadAttentionBank, saveAttentionBank, recordExperienceLift } from '../core/niche_restructurer.mjs';
+import { loadFlywheelStore, saveFlywheelStore, mountL1Case, runSleepCycle } from '../core/cognitive_abstraction_flywheel.mjs';
 /** 失败全文 0 字节封存 → 6 槽位结构（带 spanId 与真实失败行）→ dataDir/lossless_lessons.json；返回真实死因行 */
 function losslessCaptureFailure(dataDir, { id, domain, files, raw }) {
   const lines = raw.split(/\r?\n/);
@@ -24,10 +25,8 @@ function losslessCaptureFailure(dataDir, { id, domain, files, raw }) {
   return { deathLine, lossless: { ok: true, file, spanIds: cap.spanIds, lessonId: ex.lesson.id } };
 }
 const atomicWrite = (p, buf) => { // tmp + rename，半截文件永不出现
-  fs.mkdirSync(path.dirname(p), { recursive: true }); const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, buf); fs.renameSync(tmp, p);
+  fs.mkdirSync(path.dirname(p), { recursive: true }); const tmp = `${p}.${process.pid}.${Date.now()}.tmp`; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, p);
 };
-
 /** 多文件事务：首次改写前存快照，rollback 整批原子还原已有文件 / 删除新建文件 */
 export function createWorkspaceTx(workspace) {
   const ws = path.resolve(workspace);
@@ -38,13 +37,11 @@ export function createWorkspaceTx(workspace) {
     get activeTxId() { return active; },
     get archived() { return archived.map((a) => ({ ...a })); },
     beginCheckpoint(label = '') {
-      seq += 1; const txId = `tx${seq}`; const l = String(label);
-      open.set(txId, { label: l, files: new Map() }); active = txId;
+      seq += 1; const txId = `tx${seq}`; const l = String(label); open.set(txId, { label: l, files: new Map() }); active = txId;
       return { ok: true, txId, label: l };
     },
     recordTouch(relPath, absPath) {
-      const cur = pick(null);
-      if (!cur) return { ok: false, error: 'NO_ACTIVE_TX' };
+      const cur = pick(null); if (!cur) return { ok: false, error: 'NO_ACTIVE_TX' };
       const p = path.resolve(String(absPath));
       if (p !== ws && !p.startsWith(ws + path.sep)) return { ok: false, error: 'PATH_OUTSIDE_WORKSPACE' };
       if (cur.tx.files.has(p)) return { ok: true, txId: cur.k, recorded: false };
@@ -67,9 +64,7 @@ export function createWorkspaceTx(workspace) {
     },
   };
 }
-
 export const kv = (s) => { const t = String(s); const i = t.indexOf('='); return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, 'true']; };
-
 /** 动作前预演：声明回滚代价；不可逆直接物理拦截，死路拦截，其余用 PPA 校验前置与后置预期 */
 export function preActCheck({ action, relPath, rollbackCost = 'low', knownFacts = [], deadEndCheck = null } = {}) {
   if (rollbackCost === 'irreversible') return { ok: false, verdict: 'BLOCKED_IRREVERSIBLE', reason: '不可逆高危操作必须先经人工确认与世界模型预演！' };
@@ -84,7 +79,6 @@ export function preActCheck({ action, relPath, rollbackCost = 'low', knownFacts 
   const ppa = compileReactivePPA({ goalKey: target, goalVal: 'done', worldModel: wm });
   return { ok: true, verdict: 'ALLOW', rollbackCost, expectedPost: { [target]: pred.state[target] }, ppa };
 }
-
 /** 真实测试成败 → physical_test(0.95) 证据 → 活世界模型：load → upsert → tick → 原子 save */
 export function feedRunOutcomeToAtlas(dataDir, { domain = 'coding_exec', files = [], passed = false, errorSig = '', ref = '', scoreBefore, scoreAfter, injectedAvoidIds = [] } = {}) {
   const file = path.join(String(dataDir), 'world_atlas.json');
@@ -123,11 +117,16 @@ export function feedRunOutcomeToAtlas(dataDir, { domain = 'coding_exec', files =
     for (const aid of ids) { const it = recordExperienceLift(bank, aid, { scoreBefore, scoreAfter, injected: true, ref: String(ref) }); if (it) graded[aid] = it.causalGrade; }
     saveAttentionBank(bfile, bank); lift = { file: bfile, graded };
   }
-  return { ok: true, file, ticks: atlas.ticks, nodeId: id, reliability: up.node.reliability, ...(cap ? { lossless: cap.lossless } : {}), ...(conduit ? { conduit } : {}), ...(refinery ? { refinery } : {}), ...(lift ? { lift } : {}) };
+  let flywheel; const ffile = path.join(String(dataDir), 'cognitive_flywheel.json'); // 认知升维飞轮：文件已存在才挂 L1 + 睡一轮，不存在绝不新建（只读测试零污染）
+  if (fs.existsSync(ffile)) {
+    const fw = loadFlywheelStore(ffile);
+    const m = mountL1Case(fw, { domain, situation: id, actionPattern: 'run_node_test', params: { injectedAvoidCount: ids.length }, outcome: passed ? 'pass' : 'fail', cost: 1, evidenceRef: String(ref) || `physical_test:${id}` });
+    const sl = m.ok ? runSleepCycle(fw) : null; if (m.ok) saveFlywheelStore(ffile, fw);
+    flywheel = { file: ffile, ...(m.ok ? { totalL1: m.totalL1, l2Count: sl.compress.l2Count, l3Count: sl.split.l3Count, sleepCycles: sl.sleepCycles } : { error: m.error }) };
+  }
+  return { ok: true, file, ticks: atlas.ticks, nodeId: id, reliability: up.node.reliability, ...(cap ? { lossless: cap.lossless } : {}), ...(conduit ? { conduit } : {}), ...(refinery ? { refinery } : {}), ...(lift ? { lift } : {}), ...(flywheel ? { flywheel } : {}) };
 }
-
 const EDIT_TOOLS = new Set(['edit_file', 'write_file']); const toolName = (c) => (typeof c === 'string' ? c : String(c?.name ?? c?.tool ?? ''));
-
 export function diagnoseHarnessSelf({ toolStats = {}, effectAudit = null, activeEffects = null, trace = [] } = {}) {
   const issues = []; const tr = Array.isArray(trace) ? trace : [];
   for (const [name, s] of Object.entries(toolStats ?? {})) {

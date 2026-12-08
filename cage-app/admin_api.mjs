@@ -67,6 +67,7 @@ import { COGNITIVE_FIBERS, manifoldSelfCheck } from '../core/cognitive_manifold.
 import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.mjs';
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs';
 import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
+import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -330,6 +331,11 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         case '/api/world/conduit-net': { // 立体神经传导网只读摘要：读 conduit_net.json（缺文件/坏盘=空网），绝不写盘
           const file = path.join(dataDir, 'conduit_net.json');
           send(res, 200, { persisted: fs.existsSync(file), ...conduitNetSnapshot(loadConduitNet(file)) });
+          break;
+        }
+        case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 cognitive_flywheel.json（缺文件/坏盘=空库），绝不写盘
+          const file = path.join(dataDir, 'cognitive_flywheel.json');
+          send(res, 200, { ok: true, readOnly: true, persisted: fs.existsSync(file), ...flywheelSnapshot(loadFlywheelStore(file)) });
           break;
         }
         case '/api/world/host-tools': // 一键检测本机可用命令行工具（纯只读不写盘）

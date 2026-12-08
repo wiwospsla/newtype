@@ -22,6 +22,7 @@
    - core/living_world_atlas.mjs     多世界模型联邦 + 主观逻辑(b,d,u) + tickAtlas 自主运转 + 重叠涌现新领域(CALICO ×0.7防过自信)
    - core/epistemic_refinery.mjs     杂乱外部数据炼油厂 + 血统防火墙(防 AI 自产垃圾认知坍塌) + 大包五查 + 三角验证 + 半衰期
    - core/lossless_extractor.mjs     O-Funnel 0字节原石封存 + 6槽位经验教训 + 显式剩余 r + 主体双向自定位(KNOWN_TRAP/REUSABLE_PATTERN/RESIDUAL_FRONTIER)
+   - core/cognitive_abstraction_flywheel.mjs 立体认知升维飞轮（大包《经验树》挂/合/分/枯 + 《一致性即经验发现》效率分 e + Wake-Sleep L1案例→L2参数化原语→L3冲突分叉原理，runSleepCycle，ALL_KILLED）
    - core/idle_worker.mjs            后台空闲自转（遇人活动立即让路，驱动 world_atlas.json 自动 tickAtlas）
 
 2. 多维认知纤维与立体神经传导网（连接世界模型与态）：

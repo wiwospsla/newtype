@@ -1411,6 +1411,7 @@ const ORGANS = [
   ['refinery', '🛢️ 外部数据炼油厂', '外面抓来的杂乱资料先过血统防火墙和五项检查，多个独立来源互相印证才升格，AI 转述的资料不能直接进世界模型'],
   ['lossless-lessons', '🔬 无损经验与自定位', '失败时的完整原文一字不丢地存着，每条教训都指回真实原文；还会告诉你现在正踩在已知的坑上、可复用的做法上，还是没照亮的边缘，以及还缺哪一块'],
   ['conduit-net', '🕸️ 立体神经传导网', '连接世界模型与当前任务的可收缩、可卷曲管道：有兴奋管也有抑制管，信号会饱和不会爆炸，踩过坑的管会被自动翻成“别走这”，收缩成泡后仍能传递、随时原样展开'],
+  ['cognitive-flywheel', '🎡 认知升维飞轮', '做成功的经验先当“案例”挂着，同一做法反复成功就压缩成带参数的可执行套路，同一情境有成有败就找出分水岭条件变成原理，用不上的套路自动枯萎；每条都指回真实证据，没证据的不收'],
   ['atlas', '🌐 活世界联邦', '多个领域的世界模型自己运转，重叠处冒出的新规律与还没弄清的盲区'],
   ['manifold', '🧩 六维认知纤维', '逻辑/数理/空间物理/实用/审美/主观 六个维度各自独立打分，绕一圈看有没有互相打架，不合成一个总分'],
   ['umwelt-plan', '🧭 规划层·找办法', '从想要的结果倒推出一条可执行的步骤链；缺的环节自己补，只有好办法不止一条时才请你点一下选'],
@@ -1429,7 +1430,7 @@ async function loadOverview() {
   }));
 }
 // ---- Hard 白盒器官检视：全部 /api/world/* 原始 JSON 一键刷新（只读） ----
-const WORLD_JSON = ['compass?event=' + encodeURIComponent('检视'), 'governor-brief', 'microkernel', 'vsm', 'cage-morph', 'host-tools', 'upload-status', 'logic', 'creative', 'calibration', 'worked-examples', 'shifts', 'del', 'idle-status', 'niche', 'self-diagnosis', 'compile-view', 'projection?mode=easy', 'translate?level=L3', 'closure-ledger', 'entrenchment', 'repo-map', 'self-loop', 'tool-telemetry', 'effect-bus', 'umwelt-plan', 'manifold', 'lossless-lessons', 'conduit-net', 'self-evolution', 'refinery', 'atlas'];
+const WORLD_JSON = ['compass?event=' + encodeURIComponent('检视'), 'governor-brief', 'microkernel', 'vsm', 'cage-morph', 'host-tools', 'upload-status', 'logic', 'creative', 'calibration', 'worked-examples', 'shifts', 'del', 'idle-status', 'niche', 'self-diagnosis', 'compile-view', 'projection?mode=easy', 'translate?level=L3', 'closure-ledger', 'entrenchment', 'repo-map', 'self-loop', 'tool-telemetry', 'effect-bus', 'umwelt-plan', 'manifold', 'cognitive-flywheel', 'lossless-lessons', 'conduit-net', 'self-evolution', 'refinery', 'atlas'];
 async function loadUploadStatus() {
   try {
     const { j } = await getJ('/api/world/upload-status');
