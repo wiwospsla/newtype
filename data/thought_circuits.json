@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-cf6d497b",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/lean_meta_state.test.mjs、TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH:",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":200,\"offset\":1,\"rel_path\":\"core/living_world_atlas.）踩雷：[core/living_world_atlas.mjs lines 1-178 of 178] 1: // core/living_wor"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "cf6d497bf82c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T10:10:46.953Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-9d8b3a74",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/lean_meta_state.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":200,\"offset\":1,\"rel_path\":\"core/living_world_atlas.）踩雷：[core/living_world_atlas.mjs lines 1-178 of 178] 1: // core/living_wor"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "43cb413802fc",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "9d8b3a74f8c7",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T10:11:02.929Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T10:13:06.198Z"
-  },
-  {
     "id": "tc-5a44084d",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s8.1:edit_file | s3.0:edit_",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -1174,8 +1117,8 @@
     "contentHash": "7dc805403bff",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:22:37.033Z",
-    "hits": 10,
-    "lastHitAt": "2026-12-08T17:37:55.237Z"
+    "hits": 13,
+    "lastHitAt": "2026-12-08T17:45:35.169Z"
   },
   {
     "id": "tc-803411ea",
@@ -4683,8 +4626,8 @@
     "contentHash": "863f5d2c5bb6",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T16:12:33.894Z",
-    "hits": 9,
-    "lastHitAt": "2026-12-08T17:38:50.730Z"
+    "hits": 12,
+    "lastHitAt": "2026-12-08T17:46:00.298Z"
   },
   {
     "id": "tc-7a1f984a",
@@ -5715,5 +5658,62 @@
     "ts": "2026-12-08T17:39:18.124Z",
     "hits": 4,
     "lastHitAt": "2026-12-08T17:39:44.545Z"
+  },
+  {
+    "id": "tc-815e5862",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:core/topological_cell_complex.mjs、MISSING_FILE:tools/multimodal_runtim",
+    "triggerPattern": "偏差|温度|仍差|missing_file|core|topological_cell_complex\\.mjs",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"rel_path\":\"core/field_to_chain_bridge.mjs\"}）踩雷：[core/field_to_chain_bridge.mjs lines 1-154 of 154] 1: // core/field_t"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "a8e1a2e4095d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "815e58621ccf",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T17:41:58.517Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-08T17:44:36.079Z"
+  },
+  {
+    "id": "tc-66e95879",
+    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/topological_cell_and_trimodal.test.mjs、TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"rel_path\":\"core/field_to_chain_bridge.mjs\"}）踩雷：[core/field_to_chain_bridge.mjs lines 1-154 of 154] 1: // core/field_t"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "deee3c28e383",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "66e9587922ef",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T17:45:18.087Z",
+    "hits": 0
   }
 ]

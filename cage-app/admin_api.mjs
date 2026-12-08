@@ -31,6 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorldFacade } from '../core/world_facade.mjs';
 import { readUserLayer, auditAndDecayLinks } from '../core/user_links.mjs';
+import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants, condenseFaceLossless } from '../core/topological_cell_complex.mjs';
 import { buildHandoff } from '../core/handoff.mjs';
 import { auditSealForgery } from '../core/verified_seal.mjs';
 import { checkGlue, querySectionsByScope } from '../core/sheaf_glue.mjs';
@@ -366,7 +367,12 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const anchors = [{ id: 'lean-nonneg', pillar: 'LeanPillar', domain: 'math', invariants: ['nonneg', 'monotone'], keywords: ['budget', 'sum'] }, { id: 'phys-exec', pillar: 'ExecPillar', domain: 'runtime', invariants: ['idempotent'], keywords: ['retry', 'timeout'] }, { id: 'view-glue', pillar: 'GluePillar', domain: 'sheaf', invariants: ['cocycle'], keywords: ['view', 'merge'] }];
           const stereo = evaluateStereoWorldAnchor({ scene: 'budget sum with retry and merge of views', clues: ['retry storm'], anchors, methods: [{ name: 'logical_proof', result: 'pass' }, { name: 'physical_exec', result: 'pass' }] });
           const proximity = computeIntersectionProximity({ anchors: anchors.map((a) => ({ id: a.id })), trajectory: [{ distances: { 'lean-nonneg': 0.9, 'phys-exec': 0.6, 'view-glue': 0.7 } }, { distances: { 'lean-nonneg': 0.5, 'phys-exec': 0.4, 'view-glue': 0.3 } }, { distances: { 'lean-nonneg': 0.2, 'phys-exec': 0.1, 'view-glue': 0.04 } }] });
-          send(res, 200, { ok: true, readOnly: true, stereo, proximity, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
+          const cx = createCellComplex(); ['p', 'q', 'r'].forEach((id, i) => addPoint(cx, { id, label: id, coords: [i, 0] })); // 点/线/面拓扑只读演示：三点三线=1 个未填环洞，补 2-cell 面后洞闭合，再不失真浓缩（纯内存）
+          [['pq', 'p', 'q'], ['qr', 'q', 'r'], ['rp', 'r', 'p']].forEach(([id, from, to]) => addLine(cx, { id, from, to, distance: 0.5 }));
+          const openHole = computeTopologicalInvariants(cx); addFace(cx, { id: 'T', boundaryEdges: ['pq', 'qr', 'rp'], invariant: 'p→q→r→p 因果环自洽', holonomyError: 0.02 });
+          const filled = computeTopologicalInvariants(cx); const cond = condenseFaceLossless(cx, 'T');
+          const topology = { readOnly: true, openHole, filled, condensed: { ok: cond.ok, repId: cond.repId, distortion: cond.distortion, after: cond.after } };
+          send(res, 200, { ok: true, readOnly: true, stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘
