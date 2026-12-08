@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
+import { buildStereoscopicSelfModel, evaluateToolCognition } from '../core/self_calibration.mjs';
 import { onboardLegacyRepo } from '../tools/onboard_legacy.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -88,4 +88,42 @@ test('④ coder_brief_plugins 经 effect_bus 真注入立体自认知；总线�
   assert.equal(off.busAudit.unroutedCount, 0);
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   for (const d of [ws, dd]) fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('⑤ evaluateToolCognition：盲区桥接 Affordance、正增益升格 L2、连败/负增益提重构、未覆盖盲区发造新工具信号', () => {
+  const self = buildStereoscopicSelfModel({ availableTools: ALL_TOOLS, hasTests: false });
+  const codes = self.blindSpots.map((b) => b.code);
+  assert.deepEqual(codes, ['BLIND_RUNTIME_BEHAVIOR', 'BLIND_SPATIAL_GEOMETRY', 'BLIND_EXTERNAL_LIVE_STATE']);
+  const toolSpecs = [
+    { id: 'smoke', bridgesBlindSpot: 'BLIND_RUNTIME_BEHAVIOR', targetsEnv: 'repo', cost: 2 },
+    { id: 'geom', bridgesBlindSpot: ['BLIND_SPATIAL_GEOMETRY'], targetsEnv: 'canvas', cost: 1 },
+    { id: 'noise', targetsEnv: 'repo' },
+    { id: 'neg', bridgesBlindSpot: 'NOT_A_BLIND_SPOT', targetsEnv: 'repo' },
+    { id: 'once', bridgesBlindSpot: 'BLIND_RUNTIME_BEHAVIOR', targetsEnv: 'repo' },
+    { id: 'fail1', targetsEnv: 'repo' },
+  ];
+  const usageHistory = [
+    { toolId: 'smoke', ok: true, lift: 0.5 }, { toolId: 'smoke', ok: true, lift: 0.3 },
+    { toolId: 'geom', ok: false, lift: 0, errorSig: 'E_AAA' }, { toolId: 'geom', ok: false, lift: 0, errorSig: 'E_BBB' }, { toolId: 'geom', ok: false, lift: 0, errorSig: 'E_BBB' },
+    { toolId: 'neg', ok: true, lift: -0.2 }, { toolId: 'neg', ok: true, lift: -0.4 },
+    { toolId: 'once', ok: true, lift: 0.9 },
+    { toolId: 'fail1', ok: false, lift: 0, errorSig: 'E_ONE' },
+  ];
+  const r = evaluateToolCognition({ toolSpecs, worldContext: { repo: {} }, selfModel: self, usageHistory });
+  assert.equal(r.ok, true);
+  const by = Object.fromEntries(r.toolAffordances.map((a) => [a.id, a]));
+  assert.deepEqual(by.smoke.bridgesBlindSpot, ['BLIND_RUNTIME_BEHAVIOR']);
+  assert.equal(by.smoke.envBound, true); assert.equal(by.smoke.intersection, true);
+  assert.equal(by.smoke.status, 'PROMOTE_TO_L2_EXPERIENCE'); assert.equal(by.smoke.meanLift, 0.4);
+  assert.deepEqual(r.promoteToExperience, [{ toolId: 'smoke', uses: 2, meanLift: 0.4 }]);
+  assert.equal(by.geom.envBound, false); assert.equal(by.geom.intersection, false, '目标对象不在 worldContext 里就不算交集');
+  assert.equal(by.geom.status, 'REFINE_OR_RETIRE_TOOL'); assert.equal(by.geom.topError, 'E_BBB');
+  assert.equal(by.neg.status, 'REFINE_OR_RETIRE_TOOL'); assert.deepEqual(by.neg.bridgesBlindSpot, []);
+  assert.deepEqual(r.refineToolProposals.map((p) => p.toolId).sort(), ['geom', 'neg']);
+  assert.equal(by.noise.status, 'IDLE_NOISE_CANDIDATE');
+  assert.equal(by.once.status, 'KEEP_OBSERVING', '只用 1 次不够升格');
+  assert.equal(by.fail1.status, 'KEEP_OBSERVING', '只败 1 次不触发重构');
+  assert.deepEqual(r.uncoveredBlindSpots.map((b) => [b.code, b.signal]), [['BLIND_EXTERNAL_LIVE_STATE', 'NEED_NEW_TOOL']]);
+  const empty = evaluateToolCognition();
+  assert.deepEqual(empty, { ok: true, toolAffordances: [], promoteToExperience: [], refineToolProposals: [], uncoveredBlindSpots: [] });
 });

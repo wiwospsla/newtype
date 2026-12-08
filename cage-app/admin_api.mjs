@@ -44,7 +44,7 @@ import { buildCompass } from '../core/five_d_compass.mjs';
 import { HUB_CONTRACT, hubSelfCheck } from '../core/cognitive_hub.mjs';
 import { MICROKERNEL_CONTRACT, microkernelSelfCheck } from '../core/microkernel_board.mjs';
 import { VSM_CONTRACT, vsmSelfCheck } from '../core/vsm_channels.mjs';
-import { CALIBRATION_CONTRACT, calibrateSelfConfidence, snapshotFromSelfModel, runDualModeCalibration } from '../core/self_calibration.mjs';
+import { CALIBRATION_CONTRACT, calibrateSelfConfidence, snapshotFromSelfModel, runDualModeCalibration, buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
 import { packWeakModelFeed } from '../core/worked_example_distiller.mjs';
 import { LOGIC_CONTRACT, redescribeChainsToLogic, locateStateByLogic, projectLogicToSubject } from '../core/logic_redescription.mjs';
 import { CREATIVE_CONTRACT, breakFixationCK, recruitByExaptation, updateSteppingStoneGrid, evaluateCreativeBridge, promoteBridgeToNewAxis, buildCoCreativeProposal } from '../core/creative_bridge.mjs';
@@ -62,6 +62,8 @@ import { entrenchmentStatus } from '../core/epistemic_entrenchment.mjs';
 import { selfLoopStatus } from '../tools/self_evolving_loop.mjs';
 import { loadEvolutionArchive, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
+import { locateFeatureSubgraph } from '../core/repo_map.mjs';
+import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
 import { EFFECT_KINDS, createEffectBus, emitEffects, drainStepEffects, busAuditReport } from '../core/effect_bus.mjs';
 import { COGNITIVE_FIBERS, manifoldSelfCheck } from '../core/cognitive_manifold.mjs';
 import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.mjs';
@@ -284,6 +286,14 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         case '/api/world/repo-map': // 跨文件结构依赖图（import 边 + 精确导出签名）：纯只读不写盘
           send(res, 200, buildRepoMap(rootDir, { maxFiles: Number(u.searchParams.get('maxFiles')) > 0 ? Number(u.searchParams.get('maxFiles')) : 60 }));
           break;
+        case '/api/world/alignment-check': { // 统御官反向诊断（?command=用户原话&tools=a,b）：对 rootDir 只读体检，反查指令的前提错误/撞红线/爆炸半径/盲区；纯内存，绝不写盘
+          const command = u.searchParams.get('command') ?? ''; const tools = (u.searchParams.get('tools') ?? 'read_file').split(',').map((s) => s.trim()).filter(Boolean);
+          const repoMap = buildRepoMap(rootDir, { maxFiles: 60 });
+          const hasTests = ['tests', 'test', 'spec'].some((d) => fs.existsSync(path.join(rootDir, d)));
+          const r = diagnoseUserMisalignment({ rawCommand: command, repoMap, locatedSubgraph: locateFeatureSubgraph(repoMap, command), selfModel: buildStereoscopicSelfModel({ availableTools: tools, hasTests }), userTaboos: persistedTaboos(dataDir), entrenchedBeliefs: entrenchmentStatus(dataDir).highWeight });
+          send(res, r.ok ? 200 : 400, { readOnly: true, ...r });
+          break;
+        }
         case '/api/world/tool-telemetry': { // 工具调用频次/失败率/耗时遥测（只读 dataDir/tool_telemetry.json，绝不写盘；只含工具名与数字）
           let raw = {}; try { raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'tool_telemetry.json'), 'utf8')); } catch { raw = {}; }
           const tools = Object.entries(raw && typeof raw === 'object' ? raw : {}).map(([name, s]) => {

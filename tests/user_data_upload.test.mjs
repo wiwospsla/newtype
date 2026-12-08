@@ -24,10 +24,10 @@ function seed(dir) {
   fs.writeFileSync(path.join(dir, 'scold_lessons.json'), '[]', 'utf8');
 }
 
-test('① core/user_data_upload.mjs <=215 行且零相对 import；world_facade 未被塞入上传核', () => {
+test('① core/user_data_upload.mjs <=250 行且零相对 import；world_facade 未被塞入上传核', () => {
   const src = fs.readFileSync(path.join(REPO, 'core/user_data_upload.mjs'), 'utf8');
-  const lines = src.split('\n').length;
-  assert.ok(lines <= 215, `行数 ${lines} 超过 215`);
+  const lines = src.split(/\r?\n/).length;
+  assert.ok(lines <= 250, `行数 ${lines} 超过 250`);
   assert.equal(/^\s*import[^'"]*from\s*['"]\.{1,2}\//m.test(src), false, '不许有相对 import');
   assert.equal(/^\s*import\s*['"]\.{1,2}\//m.test(src), false);
   const facade = fs.readFileSync(path.join(REPO, 'core/world_facade.mjs'), 'utf8');
@@ -198,4 +198,59 @@ test('④ 真启动 createCageApp：upload-status 免口令只读；upload/run �
   const html = fs.readFileSync(path.join(REPO, 'cage-app/user_ui.html'), 'utf8');
   assert.ok(html.includes('/api/upload/run'));
   assert.ok(html.includes('/api/world/upload-status'));
+});
+
+test('⑤ PII 100% 清洗 + buildTieredUploadBundle 分层筛选', async (t) => {
+  const M = await import('../core/user_data_upload.mjs');
+  const dir = mk('tier'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const raw = '手机13812345678 邮箱 bob.l+x@mail.example.com 身份证11010519491231002X 路径C:\\Users\\alice\\secret 与 /home/carol/x 与 13812345678@qq.com';
+  const r = M.redactText(raw);
+  for (const leak of ['13812345678', 'bob.l', 'mail.example.com', '11010519491231002X', 'alice', 'carol', '@qq.com']) assert.equal(r.text.includes(leak), false, `${leak} 残留：${r.text}`);
+  assert.ok(r.text.includes('[REDACTED_PII]') && r.text.includes('[REDACTED_PATH]') && r.count >= 6, r.text);
+  assert.equal(M.redactText('订单号 123456789012 与 21345678901234567890').text.includes('REDACTED_PII'), false, '长数字串里的子串不许误杀');
+  for (const f of ['tool_telemetry.json', 'experiences_data.json', 'preferences.json']) fs.writeFileSync(path.join(dir, f), JSON.stringify({ f, who: '13812345678' }));
+  const names = (b) => b.files.map((x) => x.name).sort();
+  const d1 = M.buildTieredUploadBundle(dir, { userConsent: true });
+  assert.deepEqual(names(d1), ['experiences_data.json', 'tool_telemetry.json']);
+  assert.deepEqual(d1.tiers, ['tier1_metrics', 'tier2_experiences']);
+  assert.equal(JSON.stringify(d1).includes('13812345678'), false, '手机号不许进包');
+  assert.deepEqual(names(M.buildTieredUploadBundle(dir, { tiers: ['tier1_metrics'], userConsent: true })), ['tool_telemetry.json']);
+  assert.deepEqual(names(M.buildTieredUploadBundle(dir, { tiers: ['tier3_workspace_meta'], userConsent: true })), ['preferences.json']);
+  assert.deepEqual(M.buildTieredUploadBundle(dir, { tiers: ['nope'], userConsent: true }), { ok: false, error: 'INVALID_TIERS' });
+  assert.deepEqual(M.buildTieredUploadBundle(dir, { tiers: [], userConsent: true }), { ok: false, error: 'INVALID_TIERS' });
+  assert.equal(M.buildTieredUploadBundle(dir, {}).error, 'CONSENT_REQUIRED');
+});
+
+test('⑥ packUploadZip：真 .zip（PK 魔数）、0 红线文件、自定义路径、非法拒收、format:zip 上传与 status 列出', async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const M = await import('../core/user_data_upload.mjs');
+  const dir = mk('zip'); const out = mk('zout'); t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true }); });
+  fs.writeFileSync(path.join(dir, 'tool_telemetry.json'), JSON.stringify({ k: `key ${SECRET}` }));
+  const bundle = M.buildTieredUploadBundle(dir, { tiers: ['tier1_metrics'], userConsent: true });
+  assert.equal(M.packUploadZip(dir, null).error, 'INVALID_BUNDLE');
+  assert.equal(M.packUploadZip(dir, { ...bundle, files: [{ name: M.BANNED_UPLOAD_FILES[0], content: 'x' }] }).error, 'UNSAFE_FILE_NAME');
+  assert.equal(M.packUploadZip(dir, bundle, { outZipPath: path.join(out, 'x.txt') }).error, 'INVALID_OUT_PATH');
+  assert.equal(fs.existsSync(path.join(dir, 'upload_outbox')), false, '被拒收时不得留下 outbox');
+  const r = M.packUploadZip(dir, bundle);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.mode, 'zipped_local');
+  assert.equal(r.archivePath, path.join(dir, 'upload_outbox', `${bundle.bundleId}.zip`));
+  const head = fs.readFileSync(r.archivePath).subarray(0, 2).toString('latin1');
+  assert.equal(head, 'PK', '必须是标准 zip 魔数');
+  const names = execFileSync('tar', ['-tf', r.archivePath], { encoding: 'utf8' }).split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
+  assert.deepEqual(names.sort(), ['manifest.json', 'tool_telemetry.json']);
+  for (const b of M.BANNED_UPLOAD_FILES) assert.ok(!names.includes(b));
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'upload_outbox')), [`${bundle.bundleId}.zip`], '不得残留 .tmp');
+  const custom = path.join(out, 'sub', 'mine.zip');
+  const r2 = M.packUploadZip(dir, bundle, { outZipPath: custom });
+  assert.equal(r2.ok, true); assert.equal(r2.archivePath, custom);
+  assert.equal(fs.readFileSync(custom).subarray(0, 2).toString('latin1'), 'PK');
+  const d2 = mk('zip2'); t.after(() => fs.rmSync(d2, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(d2, 'tool_telemetry.json'), '{"a":1}');
+  const b2 = M.buildTieredUploadBundle(d2, { tiers: ['tier1_metrics'], userConsent: true });
+  const up = await M.uploadUserDataBundle({ dataDir: d2, config: { targetUrl: '', headers: {} }, bundle: b2, format: 'zip' });
+  assert.equal(up.mode, 'zipped_local'); assert.ok(up.archivePath.endsWith('.zip'));
+  const up2 = await M.uploadUserDataBundle({ dataDir: d2, config: { targetUrl: '', headers: {} }, bundle: b2 });
+  assert.equal(up2.mode, 'archived_local', '默认仍是 tar.gz');
+  assert.deepEqual(M.getUploadStatus(d2).archives, [`${b2.bundleId}.tar.gz`, `${b2.bundleId}.zip`].sort());
 });

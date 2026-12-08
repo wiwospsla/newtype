@@ -23,6 +23,17 @@ const SECRET_RES = [
   /\b[A-Za-z0-9_]*API_KEY["']?\s*[=:]\s*["']?[^\s"',;&]+["']?/gi,
 ];
 const AUTH_RE = /([?&]auth=)[^&\s"']+/gi;
+export const REDACTED_PII = '[REDACTED_PII]';
+export const REDACTED_PATH = '[REDACTED_PATH]';
+// 顺序有意义：邮箱先于手机号，避免 13812345678@qq.com 先被抹成 [..]@qq.com 而漏掉域名
+const PII_RES = [/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, /(?<!\d)\d{17}[\dXx](?!\d)/g, /(?<!\d)1[3-9]\d{9}(?!\d)/g];
+const PATH_RE = /(?:[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s'"]+|\/(?:Users|home)\/[^/\s'"]+)/g;
+/** 三层分层上传：层越高越靠近工作区结构，调用方显式选层 */
+export const UPLOAD_TIERS = Object.freeze({
+  tier1_metrics: Object.freeze(['tool_telemetry.json']),
+  tier2_experiences: Object.freeze(['experiences_data.json', 'explicit_logic.json', 'short_chains.json', 'ace_playbook.json', 'abstraction_flywheel.json']),
+  tier3_workspace_meta: Object.freeze(['preferences.json', 'user_links.json', 'world_atlas.json', 'self_evolution_archive.json']),
+});
 
 export const defaultUploadConfig = () => ({
   targetUrl: '', method: 'POST', headers: {},
@@ -36,6 +47,8 @@ export function redactText(input) {
   const hit = () => { count += 1; return REDACTED; };
   for (const re of SECRET_RES) text = text.replace(re, hit);
   text = text.replace(AUTH_RE, (_m, p1) => { count += 1; return `${p1}${REDACTED}`; });
+  text = text.replace(PATH_RE, () => { count += 1; return REDACTED_PATH; });
+  for (const re of PII_RES) text = text.replace(re, () => { count += 1; return REDACTED_PII; });
   return { text, count };
 }
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -120,11 +133,46 @@ export function buildUploadBundle(dataDir, { includeFiles, extraData, userConsen
   return { ok: true, bundleId, createdAt: new Date().toISOString(), sha256: sha, files, blocked, redactedCount, totalBytes };
 }
 
+const unsafeName = (n) => typeof n !== 'string' || !n || n.includes('..') || /[\\/:]/.test(n) || n === 'manifest.json' || BANNED.has(n.toLowerCase());
+
+/** 分层打包：至少 1 个合法层才放行；层内文件合并去重后走 buildUploadBundle（同样的红线/脱敏/consent），结果附 tiers */
+export function buildTieredUploadBundle(dataDir, { tiers = ['tier1_metrics', 'tier2_experiences'], extraData, userConsent = false } = {}) {
+  const valid = [...new Set(Array.isArray(tiers) ? tiers.filter((t) => typeof t === 'string' && Object.hasOwn(UPLOAD_TIERS, t)) : [])];
+  if (!valid.length) return { ok: false, error: 'INVALID_TIERS' };
+  const r = buildUploadBundle(dataDir, { includeFiles: [...new Set(valid.flatMap((t) => UPLOAD_TIERS[t]))], extraData, userConsent });
+  return r.ok ? { ...r, tiers: valid } : r;
+}
+
+/** 标准 .zip：安全校验同 packUploadArchive；staging 在 os.tmpdir()；tar -a（bsdtar 按后缀打 zip）先写 .tmp.zip，tar -tf 回读 0 红线文件后原子改名 */
+export function packUploadZip(dataDir, bundle, { outZipPath } = {}) {
+  if (!dataDir || bundle?.ok !== true || !Array.isArray(bundle.files) || !/^[A-Za-z0-9_-]+$/.test(String(bundle.bundleId))) return { ok: false, error: 'INVALID_BUNDLE' };
+  if (bundle.files.some((f) => unsafeName(f?.name) || typeof f.content !== 'string')) return { ok: false, error: 'UNSAFE_FILE_NAME' };
+  if (outZipPath !== undefined && (typeof outZipPath !== 'string' || !/\.zip$/i.test(outZipPath) || BANNED.has(path.basename(outZipPath).toLowerCase()))) return { ok: false, error: 'INVALID_OUT_PATH' };
+  const out = outZipPath ? path.resolve(outZipPath) : path.join(dataDir, UPLOAD_OUTBOX_DIR, `${bundle.bundleId}.zip`);
+  const tmp = `${out}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp.zip`;
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-zip-'));
+  try {
+    const manifest = { bundleId: bundle.bundleId, createdAt: bundle.createdAt ?? new Date().toISOString(), sha256: bundle.sha256, fileCount: bundle.files.length, redactedCount: bundle.redactedCount ?? 0, tiers: bundle.tiers ?? [] };
+    fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+    for (const f of bundle.files) fs.writeFileSync(path.join(stage, f.name), f.content, 'utf8');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    execFileSync('tar', ['-a', '-cf', tmp, '-C', stage, '.'], { stdio: 'pipe' });
+    const entries = execFileSync('tar', ['-tf', tmp], { encoding: 'utf8', stdio: 'pipe' })
+      .split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
+    if (entries.some((e) => BANNED.has(path.basename(e).toLowerCase()))) return { ok: false, error: 'BANNED_IN_ARCHIVE' };
+    fs.renameSync(tmp, out);
+    return { ok: true, mode: 'zipped_local', archivePath: out, archiveBytes: fs.statSync(out).size, bundleId: bundle.bundleId, sha256: bundle.sha256, entriesCount: entries.length };
+  } catch (e) {
+    return { ok: false, error: 'ZIP_FAILED', detail: redactText(e?.message || e).text.slice(0, 200) };
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true }); fs.rmSync(tmp, { force: true });
+  }
+}
+
 /** 脱敏压缩包：staging 在 os.tmpdir()；tar -czf 先写 .tmp，tar -tzf 回读 0 红线文件后原子改名进 outbox；finally 清 staging */
 export function packUploadArchive(dataDir, bundle) {
   if (!dataDir || bundle?.ok !== true || !Array.isArray(bundle.files) || !/^[A-Za-z0-9_-]+$/.test(String(bundle.bundleId))) return { ok: false, error: 'INVALID_BUNDLE' };
-  const unsafe = (n) => typeof n !== 'string' || !n || n.includes('..') || /[\\/:]/.test(n) || n === 'manifest.json' || BANNED.has(n.toLowerCase());
-  if (bundle.files.some((f) => unsafe(f?.name) || typeof f.content !== 'string')) return { ok: false, error: 'UNSAFE_FILE_NAME' };
+  if (bundle.files.some((f) => unsafeName(f?.name) || typeof f.content !== 'string')) return { ok: false, error: 'UNSAFE_FILE_NAME' };
   const out = path.join(dataDir, UPLOAD_OUTBOX_DIR, `${bundle.bundleId}.tar.gz`);
   const tmp = `${out}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-pack-'));
@@ -147,7 +195,7 @@ export function packUploadArchive(dataDir, bundle) {
 }
 
 /** 上传：dryRun 只预览；无地址默认打脱敏 .tar.gz（asArchive:false 退回 JSON 暂存）；有地址真 POST 并追加回执 */
-export async function uploadUserDataBundle({ dataDir, config, bundle, fetchImpl = globalThis.fetch, dryRun = false, asArchive = true } = {}) {
+export async function uploadUserDataBundle({ dataDir, config, bundle, fetchImpl = globalThis.fetch, dryRun = false, asArchive = true, format = 'tar.gz' } = {}) {
   if (!dataDir || !bundle || bundle.ok !== true || !/^[A-Za-z0-9_-]+$/.test(String(bundle.bundleId))) return { ok: false, error: 'BAD_BUNDLE' };
   const cfg = config ?? loadUploadConfig(dataDir);
   const v = validateTargetUrl(cfg.targetUrl);
@@ -159,7 +207,7 @@ export async function uploadUserDataBundle({ dataDir, config, bundle, fetchImpl 
       fileCount: bundle.files.length, totalBytes: bundle.totalBytes, blocked: bundle.blocked, redactedCount: bundle.redactedCount, files: bundle.files.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })) };
   }
   if (!v.url) {
-    if (asArchive !== false) { const a = packUploadArchive(dataDir, bundle); return a.ok ? { ...a, reason: 'NO_TARGET_URL' } : a; }
+    if (asArchive !== false) { const a = format === 'zip' ? packUploadZip(dataDir, bundle) : packUploadArchive(dataDir, bundle); return a.ok ? { ...a, reason: 'NO_TARGET_URL' } : a; }
     const queuedPath = path.join(dataDir, UPLOAD_OUTBOX_DIR, `${bundleId}.json`);
     atomicWrite(queuedPath, JSON.stringify(bundle));
     return { ok: true, mode: 'queued_local', reason: 'NO_TARGET_URL', queuedPath, bundleId, sha256: sha };
@@ -186,7 +234,7 @@ export function getUploadStatus(dataDir) {
   let outboxCount = 0; let receipts = []; let archives = [];
   try {
     const names = fs.readdirSync(path.join(dataDir, UPLOAD_OUTBOX_DIR));
-    archives = names.filter((n) => n.endsWith('.tar.gz')).sort();
+    archives = names.filter((n) => n.endsWith('.tar.gz') || (n.endsWith('.zip') && !n.endsWith('.tmp.zip'))).sort();
     outboxCount = names.filter((n) => n.endsWith('.json')).length + archives.length;
   } catch { /* 无队列 */ }
   try {

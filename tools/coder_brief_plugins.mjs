@@ -20,6 +20,7 @@ import { loadConduitNet, propagateLiquidPulse } from '../core/morphable_conduit_
 import { resonateUserWithExperiences } from '../core/mediator_governor.mjs';
 import { loadFlywheelStore } from '../core/cognitive_abstraction_flywheel.mjs';
 import { buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
+import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const safe = (fn) => { try { return fn() || ''; } catch { return ''; } };
@@ -55,7 +56,7 @@ export const BRIEF_PLUGINS = Object.freeze([
   { id: 'focus_window', section: '工程师聚焦窗', priority: 100, build: (c) => c.brief0 },
   { id: 'workspace_map', section: '世界模型·地图', priority: 95, build: (c) => (c.s.mapLine = buildWorkspaceMapLine(c.workspace, c.dataDir)) },
   // 结构依赖图：工作区 .mjs/.js 文件数在 [2,60] 才注入精简版（<=900 字）；太少没必要、太多会撑爆开场
-  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); if (!(m.totalFound >= 2 && m.totalFound <= 60)) return ''; const l = locateFeatureSubgraph(m, c.task); const ext = l.seeds.length ? `\n[外部立体定位] 命中: ${l.matchedFiles.join(',')} | 爆炸半径(importedBy): ${l.blastRadius.join(',') || '无'} | 隐性共改: ${l.coChangeWarnings.map((p) => p.pair).join(';') || '无'}` : ''; return `[结构依赖图·RepoMap]\n${m.promptText}${ext}`; } },
+  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); const l = locateFeatureSubgraph(m, c.task); c.s.repoMap = m; c.s.located = l; if (!(m.totalFound >= 2 && m.totalFound <= 60)) return ''; const ext = l.seeds.length ? `\n[外部立体定位] 命中: ${l.matchedFiles.join(',')} | 爆炸半径(importedBy): ${l.blastRadius.join(',') || '无'} | 隐性共改: ${l.coChangeWarnings.map((p) => p.pair).join(';') || '无'}` : ''; return `[结构依赖图·RepoMap]\n${m.promptText}${ext}`; } },
   { id: 'five_d_compass', section: '五维定位罗盘', priority: 85, build: (c) => { c.s.compass = locateCompass({ task: c.task, toolIds: list(c.toolForm?.toolIds), missingCaps: list(c.toolForm?.missingCaps), facts: c.s.mapLine ? ['工作区地图已列出'] : [] }); return c.s.compass ? compassLine(c.s.compass) : ''; } },
   // 上下分流下行拆包：>=2 条原子子任务才注入（带 commitId，最多 6 条），让模型按清单逐条核销
   { id: 'dispatch', section: '上下分流·原子子任务', priority: 80, build: (c) => (c.dispatch?.ok && c.dispatch.subTasks.length >= 2 ? `[上下分流·原子子任务] ${c.dispatch.subTasks.slice(0, 6).map((s) => `${s.commitId} ${s.text}`).join('；')}` : '') },
@@ -82,7 +83,9 @@ export const BRIEF_PLUGINS = Object.freeze([
   { id: 'worked_example', section: '3行可抄例', priority: 50, build: (c) => { const f = packWeakModelFeed(c.bankAvoid, { contextKey: 'caged_coder', maxItems: 3 }); return f.count ? `[3行可抄例]\n${f.promptText}` : ''; } },
   { id: 'logic_brief', section: '显性逻辑护栏·导入', priority: 45, build: (c) => { const b = buildLogicBrief(c.dataDir, c.task, { max: 3 }); return b.lines.length ? `[显性逻辑护栏·导入] ${b.lines.join('；')}` : ''; } },
   // 自认知：原有校准行 + 立体自认知（能获什么/盲什么/怎么补盲）；工具清单取自最小工具形态，hasTests 看工作区真实有无 tests/test/spec 目录
-  { id: 'calibration', section: '自认知校准', priority: 40, build: (c) => { const k = c.calibration; const base = k?.capsApplied?.length ? `[自认知校准] 嘴上 ${k.verbalConfidence} → 实际 ${k.calibrated}｜${k.controlAction}｜${k.capsApplied.join(',')}` : c.calibLine; const hasTests = c.workspace ? ['tests', 'test', 'spec'].some((d) => fs.existsSync(path.join(c.workspace, d))) : true; const m = buildStereoscopicSelfModel({ availableTools: list(c.toolForm?.toolIds), hasTests, verbalConfidence: k?.verbalConfidence ?? 0.85 }); return [base, m.briefLine].filter(Boolean).join('\n'); } },
+  { id: 'calibration', section: '自认知校准', priority: 40, build: (c) => { const k = c.calibration; const base = k?.capsApplied?.length ? `[自认知校准] 嘴上 ${k.verbalConfidence} → 实际 ${k.calibrated}｜${k.controlAction}｜${k.capsApplied.join(',')}` : c.calibLine; const hasTests = c.workspace ? ['tests', 'test', 'spec'].some((d) => fs.existsSync(path.join(c.workspace, d))) : true; const m = buildStereoscopicSelfModel({ availableTools: list(c.toolForm?.toolIds), hasTests, verbalConfidence: k?.verbalConfidence ?? 0.85 }); c.s.selfModel = m; return [base, m.briefLine].filter(Boolean).join('\n'); } },
+  // 统御官反向诊断：复用 repo_map 的图谱/子图 + calibration 的立体自认知 + 持久红线/高权重信念，反查用户这句指令哪里错位；对齐=本段为空（须排在 repo_map 与 calibration 之后）
+  { id: 'user_alignment_diag', section: '统御官·反向诊断', priority: 64, build: (c) => { const r = diagnoseUserMisalignment({ rawCommand: c.task, repoMap: c.s.repoMap, locatedSubgraph: c.s.located, selfModel: c.s.selfModel, userTaboos: persistedTaboos(c.dataDir), entrenchedBeliefs: (c.entrenchment ?? entrenchmentStatus(c.dataDir)).highWeight }); return r.ok && !r.aligned ? `[统御官·反向诊断] ${r.verdict}｜${r.findings.map((f) => `${f.kind}:${f.claim}（${f.evidence[0]}）`).join('；')}｜请拍板：${r.highVoIQuestion}` : ''; } },
   { id: 'boundary', section: '边界自检', priority: 35, build: (c) => `[边界自检] ${c.boundaryCheck.action}/${c.boundaryCheck.reason}${c.boundaryCheck.missingCapabilities ? ` 缺:${c.boundaryCheck.missingCapabilities.join(',')}` : ''}` },
   { id: 'tool_form', section: '最小工具形态', priority: 30, build: (c) => { const t = c.toolForm; return `[最小工具形态] ${t.toolIds.join(',') || '无'}｜Mode:${t.modes.join(',') || '无'}｜裁剪 ${t.pruned.selected}/${t.pruned.registry}${t.missingCaps.length ? `｜缺能力:${t.missingCaps.join(',')}` : ''}`; } },
 ]);

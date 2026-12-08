@@ -114,6 +114,41 @@ export function buildStereoscopicSelfModel({ availableTools = [], hasTests = tru
   return { ok: true, observableChannels, blindSpots, acquisitionPlaybook, confidence, briefLine };
 }
 
+/** 工具认知 = 外界 ∩ 自认知 的 Affordance + 调用记忆驱动升维/演化（纯函数）：每把工具消除哪个盲区、作用在世界哪个对象；用得好升 L2 经验，连败提重构，没人桥接的盲区发“造新工具”信号 */
+export function evaluateToolCognition({ toolSpecs = [], worldContext = {}, selfModel = null, usageHistory = [] } = {}) {
+  const blinds = arr(selfModel?.blindSpots).map((b) => ({ code: String(b?.code ?? b), meaning: String(b?.meaning ?? '') }));
+  const blindSet = new Set(blinds.map((b) => b.code));
+  const world = worldContext && typeof worldContext === 'object' ? worldContext : {};
+  const mem = new Map();
+  for (const u of arr(usageHistory)) {
+    const id = String(u?.toolId ?? ''); const m = mem.get(id) ?? { uses: 0, fails: 0, lift: 0, errs: new Map() };
+    m.uses += 1; m.lift += num(u?.lift, 0);
+    if (u?.ok === false) { m.fails += 1; const e = String(u?.errorSig ?? 'UNKNOWN'); m.errs.set(e, (m.errs.get(e) ?? 0) + 1); }
+    mem.set(id, m);
+  }
+  const covered = new Set();
+  const toolAffordances = arr(toolSpecs).filter((t) => t && String(t.id ?? '')).map((t) => {
+    const id = String(t.id);
+    const bridges = [].concat(t.bridgesBlindSpot ?? []).map(String).filter((c) => blindSet.has(c));
+    bridges.forEach((c) => covered.add(c));
+    const m = mem.get(id) ?? { uses: 0, fails: 0, lift: 0, errs: new Map() };
+    const raw = m.uses ? m.lift / m.uses : 0;
+    const envBound = t.targetsEnv != null && Object.hasOwn(world, String(t.targetsEnv));
+    const topError = [...m.errs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const status = m.fails >= 2 || (m.uses >= 2 && raw < 0) ? 'REFINE_OR_RETIRE_TOOL'
+      : m.uses >= 2 && raw > 0 ? 'PROMOTE_TO_L2_EXPERIENCE'
+        : !bridges.length && m.uses === 0 ? 'IDLE_NOISE_CANDIDATE' : 'KEEP_OBSERVING';
+    return { id, bridgesBlindSpot: bridges, targetsEnv: t.targetsEnv ?? null, envBound, intersection: bridges.length > 0 && envBound, cost: num(t.cost, 0), uses: m.uses, fails: m.fails, meanLift: r4(raw), topError, status };
+  });
+  const pick = (s) => toolAffordances.filter((a) => a.status === s);
+  return {
+    ok: true, toolAffordances,
+    promoteToExperience: pick('PROMOTE_TO_L2_EXPERIENCE').map(({ id, uses, meanLift }) => ({ toolId: id, uses, meanLift })),
+    refineToolProposals: pick('REFINE_OR_RETIRE_TOOL').map(({ id, uses, fails, meanLift, topError }) => ({ toolId: id, uses, fails, meanLift, topError })),
+    uncoveredBlindSpots: blinds.filter((b) => !covered.has(b.code)).map((b) => ({ ...b, signal: 'NEED_NEW_TOOL' })),
+  };
+}
+
 /** A/B 双模式同工程并行：A（断言保守）守主干，B（变异提议反坍缩）驱动隔离分支。两者各算各的、互不输入，一边出错也不拖垮另一边 */
 export function runDualModeCalibration({ claimInput = {}, proposerProposals = [], minDiversity = 0.4 } = {}) {
   const guard = (f) => { try { return f(); } catch (e) { return { ok: false, error: String(e?.message ?? e) }; } };
