@@ -25619,5 +25619,77 @@
     "contentHash": "347bf75687cd",
     "schemaVersion": 1,
     "ts": "2026-12-08T16:12:34.326Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：core/living_world_atlas.mjs:166: if (old && old.isSorry !== true) { rejected.push({ index, id, error: 'ALREADY_ESTABLISHED' }); ret",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9cd1dc68205c",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:14:47.145Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/admin_api.mjs:417: send(res, 404, { ok: false, error: 'unknown_world_endpoint', endpoints: ['/api/world/health', '/api/wor",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "905ff23db4d1",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:18:33.822Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ④ 反事实预演：撞红线 / 不可逆 / 历史高失败率的死路被淘汰，选出安全最优 (1.3539ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0f69ea91e060",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:20:13.133Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ② 仓库不存在 / 参数缺失：显式失败不崩溃 (0.7862ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "89873d3d2498",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:20:24.421Z"
   }
 ]

@@ -22,9 +22,24 @@ import { resonateUserWithExperiences } from '../core/mediator_governor.mjs';
 import { loadFlywheelStore } from '../core/cognitive_abstraction_flywheel.mjs';
 import { buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
 import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
+import { projectPurposePotential, simulatePathsCounterfactual, compileWinnerToBehaviorTree, derivePathsFromWorld } from '../core/mental_simulator.mjs';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const safe = (fn) => { try { return fn() || ''; } catch { return ''; } };
+/** 思维预演·脑内沙盘：活世界节点 → 目的势面 → 候选路径反事实预演（持久禁忌+死路淘汰）→ 胜出路径编译行为树；只读不写盘，缺盘/任务没点到目的态/无候选路径=空 */
+function mentalSimBrief(c) {
+  const f = path.join(c.dataDir, 'world_atlas.json'); if (!fs.existsSync(f)) return '';
+  const nodes = Object.values(loadWorldAtlas(f).worlds).flatMap((w) => Object.values(w.nodes ?? {})); const task = String(c.task ?? '');
+  const goalPosts = [...new Set(nodes.filter((n) => tokenOverlap(`${n.label} ${n.action} ${n.id} ${list(n.post).join(' ')}`, task) >= 1).flatMap((n) => list(n.post)))];
+  if (!goalPosts.length) return '';
+  const { paths } = derivePathsFromWorld({ worldNodes: nodes, goalPosts }); if (!paths.length) return '';
+  const pot = projectPurposePotential({ worldNodes: nodes, goalPosts });
+  const sim = simulatePathsCounterfactual({ candidatePaths: paths, tabooPatterns: persistedTaboos(c.dataDir) });
+  const bt = compileWinnerToBehaviorTree(sim.winner);
+  const dead = sim.prunedReasons.slice(0, 3).map((p) => `${p.id}[${p.verdict}]${p.reason}`).join('；') || '无';
+  const win = bt.ok ? `胜出:${sim.winner.id}(风险${sim.winner.predictedRisk},期望${sim.winner.expectedValue})｜行为树:Selector[Sequence(${bt.tree.children[0].steps.map((s) => s.action).join('→')})|${bt.tree.children[1].type === 'Sequence' ? 'fallback序列' : `兜底:${bt.tree.children[1].action}`}]` : '无安全路径(NO_SAFE_PATH)';
+  return `[思维预演·脑内沙盘] ${win}｜视界内可执行:${pot.frontier.slice(0, 3).join(',') || '无'}｜未照到R:${pot.residualR.slice(0, 3).join(',') || '无'}｜淘汰死路:${dead}`;
+}
 const BRIEF_MAX_CHARS = 6000;
 const MANIFOLD_TASK_RE = /空间|物理|几何|造桥|桥梁|布局|审美|数值|优化|承重|荷载|spatial|geometr|bridge|layout|aesthetic|physics|numeric/i;
 
@@ -93,6 +108,8 @@ export const BRIEF_PLUGINS = Object.freeze([
   { id: 'niche_bubble', section: '注意力冒泡', priority: 55, build: (c) => { const top = topRelevantAvoidItems(loadAttentionBank(path.join(c.dataDir, 'attention_bank.json')), c.task, { n: 3 }); return (c.s.nicheBubble = top.length ? `[注意力冒泡·避坑 Top${top.length}] ${top.map((i) => `${i.id}(sti=${i.sti}) ${i.text || ''}`.trim()).join('；')}` : ''); } },
   // 活世界联邦：按当前任务态从 world_atlas.json 读出专属使用世界（只读；缺盘/无命中=本段为空）
   { id: 'living_world_umwelt', section: '活世界联邦·使用世界', priority: 52, build: (c) => { const f = path.join(c.dataDir, 'world_atlas.json'); if (!fs.existsSync(f)) return ''; const r = readUmweltFromAtlas(loadWorldAtlas(f), { intent: c.task, maxItems: 3 }); const seg = [...r.affordances.map((a) => `可用:${a.label}→${a.action || a.post.join('/')}(可靠${a.reliability})`), ...r.emergentHints.map((h) => `待验证跨界:${h.label}`), ...r.epistemicGaps.map((g) => `盲区先验证:${g.label}`)]; return seg.length ? `[活世界联邦·当前态使用世界] ${seg.join('；')}` : ''; } },
+  // 思维中间层：活世界节点 → 目的势面裁剪 → 脑内反事实预演（持久禁忌淘汰死路）→ 胜出路径编译行为树，经 effect_bus 注入（缺盘/任务没点到目的态/无候选路径=本段为空；只读不写盘）
+  { id: 'mental_simulator', section: '思维预演·脑内沙盘', priority: 52, build: (c) => mentalSimBrief(c) },
   // Lean 元状态：任务文本逐行当 chat_turn 精化 + WHNF/E-graph 归并，措辞不同的等价要求合成一条再注入（无重复=本段为空；纯内存不写盘）
   { id: 'lean_meta_equiv', section: 'Lean元·等价要求归并', priority: 49, build: (c) => { const lines = String(c.task ?? '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 60); if (lines.length < 2) return ''; const st = createMetaState(); const r = runMetaPipeline(st, lines.map((text, i) => ({ kind: 'chat_turn', text, turnId: `task:${i + 1}` })), { scope: 'task' }); if (!r.ok || r.mergedDuplicates < 1) return ''; const dup = Object.values(st.egraph.classes).filter((k) => k.count > 1).slice(0, 3); return `[Lean元·等价要求归并] 任务里有 ${r.mergedDuplicates} 条重复表述已合并：${dup.map((k) => `「${k.canonical.text.slice(0, 40)}」×${k.count}`).join('；')}`; } },
   // Lean 元·态认知：dataDir/specialist_profile.json 存在才注入已激活作用域 + sorry 待求证洞，并用任务文本跑一次见微知著溯因（只读不写盘；缺盘/坏盘/无内容=本段为空）

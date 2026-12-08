@@ -64,6 +64,7 @@ import { loadEvolutionArchive, evolutionArchiveSnapshot } from '../core/self_evo
 import { buildRepoMap } from '../core/repo_map.mjs';
 import { locateFeatureSubgraph } from '../core/repo_map.mjs';
 import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
+import { projectPurposePotential, proposeCoordinateJump, simulatePathsCounterfactual, compileWinnerToBehaviorTree, derivePathsFromWorld } from '../core/mental_simulator.mjs';
 import { EFFECT_KINDS, createEffectBus, emitEffects, drainStepEffects, busAuditReport } from '../core/effect_bus.mjs';
 import { COGNITIVE_FIBERS, manifoldSelfCheck } from '../core/cognitive_manifold.mjs';
 import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.mjs';
@@ -396,6 +397,17 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const scope = String(u.searchParams.get('scope') || '').split(',').map((s) => s.trim()).filter(Boolean);
           const sections = querySectionsByScope(dataDir, scope);
           send(res, 200, { ok: true, scope, sections: sections.length, glue: checkGlue(sections) });
+          break;
+        }
+        case '/api/world/mental-sim': { // 只读：读 world_atlas.json（缺文件=空态），?goal=a,b 目的态 ?blocked=id1,id2 堵死的路；纯内存演练，绝不写盘
+          const af = path.join(dataDir, 'world_atlas.json'); const csv = (k) => String(u.searchParams.get(k) || '').split(',').map((s) => s.trim()).filter(Boolean);
+          const nodes = fs.existsSync(af) ? Object.values(loadWorldAtlas(af).worlds).flatMap((w) => Object.values(w.nodes ?? {})) : [];
+          const goalPosts = csv('goal'); const blockedIds = new Set(csv('blocked'));
+          const potential = projectPurposePotential({ worldNodes: nodes, goalPosts, knownFacts: csv('known') });
+          const { paths } = derivePathsFromWorld({ worldNodes: nodes, goalPosts, knownFacts: csv('known') });
+          const sim = simulatePathsCounterfactual({ candidatePaths: paths, tabooPatterns: persistedTaboos(dataDir) });
+          const jump = proposeCoordinateJump({ blockedRoutes: nodes.filter((n) => blockedIds.has(n.id)), worldNodes: nodes, goalPosts });
+          send(res, 200, { ok: true, readOnly: true, nodeCount: nodes.length, goalPosts, potential, jump, counterfactual: { verdict: sim.verdict, winner: sim.winner, prunedReasons: sim.prunedReasons }, behaviorTree: compileWinnerToBehaviorTree(sim.winner) });
           break;
         }
         case '/api/world/lean-meta': { // 只读：读 specialist_profile.json（缺文件=空态），?clue= 实时溯因；绝不写盘

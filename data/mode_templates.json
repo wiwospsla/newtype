@@ -12,8 +12,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 932,
-    "totalCount": 969,
+    "passCount": 933,
+    "totalCount": 970,
     "failedCount": 20,
     "passRate": 0.96,
     "failedBranch": [
@@ -23,13 +23,13 @@
     ],
     "createdAt": "2026-12-05T12:17:31.682Z",
     "lastFailedPlanId": "mp-7a4dc7115fa7",
-    "updatedAt": "2026-12-08T16:09:17.573Z",
+    "updatedAt": "2026-12-08T16:14:40.307Z",
     "circuitIds": [
       "tc-304523b5",
-      "tc-07f6d45e",
-      "tc-7a0af974"
+      "tc-7a0af974",
+      "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-c4b26df792ad"
+    "lastPlanId": "mp-68cfec407ccf"
   },
   {
     "key": "research|medium",
@@ -216,8 +216,8 @@
       "EVIDENCE_FIRST",
       "GLASS_BOARD"
     ],
-    "passCount": 823,
-    "totalCount": 840,
+    "passCount": 829,
+    "totalCount": 846,
     "failedCount": 5,
     "passRate": 0.98,
     "failedBranch": [
@@ -229,8 +229,8 @@
       "tc-304523b5",
       "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-477f5b496f02",
-    "updatedAt": "2026-12-08T15:51:39.077Z",
+    "lastPlanId": "mp-899cfe49c00f",
+    "updatedAt": "2026-12-08T16:20:55.387Z",
     "lastFailedPlanId": "mp-cf79ccf7b979"
   },
   {
@@ -273,9 +273,9 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1633,
-    "totalCount": 1660,
-    "failedCount": 7,
+    "passCount": 1642,
+    "totalCount": 1670,
+    "failedCount": 8,
     "passRate": 0.98,
     "failedBranch": [
       "BRAKE_3Q>CIRCUIT>EXPERIENCE>GLASS_BOARD",
@@ -283,14 +283,14 @@
       "BRAKE_3Q>EXPERIENCE>CIRCUIT>GLASS_BOARD>IMPASSE_SWITCH"
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
-    "lastFailedPlanId": "mp-651dc3ac1e3c",
-    "updatedAt": "2026-12-08T16:12:59.744Z",
+    "lastFailedPlanId": "mp-e8b7f549b468",
+    "updatedAt": "2026-12-08T16:19:41.451Z",
     "circuitIds": [
       "tc-7a0af974",
       "tc-304523b5",
       "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-d99d5e1684c0"
+    "lastPlanId": "mp-6f827c3f1e1c"
   },
   {
     "key": "audit|low",
