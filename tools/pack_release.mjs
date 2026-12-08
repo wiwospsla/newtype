@@ -1,0 +1,92 @@
+// tools/pack_release.mjs — 一键打出可分发交付包（零外部 npm 依赖 · 纯 Node.js ESM）
+// 红线：warden_token.txt / backups/ / live_traces.json / upstream_alerts.json / adaptive_cage.json / .staging-* / 全部_大包
+//       一个字节都不许进包；文本 JSON/MD 一律再过一遍 redactSecrets 内容级密钥脱敏；
+//       打完必须 tar -tzf 回读清单验真，口令文件一旦出现在清单里就非 0 退出（绝不假装备份成功）。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { redactSecrets } from '../cage-app/auto_backup.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.resolve(process.env.CAGE_PACK_OUT || path.join(path.dirname(ROOT), 'newtype_release.tar.gz'));
+const DIRS = ['cage-app', 'core', 'tools', 'tests'];
+const FILES = ['README.md', '极简上手指南.md', '详细上手指南.md', 'NewType_全量思想理论与工程架构总纲_v3.txt', 'AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt', '项目排查与修复速查手册.txt', '启动笼子面板.cmd', '专家级项目复盘与共通经验合集.md'];
+const DATA = ['experiences_data.json', 'thought_circuits.json', 'evolved_guards.json', 'custom_rules.json', 'allowed_models.json', 'mode_templates.json', 'short_chains.json', 'ace_playbook.json'];
+const BANNED = ['warden_token.txt', 'live_traces.json', 'upstream_alerts.json', 'adaptive_cage.json', 'backups', '全部_大包', 'user原话全集.txt', '黑板.md', 'user_data.json', 'quotes.sqlite', 'scold_lessons.json'];
+const TEXT_EXT = new Set(['.json', '.md', '.txt', '.csv']);
+const isBanned = (name) => name.startsWith('.staging-') || BANNED.includes(name);
+const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
+// Windows 自带 bsdtar 按系统 ANSI 代码页写中文条目名（这台机器是 CP936）：先按 UTF-8 解，解出坏码就退回 GBK，清单统计才不会乱码
+const decodeListing = (buf) => { const u = buf.toString('utf8'); return u.includes('\uFFFD') ? new TextDecoder('gbk').decode(buf) : u; };
+
+// ① 只按白名单收内容：目录递归收，单文件点名收；撞红线的直接进 skipped 名单，绝不悄悄带上
+const picked = []; const skipped = [];
+function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const src = path.join(dir, e.name);
+    if (isBanned(e.name)) { skipped.push(path.relative(ROOT, src) + '（红线，绝不打包）'); continue; }
+    if (e.isDirectory()) walk(src); else if (e.isFile()) picked.push(src);
+  }
+}
+for (const d of DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk(p); else skipped.push(d + '（不存在）'); }
+for (const f of FILES) { const p = path.join(ROOT, f); if (fs.existsSync(p)) picked.push(p); else skipped.push(f + '（不存在）'); }
+for (const f of DATA) { const p = path.join(ROOT, 'data', f); if (fs.existsSync(p)) picked.push(p); else skipped.push(`data/${f}（库里还没长出来，跳过）`); }
+// 根目录/数据目录里的红线项：存在就点名列进 skipped，证明红线是被真检查过的，不是碰巧没带上
+for (const p of ['全部_大包', 'user原话全集.txt', 'data/scold_lessons.json', 'data/backups', 'data/warden_token.txt', 'data/seal_keys.json', 'data/live_traces.json', 'data/upstream_alerts.json', 'data/adaptive_cage.json']) {
+  if (fs.existsSync(path.join(ROOT, p))) skipped.push(p + '（红线，绝不打包）');
+}
+
+const stageParent = fs.mkdtempSync(path.join(os.tmpdir(), '.staging-pack-'));
+const stage = path.join(stageParent, 'newtype');
+let exitCode = 0;
+try {
+  // ② 复制进临时 staging（绝不原地打包、绝不半截发布）
+  let copiedBytes = 0;
+  for (const src of picked) {
+    const dst = path.join(stage, path.relative(ROOT, src));
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+    copiedBytes += fs.statSync(dst).size;
+  }
+  // ③ 文本 JSON/MD 内容级密钥脱敏（sk-xxx / Bearer / cage_warden= / *_API_KEY= / ?auth= 一律换 [REDACTED_SECRET]）
+  let redactedFiles = 0; let redactedCount = 0;
+  for (const src of picked) {
+    const dst = path.join(stage, path.relative(ROOT, src));
+    if (!TEXT_EXT.has(path.extname(dst).toLowerCase())) continue;
+    const { text, count } = redactSecrets(fs.readFileSync(dst, 'utf8'));
+    if (!count) continue;
+    fs.writeFileSync(dst, text); redactedFiles += 1; redactedCount += count;
+  }
+  // ④ 用系统自带 tar 打包：-C stagingParent newtype，包内根目录就叫 newtype/
+  fs.rmSync(OUT, { force: true });
+  const pack = spawnSync('tar', ['-czf', OUT, '-C', stageParent, 'newtype'], { stdio: 'inherit' });
+  if (pack.status !== 0) throw new Error(`tar 打包失败（exit ${pack.status}）`);
+  // ⑤ 回读清单验真：stdout 被环境拦下就改成重定向到文件再读，绝不跳过这一步
+  const run = spawnSync('tar', ['-tzf', OUT], { maxBuffer: 64 * 1048576 });
+  let listing = run.stdout ? decodeListing(run.stdout) : '';
+  if (run.status !== 0 || !listing) {
+    const lf = path.join(stageParent, 'listing.txt');
+    const fallback = spawnSync('cmd.exe', ['/d', '/s', '/c', `tar -tzf "${OUT}" > "${lf}"`], { stdio: 'ignore' });
+    listing = fallback.status === 0 && fs.existsSync(lf) ? decodeListing(fs.readFileSync(lf)) : '';
+  }
+  const names = listing.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const leaks = names.filter((n) => n.split('/').some((seg) => isBanned(seg)));
+  const size = fs.statSync(OUT).size;
+  console.log('📦 交付包已打出：' + OUT);
+  console.log(`   包体大小：${size} 字节（${mb(size)}） · tar -tzf 清单 ${names.length} 个条目（含目录） · staging 里 ${picked.length} 个文件 / ${copiedBytes} 字节（${mb(copiedBytes)}）`);
+  console.log(`   内容级脱敏：${redactedFiles} 个文本文件命中密钥特征，共替换 ${redactedCount} 处 → [REDACTED_SECRET]`);
+  console.log(`   tar -tzf 核验：${names.some((n) => n.endsWith('/warden_token.txt') || n === 'newtype/warden_token.txt') ? '❌ 出现 warden_token.txt' : '✅ 清单里绝不含 warden_token.txt'} · 红线项泄漏 ${leaks.length} 个${leaks.length ? '：' + leaks.join('、') : ''}`);
+  console.log(`   包内顶层：${[...new Set(names.map((n) => n.split('/')[1]).filter(Boolean))].sort().join('、')}`);
+  if (skipped.length) console.log('   跳过的（不存在或撞红线，如实列出）：' + skipped.join('、'));
+  if (!names.length || leaks.length) { exitCode = 1; console.log('❌ 验真没过：包体为空或红线项混进清单，绝不当作打成功了'); }
+  else console.log('✅ 验真通过：可分发交付包干净可用');
+} catch (e) {
+  exitCode = 1;
+  console.log('❌ 打包失败：' + (e && e.message ? e.message : e));
+} finally {
+  fs.rmSync(stageParent, { recursive: true, force: true }); // ⑥ 收工必清暂存目录，绝不留半截 staging
+  console.log('🧹 临时 staging 已清掉：' + stageParent);
+}
+process.exit(exitCode);

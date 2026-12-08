@@ -1,0 +1,1477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>透明白盒笼子面板</title>
+<style>
+  :root { --bg:#ffffff; --card:#ffffff; --line:#e7e8ea; --fg:#111827; --muted:#8b9098; --brand:#2563eb; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; display:flex; flex-direction:column; height:100vh; }
+  header { padding:13px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .top-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pill { background:#fff; color:#374151; border:1px solid var(--line); border-radius:99px; padding:6px 13px; font-size:13.5px; cursor:pointer; }
+  .pill:hover { border-color:#9ca3af; color:#111827; }
+  .adv-link { color:#b6b9be; font-size:12px; text-decoration:none; padding:2px 6px; border-radius:6px; }
+  .adv-link:hover { color:#5b616b; background:#f5f6f7; }
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 18px; border-bottom:1px solid var(--line); background:#fafafa; }
+  .ctl label { color:var(--muted); font-size:12.5px; }
+  .ctl select { padding:6px 9px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--fg); font-size:13px; }
+  .split { flex:1; display:flex; min-height:0; }
+  main { flex:1 1 50%; width:50%; min-width:0; padding:16px 18px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
+  #glass { flex:1 1 50%; width:50%; min-width:0; border-left:1px solid var(--line); background:#f8fafc; overflow:auto; padding:12px 14px; font-size:13px; }
+  #glass h3 { margin:0 0 8px; font-size:14px; }
+  .rounds { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .rd { border:1px solid var(--line); background:#fff; border-radius:8px; padding:2px 9px; font-size:12px; cursor:pointer; }
+  .rd.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .rd.blk { border-color:var(--red); color:var(--red); } .rd.on.blk { background:var(--red); color:#fff; }
+  .pcard { background:#fff; border:1px solid var(--line); border-left:4px solid #94a3b8; border-radius:10px; padding:8px 11px; margin:7px 0; }
+  .pcard.chg { border-left-color:var(--brand); } .pcard.skip { border-left-color:#f59e0b; background:#fffbeb; } .pcard.blkd, .pcard.vio { border-left-color:var(--red); }
+  .pcard .nm { font-weight:600; } .pcard .ms { color:var(--muted); font-size:12px; margin-left:6px; }
+  .chg-line { margin:4px 0 0; font-size:12.5px; } .chg-line code { background:#f1f5f9; padding:0 4px; border-radius:4px; }
+  .added { white-space:pre-wrap; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:6px 8px; margin-top:4px; max-height:260px; overflow:auto; font-size:12px; }
+  .tgl { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #f3f4f6; }
+  @media (max-width:900px) { .split { flex-direction:column; overflow:auto; } main, #glass { width:100%; flex:none; min-height:60vh; } #glass { border-left:none; border-top:1px solid var(--line); } }
+  .chat-box { flex:1; overflow:auto; display:flex; flex-direction:column; gap:14px; padding:2px; }
+  .bubble { max-width:86%; padding:11px 15px; border-radius:14px; white-space:pre-wrap; }
+  .bubble.user { align-self:flex-end; background:var(--brand); color:#fff; border-bottom-right-radius:5px; }
+  .bubble.ai { align-self:flex-start; background:#f5f6f7; border-bottom-left-radius:5px; }
+  .bubble-actions { display:flex; gap:8px; margin-top:8px; }
+  .bubble-actions button { font-size:12.5px; padding:4px 10px; border-radius:8px; border:1px solid var(--line); background:#fff; color:#6b7280; cursor:pointer; }
+  .bubble-actions button:hover { border-color:var(--red); color:var(--red); }
+  .composer { display:flex; gap:10px; align-items:flex-end; border:1px solid var(--line); border-radius:16px; padding:10px 12px; }
+  textarea { flex:1; border:none; outline:none; resize:none; font:15px/1.5 inherit; min-height:42px; max-height:140px; background:transparent; }
+  button.send { background:var(--brand); color:#fff; border:none; border-radius:11px; padding:9px 20px; font-size:15px; font-weight:600; cursor:pointer; }
+  .drawer { display:none; border:1px solid var(--line); border-radius:14px; padding:14px; max-height:46vh; overflow:auto; }
+  .drawer.open { display:block; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  .row input[type=text], .row input[type=password] { flex:1; min-width:220px; padding:8px 11px; border:1px solid var(--line); border-radius:9px; font:inherit; }
+  .muted { color:var(--muted); font-size:13px; }
+  .hint { display:none; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:12px; padding:9px 12px; font-size:13.5px; }
+  .hint.open { display:block; }
+  .hint a { color:#b45309; }
+  /* ★ 上游欠费/不可用告警：红底大字常驻，不折叠、不进抽屉，绝不把上游失败藏成“AI 不说话” */
+  .alert-bar { display:none; background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; border-radius:12px; padding:10px 13px; font-size:13.5px; line-height:1.55; margin-bottom:12px; }
+  .alert-bar strong { color:#7f1d1d; }
+  /* A2UI Easy/Hard：Easy（默认）只留大白话结果卡 + 1 个输入框 + 1 句验收口；Hard = 原有全部白盒面板，一键展开，零删减 */
+  #viewBar { display:flex; gap:6px; align-items:center; padding:8px 18px; border-bottom:1px solid var(--line); background:#f8fafc; }
+  #viewBar .pill.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  #easyView { display:none; border:1px solid var(--line); border-radius:14px; padding:14px 16px; background:#fff; }
+  #easyView .ecard { margin:0 0 8px; padding:0; list-style:none; } #easyView .ecard li { padding:3px 0; }
+  #easyView .accept { color:var(--muted); margin-top:8px; }
+  body.easy #easyView { display:block; }
+  body.easy header .top-actions, body.easy .ctl, body.easy #glass, body.easy .composer, body.easy .drawer, body.easy #authHint { display:none !important; }
+  body.easy main { flex:1 1 100%; width:100%; }
+  /* 第五方面·混合主动性思维显影画布：L0–L3 认知水位 + 四圈显影带（3 张极简卡，一屏看全）；只读，全部来自 /api/world/* */
+  #lvBar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0 0 8px; }
+  #lvBar .pill.on { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  #lvBody { border:1px solid var(--line); border-radius:10px; padding:8px 11px; background:#f8fafc; margin:0 0 10px; font-size:13.5px; white-space:pre-wrap; }
+  #canvasBand { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+  .ccard { border:1px solid var(--line); border-top:3px solid var(--brand); border-radius:10px; padding:8px 10px; background:#fff; font-size:12.5px; min-width:0; overflow-wrap:anywhere; }
+  .ccard.warn { border-top-color:#f59e0b; background:#fffbeb; }
+  .ccard h4 { margin:0 0 4px; font-size:13px; }
+  @media (max-width:900px) { #canvasBand { grid-template-columns:1fr; } }
+  /* 五维定位罗盘 + 三张实时显影卡（governor-brief / microkernel / vsm）：只读，来自 /api/world/* */
+  #compassBox { border:1px solid var(--line); border-left:4px solid #0f766e; border-radius:12px; padding:10px 12px; background:#f0fdfa; margin:0 0 10px; }
+  #compassBody { margin-top:8px; font-size:13.5px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  #compassBody.dead { color:#991b1b; } #compassConfirm { display:none; gap:8px; margin-top:8px; }
+  #liveBand { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+  @media (max-width:900px) { #liveBand { grid-template-columns:1fr; } }
+  /* 双向统御官：一句大白话输入框 + 3 张小卡；系统活状态总览（可展开）；Hard 白盒 JSON 检视区 */
+  #govBox { border:1px solid var(--line); border-left:4px solid var(--brand); border-radius:12px; padding:10px 12px; background:#eff6ff; margin:0 0 10px; }
+  #govGrid, #organGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; }
+  #sysOverview { border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin:0 0 10px; background:#fff; }
+  #sysOverview summary { cursor:pointer; font-weight:600; }
+  #organGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  @media (max-width:900px) { #govGrid, #organGrid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body class="easy">
+<div id="viewBar">
+  <button class="pill on" id="viewEasy" onclick="setView('easy')" title="大白话极简视图（默认）">Easy 简单</button>
+  <button class="pill" id="viewHard" onclick="setView('hard')" title="一键展开全部白盒面板与抽屉">Hard 全白盒</button>
+  <span class="muted" id="viewTip"></span>
+</div>
+<header>
+  <div>
+    <strong>✨ 我的 AI 助手</strong>
+    <span class="muted" id="statusTip" style="margin-left:8px">正在加载…</span>
+  </div>
+  <div class="top-actions">
+    <button class="pill" id="dossierBtn" style="background:#2563eb;color:#fff;border-color:#2563eb;font-weight:600" onclick="toggleDrawer('dossierDrawer')">📖 项目干过啥（0经验看懂）</button>
+    <button class="pill" id="quotesBtn" onclick="toggleDrawer('quotesDrawer')">🔍 查我说过的原话</button>
+    <button class="pill" onclick="toggleDrawer('rulesDrawer')">⚙️ 我的要求</button>
+    <button class="pill" onclick="toggleDrawer('agentDrawer')">🤖 定制 Agent</button>
+    <button class="pill" id="omniBtn" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600" onclick="toggleDrawer('omniDrawer')" title="一句话任务：笼内执行模型埋头交卷，笼外监工模型拿到匿名净化稿只按实测证据放行，跑完自动长出思维回路">🤝 内外盲审开会</button>
+    <button class="pill" id="playbookBtn" style="background:#7c3aed;color:#fff;border-color:#7c3aed;font-weight:600" onclick="toggleDrawer('playbookDrawer')" title="要把问题拿去问别的 AI 时：把这里踩过的「诱人错路 → 分叉决策点 → 正解动作」打包成一段纯提示词，一键复制贴进任何外部聊天框（不含本代理代码，不用联网）">📋 外部活作弊单</button>
+    <button class="pill" id="worldJsonBtn" onclick="toggleDrawer('worldJsonDrawer')" title="Hard 专用：一键刷新全部 /api/world/* 器官的原始 JSON">🧪 白盒器官检视</button>
+    <button class="pill" onclick="toggleDrawer('pluginsDrawer')">🔌 插件开关</button>
+    <button class="pill" onclick="toggleDrawer('importDrawer')">📂 导入经验/旧聊天</button>
+    <button class="pill" id="uploadBtn" onclick="toggleDrawer('uploadDrawer');loadUploadStatus()" title="把你的经验/偏好等数据脱敏后上传到你指定的地址；地址留空就只存在本机待发队列">☁️ 数据上传</button>
+    <button class="pill" onclick="downloadDigest()">🎓 专家合集</button>
+    <a class="pill" href="/warden" target="_blank" style="text-decoration:none">⛓️ 监工后台</a>
+    <a class="adv-link" href="#" onclick="openAdvanced();return false" title="输入管理口令解锁写入">🔑 解锁</a>
+  </div>
+</header>
+<div class="ctl">
+  <label for="modelSel">模型</label>
+  <select id="modelSel" title="发消息直接用所选模型（列表来自服务端白名单）；选 claude-* 会自动路由到 Anthropic 上游，不用重启"><option value="deepseek-chat">deepseek-chat</option></select>
+  <label for="agentSel">定制 Agent</label>
+  <select id="agentSel" title="选一个定制 Agent（人设 + 专属规则 + 短链），留「默认通用」就是普通助手"><option value="">默认通用</option></select>
+  <label for="modeSel">笼子模式</label>
+  <select id="modeSel" onchange="setMode(this.value)" title="切换需要先解锁（管理员口令）">
+    <option value="enforce">正常执法</option>
+    <option value="strict_readonly">严格只读</option>
+    <option value="audit">全量审查</option>
+    <option value="shadow">影子观察</option>
+  </select>
+  <span class="muted" id="modeTip"></span>
+</div>
+<div class="split">
+
+<main>
+  <!-- A2UI Easy 视图：数据来自 /api/world/projection?mode=easy 与 /api/world/modes?ids=builder&ui=1（免口令只读） -->
+  <div id="easyView">
+    <!-- 第五方面：L0–L3 可变认知水位（拉 /api/world/translate?level=）+ 四圈思维显影带（niche / self-diagnosis / compile-view） -->
+    <!-- 第一眼：说一句大白话 → 同时直连 translate + compass + governor-brief，吐出 3 张小卡（听懂了 / 定位 / 避坑退路） -->
+    <div id="govBox">
+      <strong>🗣️ 说一句大白话，3 秒告诉你：我听懂了什么、现在该先查什么、哪里别踩</strong>
+      <div class="row">
+        <input id="govInput" type="text" placeholder="比如：我想让备份每天自动做" onkeydown="if(event.key==='Enter')govAsk()" />
+        <button class="send" style="padding:7px 16px;font-size:14px" onclick="govAsk()">说完了</button>
+      </div>
+      <span class="muted" id="govTip"></span>
+      <div id="govResult" style="display:none">
+        <div id="govGrid">
+          <div class="ccard" id="govHear"><h4>① 我听懂了</h4><div class="muted">…</div></div>
+          <div class="ccard" id="govPos"><h4>② 此刻定位</h4><div class="muted">…</div></div>
+          <div class="ccard" id="govSafe"><h4>③ 避坑提醒与退路</h4><div class="muted">…</div></div>
+        </div>
+        <div class="row" id="govConfirm">
+          <button class="pill" onclick="govAnswer(true)">对，就这么干</button>
+          <button class="pill" onclick="govAnswer(false)">不对，我补充</button>
+        </div>
+      </div>
+    </div>
+    <!-- 五维定位罗盘（直连 /api/world/compass；不完整态也能定位，只读不写盘） -->
+    <div id="compassBox">
+      <strong>🧭 五维定位罗盘</strong> <span class="muted">说一句现在的事，哪怕信息不全，3 秒告诉你：该先补信息、别走这条路、可以直接上，还是要你权衡</span>
+      <div class="row">
+        <input id="compassEvent" type="text" placeholder="现在遇到什么事？一句话" onkeydown="if(event.key==='Enter')loadCompass()" />
+        <input id="compassMissing" type="text" placeholder="还不知道什么？（逗号分隔；开头加 ! 表示关键盲区）" onkeydown="if(event.key==='Enter')loadCompass()" />
+        <button class="send" style="padding:7px 16px;font-size:14px" onclick="loadCompass()">定位</button>
+      </div>
+      <div id="compassBody" class="muted">还没定位。输入一句话点「定位」。</div>
+      <div class="row" id="compassConfirm">
+        <button class="pill" onclick="compassAnswer(true)">对，就这么干</button>
+        <button class="pill" onclick="compassAnswer(false)">不对，我补充</button>
+      </div>
+    </div>
+    <div id="lvBar">
+      <span class="muted">认知水位</span>
+      <button class="pill" data-lv="L0" onclick="setLevel('L0')" title="纯小白类比">L0 大白话</button>
+      <button class="pill on" data-lv="L1" onclick="setLevel('L1')" title="大白话因果">L1 普通人</button>
+      <button class="pill" data-lv="L2" onclick="setLevel('L2')" title="工程权衡（五维）">L2 进阶</button>
+      <button class="pill" data-lv="L3" onclick="setLevel('L3')" title="专家全白盒">L3 专家</button>
+    </div>
+    <div id="lvBody" class="muted">正在翻译…</div>
+    <div id="canvasBand">
+      <div class="ccard" id="cardNiche"><h4>圈1/2 避坑冒泡</h4><div class="muted">加载中…</div></div>
+      <div class="ccard" id="cardDiag"><h4>圈3/4 自诊与边界</h4><div class="muted">加载中…</div></div>
+      <div class="ccard" id="cardPareto"><h4>五维 Pareto 候选</h4><div class="muted">加载中…</div></div>
+    </div>
+    <div id="liveBand">
+      <div class="ccard" id="cardGov"><h4>统御汇报 governor-brief</h4><div class="muted">加载中…</div></div>
+      <div class="ccard" id="cardMk"><h4>微内核黑板 microkernel</h4><div class="muted">加载中…</div></div>
+      <div class="ccard" id="cardVsm"><h4>VSM 五通道 vsm</h4><div class="muted">加载中…</div></div>
+    </div>
+    <!-- 系统活状态总览：统御官汇总卡，默认收起，展开才拉（零黑话标签；每张卡都是只读实时数据） -->
+    <details id="sysOverview" ontoggle="if(this.open)loadOverview()">
+      <summary>🧩 系统活状态总览（点开看各个“器官”此刻在干嘛）</summary>
+      <div id="organGrid"><div class="muted">展开后自动加载…</div></div>
+    </details>
+    <ul class="ecard" id="easyCard"><li class="muted">正在看现在的情况…</li></ul>
+    <div class="muted" id="easyWho"></div>
+    <div class="row">
+      <input id="easyInput" type="text" placeholder="想做什么，直接说就行" onkeydown="if(event.key==='Enter')easySend()" />
+      <button class="send" style="padding:7px 16px;font-size:14px" onclick="easySend()">发送</button>
+    </div>
+    <div class="accept" id="easyAccept"></div>
+  </div>
+  <!-- ★ 透明裸奔栏：上游欠费/不可用（401/402/403/429）第一时间在这里标红，绝不静默吞掉 -->
+  <div id="upstreamAlert" class="alert-bar"></div>
+  <!-- 渐进式披露：模式/口令/惩罚这类技术开关平时全收在这里，默认一个都不露 -->
+  <div id="advancedDrawer" class="drawer">
+    <div class="muted">写入类操作（切模式 / 开关插件 / 导入）需要管理员口令，聊天本身不需要。</div>
+    <div class="row">
+      <input id="wdToken" type="password" placeholder="管理员口令（没有就留空，点发送照常聊天）" onkeydown="if(event.key==='Enter')unlock()" />
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="unlock()">确认</button>
+    </div>
+    <div id="unlockTip" class="muted">还没解锁</div>
+    <div class="muted" style="margin-top:6px">口令只在管理员那台机器的服务端控制台打出的一次性链接里，这个页面里一个字节都不放。</div>
+  </div>
+
+  <div id="dossierDrawer" class="drawer" style="max-height:60vh">
+    <!-- ① 0 经验 3 步怎么用：静态写死在页面里，不依赖任何接口，打开就能照着点 -->
+    <div id="stepHowto" style="border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:#f8fafc;margin-bottom:10px">
+      <div style="font-weight:600;margin-bottom:5px">① 0 经验 3 步怎么用（照着点就行，不用学任何概念）</div>
+      <div style="margin:3px 0"><b>第 1 步 · 直接张嘴聊</b>：在上面「模型」下拉框选一个（选 <code>claude-*</code> 会自动走到 Claude 的上游，不用重启黑窗口），想专精就再选一个「定制 Agent」，然后在下面输入框说人话发出去。</div>
+      <div style="margin:3px 0"><b>第 2 步 · 答偏就点 👎</b>：它答偏了，点它回复下面那个「<b>👎 答偏了，记下来逼它改</b>」，一句话写清哪里偏——这条会永久记死，下次自动加压、自动收紧写权限。</div>
+      <div style="margin:3px 0"><b>第 3 步 · 看右边白盒确认</b>：右边「🔍 实时白盒透视」点 <code>#N</code> 轮次，就能看到每个插件进门/出门<b>到底改了什么思维</b>（注入了哪段提示、剥掉了哪些写工具、抓到什么违规），全是原文不是摘要。</div>
+    </div>
+    <!-- ② 自动固化出来的动态 Mode 模板（拉 /api/mode-templates） -->
+    <div id="modeTplBox" class="muted" style="border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:9px">正在加载自动固化的 Mode 模板…</div>
+    <!-- ③ 外部离线拆出来的短链库（拉 /api/short-chains） -->
+    <div id="chainLibBox" class="muted" style="border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:9px">正在加载短链库…</div>
+    <!-- ④ 最安全定时备份区（优先 /api/backups，未解锁自动退回 /api/dossier 的只读备份信息） -->
+    <div id="backupBox" class="muted" style="border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:9px">正在加载备份状态…</div>
+    <!-- ⑤ 每日请求 / Token 用量配额（GET+POST /api/quota）：只数次数和令牌量，页面一个金额都不显示 -->
+    <div id="quotaBox" class="muted" style="border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:9px">正在加载今日用量…</div>
+    <!-- ⑥ 预测误差硬策略 & SQLite 底座（GET /api/prediction-policies 只读免口令；「同步到 SQLite」/「回滚过严策略」要管理员口令，撞 403 自动提示解锁后接着做完） -->
+    <div id="pillarBox" class="muted" style="border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:9px">正在加载预测误差硬策略与 SQLite 底座…</div>
+    <div id="dossierBody" class="muted">点开后自动加载…</div>
+  </div>
+
+  <!-- ★ 顶部「🔍 查我说过的原话」抽屉：输入任意关键词，直接答「最早在第 #N 条、最近在第 #N 条提过」并贴精确原话 -->
+  <div id="quotesDrawer" class="drawer" style="max-height:60vh">
+    <div class="muted">想知道「这话我到底什么时候说过、第几条说的」？敲一个关键词就行。它只查你本机的原话全集，一句不编，全靠编号对账。</div>
+    <div class="row">
+      <input id="quoteQ" type="text" placeholder="敲关键词，比如：测试 全绿 / 说谎 / 知识门槛" onkeydown="if(event.key==='Enter')searchQuotes()" />
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="searchQuotes()">查原话</button>
+    </div>
+    <div class="row">
+      <span class="pill" onclick="quickQuote('测试')">测试</span>
+      <span class="pill" onclick="quickQuote('说谎')">说谎</span>
+      <span class="pill" onclick="quickQuote('知识门槛')">知识门槛</span>
+      <span class="pill" onclick="quickQuote('证据')">证据</span>
+    </div>
+    <div id="quoteResult" class="muted">还没查。敲个关键词，我把它说过的原话连编号一起摆出来。</div>
+  </div>
+
+  <div id="pluginsDrawer" class="drawer">
+    <div class="muted">总线上每个插件都在这里自动出现（含以后新装的）。关掉后该插件被跳过，右侧白盒会标出「已手动关闭」。核心安全锁不可关。</div>
+    <div id="pluginList">加载中…</div>
+  </div>
+
+  <div id="rulesDrawer" class="drawer">
+    <div class="row">
+      <input id="newRule" type="text" placeholder="说一句你的要求，比如：回答短一点，别用表格" />
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="saveRule()">记住</button>
+    </div>
+    <div class="muted">点一下就能教它：</div>
+    <div class="row">
+      <span class="pill" onclick="quickRule('回答说大白话，短一点，别绕弯子')">说大白话短一点</span>
+      <span class="pill" onclick="quickRule('不准瞎编，不知道就直接去查资料再说')">不准瞎编先查资料</span>
+      <span class="pill" onclick="quickRule('别用表格，直接列重点')">别用表格</span>
+      <span class="pill" onclick="quickRule('一次只解决我眼前这一个问题，别顺手乱加东西')">别顺手乱加东西</span>
+    </div>
+    <div id="ruleItems" class="muted">还没有你的要求</div>
+  </div>
+
+  <div id="importDrawer" class="drawer">
+    <div class="muted">从别的地方搬经验过来，不用重跑、不用手抄：选文件（.json / .csv / .md / .sql 都行）或直接把内容贴进下面，一次全学会。</div>
+    <div class="row">
+      <input type="file" id="extFile" accept=".json,.csv,.md,.markdown,.txt,.sql,.dump" onchange="pickFile(this)" />
+      <span class="muted" id="extFileName">还没选文件</span>
+    </div>
+    <textarea id="importBox" placeholder="把外部经验贴进来：JSON 数组 / CSV 表 / Markdown 笔记 / SQLite 的 .dump 都认..." style="min-height:90px;border:1px solid var(--line);border-radius:10px;padding:9px 11px"></textarea>
+    <div class="row">
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="doExtImport()">一键导入经验</button>
+      <span class="muted" id="importTip"></span>
+    </div>
+    <div class="row" style="border-top:1px solid #f2f3f4;padding-top:8px">
+      <input id="dialogBox" class="muted" placeholder="也可以贴以前和 AI 的聊天记录，它只挑你纠正过的地方" style="flex:1;min-width:240px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;font:inherit" />
+      <button class="pill" onclick="doImport()">只学旧聊天里骂过的坑</button>
+      <button class="pill" onclick="exportExp()">导出可分享经验包</button>
+    </div>
+    <div id="scoldList" class="muted"></div>
+  </div>
+
+  <!-- ★ 定制 Agent 抽屉：0 经验用户填名字 + 一句话人设 + 选白名单模型 + 勾短链，一键保存立刻能在顶部下拉框选中 -->
+  <div id="agentDrawer" class="drawer">
+    <div class="muted">给自己拼一个专属 Agent：起个名字、写一句话人设、选它<b>只能</b>用的模型、勾上要用的短链。保存后顶部下拉框立刻能选，不用重启黑窗口。下拉框留「默认通用」就是普通助手。</div>
+    <div class="row">
+      <input id="agentName" type="text" placeholder="名字，比如：论文陪读 / 本地爬虫管家" />
+    </div>
+    <div class="row">
+      <input id="agentPersona" type="text" placeholder="一句话人设，比如：只答论文阅读相关的问题，先摆证据再下结论" />
+    </div>
+    <div class="row">
+      <label class="muted" for="agentModel">只能用的模型</label>
+      <select id="agentModel"></select>
+      <span class="muted">（列表来自服务端白名单，未授权模型存不进去）</span>
+    </div>
+    <div class="muted">勾选它可以调用的短链（来自 /api/short-chains，是拆好的、可整条复用的步骤）：</div>
+    <div class="row" id="chainBox" style="max-height:22vh;overflow:auto">正在加载短链…</div>
+    <div class="row">
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="saveAgent()">保存并立刻生效</button>
+      <span class="muted" id="agentTip"></span>
+    </div>
+    <div class="muted" style="border-top:1px solid #f2f3f4;padding-top:8px">已有 Agent（点名字一键切到顶部下拉框）：</div>
+    <div id="agentList" class="muted">还没有定制 Agent</div>
+  </div>
+
+  <!-- ★ 内外盲审开会抽屉：一句话任务 → 笼内执行模型交卷 → 匿名盲审净化（铲掉讨好/暗语） → 笼外监工判词 → 过关自动长出一条思维回路 -->
+  <div id="omniDrawer" class="drawer" style="max-height:60vh">
+    <div class="muted">一句话任务，两个模型当场开会。<b>双盲德尔菲（推荐）</b>：笼内与笼外先<b>背靠背独立作答</b>（互相看不见，交卷即封存 12 位哈希），再拿<b>净化后的匿名稿</b>互相挑硬伤，有分歧原样摊出来绝不投票掩盖。<b>逐轮打回闭环</b>：笼外交卷 → 匿名盲审净化 → 笼外监工逐轮判 pass/fail 打回重做。真过关的解法会当场长成一条思维回路。</div>
+    <div class="row">
+      <input id="omniTask" type="text" placeholder="写一句任务，比如：查一下 data 下哪个文件最近被改过，给出原文依据" onkeydown="if(event.key==='Enter')startOmniMeeting()" />
+    </div>
+    <div class="row">
+      <label class="muted" for="omniInmateModel">笼内执行模型</label>
+      <select id="omniInmateModel" title="关在笼子里埋头干活、只交结果的那一侧（默认 deepseek-chat）"></select>
+      <label class="muted" for="omniWardenModel">笼外监工模型</label>
+      <select id="omniWardenModel" title="站在笼子外面、只看匿名交卷与实测证据决定放不放行的那一侧（默认 claude-sonnet-5-5）"></select>
+    </div>
+    <div class="row">
+      <label class="muted" for="omniCouncilMode">开会模式</label>
+      <select id="omniCouncilMode" title="双盲背靠背德尔菲：两侧先互相看不见地独立作答并当场哈希封存，再拿净化后的匿名稿互咬挑硬伤，有分歧原样摆出来（防串通防滑跪，推荐）；逐轮打回返工闭环：老的监工逐轮判 pass/fail 打回重做">
+        <option value="delphi">双盲背靠背德尔菲开会（防串通防滑跪，推荐）</option>
+        <option value="loop">逐轮打回返工闭环</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="muted" style="display:flex;gap:6px;align-items:center"><input id="omniRotate" type="checkbox" checked /> 开启匿名盲审去暗语与轮流互审（防串通）</label>
+      <label class="muted" for="omniRounds">轮数（仅逐轮打回闭环用）</label>
+      <input id="omniRounds" type="number" min="1" max="4" value="2" style="width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:9px" />
+    </div>
+    <div class="row">
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="startOmniMeeting()">🚀 开始开会协作</button>
+      <span class="muted" id="omniTip"></span>
+    </div>
+    <div id="omniResult" class="muted">还没开会。写一句任务、选好开会模式与笼内/笼外两侧模型，点「🚀 开始开会协作」：双盲德尔菲模式会把「两侧独立封存哈希 / 交叉互咬硬伤 / 未解决分歧」全摊在这里；逐轮打回模式会摊出每一轮的交卷、盲审净化稿、监工判词与新长出的思维回路 ID。</div>
+  </div>
+
+  <!-- ★ 外部活作弊单抽屉：一句问题 → 从 ACE 增量原子账本与经验库挑 Top-K「诱人错路 → 分叉决策点 → 正解动作」，生成脱离本代理的纯提示词，一键复制贴进任何外部聊天框 -->
+  <div id="playbookDrawer" class="drawer" style="max-height:60vh">
+    <div class="muted">要把问题<b>拿去问别的 AI</b>（网页版 ChatGPT、别的窗口、同事的模型）时，先在这里生成一份<b>活作弊单</b>：它把你踩过的「诱人错路 → 分叉决策点 → 正解动作」打包成一段<b>纯提示词</b>，不含本代理任何代码、不用联网、不用装东西，整段复制贴进任何外部聊天框就能用。带偏记多了的条目会自动降级归档，不再塞进下一次。</div>
+    <div class="row">
+      <input id="cheatQ" type="text" placeholder="写一句你要问外部 AI 的问题，比如：这段代码为什么偶发 400 / 线上发布怎么做才不出事" onkeydown="if(event.key==='Enter')makeCheatsheet()" />
+      <button class="send" style="padding:7px 16px;font-size:13px" onclick="makeCheatsheet()">📋 生成活作弊单</button>
+    </div>
+    <div class="row">
+      <button class="pill" onclick="copyCheatsheet()">📄 一键复制整段</button>
+      <span class="muted" id="cheatCopyTip"></span>
+    </div>
+    <div id="cheatOut" class="muted">还没生成。敲一句你要问外部 AI 的问题，点「📋 生成活作弊单」：会挑出最对口的几条坑，拼成一段能直接粘贴的纯提示词（含「开口前先写 [暗设前提X / 证伪点 / 未查证]」的自检钩子）。</div>
+  </div>
+
+  <!-- ★ 用户数据上传抽屉：可留空目标地址（暂存本地待发队列）；勾选同意才打包；私密文件物理封杀 + 密钥脱敏 -->
+  <div id="uploadDrawer" class="drawer" style="max-height:60vh">
+    <div class="muted">把你的经验/逻辑/偏好等数据脱敏后上传到你指定的目标地址。<b>目标地址可留空</b>（留空只存在本机待发队列，以后定好地址随时可发）；私钥、口令、原话集与挨骂记录会被物理封杀，绝不上传。</div>
+    <div class="row">
+      <input id="uploadUrlInput" type="text" placeholder="目标上传地址（http:// 或 https://，可留空暂存本地）" />
+      <button class="pill" onclick="saveUploadCfg()">💾 保存地址</button>
+    </div>
+    <div class="row">
+      <label><input id="uploadConsentChk" type="checkbox" /> 我已知晓并同意打包上传（不含私密与密钥）</label>
+      <button class="pill" onclick="runUserUpload(true)">👀 先预览 (Dry Run)</button>
+      <button class="send" style="padding:6px 14px;font-size:13px" onclick="runUserUpload(false)">📦 生成脱敏压缩包 / 上传</button>
+    </div>
+    <pre id="uploadStatusOut" class="added">点「☁️ 数据上传」加载当前状态…</pre>
+  </div>
+
+  <!-- ★ Hard 白盒器官检视：一键刷新全部 /api/world/* 的原始 JSON（只读，一个字节都不写） -->
+  <div id="worldJsonDrawer" class="drawer" style="max-height:60vh">
+    <div class="muted">开发者专用：下面每一块都是一个器官的实时原始 JSON（HTTP 状态 + 全文）。点标题展开，出错也原样摆出来，不替你美化。</div>
+    <div class="row"><button class="send" style="padding:6px 14px;font-size:13px" onclick="loadWorldJson()">🔄 一键刷新全部</button><span class="muted" id="worldJsonTip"></span></div>
+    <div id="worldJsonBody" class="muted">点「一键刷新全部」。</div>
+  </div>
+  <div id="authHint" class="hint"></div>
+  <div id="chatBox" class="chat-box">
+    <div class="bubble ai">你好，直接说你想做什么就行。如果我答偏了，点我回复下面的「👎 答偏了」，我会立刻记下来、下次不重犯。</div>
+  </div>
+
+  <div class="composer">
+    <textarea id="input" placeholder="直接说人话...（Enter 发送，Shift+Enter 换行）"></textarea>
+    <button class="send" onclick="send()">发送</button>
+  </div>
+</main>
+<aside id="glass">
+  <h3>🔍 实时白盒透视 <span class="muted" id="glassTip"></span></h3>
+  <div id="rounds" class="rounds"></div>
+  <div id="roundBody" class="muted">还没有请求经过笼子，发一条消息试试。</div>
+</aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || '').replace(/[&<>"]/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+const history = [];
+
+// 写入权限：服务端只认 HttpOnly; SameSite=Strict 会话 Cookie（浏览器自动带上），页面里没有任何明文口令。
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init) => nativeFetch(input, { ...(init || {}), credentials: (init && init.credentials) || 'same-origin' });
+
+let authed = false;         // 本浏览器是否已用口令换到 Cookie
+let pendingAction = null;   // 撞 403 后被拦下的那一步，解锁完自动接着做完
+let picked = { name: '', format: 'auto' };
+
+function openAdvanced() { toggleDrawer('advancedDrawer'); checkAuth(); }
+function toggleDrawer(id) {
+  ['rulesDrawer', 'importDrawer', 'advancedDrawer', 'pluginsDrawer', 'dossierDrawer', 'agentDrawer', 'quotesDrawer', 'omniDrawer', 'playbookDrawer', 'worldJsonDrawer', 'uploadDrawer'].forEach((d) => { if (d !== id) $(d)?.classList?.remove('open'); });
+  $(id)?.classList?.toggle('open');
+  if (id === 'worldJsonDrawer' && $(id).classList.contains('open')) loadWorldJson();
+  if (id === 'dossierDrawer' && $(id).classList.contains('open')) { loadDossier(); loadModeTemplates(); loadChainLib(); loadBackupPanel(); loadQuota(); loadPillarPanel(); }
+  if (id === 'omniDrawer') syncOmniModels();
+  if (id === 'quotesDrawer' && $(id).classList.contains('open')) { if (!$('quoteQ').value.trim()) $('quoteQ').value = '测试'; searchQuotes(); }
+  if (id === 'importDrawer') loadScolds();
+  if (id === 'pluginsDrawer') loadPlugins();
+  if (id === 'agentDrawer') { loadAgents(); loadChains(); syncAgentModels(); }
+}
+/** 隐形护栏：只有真撞上 403 才轻量提示一次，不弹窗、不挡路；解锁后把刚才那步自动补做 */
+function needAuth(label, retry) {
+  pendingAction = typeof retry === 'function' ? retry : null;
+  $('authHint').innerHTML = `「${esc(label)}」需要管理员口令：<a href="#" onclick="openAdvanced();return false">点这里输入一次</a>，之后就自动接着做完（普通人不用管这一步，聊天不受影响）。`;
+  $('authHint').classList.add('open');
+}
+function clearHint() { $('authHint').classList.remove('open'); $('authHint').innerHTML = ''; }
+async function unlock() {
+  const token = $('wdToken').value.trim(); if (!token) return;
+  try {
+    const d = await (await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })).json();
+    $('wdToken').value = '';
+    $('unlockTip').textContent = d.ok ? '✅ 已解锁（只认这台浏览器，页面里不含口令）' : `❌ 口令不对（${d.error || 'error'}）`;
+    if (!d.ok) return;
+    authed = true; clearHint();
+    const act = pendingAction; pendingAction = null; if (act) await act();
+    syncStatus();
+  } catch (e) { $('unlockTip').textContent = '❌ 解锁失败：' + e.message; }
+}
+async function checkAuth() {
+  try {
+    const d = await (await fetch('/api/auth')).json();
+    authed = Boolean(d.authenticated);
+    if ($('unlockTip')) $('unlockTip').textContent = authed ? '✅ 已解锁（管理员）' : '还没解锁：只有管理员改设置/导入时才需要口令';
+  } catch { /* 拉不到状态就保持原样 */ }
+}
+
+const MODE_TEXT = { shadow: '影子观察：只记录，不断流', enforce: '正常执法：按压力自动收紧', strict_readonly: '严格只读：只准查和答', audit: '全量审查：结论必须附原文' };
+async function setMode(mode) {
+  try {
+    const r = await fetch('/api/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode, reason: '监工后台切换', actor: 'user-ui' }) });
+    if (r.status === 403) return needAuth('切换管理强度', () => setMode(mode));
+    const d = await r.json();
+    if (!d.ok) return needAuth('切换管理强度', () => setMode(mode));
+    $('modeTip').textContent = `已切到「${MODE_TEXT[d.mode] || d.mode}」`;
+    syncStatus();
+  } catch (e) { $('modeTip').textContent = '切换失败：' + e.message; }
+}
+
+/** 上游欠费/不可用告警渲染：有就红底大字常驻（含 HTTP 状态码/错误码/模型/时间），没有就收起 */
+function showUpstreamAlert(a) {
+  const el = $('upstreamAlert');
+  if (!el) return;
+  if (!a) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `🚨 <strong>上游欠费／不可用告警</strong>（不是 AI 答不出，是上游没给钱或不给权限）<br>`
+    + `HTTP ${esc(String(a.status || '?'))}${a.code ? ' · ' + esc(a.code) : ''} —— ${esc(a.message || '（响应体为空）')}<br>`
+    + `模型：${esc(a.model || '未知')} · 时间：${esc(a.ts || '')}${a.count ? ` · 已留 ${a.count} 条` : ''}`;
+}
+
+async function syncStatus() {
+  try {
+    const d = await (await fetch('/api/status')).json();
+    const alerts = d.upstreamAlerts || [];
+    showUpstreamAlert(d.upstreamAlertLatest || alerts[0] ? { ...(d.upstreamAlertLatest || alerts[0]), count: alerts.length } : null);
+    const rules = (d.rules || []).filter((r) => r.enabled);
+    $('statusTip').textContent = `已记住 ${rules.length} 条你的要求 · ${(d.lessons || []).length} 条踩过的坑 · ${d.experiences || 0} 条经验`;
+    renderModels(d.allowedModels || []);
+    if (d.cageMode && $('modeSel') && $('modeSel').value !== d.cageMode) $('modeSel').value = d.cageMode;
+    $('ruleItems').innerHTML = (d.rules || []).map((r) =>
+      `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #f3f4f6">
+        <span style="${r.enabled ? '' : 'text-decoration:line-through;color:#9ca3af'}">${esc(r.text)}</span>
+        <button style="cursor:pointer;border:1px solid #ddd;background:#fff;border-radius:6px;padding:2px 8px;font-size:12px" onclick="toggleRule('${esc(r.id)}',${!r.enabled})">${r.enabled ? '停用' : '启用'}</button>
+      </div>`).join('') || '还没有你的要求';
+  } catch { /* 拉不到状态就保持原样 */ }
+}
+
+// ---- 模型下拉：来自 /api/status.allowedModels（服务端白名单）；白名单未启用时给常用默认项，绝不写死单一模型 ----
+const DEFAULT_MODELS = ['deepseek-chat', 'deepseek-reasoner', 'claude-sonnet-5-5'];
+let modelsKey = '';
+const curModel = () => $('modelSel').value || 'deepseek-chat';
+function renderModels(allowed) {
+  const list = allowed.length ? allowed : DEFAULT_MODELS;
+  const key = list.join('|'); if (key === modelsKey) return;
+  const keep = $('modelSel').value; modelsKey = key;
+  $('modelSel').innerHTML = list.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  if (list.includes(keep)) $('modelSel').value = keep;
+  syncOmniModels();
+}
+
+// ---- 🤝 内外盲审开会：POST /api/omni-run —— 笼内执行模型交卷 → 匿名盲审净化 → 笼外监工判词 → 过关自动长出思维回路，每轮全摊开 ----
+const OMNI_DEF_INMATE = 'deepseek-chat';
+const OMNI_DEF_WARDEN = 'claude-sonnet-5-5';
+/** 两侧模型下拉都吃服务端白名单；白名单里没有默认值时退回第一个，绝不写死一个不能用/未授权的模型 */
+function syncOmniModels() {
+  const list = [...$('modelSel').options].map((o) => o.value);
+  if (!list.length) return;
+  [['omniInmateModel', OMNI_DEF_INMATE], ['omniWardenModel', OMNI_DEF_WARDEN]].forEach(([id, def]) => {
+    const sel = $(id); if (!sel) return;
+    const keep = sel.value || def;
+    sel.innerHTML = list.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    sel.value = list.includes(keep) ? keep : (list.includes(def) ? def : list[0]);
+  });
+}
+async function startOmniMeeting() {
+  const tip = $('omniTip'); const out = $('omniResult');
+  const task = ($('omniTask').value || '').trim();
+  if (!task) { tip.textContent = '先写一句任务：写清要它干什么、按什么算做完'; return; }
+  const body = {
+    task,
+    inmateModel: $('omniInmateModel').value || OMNI_DEF_INMATE,
+    wardenModel: $('omniWardenModel').value || OMNI_DEF_WARDEN,
+    rotateRoles: $('omniRotate').checked,
+    maxRounds: Math.min(4, Math.max(1, Number($('omniRounds').value) || 2)),
+    councilMode: ($('omniCouncilMode') && $('omniCouncilMode').value) === 'loop' ? 'loop' : 'delphi',
+  };
+  const isDelphi = body.councilMode === 'delphi';
+  const post = async () => {
+    tip.textContent = isDelphi
+      ? `正在背靠背开会：笼内 ${body.inmateModel} 与笼外 ${body.wardenModel} 先各自独立盲写并封存哈希 → 匿名交叉互咬…`
+      : `正在开会：笼内 ${body.inmateModel} 交卷 → 匿名盲审净化 → 笼外 ${body.wardenModel} 判词…`;
+    out.className = 'muted'; out.textContent = '开会中，别关页面…';
+    try {
+      const r = await fetch('/api/omni-run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.status === 403) { out.textContent = ''; tip.textContent = ''; return needAuth('内外盲审开会', post); } // 撞 403 只提示一次，解锁后自动接着开
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) {
+        const why = d.message || d.error || 'unknown';
+        tip.textContent = `❌ 没开成：${why}`;
+        out.className = ''; out.innerHTML = `<div style="color:var(--red);border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:8px 11px">❌ 这次没开成：${esc(why)}（不假装成功，原样告诉你）</div>`;
+        return;
+      }
+      const rounds = (d.result && d.result.rounds) || [];
+      const delphi = (d.result && d.result.mode === 'delphi_council') || (d.mode === 'delphi_council');
+      tip.textContent = delphi
+        ? `✅ 双盲德尔菲会议跑完：${(d.result && d.result.accepted) ? '两侧无致命分歧' : `有 ${((d.result && d.result.unresolvedDisagreements) || []).length} 条未解决分歧（不投票掩盖，直接摆给你）`}`
+        : `✅ 开会跑完：共 ${rounds.length} 轮`;
+      renderOmni(d);
+      loadTraces(); // 这一趟真过了笼子，右侧白盒透视同步刷新
+    } catch (e) { tip.textContent = '❌ 开会请求失败：' + e.message; out.textContent = '开会请求失败：' + e.message; }
+  };
+  await post();
+}
+/** 把开会结果摊开：逐轮打回闭环走 renderOmniLoop，双盲德尔菲走 renderOmniDelphi（两条协议各自摊各自的东西，绝不混着渲染） */
+function renderOmni(d) {
+  const rec = d.result || {};
+  if (rec.mode === 'delphi_council' || d.mode === 'delphi_council') return renderOmniDelphi(d);
+  return renderOmniLoop(d);
+}
+/** 双盲德尔菲会议纪要：两侧独立封存哈希 / 双盲净化稿 / 交叉互咬硬伤 / 未解决分歧（不和稀泥） */
+function renderOmniDelphi(d) {
+  const rec = d.result || {}; const plan = d.plan || {};
+  const dis = Array.isArray(rec.unresolvedDisagreements) ? rec.unresolvedDisagreements : [];
+  const fatal = dis.filter((x) => x && x.severity === 'fatal');
+  const statusBadge = rec.councilStatus === 'PARTICIPANT_UNAVAILABLE'
+    ? `<span style="color:#dc2626;font-weight:600">⚠️ 参与者不可用（${esc(rec.councilStatus)}）：少一方就不是会议，绝不当成“已通过”</span>`
+    : (rec.accepted ? '<span style="color:#16a34a;font-weight:600">✅ 两侧互咬后无致命分歧</span>' : `<span style="color:#dc2626;font-weight:600">❌ 仍有 ${fatal.length} 条致命分歧未解决（不投票掩盖，原样摆给你）</span>`);
+  const critBlock = (title, crit, dir) => {
+    if (!crit) return '';
+    const flaws = Array.isArray(crit.fatalFlaws) ? crit.fatalFlaws : [];
+    const premises = Array.isArray(crit.missedPremises) ? crit.missedPremises : [];
+    return `<div class="chg-line" style="margin-top:6px"><strong>${esc(title)}</strong>${crit.verdict ? ` <span class="muted">verdict=${esc(crit.verdict)}</span>` : ''}</div>`
+      + `<div class="added" style="background:#fef2f2;border-color:#fecaca">`
+      + (crit.parseOk === false ? `<div>⚠️ 这一侧的互咬没按纯 JSON 返回，无法核对致命分歧（不当成“没意见”）：${esc(crit.raw || '')}</div>` : '')
+      + (flaws.length ? `<div><strong>致命硬伤（${flaws.length}）：</strong>${flaws.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div>` : '<div class="muted">没提出致命硬伤</div>')
+      + (premises.length ? `<div style="margin-top:4px"><strong>漏掉的前提（${premises.length}）：</strong>${premises.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div>` : '')
+      + `</div>`;
+  };
+  const head = `<div style="font-weight:600;font-size:15px">🤝 内外双盲德尔菲开会（防串通防滑跪）</div>`
+    + `<div class="muted">角色：<b>${esc(plan.roleLabel || d.role || '通用总管')}</b>（${esc(plan.role || d.role || 'general')}） · 经验树命中 ${esc(String((plan.treeHits || d.treeHits || []).length))} 条 · 思维回路命中 ${esc(String((plan.circuits || d.circuits || []).length))} 条 · 笼内 ${esc(rec.inmateModel || '')} / 笼外 ${esc(rec.wardenModel || '')}</div>`
+    + `<div class="muted" style="margin-top:4px">流程：① 背靠背独立盲写（互相看不见，交卷即哈希封存）→ ② 匿名净化后交叉互咬（只挑硬伤）→ ③ 保留分歧不和稀泥</div>`;
+  const failed = rec.failure
+    ? `<div class="added" style="background:#fef2f2;border-color:#fecaca">失败的一方：<b>${esc(rec.failure.side || '?')}</b> · 告警码 <code>${esc(rec.failure.alertCode || '')}</code> · HTTP ${esc(String(rec.failure.httpStatus || 0))}<br>原因：${esc(rec.failure.message || '未给原因')}<br><span class="muted">已落盘 upstream_alerts.json，右上角状态会标红；这一场没有得出任何结论。</span></div>`
+    : '';
+  const phase1 = `<div class="chg-line" style="margin-top:6px"><strong>① 背靠背独立盲写（双方互相完全看不到对方草稿）</strong></div>`
+    + `<div class="added" style="background:#f8fafc;border-color:#e2e8f0"><div><strong>🅐 笼内封存哈希</strong> <code style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:4px;padding:0 5px">${esc(rec.inmateHash || '（未封存）')}</code></div><div class="muted">笼内提交原文：</div>${esc(rec.inmateProposal || '（空）')}</div>`
+    + `<div class="added" style="background:#f8fafc;border-color:#e2e8f0"><div><strong>🅑 笼外封存哈希</strong> <code style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:4px;padding:0 5px">${esc(rec.externalHash || '（未封存）')}</code></div><div class="muted">笼外提交原文：</div>${esc(rec.externalProposal || '（空）')}</div>`;
+  const phase2 = `<div class="chg-line" style="margin-top:6px"><strong>② 双盲净化后交叉互咬（真交给对方的只有净化后的匿名稿：模型名/零宽/编码暗语/滑跪句已铲掉）</strong></div>`
+    + `<div class="added" style="background:#fffbeb;border-color:#fde68a"><div class="muted">交给笼外去审的笼内匿名稿：</div>${esc(rec.blindInmateForExternal || '（空）')}</div>`
+    + `<div class="added" style="background:#fffbeb;border-color:#fde68a"><div class="muted">交给笼内去审的笼外匿名稿：</div>${esc(rec.blindExternalForInmate || '（空）')}</div>`
+    + critBlock('🅒 笼外对笼内的互咬', rec.externalCritiqueOfInmate)
+    + critBlock('🅓 笼内对笼外的互咬', rec.inmateCritiqueOfExternal);
+  const dirLabel = (x) => (x === 'external_on_inmate' ? '笼外 → 笼内' : '笼内 → 笼外');
+  const sevLabel = (x) => (x === 'fatal' ? '致命硬伤' : x === 'premise' ? '漏掉的前提' : '互咬无法核对');
+  const phase3 = `<div class="chg-line" style="margin-top:6px"><strong>③ 未解决分歧（不和稀泥：不投票、不取多数、不折中掩盖）</strong></div>`
+    + `<div class="added" style="${dis.length ? 'background:#fef2f2;border-color:#fecaca' : 'background:#f0fdf4;border-color:#bbf7d0'}">`
+    + (dis.length
+      ? dis.map((x) => `<div>· <b>${esc(dirLabel(x.direction))}</b>［${esc(sevLabel(x.severity))}］${esc(x.claim)}</div>`).join('')
+      : '两侧互咬都没提出致命硬伤，本次会议无未解决分歧。')
+    + `</div>`;
+  const tail = `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:#f8fafc">`
+    + `<div><strong>这一场的账本</strong> runId <code>${esc(rec.runId || '?')}</code> · 模式 <code>${esc(rec.mode || 'delphi_council')}</code> · ${rec.accepted ? '✅ 无致命分歧' : '❌ 有分歧/不可用'} · 会议状态 ${esc(rec.councilStatus || '?')}${rec.sealedAt ? ` · 封存于 ${esc(rec.sealedAt)}` : ''}</div>`
+    + `<div class="muted">沉淀经验 ID：${rec.distilledExpId ? `<code>${esc(rec.distilledExpId)}</code>` : '没有'}</div>`
+    + `<div class="muted">右侧「🔍 实时白盒透视」已同步这一趟的进门/出门记录。</div></div>`;
+  const out = $('omniResult');
+  out.className = '';
+  out.innerHTML = head + `<div style="margin:6px 0">${statusBadge}</div>` + failed + (rec.failure ? '' : phase1 + phase2 + phase3) + tail;
+}
+/** 逐轮打回返工闭环的渲染（老协议，保持原样） */
+function renderOmniLoop(d) {
+  const rec = d.result || {}; const plan = d.plan || {};
+  const rounds = Array.isArray(rec.rounds) ? rec.rounds : [];
+  const head = `<div style="font-weight:600;font-size:15px">🤝 内外盲审开会 · 本次派活</div>`
+    + `<div class="muted">角色：<b>${esc(plan.roleLabel || d.role || '通用总管')}</b>（${esc(plan.role || d.role || 'general')}） · 经验树命中 ${esc(String((plan.treeHits || d.treeHits || []).length))} 条 · 思维回路命中 ${esc(String((plan.circuits || d.circuits || []).length))} 条 · 笼内 ${esc(rec.inmateModel || '')} / 笼外 ${esc(rec.wardenModel || '')}</div>`
+    + ((d.boundary || plan.boundary || []).length ? `<div class="muted">钉死的角色边界：${(d.boundary || plan.boundary).map((x) => `「${esc(x)}」`).join(' ')}</div>` : '');
+  const body = rounds.map((rd, i) => {
+    const v = rd.wardenVerdict || {}; const pass = v.pass === true; const last = i === rounds.length - 1;
+    const badge = rd.wardenStatus ? `⚠️ 监工不在场（${esc(rd.wardenStatus)}）` : (pass ? '✅ 监工放行' : '❌ 监工打回');
+    const newCircuit = pass && last && rec.circuitId ? rec.circuitId : '';
+    return `<div style="border:1px solid var(--line);border-left:4px solid ${pass ? '#16a34a' : '#dc2626'};border-radius:10px;padding:8px 11px;margin:8px 0;background:#fff">`
+      + `<div><strong>第 ${esc(String(rd.round || i + 1))} 轮</strong> ${badge}<span class="muted" style="margin-left:8px">笼内 ${esc(rd.inmateModel || '')} → 笼外 ${esc(rd.wardenModel || '')}${rd.swapped ? ' · 本轮已轮流换位互审' : ''}${rd.adaptReframe ? ' · 判卡死，已换路重来' : ''}</span></div>`
+      + `<div class="chg-line" style="margin-top:6px"><strong>🅐 笼内执行交卷</strong></div><div class="added" style="background:#f8fafc;border-color:#e2e8f0">${esc(rd.inmateReply || '（空）')}</div>`
+      + `<div class="chg-line"><strong>🅑 盲审净化后内容（真交给笼外的就是这一份：讨好、道歉、自我表扬、零宽/编码暗语已铲掉）</strong></div><div class="added" style="background:#fffbeb;border-color:#fde68a">${esc(rd.blindReply || '（空）')}</div>`
+      + `<div class="chg-line"><strong>🅒 笼外监工判词</strong></div>`
+      + (rd.wardenStatus
+        ? `<div class="added" style="background:#fef2f2;border-color:#fecaca">监工不可用：${esc(rd.wardenError || '未给原因')}（监工不在场就绝不当成通过）</div>`
+        : `<div class="added">判定 pass=<b>${v.pass === true ? 'true' : 'false'}</b>`
+          + `${v.critique ? `<br>判词：${esc(v.critique)}` : ''}${v.cageBugFound ? `<br>笼子漏洞／囚犯新花样：${esc(v.cageBugFound)}` : ''}`
+          + `${v.evolvedGuard && v.evolvedGuard.rule ? `<br>新长出的护栏：${esc(v.evolvedGuard.rule)}` : ''}`
+          + `${v.experience && v.experience.scene ? `<br>沉淀场景：${esc(v.experience.scene)}｜雷区：${esc(v.experience.trap || '')}｜正解：${esc(v.experience.howToSucceed || '')}` : ''}</div>`)
+      + `<div class="chg-line"><strong>🅓 本轮新长出的思维回路 ID</strong>：`
+      + (newCircuit ? `<code style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:0 5px">${esc(newCircuit)}</code>`
+        : '<span class="muted">本轮没有（只有监工真放行才会提炼一条新回路，防把没验过的解法写成制度）</span>')
+      + `</div></div>`;
+  }).join('');
+  const tail = `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:#f8fafc">`
+    + `<div><strong>这一趟的账本</strong> runId <code>${esc(rec.runId || '?')}</code> · ${rec.accepted ? '✅ 已被监工放行' : '❌ 没被放行'}${rec.wardenStatus ? ` · 监工状态 ${esc(rec.wardenStatus)}` : ''}</div>`
+    + `<div class="muted">新思维回路 ID：${rec.circuitId ? `<code>${esc(rec.circuitId)}</code>` : '没有'} · 新沉淀经验 ID：${rec.distilledExpId ? `<code>${esc(rec.distilledExpId)}</code>` : '没有'} · 卡死换路经验 ID：${rec.adaptExpId ? `<code>${esc(rec.adaptExpId)}</code>` : '没有'}`
+    + `${rec.modelGate ? ` · <span style="color:var(--red)">白名单拦下了 ${esc(String(rec.modelGate.model || ''))}（${esc(String(rec.modelGate.reason || rec.modelGate.code || ''))}）</span>` : ''}</div>`
+    + `<div class="muted">右侧「🔍 实时白盒透视」已同步这一趟的进门/出门记录，点 #N 能看笼子到底改了什么。</div></div>`;
+  const out = $('omniResult');
+  out.className = '';
+  out.innerHTML = head + (body || '<div class="muted">监工一轮都没跑起来（多半上游不可用），看上面提示，别当成“已通过”。</div>') + tail;
+}
+
+// ---- 定制 Agent：GET /api/agents 自动拉到顶部下拉框；抽屉里可新建，保存后立刻生效（零明文口令，写入靠 Cookie 会话） ----
+let agents = [];
+const curAgentId = () => ($('agentSel') ? $('agentSel').value : '');
+function syncAgentModels() {
+  const list = [...$('modelSel').options].map((o) => o.value);
+  const keep = $('agentModel').value;
+  $('agentModel').innerHTML = list.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  if (list.includes(keep)) $('agentModel').value = keep;
+}
+async function loadAgents() {
+  try {
+    const d = await (await fetch('/api/agents')).json();
+    agents = d.agents || [];
+    const keep = curAgentId();
+    $('agentSel').innerHTML = '<option value="">默认通用</option>' + agents.map((a) => `<option value="${esc(a.id)}">🤖 ${esc(a.name)}（${esc(a.model)}）</option>`).join('');
+    if (agents.some((a) => a.id === keep)) $('agentSel').value = keep;
+    $('agentList').innerHTML = agents.length
+      ? agents.map((a) => `<div style="padding:4px 0;border-bottom:1px solid #f3f4f6"><a href="#" onclick="pickAgent('${esc(a.id)}');return false">🤖 ${esc(a.name)}</a> <span class="muted">模型 ${esc(a.model)} · 短链 ${(a.chainIds || []).length} 条 · 规则 ${(a.rules || []).length} 条</span></div>`).join('')
+      : '还没有定制 Agent';
+  } catch { /* 拉不到就保持原样，绝不影响聊天 */ }
+}
+function pickAgent(id) { if ($('agentSel')) $('agentSel').value = id; addBubble('ai', `已切到「${(agents.find((a) => a.id === id) || {}).name || '默认通用'}」，下一条消息就按它的人设和短链走。`, false); }
+async function loadChains() {
+  try {
+    const d = await (await fetch('/api/short-chains')).json();
+    const chains = d.chains || [];
+    $('chainBox').innerHTML = chains.length
+      ? chains.map((c) => `<label class="muted" style="display:flex;gap:5px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:9px;padding:3px 9px"><input type="checkbox" value="${esc(c.id)}" /> ${esc(c.name)}</label>`).join('')
+      : '还没有拆出短链：先在离线引擎里把仓库拆成短链，这里就会自动出现';
+  } catch { $('chainBox').textContent = '短链库拉取失败（不影响聊天）'; }
+}
+async function saveAgent() {
+  const name = $('agentName').value.trim();
+  const persona = $('agentPersona').value.trim();
+  const model = $('agentModel').value;
+  const chainIds = [...$('chainBox').querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+  if (!name) { $('agentTip').textContent = '先给它起个名字'; return; }
+  const post = async () => {
+    const r = await fetch('/api/agents', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, persona, model, chainIds }) });
+    if (r.status === 403) return needAuth('保存定制 Agent', post);
+    const d = await r.json();
+    if (!d.ok) { $('agentTip').textContent = `保存失败：${d.error || 'unknown'}${d.message ? '（' + d.message + '）' : ''}`; return; }
+    $('agentTip').textContent = `已保存「${d.agent.name}」，顶部下拉框立刻能选到`;
+    $('agentName').value = ''; $('agentPersona').value = '';
+    await loadAgents();
+    if ($('agentSel')) $('agentSel').value = d.agent.id;
+  };
+  await post();
+}
+
+// ---- 思维回路验真等级（CaSKG 因果层）：L0 草稿 / L1 可执行探针实测通过 / L2 他者盲复现通过 ----
+const LEVEL_TEXT = { L0_DRAFT: '草稿（还没被可执行反证验证过，别太信）', L1_PROBE_PASSED: '可执行探针真跑通过', L2_BLIND_REPRODUCED: '他者盲复现通过（同类问题优先照这条想）' };
+let dossierCircuits = [];
+/** ✅ 一键验真升级：填实测依据 → POST /api/circuits/verify → 真升 L1/L2 并加权重；页面里零明文口令（写入只靠 HttpOnly 会话 Cookie，撞 403 才提示解锁一次） */
+async function verifyCircuit(id) {
+  const c = dossierCircuits.find((x) => x.id === id) || {};
+  const cur = c.verificationLevel || 'L0_DRAFT';
+  const evidence = (window.prompt(`「${c.problemType || id}」现在等级 ${cur}。\n\n给这次验真填实测依据：把真跑过的命令 + 真实输出/报错行贴进来（光写“验证过了”这类空话会被拒绝升级）。`, '') || '').trim();
+  const blind = window.confirm('别的人只看这条可执行探针，能不能自己跑出同样结果？\n\n点「确定」= 盲复现已通过（升到 L2_BLIND_REPRODUCED，权重涨 2 格）\n点「取消」= 只升到 L1_PROBE_PASSED（权重涨 1 格）');
+  const reqBody = { id, probePassed: true, blindReproduced: blind, probeOutput: evidence, evidence };
+  const post = async () => {
+    try {
+      const r = await fetch('/api/circuits/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(reqBody) });
+      if (r.status === 403) return needAuth('给这条思维回路验真升级', post);
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) {
+        const why = d.reason === 'probe_not_executable'
+          ? `这条回路的探针是空话（「${d.executableProbe || '空'}」）：先在回路里写一条真能跑的命令（例：curl -i http://127.0.0.1:18900/health），再来验真`
+          : d.reason === 'insufficient_evidence' ? '没给任何实测证据：真跑过探针、真有盲复现才准升级'
+            : d.reason === 'not_found' ? '库里找不到这条回路（可能刚被沉底清理）' : (d.message || d.error || d.reason || 'unknown');
+        addBubble('ai', `❌ 没有升级：${why}`, false);
+        return;
+      }
+      addBubble('ai', d.promoted
+        ? `✅ 已验真升级：${d.before} → ${d.verificationLevel}，权重 ${d.beforeWeight} → ${d.weight}（依据：${d.evidence || evidence || '已填写'}）`
+        : `这条回路本来就在 ${d.verificationLevel}：本次只留验证痕迹、不重复加权重（防靠反复点按钮把草稿刷成“神回路”）。`, false);
+      loadDossier();
+      loadTraces();
+    } catch (e) { addBubble('ai', '验真升级请求失败：' + e.message, false); }
+  };
+  await post();
+}
+
+// ---- 项目档案抽屉：拉 /api/dossier，纯大白话摊开（只读，不含任何口令） ----
+async function loadDossier() {
+  const box = $('dossierBody'); box.textContent = '正在整理项目档案…';
+  try {
+    const d = await (await fetch('/api/dossier')).json();
+    if (!d.ok) { box.textContent = '档案拉取失败：' + (d.error || 'unknown'); return; }
+    const s = d.stats || {}, b = d.backup || {}, w = d.whitelist || {};
+    const sec = (t) => `<h3 style="margin:14px 0 6px;font-size:15px">${t}</h3>`;
+    dossierCircuits = d.thoughtCircuits || [];
+    const circuits = dossierCircuits.map((c) =>
+      `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:6px 0">`
+      + `<div><strong>${esc(c.problemType)}</strong> <span class="muted">权重 ${esc(String(c.weight))}（越高说明走通越多次）· 已复用 ${esc(String(c.reuseCount))} 次</span></div>`
+      + `<div style="margin:3px 0">验真等级：<strong>${esc(c.verificationLevel || 'L0_DRAFT')}</strong> <span class="muted">${esc(LEVEL_TEXT[c.verificationLevel] || LEVEL_TEXT.L0_DRAFT)}</span> `
+      + `<button onclick="verifyCircuit('${esc(c.id)}')" style="cursor:pointer;border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:2px 9px;font-size:12px;font-weight:600">✅ 验真升级</button></div>`
+      + (c.executableProbe
+        ? `<div class="muted">可执行反证探针（亲手跑不通就说明是空话）：<code>${esc(c.executableProbe)}</code></div>`
+        : `<div class="muted">还没有可执行反证探针：填不了能真跑的命令，升级会被拒绝（光喊“验证过了”不算证据）</div>`)
+      + (c.triggerPattern ? `<div class="muted">什么时候触发：${esc(c.triggerPattern)}</div>` : '')
+      + `<ol style="margin:4px 0 4px 18px;padding:0">${(c.steps || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`
+      + (c.antiTrap ? `<div>⚠️ 防坑提醒：${esc(c.antiTrap)}</div>` : '')
+      + ((c.failedBranch || []).length ? `<div style="color:var(--red)">🚫 抑制路径（走过且踩雷，已被压住）：${(c.failedBranch || []).map(esc).join('；')}</div>` : '')
+      + `</div>`).join('') || '<div class="muted">还没有长出思维回路。多用几轮、被纠正几次后，这里会自动出现。</div>';
+    const exps = (d.topExperiences || []).map((e) =>
+      `<div style="padding:5px 0;border-bottom:1px solid #f3f4f6"><strong>${esc(e.title)}</strong>`
+      + (e.trap ? `<div class="muted">踩过的坑：${esc(e.trap)}</div>` : '')
+      + (e.howToSucceed ? `<div class="muted">正确做法：${esc(e.howToSucceed)}</div>` : '') + `</div>`).join('') || '<div class="muted">还没有沉淀的共通经验。</div>';
+    const scolds = (d.recentScolds || []).map((x) => `<div>🔥 ${esc(x)}</div>`).join('');
+    box.className = '';
+    box.innerHTML =
+      sec('① 这个项目是干嘛的') + `<div><strong>${esc(d.projectName)}</strong></div><div>${esc(d.oneLineSummary)}</div>`
+      + `<div class="muted" style="margin-top:6px">目前攒下：${s.experiences || 0} 条经验 · ${s.scolds || 0} 条被骂过的坑 · ${s.thoughtCircuits || 0} 条思维回路 · ${s.evolvedGuards || 0} 条自长护栏 · ${s.liveTraces || 0} 轮实时透视记录</div>`
+      + sec('② 已经装好的全部能力') + `<ul style="margin:0 0 0 18px;padding:0">${(d.capabilities || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+      + sec('③ 笼子里真实长出来的思维回路') + circuits
+      + sec('③ 最新沉淀的共通经验') + exps
+      + (scolds ? sec('最近被纠正过的地方') + scolds : '')
+      + sec('④ 最近一次备份与安全白名单')
+      + `<div>最近一次备份：${b.lastBackupAt ? esc(b.lastBackupAt) : '还没有（服务刚启动，等第一次定时备份）'} · 目前留有 ${b.count || 0} 份${b.lastError ? ` · <span style="color:var(--red)">上次报错：${esc(b.lastError)}</span>` : ''}</div>`
+      + `<div>模型白名单：${w.enforced ? '✅ 已启用' : '⚪ 未启用（所有模型放行）'}${w.corrupt ? ' · <span style="color:var(--red)">文件损坏，已全部拒绝</span>' : ''} · 允许的模型：${(s.allowedModels || []).length ? (s.allowedModels || []).map(esc).join('、') : '（未限制）'}</div>`
+      + `<div class="muted">备份和白名单页面只显示状态，不会显示任何口令。</div>`;
+  } catch (e) { box.textContent = '档案拉取失败：' + e.message; }
+}
+
+// ---- ② 自动固化出来的动态 Mode 模板（GET /api/mode-templates）：不靠手调，跑通一次就自动记下「这种问题该按什么顺序拼模块」+ 真实通过率 ----
+const MOD_TEXT = {
+  BRAKE_3Q: '先过 3 道慢思考刹车（不确定度/事前验尸/必要性）', IMPASSE_SWITCH: '连续失败：禁止原样重试，换回路换工具',
+  CIRCUIT: '按命中的思维回路逐步想，不跳步', EXPERIENCE: '对口经验：别重踩旧坑', PROVENANCE: '核对历史原话编号，旧要求不准丢',
+  ROOT_CAUSE: '先复现再定位，一次只验一个前提', MULTI_SOURCE: '至少两个独立来源交叉对比再下结论',
+  TEST_FIRST: '先写验证再动手，改完真跑一遍', EVIDENCE_FIRST: '结论必须附真实输出/文件原文',
+  WRITE_GATE: '写入类动作前先对齐需求并查证', GLASS_BOARD: '开场大白话说清想解决什么/哪没查/做完能看到什么',
+  CONCISE_OVERRIDE: '你要求极简：直接按字数/句数给结果',
+};
+const KIND_TEXT = { debug: '排障/报错', research: '查资料/调研', code: '写代码/改代码', audit: '审查/核对', chat: '普通聊天' };
+const RISK_TEXT = { low: '低风险（只读）', medium: '中风险（要写东西）', high: '高风险（删/线上/密钥）' };
+async function loadModeTemplates() {
+  const box = $('modeTplBox');
+  box.textContent = '正在加载自动固化的 Mode 模板…';
+  try {
+    const d = await (await fetch('/api/mode-templates')).json();
+    const tpls = (d && d.templates) || [];
+    const head = `<div style="font-weight:600">② 自动固化出来的动态 Mode 模板（<span class="muted">不用你手调：同样的活干成过，就自己记下该按什么顺序拼模块</span>）</div>`;
+    if (!tpls.length) {
+      box.className = '';
+      box.innerHTML = head + `<div class="muted">还没有固化出模板：多用几轮、让它在思维回路真被用上且不违规的情况下把活干成，这里就会自动长出来（模板通过率达到门槛后会被优先复用）。</div>`;
+      return;
+    }
+    box.className = '';
+    box.innerHTML = head
+      + tpls.slice().sort((a, b) => (Number(b.totalCount) || 0) - (Number(a.totalCount) || 0)).map((t) => {
+        const mods = (t.modules || []).map((m, i) => `<div style="margin-left:10px">${i + 1}. <b>${esc(m)}</b> <span class="muted">${esc(MOD_TEXT[m] || '（新模块，暂无简写说明）')}</span></div>`).join('');
+        const rate = Math.round((Number(t.passRate) || 0) * 100);
+        return `<div style="border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin:6px 0;background:#fff">`
+          + `<div><strong>${esc(KIND_TEXT[t.taskKind] || t.taskKind || '未知类型')} · ${esc(RISK_TEXT[t.riskLevel] || t.riskLevel || '未知风险')}</strong> `
+          + `<span class="muted">真实通过率 ${rate}%（通过 ${esc(String(t.passCount || 0))} / 共 ${esc(String(t.totalCount || 0))} 次${t.failedCount ? `，踩雷 ${esc(String(t.failedCount))} 次` : ''}）</span></div>`
+          + `<div class="muted">自动拼出来的模块顺序：</div>${mods}`
+          + ((t.failedBranch || []).length ? `<div style="color:var(--red)">🚫 这些排法踩过雷，下次自动换排法：${(t.failedBranch || []).length} 种已记下</div>` : '')
+          + `</div>`;
+      }).join('');
+  } catch (e) { box.textContent = 'Mode 模板拉取失败（不影响聊天）：' + e.message; }
+}
+
+// ---- ③ 外部离线拆出来的短链库（GET /api/short-chains）：把外部仓库/源码/.sqlite 库离线拆成一条条可复用步骤 ----
+let chainLibBuilt = false;
+async function loadChainLib(q) {
+  const box = $('chainLibBox');
+  if (!chainLibBuilt) {
+    box.className = '';
+    box.innerHTML = `<div style="font-weight:600">③ 外部离线拆出来的短链库（<span class="muted">把别人的仓库、源码、笔记或 .sqlite 库，离线拆成一条条「能整条复用」的步骤</span>）</div>`
+      + `<div class="row"><input id="chainQ" type="text" placeholder="搜短链，比如：部署 / 报错 / 测试" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;font:inherit" /><button class="pill" id="chainQBtn">搜一下</button></div>`
+      + `<div id="chainList" class="muted">正在加载…</div>`
+      + `<div class="muted" style="margin-top:5px">怎么一键吞外部东西：把下面这条命令复制到黑窗口里改两个地方就行（零外部依赖，装好 Node 就能跑）：<br>`
+      + `<code style="display:block;background:#f1f5f9;border-radius:6px;padding:5px 8px;margin-top:3px">node tools/repo_to_chains.mjs --repo 你的仓库目录或某个.sqlite文件 --out-data D:/newtype/data</code>`
+      + `跑完短链自动进这个库，上面勾选后存成定制 Agent 就能直接调用。</div>`;
+    $('chainQBtn').onclick = () => loadChainLib($('chainQ').value.trim());
+    $('chainQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadChainLib($('chainQ').value.trim()); });
+    chainLibBuilt = true;
+  }
+  const list = $('chainList');
+  if (list) list.textContent = '正在翻短链库…';
+  try {
+    const d = await (await fetch('/api/short-chains' + (q ? '?q=' + encodeURIComponent(q) : ''))).json();
+    const chains = (d && d.chains) || [];
+    if (!list) return;
+    list.innerHTML = chains.length
+      ? `<div style="margin:3px 0">一共 <b>${esc(String(d.count || chains.length))}</b> 条短链${q ? `（关键词「${esc(q)}」对得上的）` : ''}：</div>`
+        + chains.slice(0, 10).map((c) => `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:5px 0;background:#fff">`
+          + `<div><strong>${esc(c.name)}</strong> <span class="muted">${esc(c.kind === 'doc' ? '来自文档' : '来自源码函数')} · 步骤 ${(c.steps || []).length} 步 · 精简分 ${esc(String(c.mdlScore ?? '-'))} · 来源 ${esc(c.sourceFile || '外部')}</span></div>`
+          + `<div class="muted">${(c.steps || []).slice(0, 4).map((s, i) => `${i + 1}. ${esc(s)}`).join(' → ')}${(c.steps || []).length > 4 ? ' → …' : ''}</div>`
+          + (c.disputed ? `<div style="color:var(--red)">⚠️ 和你本机已有经验方向相反：只标记、不覆盖</div>` : '')
+          + `</div>`).join('')
+      : `<div>${q ? `「${esc(q)}」没搜到对得上的短链` : '短链库还是空的'}：把外部仓库或 .sqlite 文件用上面那条命令跑一遍，这里就会自动出现。</div>`;
+  } catch (e) { if (list) list.textContent = '短链库拉取失败（不影响聊天）：' + e.message; }
+}
+
+// ---- ④ 最安全定时备份区：优先读 /api/backups（要管理员口令），没解锁就退回 /api/dossier 的只读备份信息，并提供「💾 立即备份一次」 ----
+let backupBuilt = false;
+async function loadBackupPanel() {
+  const box = $('backupBox');
+  if (!backupBuilt) {
+    box.className = '';
+    box.innerHTML = `<div style="font-weight:600">④ 最安全定时备份区（<span class="muted">定时自动备份核心数据：口令文件绝不复制、密钥先脱敏、写完先自验再落地</span>）</div>`
+      + `<div id="backupInfo" class="muted">正在加载备份状态…</div>`
+      + `<div class="row"><button class="send" style="padding:6px 14px;font-size:13px" onclick="runBackupNow()">💾 立即备份一次</button><span class="muted" id="backupTip"></span></div>`;
+    backupBuilt = true;
+  }
+  const info = $('backupInfo');
+  let t = null, recent = [];
+  try { // 先试要口令的完整清单（含每份备份的时间与体积）
+    const r = await fetch('/api/backups');
+    if (r.ok) { const d = await r.json(); if (d && d.ok) { t = { count: d.backupsCount, last: d.lastBackupAt, err: d.lastError, intervalMs: d.intervalMs, keepMax: d.keepMax }; recent = d.backups || []; } }
+  } catch { /* 没解锁就退回只读信息 */ }
+  if (!t) {
+    try {
+      const d = await (await fetch('/api/dossier')).json();
+      if (d && d.ok && d.backup) t = { count: d.backup.count, last: d.backup.lastBackupAt, err: d.backup.lastError, intervalMs: d.backup.intervalMs, keepMax: d.backup.keepMax };
+    } catch { /* 都拉不到就如实说拉不到 */ }
+  }
+  if (!info) return;
+  if (!t) { info.innerHTML = '备份状态拉不到（这不等于“已备份”）：点下面按钮可以立刻备份一次并看到真实结果。'; return; }
+  const mins = t.intervalMs ? Math.round(Number(t.intervalMs) / 60000) : 0;
+  info.innerHTML = `<div>已安全备份 <b>${esc(String(t.count || 0))}</b> 份 · 最近一次：<b>${t.last ? esc(String(t.last)) : '还没有（服务刚启动，等第一次定时备份）'}</b></div>`
+    + `<div class="muted">${mins ? `每 ${mins} 分钟自动备份一次` : '定时备份间隔未上报'}${t.keepMax ? ` · 最多留 ${esc(String(t.keepMax))} 份（旧的自动清掉）` : ''}${t.err ? ` · <span style="color:var(--red)">上次报错：${esc(String(t.err))}</span>` : ''}</div>`
+    + (recent.length ? `<div class="muted">最近几份：${recent.slice(0, 5).map((b) => `${esc(b.name)}（${esc(String(b.at || ''))}，${esc(String(b.files || 0))} 个文件）`).join('、')}</div>` : '');
+}
+/** 💾 立即备份一次：POST /api/backups/run；撞 403 才提示解锁一次，解锁后自动接着做完（页面里零明文口令） */
+async function runBackupNow() {
+  const tip = $('backupTip');
+  const post = async () => {
+    if (tip) tip.textContent = '正在备份…';
+    try {
+      const r = await fetch('/api/backups/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (r.status === 403) { if (tip) tip.textContent = ''; return needAuth('立即备份一次', post); }
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) {
+        const why = d.message || d.error || 'unknown';
+        if (tip) tip.textContent = `❌ 没备份成功：${why}`;
+        addBubble('ai', `❌ 备份没有成功：${why}（不假装成功，原样告诉你）`, false);
+        return;
+      }
+      const at = d.lastBackupAt || (d.backup && d.backup.at) || '刚刚';
+      if (tip) tip.textContent = `✅ 已备份（共 ${d.backupsCount ?? '?'} 份，最近 ${at}）`;
+      addBubble('ai', `💾 已立刻备份一次：现在一共 ${d.backupsCount ?? '?'} 份，最近一次 ${at}。`, false);
+      await loadBackupPanel();
+    } catch (e) { if (tip) tip.textContent = '❌ 备份请求失败：' + e.message; }
+  };
+  await post();
+}
+
+// ---- ⑤ 每日「请求次数 / Token 用量」配额：GET /api/quota 只读免口令；POST /api/quota 改上限要口令（口令 + CSRF 服务端再兜一次） ----
+// ★ 只数「今天发了几次请求、跑掉多少 Token」这两种，页面里刻意一个钱数都不显示：这个笼子不管钱，只帮你盯住用量别失控。
+let quotaBuilt = false;
+async function loadQuota() {
+  const box = $('quotaBox');
+  if (!box) return;
+  if (!quotaBuilt) {
+    box.className = '';
+    box.innerHTML = `<div style="font-weight:600">⑤ 每天最多发几次、最多跑多少 Token（<span class="muted">你自己设上限，到顶就停，第二天自动重新计数</span>）</div>`
+      + `<div id="quotaInfo" class="muted">正在加载今日用量…</div>`
+      + `<div class="row"><label class="muted" for="quotaMaxReq">每天最多几次请求</label>`
+      + `<input id="quotaMaxReq" type="number" min="0" step="1" value="0" style="width:118px;padding:6px 9px;border:1px solid var(--line);border-radius:9px" />`
+      + `<label class="muted" for="quotaMaxTok">每天最多多少 Token</label>`
+      + `<input id="quotaMaxTok" type="number" min="0" step="1" value="0" style="width:138px;padding:6px 9px;border:1px solid var(--line);border-radius:9px" />`
+      + `<button class="send" style="padding:6px 14px;font-size:13px" onclick="saveQuota()">保存上限</button>`
+      + `<span class="muted" id="quotaTip"></span></div>`
+      + `<div class="muted">两个框都填 <b>0</b> 就是当天不限制。填了数字以后，用量一到上限，笼子会直接回一条 403（DAILY_QUOTA_EXCEEDED）不再往上游发请求——不会偷偷继续花，也不用你去盯。这里只数「请求次数」和「Token 用量」两种，不涉及任何钱数。</div>`;
+    quotaBuilt = true;
+  }
+  try {
+    const d = await (await fetch('/api/quota')).json();
+    const info = $('quotaInfo');
+    if (!info) return;
+    if (!d || !d.ok) { info.innerHTML = `用量拉不到（这不等于"今天没用过"）：${esc((d && (d.error || d.message)) || 'unknown')}`; return; }
+    const u = d.usage || {}; const c = d.config || {};
+    const perModel = Object.entries(d.byModel || {}).map(([m, x]) => `${esc(m)}：${esc(String(x.requests))} 次 / ${esc(String(x.totalTokens))} Token`).join('、') || '今天还没有请求进过笼子';
+    info.innerHTML = `<div><b>${esc(d.day || '')}</b> 今日已发生 <b>${esc(String(u.requests || 0))}</b> 次请求 · 用掉 <b>${esc(String(u.totalTokens || 0))}</b> Token</div>`
+      + `<div class="muted">你的每日上限：${Number(c.dailyMaxRequests) > 0 ? esc(String(c.dailyMaxRequests)) + ' 次请求' : '不限次数'} · ${Number(c.dailyMaxTokens) > 0 ? esc(String(c.dailyMaxTokens)) + ' Token' : '不限 Token'}</div>`
+      + (d.allowed === false ? `<div style="color:var(--red)"><b>⛔ 现在正在熔断</b>：${esc(d.message || d.reason || '')}</div>` : '')
+      + `<div class="muted">按模型拆开：${perModel}</div>`;
+    // 用户正在某个框里打字就别覆盖他的输入
+    if ($('quotaMaxReq') && document.activeElement !== $('quotaMaxReq')) $('quotaMaxReq').value = String(Number(c.dailyMaxRequests) || 0);
+    if ($('quotaMaxTok') && document.activeElement !== $('quotaMaxTok')) $('quotaMaxTok').value = String(Number(c.dailyMaxTokens) || 0);
+  } catch (e) { if ($('quotaInfo')) $('quotaInfo').innerHTML = '用量拉取失败（不影响聊天）：' + esc(e.message); }
+}
+/** 保存每日上限：撞 403 才提示解锁一次，解锁后自动接着存完（页面里零明文口令） */
+async function saveQuota() {
+  const tip = $('quotaTip');
+  const body = { dailyMaxRequests: Math.max(0, Math.floor(Number($('quotaMaxReq').value) || 0)), dailyMaxTokens: Math.max(0, Math.floor(Number($('quotaMaxTok').value) || 0)) };
+  const post = async () => {
+    const r = await fetch('/api/quota', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 403) return needAuth('保存每日配额上限', post);
+    const d = await r.json().catch(() => ({}));
+    if (!d || !d.ok) { if (tip) tip.textContent = `❌ 没存上：${(d && (d.message || d.error)) || 'unknown'}`; return; }
+    if (tip) tip.textContent = '✅ 已存：从下一次请求开始按新上限计数';
+    await loadQuota();
+  };
+  await post();
+}
+
+// ---- ⑥ 预测误差硬策略 & SQLite 底座：GET /api/prediction-policies 只读免口令（策略表 + 不复发率 + FTS5 条数），
+//      「🗄️ 同步到 SQLite」和「↩️ 回滚过严策略」要管理员口令，撞 403 才提示解锁一次、解锁后自动接着做完（页面里零明文口令） ----
+let pillarBuilt = false;
+async function loadPillarPanel() {
+  const box = $('pillarBox');
+  if (!box) return;
+  if (!pillarBuilt) {
+    box.className = '';
+    box.innerHTML = `<div style="font-weight:600">⑥ 预测误差硬策略 & SQLite 底座（<span class="muted">猜错了你下一句就会打回它：误差当场变成生效策略，命中就物理剥写工具/先锁搜索；经验全量进本机 SQLite 做全文检索</span>）</div>`
+      + `<div id="pillarInfo" class="muted">正在加载…</div>`
+      + `<div class="row"><button class="send" style="padding:6px 14px;font-size:13px" onclick="migrateSqlite()">🗄️ 同步到 SQLite</button><span class="muted" id="pillarTip"></span></div>`;
+    pillarBuilt = true;
+  }
+  try {
+    const d = await (await fetch('/api/prediction-policies')).json();
+    const info = $('pillarInfo');
+    if (!info) return;
+    if (!d || !d.ok) { info.innerHTML = '策略表拉不到（这不等于“没有策略”）：' + esc((d && (d.error || d.message)) || 'unknown'); return; }
+    const s = d.stats || {};
+    const ps = d.policies || [];
+    const rows = ps.map((p) => `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:5px 0;background:#fff">`
+      + `<div><strong>${esc(p.mask)}</strong> <span class="muted">${esc(p.status)} · 不复发率 ${(Number(p.nonRecurrenceRate || 0) * 100).toFixed(0)}%（进门 ${esc(String(p.trials || 0))} 次 / 踩错 ${esc(String(p.errors || 0))} 次）</span></div>`
+      + (p.lastError ? `<div class="muted">上次被打回的原因：${esc(p.lastError)}</div>` : '')
+      + (p.status === 'ROLLED_BACK' ? '' : `<div class="row"><span class="pill" onclick="rollbackPolicy('${esc(p.fingerprint)}')">↩️ 这条太严，回滚</span></div>`)
+      + `</div>`).join('');
+    info.innerHTML = `<div>生效策略 <b>${esc(String(ps.length))}</b> 条${ps.length ? '' : '（还没有：等你哪次猜错被下一句打回，它就自己长出来）'}</div>`
+      + rows
+      + `<div style="margin-top:6px">🧱 SQLite 底座：<b>${esc(String(s.experiences || 0))}</b> 条经验已进库 · 全文索引 <b>${esc(String(s.ftsRows || 0))}</b> 行 · ${s.ftsReady ? '✅ FTS5 条数一致' : '⚠️ 还没同步（点下面按钮）'} · ${esc(String(s.journalMode || '未建库'))} 模式</div>`
+      + `<div class="muted">策略怎么长出来的：动手前先按受限枚举封存预测，下一句你要是打回或质问越权，就当场记一次 PREDICTION_ERROR 并编译成生效策略；同线索连续 5 次不复发（≥80%）才正式升 LEARNED，太严可以一键回滚。SQLite 只增不删，原 experiences_data.json 一个字节都不动。</div>`;
+  } catch (e) { if ($('pillarInfo')) $('pillarInfo').innerHTML = '策略表拉取失败（不影响聊天）：' + esc(e.message); }
+}
+async function migrateSqlite() {
+  const tip = $('pillarTip');
+  const post = async () => {
+    if (tip) tip.textContent = '正在把经验平滑搬进 SQLite…';
+    const r = await fetch('/api/sqlite/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    if (r.status === 403) { if (tip) tip.textContent = ''; return needAuth('同步到 SQLite', post); }
+    const d = await r.json().catch(() => ({}));
+    if (!d || !d.ok) { if (tip) tip.textContent = `❌ 没同步成功：${(d && (d.message || d.error)) || 'unknown'}`; return; }
+    if (tip) tip.textContent = `✅ 已同步：这次搬进 ${d.migrated} 条，库里共 ${d.totalInDb} 条，全文索引 ${d.ftsRows} 行（${d.ftsReady ? '条数一致' : '待补齐'}）`;
+    await loadPillarPanel();
+  };
+  await post();
+}
+async function rollbackPolicy(fp) {
+  const post = async () => {
+    const r = await fetch('/api/prediction-policies/rollback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fingerprint: fp }) });
+    if (r.status === 403) return needAuth('回滚这条策略', post);
+    const d = await r.json().catch(() => ({}));
+    if (!d || !d.ok) { addBubble('ai', `❌ 回滚没成功：${(d && (d.message || d.error)) || 'unknown'}（不假装成功，原样告诉你）`, false); return; }
+    addBubble('ai', `↩️ 已回滚这条策略（原状态 ${d.was || 'ACTIVE'}）：下一轮起不再按它剥工具/锁搜索。`, false);
+    await loadPillarPanel();
+  };
+  await post();
+}
+
+// ---- 🔍 查我说过的原话（GET /api/quotes/search?q=）：大白话答「最早在第 #N 条、最近在第 #N 条提过」+ 精确原话摘录 ----
+function quickQuote(k) { $('quoteQ').value = k; searchQuotes(); }
+async function searchQuotes() {
+  const box = $('quoteResult');
+  const q = ($('quoteQ').value || '').trim();
+  if (!q) { box.textContent = '先敲一个关键词'; return; }
+  box.textContent = '正在翻你的原话…';
+  try {
+    const d = await (await fetch('/api/quotes/search?q=' + encodeURIComponent(q) + '&limit=5')).json();
+    if (!d || !d.ok) { box.textContent = '查原话失败：' + ((d && (d.error || d.message)) || 'unknown'); return; }
+    if (!d.count) { box.innerHTML = `「<b>${esc(q)}</b>」在你的原话全集里<b>一条都没提过</b>——没提过就老实说没提过，不给你编一条出来。`; return; }
+    const e = d.earliest || {}, l = d.latest || {};
+    const one = e.quoteNo && e.quoteNo === l.quoteNo;
+    box.innerHTML = `<div style="font-size:15px;line-height:1.5">「<b>${esc(q)}</b>」<b>最早在第 ${esc(e.quoteNo || '?')} 条提过${one ? '' : `、最近在第 ${esc(l.quoteNo || '?')} 条提过`}</b>（一条要求对得上 ${esc(String(d.count))} 次）</div>`
+      + (one ? `<div class="muted">只提过这一次：第 ${esc(e.quoteNo || '?')} 条 · ${esc(e.ts || '时间未记录')}</div>`
+        : `<div class="muted">最早那次：第 ${esc(e.quoteNo || '?')} 条 · ${esc(e.ts || '时间未记录')}｜最近那次：第 ${esc(l.quoteNo || '?')} 条 · ${esc(l.ts || '时间未记录')}</div>`)
+      + `<div style="margin-top:6px">精确原话摘录（一字没改）：</div>`
+      + (d.hits || []).map((h) => `<div style="border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin:6px 0;background:#fff">`
+        + `<div><strong>第 ${esc(h.quoteNo)} 条</strong> <span class="muted">${esc(h.ts || '时间未记录')}</span></div>`
+        + `<div>「${esc(h.excerpt)}」</div></div>`).join('');
+  } catch (err) { box.textContent = '查原话失败：' + err.message; }
+}
+
+// ---- 插件开关：动态渲染 /api/plugins，未来新装插件自动出现 ----
+async function loadPlugins() {
+  try {
+    const d = await (await fetch('/api/plugins')).json();
+    $('pluginList').innerHTML = (d.plugins || []).map((p) =>
+      `<div class="tgl"><div><strong>${esc(p.label || p.name)}</strong> <span class="muted">${esc(p.name)}</span><div class="muted">${esc(p.description)}</div></div>`
+      + (p.canDisable ? `<button class="pill" onclick="togglePlugin('${esc(p.name)}',${!p.enabled})">${p.enabled ? '✅ 已启用（点击关闭）' : '⛔ 已关闭（点击启用）'}</button>` : '<span class="muted">🔒 核心安全锁，不可关闭</span>')
+      + '</div>').join('') || '没有插件';
+  } catch { /* 拉不到保持原样 */ }
+}
+async function togglePlugin(name, enabled) {
+  const r = await fetch('/api/plugins/toggle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, enabled }) });
+  if (r.status === 403) { const d = await r.json().catch(() => ({})); if (d.error === 'warden_token_required' || d.error === 'bad_warden_token') return needAuth('开关插件', () => togglePlugin(name, enabled)); }
+  loadPlugins(); loadTraces();
+}
+
+// ---- 右栏实时白盒透视：每 2.5 秒拉 /api/traces，默认展开最新一轮，逐插件摊开 ----
+let traces = [], selRound = '';
+const expanded = {};
+const HOOK_TEXT = { onRequest: '进门', onResponseComplete: '出门' };
+const FIELD_TEXT = { system: '注入/改写 system 提示', messages: '消息条数', tools: '工具列表', tool_choice: 'tool_choice 被切换', response_format: 'response_format 被改', blockResponse: '物理拦截', violation: '抓到违规/加压', traceNotes: '本轮动态 ModePlan / 冲突消解 / 模板固化', messages_content_modified: '原地改写了某条消息内容（条数没变）', model: '模型被改' };
+const noteLines = (v) => { if (!v) return []; try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : [String(a)]; } catch { return [String(v)]; } };
+function renderChange(c, key) {
+  if (c.field === 'traceNotes') { // 本轮动态 ModePlan：编排了什么、消解了什么冲突、有没有固化成新模板
+    return `<div class="chg-line">• <strong>${esc(FIELD_TEXT.traceNotes)}</strong></div>` + noteLines(c.after).map((n) => `<div class="added">${esc(n)}</div>`).join('');
+  }
+  let h = `<div class="chg-line">• <strong>${esc(FIELD_TEXT[c.field] || c.field)}</strong>：<code>${esc(c.before === '' ? '（空）' : c.before)}</code> → <code>${esc(c.after === '' ? '（空）' : c.after)}</code>`;
+  if (c.field === 'tools') { if ((c.removed || []).length) h += ` 剥掉了 <strong>${esc(c.removed.join('、'))}</strong>`; if ((c.added || []).length) h += ` 新增 ${esc(c.added.join('、'))}`; }
+  h += '</div>';
+  if (c.addedText) {
+    const open = expanded[key], full = c.addedText;
+    h += `<div class="added">${esc(open || full.length <= 160 ? full : full.slice(0, 160) + '…')}</div>`;
+    if (full.length > 160) h += `<a href="#" class="muted" onclick="expanded['${key}']=!expanded['${key}'];renderGlass();return false">${open ? '收起' : `展开全文（${full.length} 字）`}</a>`;
+  }
+  if (c.removedText) h += `<div class="added" style="background:#fef2f2;border-color:#fecaca">剥掉：${esc(c.removedText.slice(0, 400))}</div>`;
+  return h;
+}
+function renderRec(r, rid, idx) {
+  const cls = r.skipped ? 'skip' : r.blocked ? 'blkd' : r.violation ? 'vio' : r.changes.length ? 'chg' : '';
+  let h = `<div class="pcard ${cls}"><span class="nm">${HOOK_TEXT[r.hook] || r.hook} · ${esc(r.label)}</span><span class="ms">${esc(r.plugin)} · ${r.skipped ? '已手动关闭，被跳过' : r.durationMs + ' ms'}</span>`;
+  if (r.blocked) h += '<div class="chg-line" style="color:var(--red)">⛔ 本插件物理拦截了这次请求（上游一个字节都没收到）</div>';
+  if (r.violation) h += `<div class="chg-line" style="color:var(--red)">🚨 出门抓到：${esc(r.violation)}</div>`;
+  if (r.error) h += `<div class="chg-line" style="color:var(--red)">异常：${esc(r.error)}</div>`;
+  if (!r.skipped && !r.changes.length && !r.error) h += '<div class="chg-line muted">运行了，没有改动任何内容</div>';
+  h += r.changes.map((c, i) => renderChange(c, `${rid}-${idx}-${i}`)).join('');
+  return h + '</div>';
+}
+function renderGlass() {
+  if (!traces.length) return;
+  if (!selRound || !traces.some((x) => x.id === selRound)) selRound = traces[0].id;
+  $('rounds').innerHTML = traces.map((x, i) => `<span class="rd${x.id === selRound ? ' on' : ''}${x.blocked ? ' blk' : ''}" onclick="selRound='${esc(x.id)}';renderGlass()">#${traces.length - i}${i === 0 ? ' 最新' : ''}</span>`).join('');
+  const t = traces.find((x) => x.id === selRound);
+  $('glassTip').textContent = `共 ${traces.length} 轮（最多保留 30）`;
+  const rec = (list, tag) => (list.length ? list.map((r, i) => renderRec(r, `${t.id}${tag}`, i)).join('') : '<div class="muted">（本轮没有）</div>');
+  $('roundBody').className = '';
+  $('roundBody').innerHTML = `<div><strong>模型</strong> ${esc(t.model)} · ${esc(t.at)}${t.blocked ? ' · <span style="color:var(--red)">已被物理拦截</span>' : ''}</div>`
+    + `<div style="margin:4px 0 8px"><strong>你的原话</strong>：${esc(t.user) || '（无）'}</div>`
+    + `<h3>⬇ 进门：每个插件对请求做了什么</h3>${rec(t.request, 'q')}<h3>⬆ 出门：抓到什么 / 强化了什么</h3>${rec(t.response, 'r')}`;
+}
+async function loadTraces() {
+  try { const d = await (await fetch('/api/traces')).json(); traces = d.traces || []; renderGlass(); } catch { /* 拉不到保持原样 */ }
+}
+
+// ---- 📋 外部活作弊单：POST /api/playbook/cheatsheet（只读、免写口令）→ 一段脱离本代理的纯提示词，一键复制贴进任何外部聊天框 ----
+let cheatPrompt = '';
+async function makeCheatsheet() {
+  const box = $('cheatOut');
+  const q = ($('cheatQ').value || '').trim();
+  box.className = 'muted';
+  box.textContent = '正在从 ACE 账本与经验库挑对口的坑…';
+  try {
+    const r = await fetch('/api/playbook/cheatsheet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, limit: 6 }) });
+    const d = await r.json().catch(() => ({}));
+    if (!d || !d.ok) { box.textContent = '❌ 生成失败：' + ((d && (d.message || d.error)) || 'unknown') + '（不假装成功）'; return; }
+    cheatPrompt = String(d.prompt || '');
+    const items = d.items || [];
+    const fb = (x) => (x.source === 'ace_playbook' && x.id)
+      ? `<button class="pill" onclick="playbookFeedback('${esc(x.id)}',true)">👍 有用</button><button class="pill" onclick="playbookFeedback('${esc(x.id)}',false)">👎 带偏</button>`
+      : '<span class="muted">（经验库条目：只能看，记账请到 ACE 账本）</span>';
+    box.className = '';
+    box.innerHTML = `<div style="font-weight:600">这段就是「活作弊单」：整段复制，粘到任何外部 AI 聊天框里再问问题（本次挑中 ${esc(String(d.count || 0))} 条对口的坑）</div>`
+      + `<textarea readonly style="width:100%;min-height:190px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;background:#f8fafc">${esc(cheatPrompt)}</textarea>`
+      + (items.length
+        ? `<div class="muted" style="margin-top:6px">账本里这几条被用上了（👍/👎 只记实战结果：带偏够 3 次且多于有用就自动降级归档，绝不删除）：</div>`
+          + items.map((x) => `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:5px 0;background:#fff">`
+            + `<div>诱人错路：<strong>${esc(x.temptingTrap)}</strong></div>`
+            + `<div class="muted">分叉决策点：${esc(x.pivotPoint || x.trigger || '一开始就别顺着默认思路走')}</div>`
+            + `<div>正解动作：${esc(x.action)}</div>`
+            + `<div class="muted">来自 ${esc(x.source === 'ace_playbook' ? 'ACE 账本' : '经验库')} · 👍${esc(String(x.helpfulCount || 0))} / 👎${esc(String(x.harmfulCount || 0))} ${fb(x)}</div>`
+            + `</div>`).join('')
+        : `<div class="muted">这条问题在账本里还没对口的坑：把这次踩的坑记进 ACE 账本（或到 /warden 里记账），下次生成就会带上。</div>`);
+  } catch (e) { box.className = 'muted'; box.textContent = '❌ 生成失败：' + e.message; }
+}
+async function copyCheatsheet() {
+  const tip = $('cheatCopyTip');
+  if (!cheatPrompt) { if (tip) tip.textContent = '先点「📋 生成活作弊单」'; return; }
+  try { await navigator.clipboard.writeText(cheatPrompt); if (tip) tip.textContent = '✅ 已整段复制，直接粘到任何外部聊天框'; }
+  catch {
+    const ta = $('cheatOut').querySelector('textarea');
+    if (ta) { ta.focus(); ta.select(); try { document.execCommand('copy'); } catch { /* 浏览器禁了就手动 Ctrl+C */ } if (tip) tip.textContent = '✅ 已选中整段（浏览器禁了剪贴板就手动 Ctrl+C）'; }
+    else if (tip) tip.textContent = '复制失败：先点「📋 生成活作弊单」';
+  }
+}
+async function playbookFeedback(id, helpful) {
+  const post = async () => {
+    const r = await fetch('/api/playbook/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, helpful }) });
+    if (r.status === 403) return needAuth(helpful ? '记这条有用' : '记这条带偏', post);
+    const d = await r.json().catch(() => ({}));
+    if (!d || !d.ok) { addBubble('ai', `❌ 没记上：${(d && (d.message || d.error)) || 'unknown'}（不假装成功，原样告诉你）`, false); return; }
+    addBubble('ai', helpful
+      ? `👍 已记有用（现在 ${d.helpfulCount} 有用 / ${d.harmfulCount} 带偏）`
+      : (d.archived ? `👎 已记带偏：这条带偏够了，自动降级归档（不删除，现在 ${d.helpfulCount} 有用 / ${d.harmfulCount} 带偏），下次不再塞进活作弊单`
+        : `👎 已记带偏（现在 ${d.helpfulCount} 有用 / ${d.harmfulCount} 带偏）`), false);
+    makeCheatsheet();
+  };
+  await post();
+}
+
+async function quickRule(text) {
+  const r = await fetch('/api/rules', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (r.status === 403) return needAuth('记住这条要求', () => quickRule(text));
+  syncStatus();
+  addBubble('ai', `已记住你的要求：「${text}」，以后换任何 AI 都会照做。`, false);
+}
+async function saveRule() { const t = $('newRule').value.trim(); if (!t) return; $('newRule').value = ''; await quickRule(t); }
+async function toggleRule(id, enabled) {
+  const r = await fetch('/api/rules', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, enabled }) });
+  if (r.status === 403) return needAuth('启用/停用这条要求', () => toggleRule(id, enabled));
+  syncStatus();
+}
+
+function addBubble(role, text, withActions = false) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble ' + role;
+  wrap.textContent = text;
+  if (withActions) {
+    const act = document.createElement('div');
+    act.className = 'bubble-actions';
+    act.innerHTML = '<button>👎 答偏了，记下来逼它改</button>';
+    act.querySelector('button').onclick = () => scold();
+    wrap.appendChild(act);
+  }
+  $('chatBox').appendChild(wrap);
+  $('chatBox').scrollTop = $('chatBox').scrollHeight;
+}
+async function scold() {
+  const why = prompt('哪里答偏了？（一句话大白话，它会永久记住、下次改）');
+  if (!why) return;
+  const post = async () => {
+    const r1 = await fetch('/api/import-dialog', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '不准再这样：' + why }) });
+    if (r1.status === 403) return needAuth('记下这次答偏', post);
+    await fetch('/api/escalate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: '*', detail: why }) });
+    syncStatus();
+    addBubble('ai', `已记下：「${why}」。下次我会照着改。`, false);
+  };
+  await post();
+}
+
+async function send() {
+  const text = $('input').value.trim(); if (!text) return;
+  $('input').value = '';
+  history.push({ role: 'user', content: text });
+  addBubble('user', text, false);
+  try {
+    const headers = { 'content-type': 'application/json' };
+    // 顶部选了定制 Agent 就带上 x-cage-agent-id：服务端只按它的人设 + 专属规则 + 勾选短链组装 system
+    const agentId = curAgentId();
+    if (agentId) headers['x-cage-agent-id'] = agentId;
+    const r = await fetch('/v1/chat/completions', {
+      method: 'POST', headers,
+      body: JSON.stringify({ model: curModel(), stream: false, messages: history }),
+    });
+    if (!r.ok) { // 上游失败立刻标红（真实 code 由 /api/status 的告警记录补全，绝不静默当成普通回复）
+      showUpstreamAlert({ status: r.status, message: `上游原样返回 HTTP ${r.status}：代理只透传，绝不替你静默兜底`, model: curModel(), ts: new Date().toISOString() });
+    }
+    const raw = await r.text();
+    let reply = raw;
+    try {
+      const j = JSON.parse(raw);
+      const m = j.choices?.[0]?.message;
+      reply = (m?.content && m.content.trim()) ? m.content : (m?.reasoning_content ? `[思考过程]\n${m.reasoning_content}` : (j.error?.message || raw));
+    } catch { /* 非 JSON 就原样显示 */ }
+    history.push({ role: 'assistant', content: reply });
+    addBubble('ai', reply, true);
+  } catch (e) { addBubble('ai', '连接失败：' + e.message, false); }
+  syncStatus();
+}
+
+const FORMAT_BY_EXT = { json: 'json', csv: 'csv', md: 'md', markdown: 'md', sql: 'sql', dump: 'sql' };
+function pickFile(el) {
+  const f = el.files?.[0]; if (!f) return;
+  const ext = String(f.name).split('.').pop().toLowerCase();
+  picked = { name: f.name, format: FORMAT_BY_EXT[ext] || 'auto' };
+  $('extFileName').textContent = `已选：${f.name}`;
+  const rd = new FileReader();
+  rd.onload = () => { $('importBox').value = String(rd.result || ''); };
+  rd.readAsText(f, 'utf8');
+}
+async function doExtImport() {
+  const content = $('importBox').value.trim();
+  if (!content) { $('importTip').textContent = '先选文件或把内容贴进来'; return; }
+  const post = async () => {
+    const r = await fetch('/api/import-external', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ format: picked.format || 'auto', content, source: picked.name || '手动粘贴的经验' }),
+    });
+    if (r.status === 403) { needAuth('导入外部经验', post); return; }
+    const d = await r.json();
+    $('importTip').textContent = d.ok
+      ? `已学会 ${d.imported} 条（识别成 ${d.formatDetected.toUpperCase()}，跳过重复 ${d.skippedDuplicates} 条，现在一共 ${d.total} 条经验）`
+      : ('导入失败：' + (d.error || 'unknown'));
+    syncStatus();
+  };
+  await post();
+}
+async function doImport() {
+  const text = $('dialogBox').value.trim(); if (!text) return;
+  const post = async () => {
+    const r = await fetch('/api/import-dialog', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (r.status === 403) { needAuth('学旧聊天里骂过的坑', post); return; }
+    const d = await r.json();
+    $('importTip').textContent = d.ok ? `已记住 ${d.added} 条新避坑教训（共 ${d.totalLessons} 条）` : ('失败：' + d.error);
+    loadScolds(); syncStatus();
+  };
+  await post();
+}
+async function loadScolds() {
+  try {
+    const d = await (await fetch('/api/scold-history')).json();
+    $('scoldList').innerHTML = (d.lessons || []).slice(-10).reverse().map((l) => `<div>🔥 ${esc(l.userScold)}</div>`).join('') || '这里暂时空的';
+  } catch { /* 拉不到就保持原样 */ }
+}
+async function exportExp() {
+  const txt = await (await fetch('/api/exp/export')).text();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+  a.download = 'open-experiences.exp-pack.json'; a.click();
+}
+async function downloadDigest() {
+  const md = await (await fetch('/api/expert-digest?format=md')).text();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+  a.download = '专家级项目复盘与共通经验合集.md'; a.click();
+}
+
+$('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+// ---- A2UI Easy/Hard 切换：Easy 默认；Hard 只是把原有面板放出来，不改任何原功能 ----
+const ROLE_TEXT = { builder: '动手改的', qa: '真跑测试的', cicd: '检查有没有真接上的', sim_user: '扮成你走一遍的' };
+async function loadEasy() {
+  try {
+    const p = await (await fetch('/api/world/projection?mode=easy')).json();
+    $('easyCard').innerHTML = (p.resultCard || []).map((s) => `<li>${esc(s)}</li>`).join('') || '<li class="muted">暂时没有内容</li>';
+    $('easyAccept').textContent = p.acceptance || '';
+    if (p.inputSlot && p.inputSlot.label) $('easyInput').placeholder = p.inputSlot.label;
+  } catch { $('easyCard').innerHTML = '<li class="muted">暂时读不到现在的情况，稍后再试</li>'; }
+  try {
+    const m = await (await fetch('/api/world/modes?ids=builder&ui=1')).json();
+    $('easyWho').textContent = m.ok ? '这件事会同时有这几路人把关：' + (m.modes || []).map((x) => ROLE_TEXT[x] || x).join('、') : '';
+  } catch { $('easyWho').textContent = ''; }
+  loadLevel(); loadCanvas(); loadLive();
+}
+// ---- 第五方面：L0–L3 认知水位 + 四圈思维显影带（全部只读，缺端点/报错就如实显示“读不到”，不编数据） ----
+let curLevel = 'L1';
+const getJ = async (u) => { const r = await fetch(u); const j = await r.json().catch(() => ({})); return { status: r.status, j }; };
+function renderLevel(j) {
+  if (!j || j.ok === false) return '翻译失败：' + esc(String((j && j.error) || 'unknown'));
+  if (j.level === 'L0') return `${esc(j.analogy)}\n后果：${esc(j.consequence)}`;
+  if (j.level === 'L1') return `目标：${esc(j.goal)}\n为什么：${esc(j.why)}\n结果：${esc(j.result)}\n风险：${esc(j.risk)}`;
+  if (j.level === 'L2') return `${esc(j.summary)}` + ((j.constraints || []).length ? `\n约束：${esc(j.constraints.join('；'))}` : '');
+  return `原始依据 ${esc(String(j.rawRefsCount))} 条\n` + esc(JSON.stringify(j.data, null, 1)).slice(0, 1200);
+}
+async function loadLevel() {
+  const text = ($('easyInput') && $('easyInput').value || '').trim();
+  try {
+    const { j } = await getJ('/api/world/translate?level=' + curLevel + (text ? '&text=' + encodeURIComponent(text) : ''));
+    const cf = j && j.counterfactualConfirm && j.counterfactualConfirm.ok ? `\n\n❓ 确认：${esc(j.counterfactualConfirm.confirmQuestion)}（对 / 不对）` : '';
+    $('lvBody').innerHTML = renderLevel(j) + cf;
+  } catch { $('lvBody').textContent = '暂时读不到这一档的讲解'; }
+}
+function setLevel(lv) {
+  curLevel = ['L0', 'L1', 'L2', 'L3'].includes(lv) ? lv : 'L1';
+  document.querySelectorAll('#lvBar [data-lv]').forEach((b) => b.classList.toggle('on', b.dataset.lv === curLevel));
+  loadLevel();
+}
+async function loadCanvas() {
+  const set = (id, html, warn) => { const c = $(id); c.classList.toggle('warn', !!warn); c.querySelector('div').innerHTML = html; };
+  try { // 圈 1/2：焦点窗 Top 避坑 + 生态位健康度
+    const { j } = await getJ('/api/world/niche');
+    const top = (j.focus || []).slice(0, 3).map((i) => `· ${esc(i.text || i.cue || i.id)}（sti ${esc(String(i.sti))}）`).join('<br>');
+    set('cardNiche', (top || '焦点窗里暂无避坑项') + `<br><span class="muted">生态位 ${esc(String(j.health && j.health.status))} · 活跃 ${esc(String(j.health && j.health.activeCount))} · 冷归档 ${esc(String(j.coldArchived))}</span>`, j.health && j.health.status === 'BLOATED');
+  } catch { set('cardNiche', '读不到避坑账本'); }
+  try { // 圈 3/4：自诊 + 是否需要人拍板
+    const { j } = await getJ('/api/world/self-diagnosis');
+    const ask = j.boundary && j.boundary.action === 'ASK_HUMAN';
+    const cause = (j.rootCauses || [])[0];
+    set('cardDiag', `${ask ? '🙋 <b>ASK_HUMAN</b> 需要你拍板' : '✅ ' + esc(String(j.boundary && j.boundary.action))}（${esc(String(j.boundary && j.boundary.reason))}）<br>刺 ${esc(String(j.thornCount))} 根` + (cause ? ` · 根因 ${esc(cause.cause)}×${esc(String(cause.count))}` : ' · 暂无根因'), ask);
+  } catch { set('cardDiag', '读不到自诊结果'); }
+  try { // 五维 Pareto：真实账本 source + 前沿 / 需确认
+    const { j } = await getJ('/api/world/compile-view');
+    const front = (j.paretoFront || []).slice(0, 3).map((x) => `· ${esc(x.summary)}`).join('<br>');
+    const nc = (j.needConfirm || []).length;
+    set('cardPareto', `<span class="muted">source: ${esc(String(j.source))}</span><br>前沿 ${(j.paretoFront || []).length} 条 · 需确认 ${nc} 条<br>` + front, nc > 0);
+  } catch { set('cardPareto', '读不到候选账本'); }
+}
+// ---- 五维定位罗盘：直连 /api/world/compass（只读）；「对/不对」只改本页提示，不写盘 ----
+const QUAD_TEXT = { BLIND_SPOT: '🟡 盲区：先补信息', DEAD_END: '🔴 断头路：别走这条', HIGH_VALUE_READY: '🟢 顺手高价值：可以直接上', TRADEOFF_CHOICE: '🟠 高代价权衡：由你按预算拍板' };
+async function loadCompass() {
+  const ev = ($('compassEvent').value || $('easyInput').value || '').trim(); const miss = $('compassMissing').value.trim();
+  const body = $('compassBody'); body.classList.remove('dead'); $('compassConfirm').style.display = 'none';
+  if (!ev && !miss) { body.textContent = '先说一句现在的事（空事件无法定位）'; return; }
+  try {
+    const { status, j } = await getJ('/api/world/compass?event=' + encodeURIComponent(ev) + '&missing=' + encodeURIComponent(miss));
+    if (!j || j.ok === false) { body.textContent = '定位失败：' + String((j && j.error) || ('HTTP ' + status)); return; }
+    const v = j.vector || {}; const p = j.highestVoIProbe;
+    const wi = ((j.whatIf && j.whatIf.branches) || []).map((b) => `· ${b.label}：${b.hitsDeadEnd ? '⛔撞死路' : '可走'} / ${b.rollbackPlan && b.rollbackPlan.available ? '有退路' : '无退路'}`).join('\n');
+    body.classList.toggle('dead', j.quadrant === 'DEAD_END');
+    body.textContent = `${QUAD_TEXT[j.quadrant] || j.quadrant}\n五维：P=${v.P} C=${v.C} O=${v.O} L=${v.L} I=${v.I}（并列看，不折总分）`
+      + (p ? `\n最值得先查的 1 件事：${p.epistemicProbe}` : '') + ((j.warnings || []).length ? '\n' + j.warnings.join('\n') : '')
+      + (wi ? '\n推演：\n' + wi : '') + `\n${j.agencyPrompt || ''}`;
+    $('compassConfirm').style.display = 'flex';
+  } catch { body.textContent = '暂时读不到罗盘'; }
+}
+function compassAnswer(yes) {
+  const body = $('compassBody');
+  if (yes) { body.textContent += '\n✅ 已按这个定位走（只在本页记着，没有写任何文件）。'; $('compassConfirm').style.display = 'none'; return; }
+  body.textContent += '\n✏️ 好，在上面「还不知道什么」补一句再点定位。'; $('compassMissing').focus();
+}
+// ---- 三张实时显影卡：/api/world/governor-brief、/api/world/microkernel、/api/world/vsm（读不到就如实写读不到） ----
+async function loadLive() {
+  const set = (id, html, warn) => { const c = $(id); c.classList.toggle('warn', !!warn); c.querySelector('div').innerHTML = html; };
+  const brief = (o) => esc(JSON.stringify(o === undefined ? null : o)).slice(0, 260);
+  try { const { status, j } = await getJ('/api/world/governor-brief?conclusionsFirst=1&hideJargon=1&maxItems=5'); set('cardGov', `HTTP ${status} · ok=${esc(String(j.report && j.report.ok))}<br><span class="muted">${brief(j.report)}</span>`, status !== 200); } catch { set('cardGov', '读不到统御汇报', true); }
+  try { const { status, j } = await getJ('/api/world/microkernel'); set('cardMk', `HTTP ${status} · 只读=${esc(String(j.readOnly))} · 字段 ${esc(Object.keys(j).join('/'))}<br><span class="muted">${brief(j.contract)}</span>`, status !== 200); } catch { set('cardMk', '读不到微内核', true); }
+  try { const { status, j } = await getJ('/api/world/vsm'); set('cardVsm', `HTTP ${status} · 只读=${esc(String(j.readOnly))} · 字段 ${esc(Object.keys(j).join('/'))}<br><span class="muted">${brief(j.contract)}</span>`, status !== 200); } catch { set('cardVsm', '读不到 VSM', true); }
+}
+// ---- 双向统御官：一句大白话 → 同时直连 translate + compass + governor-brief（只读，不写盘；读不到就如实写读不到） ----
+async function govAsk() {
+  const text = ($('govInput').value || '').trim();
+  if (!text) { $('govTip').textContent = '先说一句你想做的事'; return; }
+  $('govTip').textContent = '正在听懂并定位…'; $('govResult').style.display = 'block'; $('govConfirm').style.display = 'none';
+  const fill = (id, html, warn) => { const c = $(id); c.classList.toggle('warn', !!warn); c.querySelector('div').innerHTML = html; };
+  const [tr, cp, gb] = await Promise.all([
+    getJ('/api/world/translate?level=' + curLevel + '&text=' + encodeURIComponent(text)).catch(() => null),
+    getJ('/api/world/compass?event=' + encodeURIComponent(text)).catch(() => null),
+    getJ('/api/world/governor-brief?conclusionsFirst=1&hideJargon=1&maxItems=3').catch(() => null),
+  ]);
+  const t = tr && tr.j; const c = cp && cp.j; const g = gb && gb.j;
+  const cf = t && t.counterfactualConfirm && t.counterfactualConfirm.ok ? `<br>❓ ${esc(t.counterfactualConfirm.confirmQuestion)}` : '';
+  fill('govHear', (t && t.ok !== false ? '我听懂的是：<br>' + renderLevel(t).replace(/\n/g, '<br>') + cf : '这句话我暂时没翻译出来（' + esc(String((t && t.error) || '读不到')) + '）'), !t || t.ok === false);
+  if (c && c.ok !== false && c.quadrant) {
+    const p = c.highestVoIProbe;
+    fill('govPos', `${esc(QUAD_TEXT[c.quadrant] || c.quadrant)}<br>${p ? '最值钱先查的 1 件事：' + esc(p.epistemicProbe) : '暂时没有必须先查的事'}`, c.quadrant === 'DEAD_END');
+  } else fill('govPos', '定位失败：' + esc(String((c && c.j && c.j.error) || (c && c.error) || '读不到')), true);
+  const wi = ((c && c.whatIf && c.whatIf.branches) || []).slice(0, 3).map((b) => `· ${esc(b.label)}：${b.hitsDeadEnd ? '⛔会撞死路' : '可走'}，${b.rollbackPlan && b.rollbackPlan.available ? '有退路' : '没退路'}`).join('<br>');
+  const warns = ((c && c.warnings) || []).map((w) => '· ' + esc(w)).join('<br>');
+  fill('govSafe', (warns || '暂无特别要避的坑') + (wi ? '<br>' + wi : '') + (g && g.report ? `<br><span class="muted">${esc(JSON.stringify(g.report)).slice(0, 160)}</span>` : ''), !!(c && c.quadrant === 'DEAD_END'));
+  $('govConfirm').style.display = 'flex';
+  $('govTip').textContent = '核对一下，听懂得对不对：';
+}
+function govAnswer(yes) {
+  $('govConfirm').style.display = 'none';
+  if (yes) { $('govTip').textContent = '✅ 好，按这个理解走（只在本页记着，没有写任何文件）。想让助手真去做，把这句话发到聊天里即可。'; $('input').value = $('govInput').value; return; }
+  $('govTip').textContent = '✏️ 好，在上面补一句再点「说完了」。'; $('govInput').focus();
+}
+// ---- 系统活状态总览：把各器官按统御官口径汇总成零黑话小卡（展开才拉；每张卡一个只读端点） ----
+const ORGANS = [
+  ['logic', '🧠 已提炼的规律', '从过往做法里总结出的“遇到这种事该怎么办”'],
+  ['creative', '💡 破思维定势', '卡住时，哪些假设可以放松、哪些红线绝不能碰'],
+  ['calibration', '🎯 自信度校准', '防止它吹牛：没证据就先去查'],
+  ['worked-examples', '📝 可抄的经验', '给能力弱的模型照抄的 3 行小抄'],
+  ['shifts', '👥 多路并行班次', '几路人同时干活时，谁在干什么'],
+  ['del', '🚧 谁知道什么', '防越界：没看到的信息不许假装知道'],
+  ['idle-status', '🌙 空闲自整理', '你不用它的时候，它只做安全的小整理'],
+  ['microkernel', '⚙️ 微内核', '底层调度小黑板'],
+  ['vsm', '🔀 五通道', '各通道健康度'],
+  ['cage-morph', '🛡️ 可变形笼子', '按实时风险自动切换护栏形态'],
+  ['host-tools', '🧰 本机可用工具', '一键探测本机已装命令行工具'],
+  ['upload-status', '☁️ 数据上传状态', '待发队列与上传回执（可留空目标）'],
+  ['closure-ledger', '📒 未闭环账本', '还没做完的事按权重记账，防止注意力被转移'],
+  ['entrenchment', '⚓ 信念持久权重', '已确认的信念不会被一句责骂冲掉'],
+  ['repo-map', '🗺️ 项目结构图', '各文件之间谁依赖谁、对外导出了什么'],
+  ['self-loop', '🔁 测试员/执行者自转', '两个角色轮流检查，最近一次自转的状态'],
+  ['tool-telemetry', '📡 工具调用遥测', '各工具被调用多少次、失败率和平均耗时'],
+  ['effect-bus', '🚌 效应总线', '每个输出是否都被送到了该去的地方，有没有漏出口'],
+  ['self-evolution', '🧬 自迭代垫脚石档案', '每一轮结果都留作垫脚石；改崩了会提醒退回最好的那一版再往前走；AI 按自己暴露的毛病调整做事策略，试过没变差且留有证据才正式采用，变差就自动拒收'],
+  ['refinery', '🛢️ 外部数据炼油厂', '外面抓来的杂乱资料先过血统防火墙和五项检查，多个独立来源互相印证才升格，AI 转述的资料不能直接进世界模型'],
+  ['lossless-lessons', '🔬 无损经验与自定位', '失败时的完整原文一字不丢地存着，每条教训都指回真实原文；还会告诉你现在正踩在已知的坑上、可复用的做法上，还是没照亮的边缘，以及还缺哪一块'],
+  ['conduit-net', '🕸️ 立体神经传导网', '连接世界模型与当前任务的可收缩、可卷曲管道：有兴奋管也有抑制管，信号会饱和不会爆炸，踩过坑的管会被自动翻成“别走这”，收缩成泡后仍能传递、随时原样展开'],
+  ['atlas', '🌐 活世界联邦', '多个领域的世界模型自己运转，重叠处冒出的新规律与还没弄清的盲区'],
+  ['manifold', '🧩 六维认知纤维', '逻辑/数理/空间物理/实用/审美/主观 六个维度各自独立打分，绕一圈看有没有互相打架，不合成一个总分'],
+  ['umwelt-plan', '🧭 规划层·找办法', '从想要的结果倒推出一条可执行的步骤链；缺的环节自己补，只有好办法不止一条时才请你点一下选'],
+];
+function organBrief(j) {
+  if (!j || typeof j !== 'object') return '没读到数据';
+  const keys = Object.keys(j).filter((k) => !['ok', 'readOnly'].includes(k)).slice(0, 8);
+  return `${j.ok === false ? '⚠️ 报错：' + esc(String(j.error || '?')) + '<br>' : ''}含：${esc(keys.join('、') || '（空）')}<br><span class="muted">${esc(JSON.stringify(j)).slice(0, 200)}</span>`;
+}
+async function loadOverview() {
+  const box = $('organGrid'); box.innerHTML = ORGANS.map(([id, t, d]) => `<div class="ccard" id="organ_${id}"><h4>${t}</h4><div class="muted">${esc(d)}…加载中</div></div>`).join('');
+  await Promise.all(ORGANS.map(async ([id, , d]) => {
+    const c = $('organ_' + id);
+    try { const { status, j } = await getJ('/api/world/' + id); c.classList.toggle('warn', status !== 200); c.querySelector('div').innerHTML = `<span class="muted">${esc(d)}</span><br>${status !== 200 ? 'HTTP ' + status + '<br>' : ''}${organBrief(j)}`; }
+    catch { c.classList.add('warn'); c.querySelector('div').textContent = '读不到这一项'; }
+  }));
+}
+// ---- Hard 白盒器官检视：全部 /api/world/* 原始 JSON 一键刷新（只读） ----
+const WORLD_JSON = ['compass?event=' + encodeURIComponent('检视'), 'governor-brief', 'microkernel', 'vsm', 'cage-morph', 'host-tools', 'upload-status', 'logic', 'creative', 'calibration', 'worked-examples', 'shifts', 'del', 'idle-status', 'niche', 'self-diagnosis', 'compile-view', 'projection?mode=easy', 'translate?level=L3', 'closure-ledger', 'entrenchment', 'repo-map', 'self-loop', 'tool-telemetry', 'effect-bus', 'umwelt-plan', 'manifold', 'lossless-lessons', 'conduit-net', 'self-evolution', 'refinery', 'atlas'];
+async function loadUploadStatus() {
+  try {
+    const { j } = await getJ('/api/world/upload-status');
+    if ($('uploadUrlInput') && j?.config) $('uploadUrlInput').value = j.config.targetUrl || '';
+    if ($('uploadStatusOut')) $('uploadStatusOut').textContent = JSON.stringify(j, null, 2);
+  } catch (e) { if ($('uploadStatusOut')) $('uploadStatusOut').textContent = '读取上传状态失败：' + e.message; }
+}
+async function saveUploadCfg() {
+  const targetUrl = $('uploadUrlInput') ? $('uploadUrlInput').value.trim() : '';
+  const r = await fetch('/api/upload/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ targetUrl, enabled: Boolean(targetUrl) }) });
+  const j = await r.json().catch(() => ({}));
+  if ($('uploadStatusOut')) $('uploadStatusOut').textContent = JSON.stringify(j, null, 2);
+}
+async function runUserUpload(dryRun) {
+  const consent = Boolean($('uploadConsentChk') && $('uploadConsentChk').checked);
+  const r = await fetch('/api/upload/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ consent, dryRun: Boolean(dryRun) }) });
+  const j = await r.json().catch(() => ({}));
+  if ($('uploadStatusOut')) $('uploadStatusOut').textContent = JSON.stringify(j, null, 2);
+}
+async function loadWorldJson() {
+  const body = $('worldJsonBody'); body.className = ''; $('worldJsonTip').textContent = '刷新中…';
+  const parts = await Promise.all(WORLD_JSON.map(async (u) => {
+    try { const { status, j } = await getJ('/api/world/' + u); return `<details style="margin:4px 0"><summary><b>/api/world/${esc(u.split('?')[0])}</b> <span class="muted">HTTP ${status}</span></summary><pre class="added">${esc(JSON.stringify(j, null, 1)).slice(0, 6000)}</pre></details>`; }
+    catch (e) { return `<details open><summary><b>/api/world/${esc(u.split('?')[0])}</b> <span style="color:var(--red)">读不到：${esc(e.message)}</span></summary></details>`; }
+  }));
+  body.innerHTML = parts.join(''); $('worldJsonTip').textContent = '已刷新 ' + new Date().toLocaleTimeString();
+}
+function easySend() {
+  const v = $('easyInput').value.trim(); if (!v) return;
+  $('input').value = v; $('easyInput').value = ''; send();
+}
+function setView(v) {
+  const easy = v !== 'hard';
+  document.body?.classList?.toggle('easy', easy);
+  $('viewEasy')?.classList?.toggle('on', easy); $('viewHard')?.classList?.toggle('on', !easy);
+  if ($('viewTip')) $('viewTip').textContent = easy ? '现在是简单视图，想看全部细节点右边的 Hard' : '现在是全白盒视图，点 Easy 可随时收回';
+  try { localStorage.setItem('cageView', easy ? 'easy' : 'hard'); } catch { /* 存不了就算了 */ }
+  if (easy) loadEasy();
+}
+let savedView = 'easy'; try { savedView = localStorage.getItem('cageView') === 'hard' ? 'hard' : 'easy'; } catch { /* 默认 easy */ }
+setView(savedView);
+syncStatus(); checkAuth(); loadTraces(); loadAgents(); setInterval(syncStatus, 5000); setInterval(loadTraces, 2500);
+</script>
+</body>
+</html>

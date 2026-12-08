@@ -1,0 +1,220 @@
+================================================================================
+《NewType 全量思想、理论出处、架构全景与工程演进总纲（v3 完整版）》
+整理日期：2026-12-07 | 工程基线：D:\newtype（33 份核心测试套件 228/228 全绿，0 孤儿 / 0 假接入）
+适用对象：项目本人、后续任意接手工程师、合作者及外部 AI（一文读透，绝不缩水）
+================================================================================
+
+【零、终极愿景与人类纲领（绝非刷分玩具，而是惠及所有人的外置认知辅助机关）】
+--------------------------------------------------------------------------------
+1. 终极出发点（#427 / #458 / #459）：
+   - 态是【全部】，本项目本质上是在不断完善“态（总世界模型）”；
+   - 而在工程形态上，它是**帮助任何水平的人类（上到 80 岁、下到 0 岁，唯一终极主体）在庞大的“态”里
+     一眼找到自己【主体】的位置、看清可用什么与会发生什么、定好目的并零阻力把事做成的辅助机关**；
+   - 唯一价值评判标准：同一个 AI 接入 NewType 后，解决真实问题是否比裸 AI 更快、更准、更少返工、
+     更能让人类彻底看懂并掌握主动权（反黑箱、反门槛、反黑话、反把桥修成收费站）。
+
+2. 历史级核心纲领出处：
+   - **Douglas Engelbart (1962)《Augmenting Human Intellect: A Conceptual Framework》（H-LAM/T 纲领）**
+     出处：https://x28newblog.wordpress.com/wp-content/uploads/2023/12/ai-opinions.pdf
+     核心：人类智力增强体系 = Human（人）+ Language（语言/表达）+ Artifacts（工具制品）+ Methodology（方法）
+     + Training（协同进化）。计算机与 AI 的终极使命不是替代人，而是做人类的**外置思维器官（Tools for Thought）**。
+   - **CHI 2025/2026《Tools for Thought: Understanding, Protecting, and Augmenting Human Cognition with Generative AI》**
+     出处：https://arxiv.org/html/2508.21036v1 | https://dl.acm.org/doi/full/10.1145/3772363.3778733
+     核心：在生成式 AI 时代保护人类主体能动性（Agency），用透明机制与反思引导防止盲从与能力退化。
+
+================================================================================
+【一、理论总根基（严守《动子自由能》大包原定概念，绝不偷换）】
+--------------------------------------------------------------------------------
+1. 大包三条底层公理（《动子自由能_总纲_v3.md》）：
+   - 公理一【态恒在】：完整态客观给定，存在不问不证；线一直在，只是没进视界。
+   - 公理二【动即定向】：一切动本质都是探路，用运动确认“往哪去”。
+   - 公理三【确认是基础行为】：展示 → 确认 → 长出结构（展示 ≠ 写入；记录 ≠ 确认）。
+
+2. 终极元模型的理论支撑与诚实的数学边界：
+   - **二阶控制论 · 特征形式（Heinz von Foerster & Chris Fields《Second-Order Cybernetics & Eigenforms》）**
+     出处：https://chrisfieldsresearch.com/eigenforms-complete-published-CF-2017.pdf
+     核心：稳定对象与规律是观察者与世界递归交互收敛出的不动点；观察者本身就在“态”之内。
+   - **范畴论 · 米田引理本体论（Yoneda-Style Ontological Schema）**
+     出处：https://philarchive.org/archive/BRUBAA-5
+     核心：任何主体或对象的本质等价于它与态中万物全部关系的集合——定位主体即照出它的关系连通性。
+   - **哥德尔不完备定理的诚实边界（《Reflexive Topos Logic and Gödel's Incompleteness》2026）**
+     出处：https://zenodo.org/records/20725263/files/Paper%200%20Reflexive%20Topos%20Logic.pdf
+     核心：数学上不存在静态封闭、100% 完备的终极元模型；这恰好印证大包名言——“不完备的是确认，不是存在”。
+     因此系统必须是一个**永动循环完善态的活机关**，而非静态百科全书。
+
+3. 核心防爆炸铁律（#395–#396）：
+   - **世界模型本体只存纯净不可变的“态”与带原文指针的事实原石，绝不把天下所有“目的”硬塞进本体！**
+   - **【目的 + 视角 + 注意力 + 刻度（L1/L2/L3）】**是读时动态传入的四元组检索透镜（Retrieval Lens），
+     用完即散、绝不污染底盘，彻底杜绝 `态 × 目的` 组合爆炸。
+
+================================================================================
+【二、「态（总世界模型）」本体论：世界如何自己演化、自己完善自己】
+--------------------------------------------------------------------------------
+当视角从“主体用工具”翻转到“以世界/态本身为主体”时，态靠 4 套内生循环自己应用自己、完善自己：
+1. **态自我重写 — Stephen Wolfram《Ruliad 超图重写》&《Observers from the Inside》**
+   出处：https://writings.stephenwolfram.com/2021/11/the-concept-of-the-ruliad/ | https://philarchive.org/archive/COSOFT
+   工程对应：每进一条带 `verbatimRef` 的实测原石，态内部自动局部重写（互模拟同因同果合并、同因异果分裂新轴、ATMS 级联撤销）。
+2. **态自我开疆 — Stuart Kauffman《相邻可能 Adjacent Possible》**
+   工程对应：每合出一条新短链或抽象图式，立刻打开紧邻当前现实、此前不存在的下一圈可行路径（化解大包“态恒在 vs 创”张力）。
+3. **态自创生闭合 — Maturana & Varela《自创生 Autopoiesis》**
+   出处：https://pmc.ncbi.nlm.nih.gov/articles/PMC13558211/
+   工程对应：经验流产出的负空间保护思维流，思维流残差喂养学习流，学习流修好的世界模型放大下一轮思维流，自维持边界。
+4. **态自组织临界 — Per Bak《SOC》&《Material-Based Intelligence》(arXiv:2511.08838)**
+   出处：https://arxiv.org/html/2511.08838v1
+   工程对应：平时小偏差低温度局部吸收；冲突堆叠到临界阈值，触发高温度探索与新区分轴涌现（大包：创）。
+5. **精确描述世界与外置记忆 — WorldCoder / VisualPatchWorld (arXiv:2607.25236) + O'Regan & Noë《世界即外置记忆》**
+   出处：https://arxiv.org/html/2607.25236v2 | https://development.semanticscholar.org/paper/What-it-is-like-to-see%3A-A-sensorimotor-theory-of-O'Regan-No%C3%AB/c2c102b8e75e6a3e6c534a62c1bd0ffa4685cf14
+   工程对应：最精确的世界模型是可运行验证的规律 `T(前态, 动作) -> 预测后态`；撞偏即拿真实反例打补丁；世界本身是最好的外置储存。
+
+================================================================================
+【三、「世界神经」：世界模型内部自我完善的 4 股电流】
+--------------------------------------------------------------------------------
+1. **挑战传播（Francis Heylighen《Challenge Propagation & Global Brain》）**
+   出处：http://pespmc1.vub.ac.be/Papers/ChallengePropagation.pdf
+   核心：悬空接口/矛盾/偏差 Δ 产生挑战电流沿网传播，能解者当场消解，解不了者拆解续传，走通即加粗连接。
+2. **信念传播（Judea Pearl《Belief Propagation / Message Passing》）**
+   出处：https://topos.institute/events/topos-colloquium/slides/2025-04-17.pdf
+   核心：局部新证据或撤销前提引发全图消息电流，震荡直至全图因果重新自洽。
+3. **双向预测编码电流（Predictive Coding）**
+   核心：自下而上误差电流 × 自上而下解释抑制电流，两股电流抵消归零即真正消化新现实。
+4. **形态发生电势与自愈自动机（Michael Levin《Bioelectricity》+ Neural Cellular Automata, arXiv:2609.24595）**
+   出处：https://ar5iv.labs.arxiv.org/html/2609.24595 | https://lucamariot.org/files/papers/ptm_acancos_ext_abstract_2026.pdf
+   核心：缺口产生局部电势差，邻近节点读局部电流自发修补，完整后电势差归零自动停手。
+
+================================================================================
+【四、四方向四圈 ×「重叠 = 流」认知涌现图谱 × 业内成熟对标】
+--------------------------------------------------------------------------------
+核心认知原理（#418–#419）：AI 的真正认知不是孤立死代码，而是 4 个方向圈在不同重叠交界处长出来的“流”。
+
+  * 圈 1【世界/外部 → 态】（态吃外部成长）：
+    理论与项目：Schölkopf 因果表征学习 (arXiv:2505.17708)、CoRDS 流式核心集 (arXiv:2605.14310)、DIAL-KG (arXiv:2603.20059)、
+    IBM Docling、Crawl4AI、Sourcegraph SCIP。
+  * 圈 2【态 → 世界/储存】（态主动改造外置储存与生态位）：
+    理论与项目：Andy Clark 认知生态位构建、The Library Theorem (arXiv:2603.21272)、MemCodex (arXiv:2609.39765)、
+    TrawMem (arXiv:2610.36918)、OpenCog ECAN 注意力经济、Pixar OpenUSD 无损分层、CozoDB / Datomic、Feldera DBSP。
+  * 圈 3【主体 → 全局】（主体定位全局找帮手）：
+    理论与项目：Dependency-Complete Tool Discovery (arXiv:2612.01375)、ACDP、C4 System Context、Wardley Mapping、Flecs ECS。
+  * 圈 4【全局 → 主体】（靠外在反馈反向拆解与改进自身，搞清何时弃权与如何用外部工具）：
+    理论与项目：VIGIL (arXiv:2512.07094 收“刺”自愈)、PandaProbe (arXiv:2612.05227 改自身规则)、
+    OpaqueToolsBench & Switchcraft (arXiv:2605.07112 主动弃权)、MetaCogAgent (arXiv:2605.17292)、Darwin Gödel Machine (arXiv:2505.22954)。
+
+  四圈重叠 = 全部活流：
+  - 圈 1 ∩ 圈 2 = 经验流 & 记忆代谢流（吃原石 → 重组索引/压短链/封负空间）
+  - 圈 3 ∩ 圈 4 = 元认知流 & 定位决策流（认清自身缺口 → 去全局找对口工具/帮手）
+  - 圈 1 ∩ 圈 3 = 思维流 & 探路解构流（拿世界硬阻力结合全局视角拆解破局）
+  - 圈 2 ∩ 圈 4 = 学习流 & 自我演化流（用外在“刺”反推自身漏洞，改自身并重构外置骨架）
+  - 圈 1 ∩ 圈 2 ∩ 圈 3 ∩ 圈 4 + 第五方面（混合主动性层）= 活的认知涌现核（NewType）。
+
+================================================================================
+【五、高维认知（态/世界模型）↔ 底层（主体→工具）的双向纵流与微内核】
+--------------------------------------------------------------------------------
+1. 理论与工程出处：
+   - **Stafford Beer《可行系统模型 VSM》**：https://zenodo.org/records/20185433/files/rr-009.pdf | https://github.com/viable-systems/vsm-core
+   - **Arthur Koestler《全息子 Holonic》**：https://browse-export.arxiv.org/pdf/2512.18112 | https://emas.in.tu-clausthal.de/2025/assets/pdfs/emas2025-13.pdf
+   - **Barbara Hayes-Roth《BB1 机会主义黑板控制》**：https://mas.cs.umass.edu/Documents/nc-kbsp.pdf
+   - **Hofstadter《Copycat 神经电流与并行阶梯扫描》** & **OPEN-DAG (IEEE 2026)**：https://zenodo.org/records/22164764/files/open-dag-ieee.pdf
+   - **3T 混合并发仲裁** & **Erlang/OTP 监督树与背压**：https://github.com/WyattAu/actor-kit
+   - **微内核防臃肿架构**：https://developer.aliyun.com/article/1745712
+
+2. 5 条正交纵流通道（已落地 `core/vsm_channels.mjs`）：
+   - 通道 1【向下分流放大 `amplifyDownward`】：签发带 `commitId / targetOutputs / capabilityScope / taboos / backpressure` 的有界自治信封；
+   - 通道 2【疏通防震荡 `unclogSystem2`】：检出 A↔B 震荡、偏差停滞、背压过载并自动降并发阻尼疏通；
+   - 通道 3【独立黑盒抽检 `probeSystem3Star`】：绕过 LLM 自述，物理核验磁盘、测试、剥注释变异与真实接线；
+   - 通道 4【向上降噪汇总 `attenuateUpward`】：90% 降噪 + 强制 `verbatimRef` + 承诺单防漏核销；
+   - 通道 5【痛觉直通线 `evaluateAlgedonic`】：撞红线 / 抽检失败 / 低确认度 `C<0.5` 毫秒级跳过缓冲直通人类。
+
+3. 势图与工具独立互促（Bruineberg & Rietveld《示能势场》+ Pierre Rabardel《工具发生学》）：
+   - 势图（场景高度差）与工具（中性手段）彼此独立；势的变化动态召唤工具，工具削平势差（`beforeMag - afterMag > 0`）
+     即沉淀为活经验，以后看到同类势图斜率提前主动挂工具——**这就是主动性的真实分量**。
+
+================================================================================
+【六、现实第一实用环：不完整态「五维定位罗盘」× 认知动作 × 双向统御翻译官】
+--------------------------------------------------------------------------------
+1. 理论出处：
+   - **Mica Endsley《情境意识三层 SA（感知→理解→推演）》**：https://dl.acm.org/doi/pdf/10.1145/3719001
+   - **Karl Weick《Sensemaking》& Gary Klein《RPD 识别启动决策》**
+   - **ICAPS 2026《Value of Information in POMDP Planning》(arXiv:2604.01434)**：https://dev.alphaxiv.org/abs/2604.01434
+   - **AAMAS《Counterfactual POMDP Explanation》& WhatIf (arXiv:2604.17615)**：https://www.ifaamas.org/Proceedings/aamas2024/pdfs/p1346.pdf
+   - **Kirsh & Maglio《认知动作 Epistemic Action》(arXiv:2610.00511)**：https://arxiv.org/html/2610.00511v1
+   - **普林斯顿《EVC 控制期望价值》** + **Klyubin & Polani《Empowerment 赋权度》**
+   - **双向统御翻译官**：Epistemic Alignment (arXiv:2504.01205) + Claim-Anchored Provenance (arXiv:2606.23989) + MILD (arXiv:2605.01507)
+
+2. 五维量化图作为主体的随身定位罗盘（不完整态也能 3 秒定位，绝不压成一维总分！）：
+   - `C（确认轴）`：已知实锤 vs `[EMPTY]` 盲区 + 最高信息价值（VoI）探测动作；
+   - `P（目的轴）`：与目标对齐度；
+   - `O（操作轴）`：当下立即可用的最小工具与代价；
+   - `L（延续轴 / Empowerment）`：What-If 推演干完会发生什么、打开哪些新门、有没有退路/回滚；
+   - `★ I（主动轴）`：其余四维共同托举出的主体主动性依据——人一眼看穿 4 象限（盲区态 / 断头路 / 顺手高价值 / 高代价权衡），
+     自己决定全力干、小步探、还是不做。
+
+3. 行业不完整资料库自举飞轮（Microsoft Research BREW / OPENSKILL / Find Something You Can't Do）：
+   - 出处：https://www.microsoft.com/en-us/research/wp-content/uploads/2025/09/BREW-preprint.pdf
+   - 流程：接入 60% 不完整行业资料库 → 推导 v0 操作员行为框架 → 操作员实操撞出残差 → 双向补全剩下 40% 盲区并反哺外部世界。
+
+================================================================================
+【七、每次写完代码必须执行的 7 条铁律复盘规则（#451 钉死，绝不许忘！）】
+--------------------------------------------------------------------------------
+  规则 1【真通电与真干活核查】：不只查 `fakeWired: []`，必须明确区分函数是真进执行主循环，还是只挂在只读 API/单测里。
+  规则 2【真实入口端到端实跑】：必须从 CLI 参数、真实 HTTP 端点、真实 MCP stdio 实跑一遍，核验 `--workspace`/`--data-dir`
+         不泄漏垃圾到主仓库、且不触发 `L4/L8` 误杀锁。
+  规则 3【物理偏差与反例核查】：必须亲手喂反例（0 写文件、缺物证、跨行提示词、越界路径），确认门禁真拦住且绝不假报 `ok: true`。
+  规则 4【变异测试防假绿核查】：对本轮新增/改动核心跑 `runMutationCheck`，存活变异体必须为 0（`ALL_KILLED`），绝不糊弄跳过。
+  规则 5【灵活性与防焊死核查】：逐项查有没有把活机制写死成死步骤/死正则/硬编码路径；拔掉该模块其余还能不能独立跑。
+  规则 6【零缩水 & 零臃肿双红线】：逐条核销任务书与历史承诺——不准悄悄删原有功能性，不准把已有文件撑爆行数上限。
+  规则 7【全量回归 + 真实对比价值】：必须跑全量测试套件（0 fail）；动了主循环必须拿真实任务做裸 AI vs NewType 对比，
+         拖慢或无效的环节按数据剪掉。
+
+================================================================================
+【八、当前工程盘点、剩余未落地清单与绝不能焊死的 6 条边界】
+--------------------------------------------------------------------------------
+1. 已扎实落地（33 套件 228/228 全绿，0 孤儿 / 0 假接入，备份 `D:\newtype_backup_vsm_20261207-171116.tar.gz`）：
+   - 反黑箱网关与剥皮核：`cage-app/*` + `compute_stripper.mjs`（剥皮算子已豁免老聊天锁误杀）
+   - 四圈独立核：`vigil_self_heal.mjs`、`global_discovery.mjs`、`niche_restructurer.mjs`、`state_compiler.mjs`
+   - 场景与信念核：`scene_world_kernel.mjs`（OpenUSD 覆层/自观）、`belief_digest.mjs`（双时态/ATMS/落盘）、`three_flows.mjs`、`flow_bus.mjs`
+   - 认知与纵流中枢：`cognitive_hub.mjs`（神经电流/偏差Δ/OPEN-DAG/3T仲裁）、`microkernel_board.mjs`（BB1机会主义/势图工具互促/5流走势）、`vsm_channels.mjs`（VSM 5通道）
+   - 统御与外部生态：`mediator_governor.mjs`（已自动读持久化禁忌）、`epistemic_translator.mjs`、`portable_sync.mjs`（含 Cambria Lens）、
+     `tools/mcp_server.mjs`（8 把工具）、`tools/onboard_legacy.mjs`、`tools/ingest_external_ir.mjs`、`tools/post_code_audit.mjs`、`tools/generate_stack_config.mjs`。
+
+2. 剩余待落地清单（绝不缩水、分两步清完）：
+   - **正在落地（Step 1）**：
+     (a) `core/five_d_compass.mjs`（不完整态五维定位罗盘 + VoI 选最高价值探针 + What-If 后态推演，零相对 import，变异 `ALL_KILLED`）；
+     (b) 挂出 `GET /api/world/compass` + MCP 第 9 把工具 `five_d_locate`；
+     (c) 升级 `cage-app/user_ui.html` 第一眼定位罗盘工作台（接入 `/compass`、`/governor-brief`、`/microkernel`、`/vsm` + 反例确认交互按钮，保留全部 Hard 面板）。
+   - **紧接着落地（Step 2）**：
+     (d) `core/idle_worker.mjs`（后台空闲低频自驱：只读巡检哈希链 + `restructureStorageNiche({ includeFocus: true })` 扣租代谢 + 欧拉场账刷新，人发指令立刻让道）；
+     (e) 拆清 `tools/caged_coder.mjs` 残留焊死点（硬编码路径 `D:/newtype`、死正则 `CAP_HINTS`、字数 `<6` 算 `confirmationC`）+ 写码任务默认开启 System 3* 变异抽检；
+     (f) 将 `retractPremise`、`applyOverlayLayer`、`assignCounterfactualCredit`、`chunkSlowTraceToFast` 以机会主义知识源挂进微内核池；
+     (g) 复跑终极正面 A/B 对比（裸 `deepseek-chat` vs 完整 NewType），验证 0 缺陷 `ALL_KILLED` 完胜裸 AI。
+
+3. 【绝不能焊死的 6 条灵活边界（防返工铁律）】：
+   - 边界 ①：绝不把“目的”写死进世界模型本体（目的只作为读时四元组透镜动态传入）；
+   - 边界 ②：绝不把五维 `(P, C, O, L, I)` 压成一维加权总分（必须保持非补偿性 Pareto 向量）；
+   - 边界 ③：绝不把机会主义知识源写死成固定串行 `if step1 -> A -> B -> C`（必须按黑板情景变化 `canTrigger + urgency` 触发）；
+   - 边界 ④：绝不把工具写死绑在单个场景/势图上（工具与势图彼此独立，靠势差梯度动态挂接）；
+   - 边界 ⑤：绝不把所有新模块硬塞进 `core/world_facade.mjs`（保持零相对 import 独立核，由微内核/入口按需挂载）；
+   - 边界 ⑥：绝不把确认度 `C`、膨胀阈值、绝对路径、MCP 工具总数写死成脆弱常量（全部参数化、动态探测或用 `.some()`/`>=` 断言）。
+
+================================================================================
+【九、补录：为什么 LLM 原生无逻辑/无全局观/不能「创」× 真·创造 5 大纲领 × 完整 1+2 落地剖析（#472–#479）】
+--------------------------------------------------------------------------------
+1. LLM 原生三大数学/架构硬天花板（绝不指望靠提示词让 LLM 自己突破）：
+   - 无真逻辑：Transformer 是常数深度阈值电路 TC^0（Merrill & Sabharwal, TACL），原生无法做任意深度状态机追踪与严格形式推导；
+   - 无全局观：单向自回归逐字吐词（ICML 2025《Roll the Dice & Look Before You Leap》），缺乏可回溯、可局部修改的持久化状态图；
+   - 不能真「创」：受限于训练流形内插、RLHF 模式坍缩（Boden《变革型创造》）、目标悖论（Kenneth Stanley《Open-Endedness / POET》）、
+     缺乏外部真实阻力（Epistemic Friction）与算法信息增益（Nature Comm 2026 AID）。
+
+2. 真·创造（先实现「创」，才有资格真正扩张「态」）的 5 大跨学科纲领与出处：
+   - **C-K 理论（Hatchuel & Weil）**：知识空间 K（态）与概念空间 C（K 中未定真假的新概念）分离；经 K→C（剥离隐含默认假设破除固着）
+     → C→C（概念扩张）→ C→K（外部硬阻力实测验真）→ K→K（正式并入态，实现维度扩张）；
+   - **形式化创造力理论（Jürgen Schmidhuber）**：可计算的创造判据 = 压缩进展（ΔCompression > 0），既非无聊重复也非随机胡闹；
+   - **表征重构与顿悟（Stellan Ohlsson）**：僵局后执行「约束松弛（剥掉假红线）」+「块分解（拆散捆死旧组件）」；
+   - **功能借用（Stephen Jay Gould《Exaptation》, arXiv:2412.19662）**：剥离工具/经验原用途标签，按底层“输入→状态变化”物理特性跨界招募；
+   - **表征重描与库发明（Karmiloff-Smith RR 模型 + Kevin Ellis《DreamCoder》+ Koestler《Bisociation》+ Lenat《AM/EURISKO》）**：
+     从不透明短链（I 级）逐级重描为可沟通、可定位态的显性逻辑（E1–E3 级），再在独立轴冲突点双联造桥，站稳后升格为新轴。
+
+3. 落地 1（`core/logic_redescription.mjs`）+ 落地 2（`core/creative_bridge.mjs`）+ 落地 3（`core/multi_subject_del.mjs`）完整工程架构：
+   - 全部零相对 import、绝不碰 `world_facade.mjs`、全部以机会主义知识源挂入微内核黑板，零死步骤；
+   - 落地 1 负责「链 → 显性逻辑（不变量/可变槽/适用域/反例边界）」+「用显性逻辑反查定位当前态」；
+   - 落地 2 负责「C-K 破固着（约束松弛 + 块分解）→ 功能借用 Exaptation + MAP-Elites 踏脚石双联造桥 → 外部硬验真 + 压缩进展核验 → 升格新轴写入态」；
+   - 落地 3 负责「通用多主体动态认知逻辑 DEL（知识隔离/私密事件/信息差演化）」，换视角包即可同时驱动工程/医院/商家/小说/科研。
+================================================================================

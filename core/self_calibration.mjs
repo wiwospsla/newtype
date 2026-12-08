@@ -1,0 +1,105 @@
+// core/self_calibration.mjs — LLM 自认知外部校准核（零 import · 纯函数 · <=195 行；Mode A 断言保守 + Mode B 提议反坍缩 可同工程并行）
+// 根治 RLHF 过度自信：嘴上说的置信度不算数，由「原文证据 / 环境就绪 / 多采样一致率 / 历史胜率」物理封顶，再用 Brier 分数持续记账抓惯性吹牛。
+// 依据：CMU《Confidence as Control》（置信度只有驱动动作才有意义）+ Semantic Entropy（多次采样的语义分歧度）+ Brier 校正。
+const arr = (v) => (Array.isArray(v) ? v : []);
+const num = (v, d) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d);
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
+
+export const NO_EVIDENCE_CAP = 0.45;
+export const ENV_NOT_READY_CAP = 0.35;
+export const PROCEED_THRESHOLD = 0.5;
+export const MISCALIBRATED_BRIER = 0.25;
+
+export const CALIBRATION_CONTRACT = Object.freeze({
+  caps: Object.freeze({ noVerbatimEvidence: NO_EVIDENCE_CAP, envNotReady: ENV_NOT_READY_CAP }),
+  controlActions: Object.freeze({
+    ABSTAIN_DEFER: 'envReady=false：环境缺依赖/条件不具备，先停手请示或补环境',
+    PROBE_FIRST: 'calibrated<0.5：先发起低成本认知探针拿证据，禁止盲写',
+    PROCEED: 'calibrated>=0.5：可以动手',
+  }),
+  brier: Object.freeze({ miscalibratedAbove: MISCALIBRATED_BRIER, formula: '(predicted - (actual ? 1 : 0)) ** 2' }),
+  history: 'domainHistory.n>=3 时用 0.6*经验胜率+0.4*agreement 压低虚高的 verbalConfidence',
+});
+
+/** 稳定键：字符串去空白大小写；对象按 key 排序后序列化，让「同一个结论」落进同一个簇 */
+const canon = (v) => {
+  if (typeof v === 'string') return v.trim().replace(/\s+/g, ' ').toLowerCase();
+  const sortKeys = (x) => (Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object'
+    ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sortKeys(x[k])])) : x);
+  return JSON.stringify(sortKeys(v)) ?? String(v);
+};
+
+/** ① 语义分歧度：主簇占比 = 一致率；dispersion = 1 - agreement。空输入视为完全无共识 */
+export function measureAgreement(samples = []) {
+  const list = arr(samples);
+  if (!list.length) return { agreement: 0, dispersion: 1, samples: 0 };
+  const counts = new Map();
+  for (const s of list) { const k = canon(s); counts.set(k, (counts.get(k) ?? 0) + 1); }
+  const agreement = Math.max(...counts.values()) / list.length;
+  return { agreement: r4(agreement), dispersion: r4(1 - agreement), samples: list.length };
+}
+
+/** ② 扒皮校准 + 控制门禁：先按多采样一致率与历史胜率压低，再按证据/环境物理封顶，最后给硬动作裁决 */
+export function calibrateSelfConfidence({ verbalConfidence = 0.9, domainHistory = { n: 0, wins: 0 }, agreement = 1, envReady = true, hasVerbatimEvidence = false } = {}) {
+  const verbal = clamp01(num(verbalConfidence, 0.9));
+  const agree = clamp01(num(agreement, 1));
+  const capsApplied = [];
+  let calibrated = verbal;
+  if (agree < 1) { calibrated *= agree; capsApplied.push('AGREEMENT_DISCOUNT'); }
+  const n = Math.max(0, num(domainHistory?.n, 0));
+  if (n >= 3) {
+    const rate = clamp01(num(domainHistory?.wins, 0) / n);
+    const blended = 0.6 * rate + 0.4 * agree;
+    if (blended < calibrated) { calibrated = blended; capsApplied.push('HISTORY_WEIGHTED'); }
+  }
+  if (hasVerbatimEvidence === false && calibrated > NO_EVIDENCE_CAP) { calibrated = NO_EVIDENCE_CAP; capsApplied.push('NO_VERBATIM_EVIDENCE_CAP'); }
+  if (envReady === false && calibrated > ENV_NOT_READY_CAP) { calibrated = ENV_NOT_READY_CAP; capsApplied.push('ENV_NOT_READY_CAP'); }
+  calibrated = r4(Math.min(calibrated, verbal));
+  const controlAction = envReady === false ? 'ABSTAIN_DEFER' : calibrated < PROCEED_THRESHOLD ? 'PROBE_FIRST' : 'PROCEED';
+  return { ok: true, verbalConfidence: verbal, calibrated, overconfidenceGap: r4(Math.max(0, verbal - calibrated)), controlAction, capsApplied };
+}
+
+/** ③ Brier 记账：每次「预测置信度 vs 实际成败」追加一条；返回整本账的平均 Brier 与「说很稳却翻车」比例 */
+export function recordCalibrationOutcome(ledger = { records: [] }, { predicted, actual, domain = 'general' } = {}) {
+  if (!Array.isArray(ledger?.records)) ledger.records = [];
+  const p = clamp01(num(predicted, 0.5));
+  const hit = actual ? 1 : 0;
+  ledger.records.push({ domain: String(domain), predicted: p, actual: Boolean(actual), brier: r4((p - hit) ** 2) });
+  const count = ledger.records.length;
+  const brierScore = r4(ledger.records.reduce((s, x) => s + (x.predicted - (x.actual ? 1 : 0)) ** 2, 0) / count);
+  const overconfidentRate = r4(ledger.records.filter((x) => x.predicted > PROCEED_THRESHOLD && !x.actual).length / count);
+  return { brierScore, overconfidentRate, count, verdict: brierScore > MISCALIBRATED_BRIER ? 'MISCALIBRATED' : 'CALIBRATED' };
+}
+
+/** 工程师自我模型 → 各领域校准快照（只读纯计算）：用 domains[*] 里的 n/wins（或 attempts/passes）算历史胜率，再校准一个假想的「嘴上 0.9」 */
+export function snapshotFromSelfModel(selfModel = {}, { verbalConfidence = 0.9, envReady = true } = {}) {
+  const domains = selfModel && typeof selfModel.domains === 'object' && selfModel.domains ? selfModel.domains : {};
+  const rows = Object.entries(domains).map(([domain, d]) => {
+    const n = num(d?.n ?? d?.attempts, 0); const wins = num(d?.wins ?? d?.passes ?? d?.success, 0);
+    const c = calibrateSelfConfidence({ verbalConfidence, domainHistory: { n, wins }, envReady, hasVerbatimEvidence: true });
+    return { domain, n, wins, winRate: n > 0 ? r4(wins / n) : null, calibrated: c.calibrated, overconfidenceGap: c.overconfidenceGap, controlAction: c.controlAction, capsApplied: c.capsApplied };
+  });
+  return { domainCount: rows.length, assumedVerbal: verbalConfidence, domains: rows };
+}
+
+/** Mode B 反模式坍缩检测：不考对错，只测多样度（互异提议数 / 总数）。低于 minDiversity = 变异产生器雷同坍缩，必须升温并松弛假设 */
+export function detectProposerCollapse(proposals = [], { minDiversity = 0.4 } = {}) {
+  const list = arr(proposals);
+  const floor = clamp01(num(minDiversity, 0.4));
+  if (!list.length) return { ok: true, collapsed: false, diversity: 0, samples: 0, minDiversity: floor, action: 'AWAIT_PROPOSALS' };
+  const diversity = r4(new Set(list.map(canon)).size / list.length);
+  const collapsed = diversity < floor;
+  return { ok: true, collapsed, diversity, samples: list.length, minDiversity: floor, action: collapsed ? 'RAISE_TEMP_AND_RELAX_ASSUMPTION' : 'KEEP_EXPLORING' };
+}
+
+/** A/B 双模式同工程并行：A（断言保守）守主干，B（变异提议反坍缩）驱动隔离分支。两者各算各的、互不输入，一边出错也不拖垮另一边 */
+export function runDualModeCalibration({ claimInput = {}, proposerProposals = [], minDiversity = 0.4 } = {}) {
+  const guard = (f) => { try { return f(); } catch (e) { return { ok: false, error: String(e?.message ?? e) }; } };
+  const mainTrunk = guard(() => calibrateSelfConfidence(claimInput ?? {}));
+  const variantBranch = guard(() => detectProposerCollapse(proposerProposals, { minDiversity }));
+  return {
+    ok: mainTrunk.ok === true && variantBranch.ok === true, concurrent: true, mainTrunk, variantBranch,
+    jointDirective: { trunk: mainTrunk.controlAction ?? 'UNKNOWN', branch: variantBranch.action ?? 'UNKNOWN', trunkWritable: mainTrunk.controlAction === 'PROCEED', isolation: '分支提议只能经外部考官放行后并入主干，不能直接改写主干断言' },
+  };
+}

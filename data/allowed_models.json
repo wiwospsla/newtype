@@ -1,0 +1,14 @@
+{
+  "enforced": true,
+  "allowedModels": [
+    "deepseek-chat",
+    "deepseek-reasoner",
+    "deepseek-v4-flash",
+    "claude-sonnet-5-5"
+  ],
+  "blockedUpstreams": [
+    "18801",
+    "wuying"
+  ],
+  "updatedAt": "2026-12-05T08:13:09.540Z"
+}

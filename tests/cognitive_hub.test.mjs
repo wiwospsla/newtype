@@ -1,0 +1,33 @@
+// tests/cognitive_hub.test.mjs — extractExpectedFiles 回归：任务里顺口提到的示例/假文件名不是必交付物（纯函数，不写盘）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extractExpectedFiles } from '../core/cognitive_hub.mjs';
+
+test('extractExpectedFiles 反例：「跑了 tests/none.test.mjs 必然红灯」只抽 tests/a.test.mjs，不误抽 none', () => {
+  const got = extractExpectedFiles('修 tests/a.test.mjs（里面跑了 tests/none.test.mjs 必然红灯）');
+  assert.deepEqual(got, ['tests/a.test.mjs']);
+  assert.ok(!got.some((f) => /none/.test(f)));
+});
+
+test('extractExpectedFiles 占位名 none/nope/missing/fake/dummy/sample 一律不算交付物', () => {
+  for (const n of ['none', 'nope', 'missing', 'fake', 'dummy', 'sample']) {
+    assert.deepEqual(extractExpectedFiles(`新建 tests/${n}.test.mjs`), [], n);
+  }
+  assert.deepEqual(extractExpectedFiles('新建 tests/real.test.mjs'), ['tests/real.test.mjs']);
+});
+
+test('extractExpectedFiles 反例：运行期数据文件 warden_runs.json / attention_bank.json 不是仓库根必交付物', () => {
+  const got = extractExpectedFiles('修 cage-app/warden_loop.mjs 写 warden_runs.json，测坏盘 attention_bank.json');
+  assert.ok(!got.includes('warden_runs.json'), JSON.stringify(got));
+  assert.ok(!got.includes('attention_bank.json'), JSON.stringify(got));
+  for (const n of ['x_bank.json', 'x_runs.json', 'x_ledger.json', 'x_config.json', 'x_logic.json', 'entrenchment.json']) {
+    assert.ok(!extractExpectedFiles(`新建 ${n}`).includes(n), n);
+  }
+  assert.ok(extractExpectedFiles('新建 manifest.json').includes('manifest.json')); // 明确「新建 x.json」且非数据名模式仍算交付物
+});
+
+test('extractExpectedFiles 反例：dataDir/ 开头的占位路径（dataDir/world_atlas.json）不是仓库交付物，真路径仍保留', () => {
+  const got = extractExpectedFiles('新建 core/real_one.mjs，写入 dataDir/world_atlas.json 和 dataDir/x/y.md');
+  assert.ok(!got.some((f) => f.startsWith('dataDir/')), JSON.stringify(got));
+  assert.ok(got.includes('core/real_one.mjs'), JSON.stringify(got));
+});

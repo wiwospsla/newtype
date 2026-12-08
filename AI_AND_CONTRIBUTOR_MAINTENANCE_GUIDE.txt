@@ -1,0 +1,133 @@
+================================================================================
+NewType — AI 与开源贡献者全量维修与扩展总纲
+（AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt · 读完这一份即可直接修 Bug、加模块、过验收）
+基线日期：2026-12-07 | 运行时：Node.js >= 22 ESM（零外部 npm 依赖）
+基线健康：41 份核心测试套件 271/271 全绿 · 0 反向依赖 · 0 孤儿 · 0 fakeWired
+================================================================================
+
+【第 1 节 · 接手后 30 秒冷启动指令（别问人，先跑这 4 条命令看真相）】
+--------------------------------------------------------------------------------
+1. 启动主笼子网关（端口 18900，可连 DeepSeek 或任意 OpenAI/Anthropic 兼容上游）：
+   node cage-app/proxy.mjs --upstream https://api.deepseek.com/v1 --port 18900 --data-dir data
+
+2. 跑全量核心测试套件（全部隔离在 os.tmpdir()，不污染仓库）：
+   node --test tests/*.test.mjs
+
+3. 跑全仓自动复盘体检（查正向 BFS 真通电、锁压力风险、焊死点）：
+   node tools/post_code_audit.mjs --root . --data-dir data
+
+4. 打包零泄漏可分发压缩包（自动脱敏密钥，物理排除 warden_token / user原话 / scold_lessons / backups / 全部_大包）：
+   node tools/pack_release.mjs
+
+================================================================================
+【第 2 节 · 全仓模块精确地图与 6 条绝对不能碰的红线】
+--------------------------------------------------------------------------------
+核心分层（单向依赖：tools / cage-app -> core；core 内部所有新核保持零相对 import！）：
+
+1. core/（52 个独立纯核，按职责分组，全部零外部 npm 依赖）：
+   - 反黑箱与验证：compute_stripper.mjs (105行, BAML+CRANE算力剥皮), verify_gate.mjs (150行, 剥注释变异/属性/ddmin),
+     verified_seal.mjs (481行, Ed25519防篡改), data_contract.mjs (108行, 哈希链与守恒断言), tape.mjs (95行, 确定性重放磁带)
+   - 认知调度中枢：cognitive_hub.mjs (149行, 神经电流/物理偏差Δ/OPEN-DAG/3T并发仲裁),
+     microkernel_board.mjs (141行, 全周期黑板pre/in/post + BB1机会主义调度 + 5流走势),
+     vsm_channels.mjs (87行, VSM 5通道：向下分流/System2疏通/System3*抽检/向上降噪汇总/痛觉直通),
+     shift_board.mjs (104行, 多节点无锁租约分班 + 微复盘 + 每K节点阶段全景复盘)
+   - 态、世界模型与信念：scene_world_kernel.mjs (194行, OpenUSD无损覆层/压缩展开/自观),
+     state_compiler.mjs (140行, 事件入流/互模拟合并分裂/读时四元组/五维Pareto),
+     belief_digest.mjs (140行, 双时态失效/ATMS级联撤销/隔离区反事实消化),
+     flow_bus.mjs (34行, 生产三流扇出落盘), three_flows.mjs (130行, ECAN+SOAR Chunking),
+     niche_restructurer.mjs (86行, 挑原石/焦点窗扣租归档/反事实信用分配)
+   - 自认知、逻辑、创与多主体：self_calibration.mjs (106行, A主干保守 × B分支反模式坍缩并行协同 + Brier校准),
+     logic_redescription.mjs (101行, 短链重描显性逻辑 + 定位态 + AI/人类双投影),
+     creative_bridge.mjs (117行, C-K破固着/Gould跨界借用/MAP-Elites/4道硬闸/升格新轴/拍板卡),
+     multi_subject_del.mjs (91行, 通用领域无关DEL信息差与防越界),
+     five_d_compass.mjs (100行, 不完整态五维定位罗盘 + VoI探针 + What-If退路),
+     worked_example_distiller.mjs (67行, 竞争事实清场 + 弱模型3行可抄蒸馏)
+   - 统御翻译与维护：mediator_governor.mjs (111行, 上行防漏核销/下行拆包带持久化禁忌),
+     epistemic_translator.mjs (75行, L0-L3可变水位保真翻译 + 1句反例确认),
+     vigil_self_heal.mjs (85行, 收刺诊断/弃权), global_discovery.mjs (104行, 最小完备工具形态/C4图),
+     idle_worker.mjs (74行, R0/R1后台空闲自代谢，人一发令立刻让道),
+     portable_sync.mjs (129行, 陌生仓库探针/CRDT合并/Cambria跨版本双向Schema Lens),
+     world_facade.mjs (212行, 冻结门面 <=220行，绝不再往里硬塞新核！)
+
+2. cage-app/（27 个文件，透明代理网关 + 前端客户端）：
+   - proxy.mjs (1308行)：OpenAI/Anthropic 双协议 SSE 零断流代理 + 挂载 idle_worker + 管理口令 Cookie 鉴权；
+   - builtin_locks.mjs (802行)：旁路审计插件（含 isComputeOperatorExempt 算力算子豁免与 isWardenReview）；
+   - admin_api.mjs (297行)：全部免口令只读 /api/world/* 观测端点（严禁写盘！）；
+   - user_ui.html (1427行)：Easy（统御官一句话三连直连 + 五维罗盘 + 系统活状态）+ Hard（5大原面板 + 全量白盒JSON）。
+
+3. tools/（15 个可执行工具与桥接器）：
+   - caged_coder.mjs (561行)：真实受笼执行主循环（3T并发 + 物理偏差Δ + 微内核机会主义池 + VSM阻尼 + 长链消息折叠）；
+   - mcp_server.mjs (170行)：标准 MCP stdio 服务端（自动剥离 Windows UTF-8 BOM，暴露 12+ 把工具）；
+   - ingest_to_logic.mjs (164行)：自然语言/Markdown/JSON/目录导入 → 自动抽链 → 显性逻辑落盘 explicit_logic.json；
+   - onboard_legacy.mjs (74行)：空降陌生仓库摸地形（识别 .test./.spec. 与 test/*.js，检出 missingNodeModules）；
+   - post_code_audit.mjs (93行)：每次写完代码必跑的自动复盘体检；
+   - pack_release.mjs (93行)：零泄漏发布打包器；generate_stack_config.mjs (39行)：一键生成 Cherry Studio/Cursor/MCP 配置。
+
+【6 条绝对不能碰的红线（违反即打回）】
+  红线 1：严禁引入任何外部 npm 依赖（只允许 Node.js 内置模块 node:*）。
+  红线 2：严禁往 core/world_facade.mjs 里硬塞新核心（上限 <=220 行，新核一律零相对 import 并直接接真实入口）。
+  红线 3：严禁把“目的”写死进世界模型本体（目的只作为读时四元组透镜动态传入）；严禁把五维 (P,C,O,L,I) 压成一维总分。
+  红线 4：严禁把机会主义能力写死成固定串行步骤（必须按微内核黑板 canTrigger + urgency 触发）。
+  红线 5：任何发布包/公开接口/HTML 字节里严禁出现 warden_token、密钥明文、user原话全集.txt、scold_lessons.json、黑板.md。
+  红线 6：任何新核心必须过剥注释变异测试 ALL_KILLED，任何改动必须过 checkArchitectureHealth (reverseDeps/orphans/fakeWired 全空)。
+
+================================================================================
+【第 3 节 · 症状 → 根因 → 精确文件定位速查表（出什么 Bug 去哪修）】
+--------------------------------------------------------------------------------
+1. 症状：纯算力算子（stripper）连续调用被笼子误加压到 403 L8_LOCKED
+   -> 去修：cage-app/builtin_locks.mjs 的 isComputeOperatorExempt；检查 data/adaptive_cage.json 的 pressure。
+2. 症状：caged_coder 执行多行任务时把目标文件漏抽成 []，导致零写交卷漏网
+   -> 去修：core/cognitive_hub.mjs 的 extractExpectedFiles（检查跨行 intent + spec 规则）。
+3. 症状：node --test 跑红但输出不以 Error 开头，caged_coder 误判 greenAfterEdit=true
+   -> 去修：tools/caged_coder.mjs 的 testRed 正则（必须同时见 fail 0 且 pass >= 1 才算绿）。
+4. 症状：正常连续读多个不同文件被 VSM 误判 DEVIATION_STALL 提前 ALGEDONIC_HALT 停机
+   -> 去修：tools/caged_coder.mjs 的 isNewRead 与 improved 逻辑（读不同新文件不计停滞，重复读同一文件照抓）。
+5. 症状：Windows 下 MCP 客户端连 tools/mcp_server.mjs 首行报 -32700 Parse Error
+   -> 去修：tools/mcp_server.mjs 读行处必须保留 .replace(/^\uFEFF/, '') 剥 UTF-8 BOM。
+6. 症状：老项目（如 express）明明有 test/*.js 却被 onboard_legacy 报“0 个测试文件”
+   -> 去修：core/portable_sync.mjs 的 probeUnknownRepo（同时扫 .test./.spec. 和 test/*.js + 检查 hasNodeModules）。
+7. 症状：runMutationCheck 报 FAKE_GREEN，怀疑是注释符号被误变异或代码有冗余死守卫
+   -> 去修：核对 core/verify_gate.mjs 的 maskComments；若确实是等价死守卫则删冗余代码，否则补边界单测。
+8. 症状：checkArchitectureHealth 报 fakeWired（模块被 world_facade 引用但没进真实入口）
+   -> 去修：从 cage-app/admin_api.mjs、tools/caged_coder.mjs、tools/mcp_server.mjs 任一真实入口静态 import 并真调用。
+9. 症状：前端 user_ui.html 打不开某个只读卡片或报错
+   -> 去修：核对 cage-app/admin_api.mjs 路由注册与 user_ui.html 的 ORGANS / WORLD_JSON 清单；严禁在只读端点写盘。
+10. 症状：自然语言/JSON 经验导入后没抽成显性逻辑（全进 skippedNoise）
+    -> 去修：tools/ingest_to_logic.mjs 的 ALIAS 字段别名表与 parseText 触发词正则。
+
+================================================================================
+【第 4 节 · 如何新增 1 个独立核心模块（标准 5 步零返工模板）】
+--------------------------------------------------------------------------------
+Step 1：在 core/ 新建纯模块 core/<name>.mjs（<= 175 行，零相对 import，只用 node:* 或纯 JS，所有阈值参数化不焊死）。
+Step 2：直接从真实入口挂载（不碰 world_facade.mjs）：
+        - 执行主循环：以 registerKnowledgeSource 机会主义插件挂进 tools/caged_coder.mjs；
+        - 观测接口：在 cage-app/admin_api.mjs 挂免口令只读 GET /api/world/<name>（不写盘）；
+        - 外部生态：在 tools/mcp_server.mjs 增加对应 MCP 工具。
+Step 3：在 tests/ 新建 tests/<name>.test.mjs（全部写盘隔离在 os.tmpdir()，覆测正例、反例、边界值与 checkArchitectureHealth）。
+Step 4：跑剥注释变异测试 core/verify_gate.mjs::runMutationCheck，杀到 verdict === 'ALL_KILLED'（0 存活变异体）。
+Step 5：跑全量测试 + node tools/post_code_audit.mjs，确认 0 fail、0 errorFindings、0 fakeWired。
+
+================================================================================
+【第 5 节 · 开源协作主战场与当前待认领改进清单（Good First Issues）】
+--------------------------------------------------------------------------------
+1. 【高优先级】可变形灵活笼子策略表（AgentSpec 风格）：
+   - 现状：cage-app/builtin_locks.mjs 仍是压力 0-8 线性阶梯；
+   - 目标：升级为声明式策略表（trigger -> blockWhat -> morphToMode），堵不同病症自动变形（防瞎猜剥写 / 防坍缩禁套路 / 防越界锁路径 / 防假绿锁交卷 / 防DEL信息泄漏）。
+2. 【高优先级】清理 tools/post_code_audit.mjs 报出的 5 处低危硬编码默认路径（weldCount=5），改为相对 import.meta.url 推导。
+3. 【生态扩展】编写行业视角包与薄 MCP 适配器：
+   - 医疗低误诊影子模式适配器（HL7 FHIR + multi_subject_del）；
+   - 小微商家零门槛对账/客服适配器（five_d_compass + ingest_to_logic）；
+   - 数学/科研形式化考官接入（Lean 4 / 外部 0/1 验证器接入 creative_bridge 的 externalVerifierResult）。
+4. 【前端打磨】为 cage-app/user_ui.html 增加真实浏览器 E2E（Playwright）视觉与交互自动化回归。
+
+================================================================================
+【第 6 节 · 提交 PR 前必须通过的 7 条硬复盘门禁】
+--------------------------------------------------------------------------------
+  1. 真通电核查：区分函数是否真进执行主循环，不只看单测或只读 GET。
+  2. 真实入口实跑：CLI / HTTP / MCP 真实走一遍，不往主仓漏文件、不误触锁。
+  3. 反例核查：亲手喂 0 写/缺物证/越界/假绿反例，确认门禁真拦且如实返回 ok:false。
+  4. 变异测试：本轮新增/改动核心必须 ALL_KILLED。
+  5. 防焊死核查：拔掉新模块其余照跑，阈值与路径参数化，不写死固定步骤。
+  6. 零缩水 & 零臃肿：不删已有功能，不突破文件行数上限。
+  7. 全量回归 & 零泄漏打包：node --test tests/*.test.mjs 全绿 + node tools/pack_release.mjs 0 泄漏。
+================================================================================

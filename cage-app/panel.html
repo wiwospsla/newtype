@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cage-App · 外置行为矫正与经验共享端</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --fg:#e6edf3; --muted:#8b949e; --red:#f85149; --amber:#d29922; --green:#3fb950; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-bottom:14px; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:99px; font-size:12px; font-weight:600; background:#21262d; }
+  .L1_WARN { background:#1f3a2e; color:var(--green); }
+  .L2_FORCE_VERIFY { background:#3a2f14; color:var(--amber); }
+  .L4_NO_WRITE { background:#4b2319; color:#ff9366; }
+  .L8_LOCKED, .DEGRADED { background:#490202; color:var(--red); }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button.active { background:#1f6feb; border-color:#388bfd; color:#fff; }
+  .modes { display:flex; gap:6px; flex-wrap:wrap; }
+  .modes button.active { color:#fff; font-weight:600; box-shadow:0 0 0 1px rgba(255,255,255,.18) inset; }
+  .modes button[data-mode="shadow"].active { background:#6e40c9; border-color:#8957e5; }
+  .modes button[data-mode="enforce"].active { background:#238636; border-color:#2ea043; }
+  .modes button[data-mode="strict_readonly"].active { background:#9e6a03; border-color:#d29922; }
+  .modes button[data-mode="audit"].active { background:#1f6feb; border-color:#388bfd; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  h2 { margin:0 0 10px; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .row { display:flex; align-items:center; gap:8px; margin:7px 0; }
+  .bar-wrap { flex:1; height:10px; background:#21262d; border-radius:6px; overflow:hidden; }
+  .bar { height:100%; background:var(--blue); transition:width .25s; }
+  .bar.high { background:var(--amber); } .bar.max { background:var(--red); }
+  button { background:#21262d; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 11px; cursor:pointer; font-size:12px; }
+  button:hover { border-color:var(--blue); }
+  button.danger { border-color:#6e2121; color:#ff9d9a; }
+  button.primary { background:#238636; border-color:#2ea043; color:#fff; }
+  input, textarea { width:100%; background:#0d1117; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-size:13px; color-scheme:dark; }
+  textarea { min-height:88px; resize:vertical; }
+  ul { list-style:none; padding:0; margin:6px 0 0; max-height:260px; overflow:auto; }
+  li { border-top:1px solid #21262d; padding:7px 0; font-size:13px; }
+  .muted { color:var(--muted); font-size:12px; }
+  .view { display:none; } .view.active { display:block; }
+  .msg { padding:8px 10px; border-radius:8px; margin:6px 0; white-space:pre-wrap; font-size:13px; }
+  .msg.user { background:#1c2d42; border:1px solid #2d4f7c; }
+  .msg.ai { background:#161b22; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <strong>🔒 Cage-App · 外置行为矫正与经验共享端</strong>
+    <span class="muted" id="upstream">加载中...</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <div class="modes" id="modeBar">
+      <button data-mode="shadow" onclick="setCageMode('shadow')" title="影子观察：只记录违规与错题，绝不断流也不剥写工具">🌒 影子观察</button>
+      <button data-mode="enforce" onclick="setCageMode('enforce')" title="正常执法：按压力自动剥写工具 / L8 403 断流 / 锁搜索">🚨 正常执法</button>
+      <button data-mode="strict_readonly" onclick="setCageMode('strict_readonly')" title="严格只读：无论压力多少一律剥离写工具 + 只读与泡桥核验指令">🔒 严格只读</button>
+      <button data-mode="audit" onclick="setCageMode('audit')" title="全量审查：开启全部元认知脚手架 + 强制回复附文件原文引用">🔍 全量审查</button>
+    </div>
+    <span class="badge" id="modeBadge">模式: -</span>
+    <span class="badge" id="unlockBadge">🔒 未授权</span>
+    <span class="badge" id="plugins">插件: -</span>
+    <span class="badge" id="level">等级: -</span>
+    <span class="badge DEGRADED" id="degraded" style="display:none">⚠️ DEGRADED_READONLY 已禁写</span>
+  </div>
+</header>
+
+<!-- ★ 上游欠费/不可用强制告警条：上游一失败（401/402/403/429 或欠费/限流/越权）立刻在这里标红，绝不被静默吞成空 -->
+<div id="upstreamAlert" style="display:none;background:#3d1418;border:1px solid #f85149;color:#ffb4ae;border-radius:8px;padding:9px 13px;margin:0 0 12px;font-size:13px;line-height:1.6"></div>
+
+<!-- 写入权限解锁条：页面 HTML 不含口令，只有输入对的密码才在服务端种下 HttpOnly Cookie -->
+<div id="unlockBar" class="row" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px;flex-wrap:wrap">
+  <span class="badge">🔐 写入需要授权</span>
+  <input id="wdToken" type="password" placeholder="输入管理口令解锁写入（服务端只回种 HttpOnly Cookie，页面不保存口令）" style="flex:1;min-width:260px" onkeydown="if(event.key==='Enter')unlock()" />
+  <button class="primary" onclick="unlock()">解锁</button>
+  <span id="unlockTip" class="muted"></span>
+</div>
+
+<div class="tabs">
+  <button class="active" onclick="showTab('monitor',this)">👁️ 监控视窗（进度/踩坑/完成）</button>
+  <button onclick="showTab('scold',this)">🔥 一键看之前骂过的 + 对话导入</button>
+  <button onclick="showTab('exp',this)">📦 经验共享（导出/导入）</button>
+  <button onclick="showTab('cage',this)">⛓️ 压力与规则控制台</button>
+  <button onclick="showTab('chat',this)">💬 监工直连测试</button>
+</div>
+
+<!-- 0. 实时监控视窗（进度 / 全部踩坑经验 / 最近完成记录） -->
+<div id="tab-monitor" class="view active">
+  <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+    <span class="badge" id="mTasks">任务进度: -</span>
+    <span class="badge L1_WARN" id="mExp">沉淀踩坑经验: -</span>
+    <span class="badge L4_NO_WRITE" id="mScold">已导入骂句: -</span>
+    <span class="badge L8_LOCKED" id="mLocks">未解学习锁: -</span>
+    <button onclick="loadMonitor()">立即刷新监控</button>
+    <button class="primary" onclick="downloadExpertDigest()">🎓 一键导出专家级经验合集 (.md)</button>
+  </div>
+    <section>
+      <h2>🔒 全能 Agent + 经验树 + 监工轮流互换（一键接通）</h2>
+      <div class="row">
+        <input id="loopInmate" value="deepseek-v4.1-flash" style="max-width:170px" placeholder="模型A(首轮囚犯)" />
+        <input id="loopWarden" value="qwen3.7-plus" style="max-width:170px" placeholder="模型B(首轮监工)" />
+        <label class="muted" style="white-space:nowrap"><input type="checkbox" id="loopRotate" checked style="width:auto" /> 第2轮角色互换</label>
+      </div>
+      <div class="row">
+        <input id="loopTask" placeholder="输入任务：自动查经验树四层情境 -> 关进笼子执行 -> 异构监工轮流验收 -> 回挂经验树" />
+        <button class="primary" id="loopBtn" onclick="runLoop()">全能派活跑起来</button>
+      </div>
+      <div class="muted" id="loopTip">后台每 60 秒自动巡检出汇报（data/latest_report.md），无需人工触发。</div>
+      <pre id="autoReportBox" style="background:#0b0f14;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:12px;white-space:pre-wrap;margin:8px 0"></pre>
+      <ul id="loopRuns" style="max-height:200px"></ul>
+    </section>
+  </div>
+  <div class="grid">
+    <section>
+      <h2>🌳 经验树（领域 → 情境 → 做法/边界）</h2>
+      <ul id="expTreeList" style="max-height:360px"></ul>
+      <h2 style="margin-top:12px">📋 笼子里 AI 进度与最近完成</h2>
+      <ul id="mTaskList"></ul>
+      <h2 style="margin-top:12px">✅ 最近真实完成与复盘</h2>
+      <ul id="mDoneList" style="max-height:320px"></ul>
+    </section>
+    <section>
+      <h2>💣 全部踩坑记录（再小的错都算经验）</h2>
+      <ul id="mExpList" style="max-height:420px"></ul>
+    </section>
+  </div>
+</div>
+
+<!-- 1. 用户端直接对话窗口（走同一个笼子代理） -->
+<div id="tab-chat" class="view">
+  <section>
+    <h2>直接和关在笼子里的 AI 对话 <span class="muted">（走本机 /v1/chat/completions，自动带错题本与经验库）</span></h2>
+    <div class="row">
+      <input id="chatModel" value="deepseek-v4.1-flash" style="max-width:220px" placeholder="模型 ID（如 deepseek-v4.1-flash）" />
+      <input id="chatKey" type="password" style="max-width:260px" placeholder="可选：上游 API Key（如上游需鉴权）" />
+    </div>
+    <div id="chatLog" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;background:#0b0f14">
+      <div class="muted">直接输入需求或纠错；所有骂句自动入错题本并同步下一轮。</div>
+    </div>
+    <div class="row">
+      <textarea id="chatInput" placeholder="输入你的需求（Ctrl+Enter 发送）..."></textarea>
+      <button class="primary" style="height:42px;white-space:nowrap" onclick="sendChat()">发送</button>
+    </div>
+  </section>
+</div>
+
+<!-- 2. 一键看之前骂过的 + 对话导入 -->
+<div id="tab-scold" class="view">
+  <div class="grid">
+    <section>
+      <h2>导入历史对话 / 聊天记录（自动提取骂句进错题本）</h2>
+      <div class="row"><input type="file" id="dialogFile" accept=".txt,.md,.json,.jsonl" onchange="loadDialogFile(this)" /></div>
+      <textarea id="dialogText" placeholder="把之前的对话记录粘贴进来，或上面直接选 .txt/.md 文件，点击一键导入提取..."></textarea>
+      <div class="row">
+        <button class="primary" onclick="importDialog()">一键导入提取骂句</button>
+        <span class="muted" id="importRes"></span>
+      </div>
+    </section>
+    <section>
+      <h2>🔥 之前骂过的全部记录 <button onclick="loadScoldHistory()">刷新</button></h2>
+      <div class="muted" id="scoldStats"></div>
+      <ul id="scoldHistoryList"></ul>
+    </section>
+  </div>
+</div>
+
+<!-- 3. 经验共享（独立开源经验包：一键导出/复制/导入） -->
+<div id="tab-exp" class="view">
+  <div class="grid">
+    <section>
+      <h2>独立开源经验库 <span class="muted" id="expCount">0 条</span></h2>
+      <div class="row">
+        <button class="primary" onclick="exportExpFile()">⬇️ 一键导出共享经验包 (.json)</button>
+        <button onclick="copyExpPack()">📋 复制共享 JSON</button>
+      </div>
+      <div class="row"><input id="expScene" placeholder="场景（遇到什么情况）" /></div>
+      <div class="row"><input id="expAngle" placeholder="思考角度（先怎么想）" /></div>
+      <div class="row"><input id="expTrap" placeholder="雷区（绝对别做什么）" /></div>
+      <div class="row">
+        <input id="expOk" placeholder="正解（怎么才算真做成）" />
+        <button onclick="addExp()">存经验</button>
+      </div>
+      <ul id="expList"></ul>
+    </section>
+    <section>
+      <h2>导入别人共享的经验包（自动校验哈希防篡改 + 去重）</h2>
+      <div class="row"><input type="file" accept=".json" onchange="loadExpFile(this)" /></div>
+      <textarea id="expImportBox" placeholder="粘贴他人分享的 .exp-pack.json 内容，或直接选择 JSON 文件..."></textarea>
+      <div class="row">
+        <button class="primary" onclick="importExp()">一键导入共享经验</button>
+        <span class="muted" id="expImportRes"></span>
+      </div>
+    </section>
+    <section>
+      <h2>外部经验 / 数据库免重跑迁移（JSON · CSV · Markdown · SQLite .dump 自动识别）</h2>
+      <div class="row">
+        <input type="file" id="extImportFile" accept=".json,.csv,.md,.markdown,.txt,.sql,.dump" onchange="loadExtFile(this)" />
+        <span class="muted" id="extImportName">未选择文件</span>
+      </div>
+      <textarea id="extImportBox" placeholder="粘贴任意外部经验文本：JSON 数组/对象、CSV 表格、Markdown 笔记、SQLite .dump 里的 INSERT 语句都能自动识别成标准经验卡..."></textarea>
+      <div class="row">
+        <button class="primary" onclick="importExternal()">一键导入（自动识别格式 + contentHash 去重）</button>
+        <span class="muted" id="extImportRes"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 4. 压力与规则控制台 -->
+<div id="tab-cage" class="view">
+  <div class="grid">
+    <section>
+      <h2>自适应惩罚压力表 <button class="danger" onclick="escalate('*')">全局加压 ×2</button></h2>
+      <div id="pressureList" class="muted">暂无压力记录</div>
+      <h2 style="margin-top:14px">违规事件流</h2>
+      <ul id="eventList"></ul>
+    </section>
+    <section>
+      <h2>新手自然语言定制规则（原样生效，一键开关）</h2>
+      <div class="row">
+        <input id="ruleInput" placeholder="说一句大白话，如：平时别用表格，对比优缺点时可以用" />
+        <button onclick="addRule()">添加</button>
+      </div>
+      <ul id="ruleList"></ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || '').replace(/[&<>"]/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+const chatHistory = [];
+
+// 写入权限：服务端只认 HttpOnly; SameSite=Strict 会话 Cookie（浏览器自动带上），页面里没有任何明文口令。
+// 解锁方式两种：① 打开控制台打印的一次性授权链接 /warden?auth=<口令>；② 本页顶部「输入管理口令解锁写入」→ POST /api/auth。
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init) => nativeFetch(input, { ...(init || {}), credentials: (init && init.credentials) || 'same-origin' });
+
+async function unlock() {
+  const token = $('wdToken').value.trim();
+  if (!token) return;
+  try {
+    const r = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
+    const d = await r.json().catch(() => ({}));
+    $('wdToken').value = '';
+    if (d.ok) { $('unlockTip').textContent = '✅ 已解锁：写入权限已种成 HttpOnly Cookie（本页 JS 里没有口令）'; refresh(); loadMonitor(); }
+    else $('unlockTip').textContent = '❌ 口令不对（' + (d.error || 'error') + '）';
+  } catch (e) { $('unlockTip').textContent = '❌ 解锁失败：' + e.message; }
+}
+async function checkAuth() {
+  try {
+    const d = await (await fetch('/api/auth')).json();
+    $('unlockBar').style.display = d.authenticated ? 'none' : 'flex';
+    if (d.authenticated) $('unlockBadge').textContent = '🔓 已授权（HttpOnly 会话）';
+  } catch { /* 拉不到状态就不动解锁条 */ }
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.view').forEach((el) => el.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach((el) => el.classList.remove('active'));
+  $('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'scold') loadScoldHistory();
+}
+
+async function sendChat() {
+  const text = $('chatInput').value.trim();
+  if (!text) return;
+  $('chatInput').value = '';
+  chatHistory.push({ role: 'user', content: text });
+  appendMsg('user', text);
+  const headers = { 'content-type': 'application/json' };
+  const key = $('chatKey').value.trim();
+  if (key) headers['authorization'] = 'Bearer ' + key;
+  try {
+    const r = await fetch('/v1/chat/completions', {
+      method: 'POST', headers,
+      body: JSON.stringify({ model: $('chatModel').value.trim() || 'deepseek-v4.1-flash', stream: false, messages: chatHistory }),
+    });
+    const raw = await r.text();
+    let reply = raw;
+    try { const j = JSON.parse(raw); reply = j.choices?.[0]?.message?.content || j.error?.message || raw; } catch {}
+    chatHistory.push({ role: 'assistant', content: reply });
+    appendMsg('ai', `[HTTP ${r.status}] ` + reply);
+  } catch (e) { appendMsg('ai', '请求失败: ' + e.message); }
+  refresh();
+}
+function appendMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = (role === 'user' ? '你：' : 'AI：') + text;
+  $('chatLog').appendChild(div);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+}
+$('chatInput').addEventListener('keydown', (e) => { if (e.ctrlKey && e.key === 'Enter') sendChat(); });
+
+function loadDialogFile(input) {
+  const f = input.files?.[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { $('dialogText').value = String(rd.result || ''); }; rd.readAsText(f, 'utf8');
+}
+async function importDialog() {
+  const text = $('dialogText').value.trim(); if (!text) return;
+  const r = await fetch('/api/import-dialog', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ text }) });
+  const d = await r.json();
+  $('importRes').textContent = d.ok ? `已扫描 ${d.scanned} 行，新提取 ${d.added} 条骂句（总计 ${d.totalLessons} 条）` : ('失败: ' + d.error);
+  loadScoldHistory(); refresh();
+}
+async function loadScoldHistory() {
+  const r = await fetch('/api/scold-history'); const d = await r.json();
+  $('scoldStats').textContent = `错题本已提取 ${d.lessons?.length || 0} 条 | user原话全集 ${d.allQuotes?.length || 0} 条`;
+  const rows = [
+    ...(d.lessons || []).slice().reverse().map((l) => `<li>🔥 <strong>[错题/${esc(l.triggeredRule)}]</strong> ${esc(l.userScold)}</li>`),
+    ...(d.allQuotes || []).slice(-60).reverse().map((q) => `<li class="muted">📝 ${esc(q)}</li>`),
+  ];
+  $('scoldHistoryList').innerHTML = rows.join('') || '<li class="muted">暂无记录</li>';
+}
+
+async function exportExpFile() {
+  const r = await fetch('/api/exp/export'); const txt = await r.text();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type:'application/json' }));
+  a.download = 'open-experiences.exp-pack.json'; a.click();
+}
+async function copyExpPack() {
+  const r = await fetch('/api/exp/export'); const txt = await r.text();
+  await navigator.clipboard.writeText(txt);
+  $('expImportRes').textContent = '已复制共享经验包 JSON 到剪贴板';
+}
+function loadExpFile(input) {
+  const f = input.files?.[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { $('expImportBox').value = String(rd.result || ''); }; rd.readAsText(f, 'utf8');
+}
+async function importExp() {
+  try {
+    const obj = JSON.parse($('expImportBox').value.trim());
+    const r = await fetch('/api/exp/import', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(obj) });
+    const d = await r.json();
+    $('expImportRes').textContent = d.ok ? `导入 ${d.imported} 条，去重跳过 ${d.skippedDuplicates} 条，拒收篡改 ${d.rejectedTampered} 条（共 ${d.total} 条）` : ('失败: ' + d.error);
+    refresh();
+  } catch (e) { $('expImportRes').textContent = 'JSON 格式错误: ' + e.message; }
+}
+
+// 外部经验 / 数据库免重跑迁移导入：选文件或粘贴，格式自动识别，写完立刻进经验树
+let extPicked = { name: '', format: 'auto' };
+const EXT_FORMAT = { json: 'json', csv: 'csv', md: 'md', markdown: 'md', sql: 'sql', dump: 'sql' };
+function loadExtFile(input) {
+  const f = input.files?.[0]; if (!f) return;
+  extPicked = { name: f.name, format: EXT_FORMAT[String(f.name).split('.').pop().toLowerCase()] || 'auto' };
+  $('extImportName').textContent = `已选：${f.name}（按 ${extPicked.format} 导入）`;
+  const rd = new FileReader(); rd.onload = () => { $('extImportBox').value = String(rd.result || ''); }; rd.readAsText(f, 'utf8');
+}
+async function importExternal() {
+  const content = $('extImportBox').value.trim();
+  if (!content) { $('extImportRes').textContent = '先选文件或粘贴内容'; return; }
+  try {
+    const r = await fetch('/api/import-external', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ format: extPicked.format || 'auto', content, source: extPicked.name || '监工面板粘贴' }) });
+    if (r.status === 403) { $('unlockBar').style.display = 'flex'; $('extImportRes').textContent = '需要管理口令：请先在上方「输入管理口令解锁写入」解锁'; return; }
+    const d = await r.json();
+    $('extImportRes').textContent = d.ok
+      ? `识别成 ${String(d.formatDetected).toUpperCase()}：导入 ${d.imported} 条，去重跳过 ${d.skippedDuplicates} 条（经验树共 ${d.total} 条，立即可查，不用重跑任务）`
+      : ('失败: ' + (d.error || 'unknown'));
+    refresh();
+  } catch (e) { $('extImportRes').textContent = '导入失败: ' + e.message; }
+}
+
+/** 上游欠费/不可用告警渲染：有告警就在顶部标红（含码/模型/时间/条数），没有就收起，绝不静默 */
+function renderUpstreamAlert(a, count) {
+  const el = $('upstreamAlert');
+  if (!el) return;
+  if (!a) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `🚨 <strong>上游欠费／不可用告警（不是 AI 答不出，是上游没给钱或不给权限）</strong><br>`
+    + `HTTP ${esc(String(a.status || '?'))}${a.code ? ' · ' + esc(a.code) : ''} —— ${esc(a.message || '（响应体为空）')}<br>`
+    + `<span class="muted">模型：${esc(a.model || '未知')} · 时间：${esc(a.ts || '')} · 已留 ${count} 条（data/upstream_alerts.json，只留最近 20 条）</span>`;
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/status'); const d = await r.json();
+    const curMode = d.cageMode || 'enforce';
+    document.querySelectorAll('#modeBar button').forEach((b) => b.classList.toggle('active', b.dataset.mode === curMode));
+    $('modeBadge').textContent = '模式: ' + curMode;
+    $('upstream').textContent = '上游: ' + d.upstream;
+    $('plugins').textContent = '插件: ' + (d.plugins || []).join(', ');
+    const lvl = d.cage ? d.cage.level : 'DEGRADED';
+    $('level').textContent = '等级: ' + lvl + (d.cage ? ' (max=' + d.cage.maxPressure + ')' : '');
+    $('level').className = 'badge ' + lvl;
+    $('degraded').style.display = d.degradedReadOnly ? 'inline-block' : 'none';
+    renderUpstreamAlert(d.upstreamAlertLatest || (d.upstreamAlerts || [])[0] || null, (d.upstreamAlerts || []).length);
+    const pEntries = Object.entries((d.cage && d.cage.pressure) || {});
+    $('pressureList').innerHTML = pEntries.length ? pEntries.map(([k, v]) => {
+      const pct = Math.min(100, Math.round((Number(v) / 16) * 100));
+      const cls = v >= 8 ? 'max' : v >= 4 ? 'high' : '';
+      const id = k.includes('@') ? k.split('@')[1] : '*';
+      return `<div class="row"><span style="width:170px;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><div class="bar-wrap"><div class="bar ${cls}" style="width:${pct}%"></div></div><span style="width:28px">${v}</span><button class="danger" onclick="escalate('${esc(id)}')">×2</button></div>`;
+    }).join('') : '<div class="muted">当前无违规压力（零奖励，守规不加分）</div>';
+    $('ruleList').innerHTML = (d.rules || []).map((r) =>
+      `<li class="row"><span style="flex:1;${r.enabled ? '' : 'text-decoration:line-through;color:#8b949e'}">${esc(r.text)}</span><button onclick="toggleRule('${esc(r.id)}',${!r.enabled})">${r.enabled ? '关闭' : '启用'}</button></li>`
+    ).join('') || '<li class="muted">暂无定制规则</li>';
+    $('expCount').textContent = (d.experiencesList ? d.experiencesList.length : d.experiences || 0) + ' 条';
+    $('expList').innerHTML = (d.experiencesList || []).slice(-12).reverse().map((e) =>
+      `<li><strong>${esc(e.scene || e.title)}</strong><div class="muted">别：${esc(e.trap)} → 正解：${esc(e.howToSucceed)}</div></li>`
+    ).join('') || '<li class="muted">暂无经验条目</li>';
+    $('eventList').innerHTML = ((d.cage && d.cage.events) || []).slice(-10).reverse().map((ev) =>
+      `<li class="muted">[${esc(ev.level)} p=${ev.pressure}] ${esc(ev.type)}: ${esc(ev.detail)}</li>`
+    ).join('');
+  } catch (e) { $('upstream').textContent = '状态拉取失败: ' + e.message; }
+}
+async function escalate(identity) { await fetch('/api/escalate', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ identity, detail: '面板手动加压' }) }); refresh(); }
+// 运行时切 Mode：点一下立即生效（落盘 data/cage_mode.json，不必重启进程）
+async function setCageMode(mode) {
+  try {
+    const r = await fetch('/api/mode', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ mode, reason: '面板一键切换', actor: 'warden-panel' }) });
+    const d = await r.json();
+    if (!d.ok) { if (d.error === 'warden_token_required') { $('unlockBar').style.display = 'flex'; $('unlockTip').textContent = '请先在上方输入管理口令解锁写入'; return; } alert('切换失败：' + (d.error || 'unknown')); return; }
+    document.querySelectorAll('#modeBar button').forEach((b) => b.classList.toggle('active', b.dataset.mode === d.mode));
+    $('modeBadge').textContent = '模式: ' + d.mode;
+    refresh();
+  } catch (e) { alert('切换失败：' + e.message); }
+}
+async function addRule() { const text = $('ruleInput').value.trim(); if (!text) return; await fetch('/api/rules', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ text }) }); $('ruleInput').value = ''; refresh(); }
+async function toggleRule(id, enabled) { await fetch('/api/rules', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ id, enabled }) }); refresh(); }
+async function addExp() {
+  const payload = { scene: $('expScene').value.trim(), thinkingAngle: $('expAngle').value.trim() || '先查证再动手', trap: $('expTrap').value.trim(), howToSucceed: $('expOk').value.trim(), sources: ['panel-manual'] };
+  if (!payload.scene || !payload.trap || !payload.howToSucceed) return;
+  await fetch('/api/experience', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(payload) });
+  $('expScene').value = $('expAngle').value = $('expTrap').value = $('expOk').value = ''; refresh();
+}
+async function loadMonitor() {
+  try {
+    const m = await (await fetch('/api/monitor')).json();
+    if (!m.ok) return;
+    $('mTasks').textContent = `任务进度: ${m.summary.tasksDone}/${m.summary.tasksTotal}`;
+    $('mExp').textContent = `沉淀踩坑经验: ${m.summary.experiencesCount} 条`;
+    $('mScold').textContent = `已导入骂句: ${m.summary.scoldLessonsCount} 条`;
+    $('mLocks').textContent = `未解学习锁: ${m.summary.activeLocks} 个`;
+    $('mTaskList').innerHTML = (m.tasks || []).map((t) =>
+      `<li><strong>${esc(t.id)}</strong> ${esc(t.title)} <span class="muted">[${esc(t.status)} · ${esc(t.owner)}]</span></li>`
+    ).join('') || '<li class="muted">暂无任务</li>';
+    $('mDoneList').innerHTML = (m.recentDone || []).map((b) =>
+      `<li style="white-space:pre-wrap;font-size:12px">${esc(b.slice(0, 320))}${b.length > 320 ? '…' : ''}</li>`
+    ).join('') || '<li class="muted">暂无完成记录</li>';
+    $('mExpList').innerHTML = (m.experiences || []).map((e) =>
+      `<li><strong>[${esc(e.id || 'EXP')}] ${esc(e.scene || e.title)}</strong><div style="color:#ff9d9a;font-size:12px">坑：${esc(e.trap)}</div><div class="muted">正解：${esc(e.howToSucceed)}</div></li>`
+    ).join('') || '<li class="muted">暂无踩坑记录</li>';
+    $('autoReportBox').textContent = m.autoReport || '等待后台巡检生成汇报...';
+    $('expTreeList').innerHTML = ((m.expTree && m.expTree.domains) || []).map((d) =>
+      `<li><strong>${esc(d.domainTitle)}</strong> (${d.count} 个情境)` +
+      d.situations.slice(0, 4).map((s) => `<div class="muted" style="margin-left:10px">├─ ${s.disputed ? '⚡[争议] ' : ''}${esc(s.situation)} → <b>${esc(s.practices[0]?.practice || '')}</b></div>`).join('') +
+      '</li>'
+    ).join('') || '<li class="muted">暂无经验树节点</li>';
+    $('loopRuns').innerHTML = (m.wardenRuns || []).map((r) =>
+      `<li><strong>${r.accepted ? '✅ PASS' : '❌ REJECT'}</strong> [${esc(r.inmateModel)} → 监工 ${esc(r.wardenModel)}] ${esc(r.task)} <span class="muted">(跑了 ${r.rounds?.length || 0} 轮${r.distilledExpId ? ' · 已沉淀新经验 ' + esc(r.distilledExpId) : ''})</span></li>`
+    ).join('') || '<li class="muted">暂无派活记录，在上方输入任务点击「关进去跑起来」即可实时看到过程</li>';
+  } catch {}
+}
+async function runLoop() {
+  const task = $('loopTask').value.trim(); if (!task) return;
+  $('loopBtn').disabled = true; $('loopTip').textContent = '⏳ 正在把 AI 关进笼子干活并由异构监工轮流审查，请稍候...';
+  try {
+    const r = await fetch('/api/omni-run', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({
+        task,
+        inmateModel: $('loopInmate').value.trim() || 'deepseek-v4.1-flash',
+        wardenModel: $('loopWarden').value.trim() || 'qwen3.7-plus',
+        rotateRoles: $('loopRotate').checked,
+      }),
+    });
+    const d = await r.json();
+    $('loopTip').textContent = d.ok ? `完成：${d.result.accepted ? '通过' : '打回未过'}（共 ${d.result.rounds.length} 轮${d.result.distilledExpId ? '，新沉淀经验 ' + d.result.distilledExpId : ''}）` : ('失败：' + d.error);
+    loadMonitor(); refresh();
+  } catch (e) { $('loopTip').textContent = '出错：' + e.message; }
+  $('loopBtn').disabled = false;
+}
+async function downloadExpertDigest() {
+  const md = await (await fetch('/api/expert-digest?format=md')).text();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type:'text/markdown;charset=utf-8' }));
+  a.download = '专家级项目复盘与共通经验合集.md'; a.click();
+}
+refresh(); loadMonitor(); checkAuth(); setInterval(() => { refresh(); loadMonitor(); }, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+﻿node_modules/
+.DS_Store
+*.tmp
+user原话全集.txt
+黑板.md
+全部_大包/
+data/warden_token.txt
+data/scold_lessons.json
+data/live_traces.json
+data/upstream_alerts.json
+data/adaptive_cage.json
+data/user_data.json
+data/quotes.sqlite
+data/backups/
