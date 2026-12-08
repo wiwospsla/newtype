@@ -75,8 +75,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 144,
-    "totalCount": 150,
+    "passCount": 145,
+    "totalCount": 151,
     "failedCount": 3,
     "passRate": 0.96,
     "failedBranch": [
@@ -85,13 +85,13 @@
     ],
     "createdAt": "2026-12-06T01:35:18.017Z",
     "lastFailedPlanId": "mp-209ca983aa76",
-    "updatedAt": "2026-12-08T14:04:52.489Z",
+    "updatedAt": "2026-12-08T14:49:08.830Z",
     "circuitIds": [
       "tc-304523b5",
-      "tc-7a0af974",
-      "tc-07f6d45e"
+      "tc-07f6d45e",
+      "tc-7a0af974"
     ],
-    "lastPlanId": "mp-5ab87b5bc6c9"
+    "lastPlanId": "mp-cb8052d83b0d"
   },
   {
     "key": "chat|high",
@@ -273,8 +273,8 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1522,
-    "totalCount": 1548,
+    "passCount": 1525,
+    "totalCount": 1551,
     "failedCount": 6,
     "passRate": 0.98,
     "failedBranch": [
@@ -284,13 +284,13 @@
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
     "lastFailedPlanId": "mp-8feae4769603",
-    "updatedAt": "2026-12-08T14:09:06.213Z",
+    "updatedAt": "2026-12-08T14:49:45.317Z",
     "circuitIds": [
       "tc-7a0af974",
       "tc-304523b5",
       "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-e135c045a36c"
+    "lastPlanId": "mp-e6f69e3bc4ff"
   },
   {
     "key": "audit|low",

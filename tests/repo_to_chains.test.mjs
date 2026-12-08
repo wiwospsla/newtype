@@ -141,7 +141,8 @@ test('② 越界目录 / 盘符根 / junction 穿透 / dataDir 自身 全部拒�
   // 4) 仓库内部 junction 穿透到外部：扫描必须跳过它，外部函数一个字节都吞不进来
   const junction = path.join(repo, 'escape-link');
   let junctionOk = true;
-  try { fs.symlinkSync(outside, junction, 'junction'); } catch { junctionOk = false; }
+  const symType = process.platform === 'win32' ? 'junction' : 'dir';
+  try { fs.symlinkSync(outside, junction, symType); } catch { junctionOk = false; }
   const rInner = ingestRepoToShortChains(repo, dataDir, { allowedRoot: root });
   assert.equal(rInner.ok, true);
   assert.ok(rInner.chains.some((c) => c.name === 'ownFlow'), '仓库内的正规源码必须正常拆出');
@@ -150,7 +151,7 @@ test('② 越界目录 / 盘符根 / junction 穿透 / dataDir 自身 全部拒�
   if (junctionOk) {
     // 5) 仓库本身是 junction：realpath 落在 allowedRoot 之外 → 拒
     const linkRepo = path.join(root, 'linked-repo');
-    fs.symlinkSync(outside, linkRepo, 'junction');
+    fs.symlinkSync(outside, linkRepo, symType);
     const rLink = ingestRepoToShortChains(linkRepo, dataDir, { allowedRoot: root });
     assert.equal(rLink.ok, false, '真实物理路径跑到 allowedRoot 之外一律拒扫');
     assert.equal(rLink.error, 'path_outside_allowed_root');

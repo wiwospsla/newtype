@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-20ca9303",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → read_file:Error [exit code: #]:（Mode=stop_readonly） [偏差Δ·温度0.4",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "20ca93039301",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:20:59.473Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-73c33cbe",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s2.0:run_node_test | s3.0:r",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "73c33cbe9378",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:21:15.279Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T07:21:16.468Z"
-  },
-  {
     "id": "tc-5f603ae0",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s12.0:run_node_test | s2.0:",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -2376,13 +2319,13 @@
     "conclusionHash": "438b42f2ff71",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 176,
+    "reuseCount": 180,
     "contentHash": "07f6d45e9560",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T10:15:32.098Z",
-    "hits": 178,
-    "lastHitAt": "2026-12-08T14:10:24.030Z",
-    "lastReinforcedAt": "2026-12-08T14:10:30.461Z"
+    "hits": 182,
+    "lastHitAt": "2026-12-08T14:49:34.883Z",
+    "lastReinforcedAt": "2026-12-08T14:49:45.333Z"
   },
   {
     "id": "tc-eddc0474",
@@ -2951,13 +2894,13 @@
     "conclusionHash": "49ddb4e38283",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 207,
+    "reuseCount": 211,
     "contentHash": "304523b58504",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:02:57.201Z",
-    "hits": 212,
-    "lastHitAt": "2026-12-08T14:10:24.030Z",
-    "lastReinforcedAt": "2026-12-08T14:10:30.455Z"
+    "hits": 216,
+    "lastHitAt": "2026-12-08T14:49:34.883Z",
+    "lastReinforcedAt": "2026-12-08T14:49:45.327Z"
   },
   {
     "id": "tc-1e69324a",
@@ -3468,13 +3411,13 @@
     "conclusionHash": "",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 158,
+    "reuseCount": 162,
     "contentHash": "7a0af974bfae",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:53:33.547Z",
-    "hits": 159,
-    "lastHitAt": "2026-12-08T14:10:24.030Z",
-    "lastReinforcedAt": "2026-12-08T14:10:30.447Z"
+    "hits": 163,
+    "lastHitAt": "2026-12-08T14:49:34.883Z",
+    "lastReinforcedAt": "2026-12-08T14:49:45.321Z"
   },
   {
     "id": "tc-3bc0a8f3",
@@ -5726,5 +5669,55 @@
     "ts": "2026-12-08T14:09:43.340Z",
     "hits": 2,
     "lastHitAt": "2026-12-08T14:10:22.586Z"
+  },
+  {
+    "id": "tc-4223995a",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "65c669c45763",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4223995aa6ab",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T14:49:22.909Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-c098d785",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "ebcc93e79bf6",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "c098d7859ea1",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T14:49:45.340Z",
+    "hits": 0
   }
 ]

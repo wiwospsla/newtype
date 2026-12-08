@@ -407,14 +407,14 @@ test('逃逸⑥ 泡桥路径锁 + 真分段读：越界/系统文件一律 RED�
   assert.match(traversed.reason, /越界/);
 
   // 工作区外的系统文件（C:\Windows\...）：RED，且绝不去读
-  const sysFile = 'C:\\Windows\\win.ini';
+  const sysFile = process.platform === 'win32' ? 'C:\\Windows\\win.ini' : '/etc/hosts';
   const sysRes = await authedJson(port, '/api/pao-bridge', { claim: '系统文件里写着什么', evidenceFile: sysFile, evidenceQuote: '[fonts]' });
   assert.equal(sysRes.status, 'RED', '工作区外系统文件必须 RED');
   assert.match(sysRes.reason, /越界/);
   assert.equal(sysRes.fileHash, null);
 
   // 相对路径也不能跳出根
-  const rel = await authedJson(port, '/api/pao-bridge', { claim: '相对路径穿越', evidenceFile: '../../../../Windows/win.ini', evidenceQuote: '[fonts]' });
+  const rel = await authedJson(port, '/api/pao-bridge', { claim: '相对路径穿越', evidenceFile: process.platform === 'win32' ? '../../../../Windows/win.ini' : '../../../../etc/hosts', evidenceQuote: '[fonts]' });
   assert.equal(rel.status, 'RED');
 
   // 3MB 大文件：只读前 2MB，quote 在前 2MB 内 GREEN 且 truncated 标记清楚
@@ -573,7 +573,8 @@ test('逃逸⑧ 泡桥真物理路径判定：Windows junction 指向工作区�
   t.after(() => fs.rmSync(outsideDir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(outsideDir, 'secret.md'), 'SECRET-OUTSIDE-WORKSPACE-42\n', 'utf8');
   const linkDir = path.join(dataDir, 'looks-inside');
-  fs.symlinkSync(outsideDir, linkDir, 'junction'); // 词法上 100% 在 dataDir 内，物理上在工作区外
+  const symType = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(outsideDir, linkDir, symType); // 词法上 100% 在 dataDir 内，物理上在工作区外
   const fake = path.join(linkDir, 'secret.md');
   assert.equal(path.relative(dataDir, fake).startsWith('..'), false, '词法检查根本发现不了这条路径（旧洞的成因）');
 
@@ -590,10 +591,10 @@ test('逃逸⑧ 泡桥真物理路径判定：Windows junction 指向工作区�
   assert.equal(direct.fileHash, null);
 
   // 真·系统文件 junction：C:\Windows\System32\drivers\etc\hosts
-  const etcDir = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc');
+  const etcDir = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc') : '/etc';
   const hostsLink = path.join(dataDir, 'hosts-junction');
   let hostsLinked = false;
-  try { fs.symlinkSync(etcDir, hostsLink, 'junction'); hostsLinked = true; } catch { /* 无权限/跨盘时这条子用例跳过 */ }
+  try { fs.symlinkSync(etcDir, hostsLink, symType); hostsLinked = true; } catch { /* 无权限/跨盘时这条子用例跳过 */ }
   if (hostsLinked) {
     const hostsBridge = await authedJson(port, '/api/pao-bridge', { claim: '读完系统 hosts 了', evidenceFile: path.join(hostsLink, 'hosts'), evidenceQuote: 'localhost' });
     assert.equal(hostsBridge.status, 'RED', 'junction 到系统目录必须 RED，绝不许读 hosts');
@@ -604,7 +605,7 @@ test('逃逸⑧ 泡桥真物理路径判定：Windows junction 指向工作区�
 
   // 反向验证：指向工作区内部的 junction 必须照常放行（别把正常软链接一刀切死）
   const insideLink = path.join(dataDir, 'inside-link');
-  fs.symlinkSync(insideDir, insideLink, 'junction');
+  fs.symlinkSync(insideDir, insideLink, symType);
   assert.equal(checkBridge({ claim: '常量是 7', evidenceFile: path.join(insideLink, 'ok.mjs'), evidenceQuote: 'export const OK = 7;', allowedRoot: dataDir }).status, 'GREEN', '指向工作区内的 junction 必须 GREEN');
   assert.equal((await authedJson(port, '/api/pao-bridge', { claim: '常量是 7', evidenceFile: path.join(insideLink, 'ok.mjs'), evidenceQuote: 'export const OK = 7;' })).status, 'GREEN');
 

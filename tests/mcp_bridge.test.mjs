@@ -128,7 +128,7 @@ test('MCP Server：runCageTool 真查经验树（命中正解/雷区/边界）+ 
   const yellow = runCageTool(dataDir, base, 'verify_pao_bridge', { claim: '瞎编的结论', evidenceFile, evidenceQuote: '这句原文文件里根本没有' });
   assert.equal(yellow.status, 'YELLOW', '引用对不上必须 YELLOW 待复核，不许放过');
 
-  const red = runCageTool(dataDir, base, 'verify_pao_bridge', { claim: '越界读系统文件', evidenceFile: path.join(os.tmpdir(), '..', 'windows', 'win.ini'), evidenceQuote: 'x' });
+  const red = runCageTool(dataDir, base, 'verify_pao_bridge', { claim: '越界读系统文件', evidenceFile: process.platform === 'win32' ? path.join(os.tmpdir(), '..', 'windows', 'win.ini') : '/etc/hosts', evidenceQuote: 'x' });
   assert.equal(red.status, 'RED');
   assert.ok(red.ok === false);
 
