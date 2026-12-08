@@ -28,7 +28,8 @@ test('① 行数 <=175 且零相对 import；world_facade 未被塞新核；三�
     assert.match(read(rel), /^import\s[^;]*from '\.\.\/core\/adaptive_morph_cage\.mjs';/m, `${rel} 必须静态 import`);
   }
   assert.ok(read('tools/mcp_server.mjs').split('\n').length <= 335);
-  assert.match(read('tools/caged_coder.mjs'), /id: 'adaptive_morph_cage'/, '微内核机会主义池里必须注册');
+  assert.match(read('tools/caged_coder.mjs'), /^import \{ registerCoderMicrokernelSources \} from '\.\/coder_microkernel_sources\.mjs';$/m, 'caged_coder 必须静态 import 抽出的微内核源模块');
+  assert.match(read('tools/coder_microkernel_sources.mjs'), /id: 'adaptive_morph_cage'/, '微内核机会主义池里必须注册');
   assert.match(read('tools/caged_coder.mjs'), /cageMorph: morphNow\(\)/, '返回值必须挂 cageMorph');
 });
 

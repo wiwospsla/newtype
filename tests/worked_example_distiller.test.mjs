@@ -21,7 +21,7 @@ test('① 行数 <= 155、零相对 import、world_facade 没被接线', () => {
   assert.doesNotMatch(src, /from\s+['"]\./);
   assert.doesNotMatch(read('core/world_facade.mjs'), /worked_example/);
   assert.match(read('tools/caged_coder.mjs'), /^import \{ packWeakModelFeed \} from '\.\.\/core\/worked_example_distiller\.mjs';/m);
-  assert.match(read('tools/caged_coder.mjs'), /id: 'worked_example_jit'/);
+  assert.match(read('tools/coder_microkernel_sources.mjs'), /id: 'worked_example_jit'/);
   assert.match(read('cage-app/admin_api.mjs'), /^import \{ packWeakModelFeed \} from '\.\.\/core\/worked_example_distiller\.mjs';/m);
 });
 

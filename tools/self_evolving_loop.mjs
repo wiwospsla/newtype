@@ -20,6 +20,7 @@ export const SELF_LOOP_CONTRACT = Object.freeze({
 });
 
 const tail = (s, n = 600) => { const t = String(s ?? '').trim(); return t.length > n ? `…${t.slice(-n)}` : t; };
+const headTail = (s, n = 900) => { /* 失败摘要头尾都留：开头有造价/sample1 等首个失败点，结尾有汇总 */ const t = String(s ?? '').trim(); if (t.length <= n) return t; const h = Math.ceil(n * 0.5); return `${t.slice(0, h)}\n…(中间省略 ${t.length - n} 字)…\n${t.slice(-(n - h))}`; };
 const errSig = (o) => tail(o, 300).replace(/\d+/g, '#'); // 报错签名：抹掉数字/行号/耗时，只比结构
 
 /** 测试员核心：读 coder 本轮 trace + 验真结果，产出结构化交接单 */
@@ -39,7 +40,7 @@ export function diagnoseRunForNextRound({ runResult = {}, verifyResult = {}, rou
   if (readOnlySteps >= 4) { rootCauses.push('READ_PARALYSIS'); fixes.push(`上轮连续 ${readOnlySteps} 步只读不改：信息已足够，第一步就调 edit_file/write_file 动手，禁止再 read_file/grep_code 同一批文件。`); }
   if (/edit_file[^"]{0,80}(Error|失败|未找到|不唯一|匹配)|old_string/.test(blob)) { rootCauses.push('EDIT_MATCH_FAILED'); fixes.push('上轮 edit_file 的 old_string 没匹配上：先 read_file 取目标行原文，逐字复制成 old_string（含缩进），或直接 write_file 整段重写。'); }
   if (!passed && (runResult?.converged === false || runResult?.error === 'DEVIATION_NOT_CONVERGED' || (Number.isFinite(mag) && mag > 0))) { rootCauses.push('DEV_NOT_CONVERGED'); fixes.push('上轮偏差 Δ 没收敛：先补齐任务点名的交付文件，再 run_node_test 跑到全绿才交卷。'); }
-  if (!passed) { rootCauses.push('TEST_FAILED'); fixes.push(`独立复验仍红（第 ${round} 轮）。失败摘要：${tail(verifyResult?.output) || '(验真函数未给输出)'}`); }
+  if (!passed) { rootCauses.push('TEST_FAILED'); fixes.push(`独立复验仍红（第 ${round} 轮）。失败摘要：${headTail(verifyResult?.output) || '(验真函数未给输出)'}`); }
   return { passed, round, readOnlySteps, rootCauses, nextPromptPatch: passed ? '' : fixes.join('\n'), shouldContinue: !passed };
 }
 

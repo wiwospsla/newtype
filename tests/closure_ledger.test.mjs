@@ -29,7 +29,7 @@ test('① 行数达标、零相对 import；world_facade 未被塞新核；三�
   for (const f of ['tools/caged_coder.mjs', 'cage-app/admin_api.mjs', 'tools/mcp_server.mjs']) {
     assert.match(read(f), /^import .*closure_ledger\.mjs['"];?$/m, f);
   }
-  assert.match(read('tools/caged_coder.mjs'), /id: 'closure_ledger'/);
+  assert.match(read('tools/coder_microkernel_sources.mjs'), /id: 'closure_ledger'/);
   assert.ok(nlines('tools/mcp_server.mjs') <= 370, `${nlines('tools/mcp_server.mjs')} 行`);
   assert.deepEqual(WEIGHT_ORDER, { MUST_CLOSE: 3, HIGH: 2, NORMAL: 1 });
   assert.deepEqual(createClosureLedger(), { version: 1, loops: [], closed: [] });

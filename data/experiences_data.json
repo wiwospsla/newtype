@@ -23819,5 +23819,131 @@
     "contentHash": "ce32e64d0737",
     "schemaVersion": 1,
     "ts": "2026-12-08T06:43:53.147Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: 候选 408 个；纯道面理论价 seg=2.5 → 2350",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fb0bdfb9c070",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T06:59:18.013Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：败] sample1.json 小轿车 左→右 ⏎ 小轿车（左→右，1.0秒出发）：失败 —— 落水/坠落（4.1 秒） ⏎ 桥上有 6 根杆件断裂（只要车都按时完好到达，仍算通过） ⏎ 断裂杆件：6 根 ⏎ members[0] 路面 长2.50 峰值受力 已",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b282a64c1886",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:02:44.889Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tools/self_evolving_loop.mjs:23: const errSig = (o) => tail(o, 300).replace(/\\d+/g, '#'); // 报错签名：抹掉数字/行号/耗时，只比结构",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8d249161467c",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:05:07.157Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: ✖ ① self_evolving_loop.mjs <=165 行、零 npm 依赖；world_facade.mjs 未被塞新核也未被改动 (2.6355ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6348b270a25c",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:05:12.656Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：description: '起始行号（1-based，默认1）' },\\n limit: { type: 'number', description: '最多返回行数（默认650，最大1200，大文件一次读完）' },\\n }, ['rel_path']),\\n",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fd3a30754800",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:05:33.000Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：[]) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });\\nexport const",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "00cf815ede97",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:05:44.379Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：name, description, parameters: { type: 'object', properties, required } } });\\nexport const TOOLS = [\\n fn('read_file', '读取当前工作区内的文",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0301cb7801a9",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T07:05:44.394Z"
   }
 ]

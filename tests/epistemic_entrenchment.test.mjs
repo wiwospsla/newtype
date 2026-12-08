@@ -29,7 +29,7 @@ test('① 行数达标、零相对 import；world_facade 未被改动；三入�
   for (const f of ['tools/caged_coder.mjs', 'cage-app/admin_api.mjs', 'tools/mcp_server.mjs']) {
     assert.match(read(f), /^import .*epistemic_entrenchment\.mjs['"];?$/m, f);
   }
-  assert.match(read('tools/caged_coder.mjs'), /id: 'epistemic_entrenchment'/);
+  assert.match(read('tools/coder_microkernel_sources.mjs'), /id: 'epistemic_entrenchment'/);
   assert.deepEqual({ ...ENTRENCHMENT_TIERS }, { IMMUTABLE_CORE: 0.85, ENTRENCHED: 0.6, WORKING: 0.3, TENTATIVE: 0 });
   assert.deepEqual(createEntrenchmentStore(), { version: 1, beliefs: [] });
 });

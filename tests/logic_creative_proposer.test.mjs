@@ -33,11 +33,13 @@ test('① 两个新核行数达标且零 import；world_facade 未被塞入新�
   const f = src('core/world_facade.mjs');
   assert.ok(nlines('core/world_facade.mjs') <= 220 && !/logic_redescription|creative_bridge/.test(f), 'world_facade 不许膨胀、不许塞新核');
   assert.ok(nlines('core/self_calibration.mjs') <= 195 && nlines('tools/mcp_server.mjs') <= 245, `${nlines('core/self_calibration.mjs')}/${nlines('tools/mcp_server.mjs')}`);
-  for (const rel of ['tools/caged_coder.mjs', 'cage-app/admin_api.mjs']) {
+  // caged_coder 的微内核源已抽到 coder_microkernel_sources.mjs：logic/creative 的 import 与 id 注册跟着搬家
+  for (const rel of ['tools/coder_microkernel_sources.mjs', 'cage-app/admin_api.mjs']) {
     assert.match(src(rel), /^import \{[^}]*\} from '\.\.\/core\/logic_redescription\.mjs';$/m, `${rel} 缺 logic 静态 import`);
     assert.match(src(rel), /^import \{[^}]*\} from '\.\.\/core\/creative_bridge\.mjs';$/m, `${rel} 缺 creative 静态 import`);
   }
-  assert.match(src('tools/caged_coder.mjs'), /id: 'logic_redescription'/); assert.match(src('tools/caged_coder.mjs'), /id: 'creative_bridge'/);
+  assert.match(src('tools/caged_coder.mjs'), /^import \{ registerCoderMicrokernelSources \} from '\.\/coder_microkernel_sources\.mjs';$/m);
+  assert.match(src('tools/coder_microkernel_sources.mjs'), /id: 'logic_redescription'/); assert.match(src('tools/coder_microkernel_sources.mjs'), /id: 'creative_bridge'/);
 });
 
 test('② detectProposerCollapse 只测多样度；runDualModeCalibration 同工程 A/B 并行互不干扰', () => {

@@ -31,18 +31,16 @@ import { probeUnknownRepo } from '../core/portable_sync.mjs';
 import { packWeakModelFeed } from '../core/worked_example_distiller.mjs';
 // 逻辑再描述 + 创造桥：作为机会主义知识源挂进微内核池（举手才上场，不写死步骤）
 import { redescribeChainsToLogic } from '../core/logic_redescription.mjs';
-import { breakFixationCK } from '../core/creative_bridge.mjs';
 // 可变形笼子：按实时信号（缺环境/低确认度/测试失败/撞越界红线/漏项）声明式算出当前笼子形态，多形态叠加，挂进微内核机会主义池
-import { createMorphPolicy, evaluateCageMorph, FLOW_MODE } from '../core/adaptive_morph_cage.mjs';
+import { createMorphPolicy, evaluateCageMorph } from '../core/adaptive_morph_cage.mjs';
 import { retractPremise, createBeliefStore, assertBelief } from '../core/belief_digest.mjs';
 import { createSceneWorld, applyOverlayLayer, removeOverlayLayer } from '../core/scene_world_kernel.mjs';
 import { createDelWorld, applyDelEvent, checkSubjectCoherence } from '../core/multi_subject_del.mjs';
 import { detectHostTools } from './detect_host_tools.mjs';
 import { closureLedgerStatus } from '../core/closure_ledger.mjs';
 import { entrenchmentStatus } from '../core/epistemic_entrenchment.mjs';
-import { dispatchDownstreamCommand, synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
-import { chunkSlowTraceToFast } from '../core/three_flows.mjs';
-import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
+import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
+import { registerCoderMicrokernelSources } from './coder_microkernel_sources.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
 import { createEffectBus, emitEffects, drainStepEffects, drainBlockEffects, drainBriefEffects, busAuditReport } from '../core/effect_bus.mjs';
 import { assembleBriefViaEffectBus } from './coder_brief_plugins.mjs';
@@ -514,22 +512,11 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const board = createMicrokernelBoard(task); let lastMag = null;
   const miss = (b) => b.cognition.env.missing ?? [];
   const closureNow = () => { try { return closureLedgerStatus(exec.dataDir).closureGate; } catch (err) { void err; /* 非关键只读降级：账本读不出当未知 */ return null; } }; // 未闭环账本只读闸；读不出来不拖垮主任务
-  registerKnowledgeSource(board, { id: 'vigil', circle: 'risk', canTrigger: (b) => b.cognition.risk.failed === true, urgency: () => 0.9, run: () => ({ thornCount: diagnoseThorns(events).thornCount }) });
-  registerKnowledgeSource(board, { id: 'state_compiler', circle: 'env', canTrigger: (b) => miss(b).length > 0, urgency: (b) => Math.min(1, miss(b).length / 5), run: (b) => ({ gaps: miss(b).slice(0, 6) }) });
-  registerKnowledgeSource(board, { id: 'niche', circle: 'self', canTrigger: (b) => b.phase === 'pre' && Boolean(nicheBubble), urgency: () => 0.4, run: () => ({ bubble: nicheBubble.slice(0, 120) }) });
-  // 事中即时投喂：只在真实报错（risk.failed）且账本里有词面命中的避坑项（且没喂过）时举手；一路顺风 0 执行
   const effectBus = createEffectBus(); // 统一类型效应总线：器官只 emit，每步末尾 drainStepEffects 一处注入
   const jitFed = new Set();
   let creativeInjectedCount = 0; let jitInjectedCount = 0; let logicDistilledCount = 0; // activeEffects 起作用实证账：真注入/真落盘才 +1
   const lastErr = () => String(events.filter((e) => e.ok === false).at(-1)?.error ?? '');
   const jitFeed = () => packWeakModelFeed(bankAvoid.filter((i) => !jitFed.has(i.id)), { contextKey: 'caged_coder', triggerError: lastErr(), maxItems: 2, minHit: 1 });
-  registerKnowledgeSource(board, { id: 'worked_example_jit', circle: 'risk', canTrigger: (b) => b.cognition.risk.failed === true && jitFeed().count > 0, urgency: () => 0.7, run: () => {
-    const f = jitFeed(); f.examples.forEach((e) => jitFed.add(e.id));
-    emitEffects(effectBus, 'worked_example_jit', f.promptText
-      ? { effects: [{ kind: 'INJECT_STEP', section: 'worked_example_jit', priority: 70, text: `[对症3行可抄例] 刚才的报错在避坑账本里有同类，照抄：\n${f.promptText}` }] }
-      : { noOp: true });
-    return { fed: f.examples.map((e) => e.id) };
-  } });
   // VSM：状态哈希/偏差轨迹由 tickBoard 逐步累积；谁举手谁上——没震荡/没撞红线时这两个能力 0 执行
   const vsmHashes = []; const vsmMags = []; let vsmRedline = false; let lastProbe = null;
   const vsmUnclog = () => unclogSystem2({ stateHashes: vsmHashes, magnitudes: vsmMags, errorRate: events.length ? events.filter((e) => e.ok === false).length / events.length : 0 });
@@ -539,8 +526,6 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       return { probe: lastProbe, unclog: vsmUnclog(), algedonic: evaluateAlgedonic({ redlineHit: vsmRedline, auditFailed: !lastProbe.ok }) };
     } catch (err) { void err; /* 非关键只读降级：VSM 摘要算不出当无摘要 */ return null; }
   };
-  registerKnowledgeSource(board, { id: 'vsm_unclog', circle: 'risk', canTrigger: () => vsmUnclog().clogged, urgency: () => 0.8, run: () => vsmUnclog() });
-  registerKnowledgeSource(board, { id: 'vsm_algedonic', circle: 'risk', canTrigger: () => evaluateAlgedonic({ redlineHit: vsmRedline, auditFailed: lastProbe ? !lastProbe.ok : false }).escalate, urgency: () => 1, run: () => evaluateAlgedonic({ redlineHit: vsmRedline, auditFailed: lastProbe ? !lastProbe.ok : false }) });
   // 可变形笼子：每步用实时信号重算形态；全没命中 = FLOW_OPEN 不举手（0 执行）。只报告形态与被堵能力，不改主循环行为
   const morphPolicy = createMorphPolicy(); const morphFlags = { testFailed: false, fakeGreen: false };
   const morphNow = () => {
@@ -549,41 +534,9 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       return evaluateCageMorph(morphPolicy, { envReady, confirmationC: calibration.calibrated, testFailed: morphFlags.testFailed, mutationFakeGreen: morphFlags.fakeGreen, pathEscapeHit: vsmRedline, omittedCommitCount: omitted });
     } catch (err) { void err; /* 非关键只读降级：笼子形态算不出当无形态 */ return null; }
   };
-  registerKnowledgeSource(board, { id: 'adaptive_morph_cage', circle: 'risk', canTrigger: () => { const m = morphNow(); return Boolean(m?.ok) && m.primaryMode !== FLOW_MODE; }, urgency: () => (morphNow()?.escalate ? 1 : 0.55), run: () => { const m = morphNow(); return { activeModes: m.activeModes, blocked: m.blockedCapabilities }; } });
-  // 逻辑再描述：真实工具成败事件够 4 条且出现过失败才举手，把事件链归纳成规则（缺出处的事件核自己会拒收）
-  registerKnowledgeSource(board, { id: 'logic_redescription', circle: 'self', canTrigger: (b) => b.cognition.risk.failed === true && events.length >= 4, urgency: () => 0.5, run: () => {
-    const r = redescribeChainsToLogic(events.map((e, i) => ({ id: `ev${i}`, verbatimRef: `event#${i}`, action: String(e.source || 'gate'), pre: [], post: e.ok === false ? [] : ['ok'], failed: e.ok === false })), { minSupport: 2 });
-    return { rules: r.rules.length, pending: r.pendingObservation.length };
-  } });
-  // 创造桥：停滞已连续 2 步没缩小 = 固着僵局，举手做 C-K 破固着（路径越界/物理禁止是硬红线，绝不松弛）
-  registerKnowledgeSource(board, { id: 'creative_bridge', circle: 'risk', canTrigger: () => stallStreak >= 2, urgency: () => 0.6, run: () => {
-    const err = lastErr(); const r = breakFixationCK({ assumptions: [err] }, { goal: String(task).slice(0, 60), blockedBy: [err] }, { hardRedlines: ['路径越界', '物理禁止'] });
-    const prompts = (r.conceptPrompts ?? []).slice(0, 2);
-    const ptxt = prompts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).filter(Boolean).join('；');
-    emitEffects(effectBus, 'creative_bridge', ptxt // 本步末尾真注入 messages，不再算完就扔
-      ? { effects: [{ kind: 'INJECT_STEP', section: 'creative_bridge', priority: 60, text: `[创造桥·破固着建议] 已连续停滞，换个角度（硬红线不松弛）：${ptxt}` }] }
-      : { noOp: true });
-    return { relaxed: r.relaxed ?? [], locked: r.locked ?? [], prompts };
-  } });
-  // 慢转快 Chunking + 统御官上行防漏核销 + 反事实信用：仅在 post 收尾阶段举手，绝不平时瞎跑
-  registerKnowledgeSource(board, { id: 'three_flows_chunk', circle: 'learning', canTrigger: (b) => b.phase === 'post' && greenAfterEdit && trace.length >= 3, urgency: () => 0.5, run: () => {
-    const steps = trace.flatMap((t) => list(t.toolCalls).map((tool) => ({ action: tool, ok: true })));
-    return chunkSlowTraceToFast({ id: `tr:${Date.now()}`, steps, passed: true, verbatimRef: `trace#steps:${trace.length}` });
-  } });
-  registerKnowledgeSource(board, { id: 'closure_ledger', circle: 'metacog', canTrigger: () => closureNow()?.canSwitchTopic === false, urgency: () => 0.9, run: () => {
-    const g = closureNow(); // 盘上有 MUST_CLOSE 未闭环项：举手预警（只读，不写盘）
-    return { canSwitchTopic: g.canSwitchTopic, tension: g.tension, blocking: g.blockingLoops.map((l) => l.id) };
-  } });
   const entrenchNow = () => { try { return entrenchmentStatus(exec.dataDir); } catch (err) { void err; /* 非关键只读降级：信念快照读不出当未知 */ return null; } }; // 信念权重只读快照；读不出来不拖垮主任务
-  registerKnowledgeSource(board, { id: 'epistemic_entrenchment', circle: 'metacog', canTrigger: () => (entrenchNow()?.highWeightCount ?? 0) > 0, urgency: () => 0.6, run: () => {
-    const e = entrenchNow(); // 盘上有高权重信念：举手提醒被骂/施压时先剥离情绪、只认带出处的反证（只读，不写盘）
-    return { entrenchment: { highWeightCount: e.highWeightCount, byTier: e.byTier, top: e.highWeight.slice(0, 3).map((b) => ({ id: b.id, weight: b.weight, tier: b.tier })) } };
-  } });
-  registerKnowledgeSource(board, { id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
-    const credit = assignCounterfactualCredit({ withExpSuccess: greenAfterEdit, withoutExpSuccess: !sawFail });
-    const rep = synthesizeUpstreamReport([{ subId: 'caged_coder', status: greenAfterEdit ? 'ok' : 'failed', summary: `steps=${trace.length}`, verbatimRef: `trace#steps:${trace.length}` }], { level: 'L1' });
-    return { credit: credit.verdict, reportOk: rep.ok };
-  } });
+  // 13 个微内核知识源已抽到 coder_microkernel_sources.mjs，统一经 effect_bus 登记 TELEMETRY / INJECT_STEP；st() 每次现读 let 变量
+  registerCoderMicrokernelSources(board, { registerKnowledgeSource, emitEffects, effectBus, st: () => ({ stallStreak, greenAfterEdit, sawFail, vsmRedline, lastProbe }), events, trace, task, list, miss, nicheBubble, jitFeed, jitFed, lastErr, vsmUnclog, morphNow, closureNow, entrenchNow });
   const tickBoard = (phase, signal, dev, ref) => {
     try {
       if (phase === 'post') vsmSummary();

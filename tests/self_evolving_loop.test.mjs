@@ -123,3 +123,18 @@ test('⑦ 致命基础设施故障（HTTP 402）→ 第 1 轮就熔断，不空�
   const plain = await runSelfEvolvingLoop({ workspace: tmp('fx2-ws'), dataDir: tmp('fx2-dd'), goal: 'g', verifyFn: () => ({ ok: false, output: 'red' }), maxRounds: 2, coderFn: async () => ({ ok: false, error: 'tests red', trace: [] }) });
   assert.deepEqual([plain.roundsRun, plain.haltedByInfra], [2, undefined], '普通失败不熔断');
 });
+
+test('⑧ 失败摘要超长时头尾都留：开头的造价/sample1 不被砍；短输出原样；caged_coder 瘦身到 <=755 行且真调用抽出的微内核模块', () => {
+  const out = `造价 9800 sample1 expected 5238\n${'x'.repeat(3000)}\n汇总 fail 3 END_TAIL`;
+  const p = diagnoseRunForNextRound({ runResult: { ok: false, trace: [] }, verifyResult: { ok: false, output: out }, round: 2 }).nextPromptPatch;
+  assert.ok(p.includes('造价 9800 sample1 expected 5238'), '失败输出开头被砍');
+  assert.ok(p.includes('汇总 fail 3 END_TAIL'), '失败输出结尾被砍');
+  assert.match(p, /中间省略 \d+ 字/);
+  assert.ok(diagnoseRunForNextRound({ runResult: { ok: false, trace: [] }, verifyResult: { ok: false, output: 'short red' } }).nextPromptPatch.includes('失败摘要：short red'));
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const cc = fs.readFileSync(path.join(root, 'tools', 'caged_coder.mjs'), 'utf8');
+  assert.ok(cc.split('\n').length <= 755, `caged_coder ${cc.split('\n').length} 行`);
+  assert.match(cc, /^import \{ registerCoderMicrokernelSources \} from '\.\/coder_microkernel_sources\.mjs';$/m);
+  assert.match(cc, /registerCoderMicrokernelSources\(board, \{/);
+  assert.equal((cc.match(/registerKnowledgeSource\(board, \{ id:/g) || []).length, 0, '主文件不许再留重复的内联知识源注册');
+});
