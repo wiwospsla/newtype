@@ -25691,5 +25691,41 @@
     "contentHash": "89873d3d2498",
     "schemaVersion": 1,
     "ts": "2026-12-08T16:20:24.421Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：data/experiences_data.json:25339: \"trap\": \"中途发生真实报错：tests/four_gaps.test.mjs:284: const hits = queryExperienceTree(dataDir, '服务挂了报错",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6e05b9d2e064",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:30:23.894Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：core/storage_runtime.mjs:29: if (typeof text !== 'string') throw new TypeError('atomicWriteJson: data 无法序列化为 JSON（undefined / funct",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ec08720b86b0",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T16:30:39.821Z"
   }
 ]
