@@ -1,4 +1,4 @@
-// core/repo_map.mjs — 外部 5 维立体认知核（结构拓扑+爆炸半径+PageRank / 路由→持久化 / Git 共改 / 小白功能子图；零外部依赖 · 只读不写盘 · <=215 行）
+// core/repo_map.mjs — 外部 5 维立体认知核（结构拓扑+爆炸半径+PageRank / 路由→持久化 / Git 共改 / 小白功能子图；零外部依赖 · 只读不写盘 · <=220 行；allFiles=全量检索索引，files 仍按 maxFiles 截断）
 // 用法：buildRepoMap(rootDir) → promptText 一行一个文件（按枢纽分降序）：`file (N行) -> imports:[...] | exports:[fn(a, { b })] | importedBy:N`
 // 另导出 analyzeGitSignals(rootDir) 与 locateFeatureSubgraph(map, 口语问题)；支持 .mjs/.js/.cjs/.ts/.tsx/.py/.go/.html。
 import fs from 'node:fs';
@@ -171,7 +171,7 @@ export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
     try { src = fs.readFileSync(path.join(root, rel), 'utf8').slice(0, MAX_BYTES); } catch (e) { unreadable.push({ file: rel, why: String(e?.code ?? e?.message ?? e) }); continue; }
     const lang = langOf(rel); const fl = flowOf(clean(src, lang), rel);
     routes = routes.concat(fl.routes); persistence = persistence.concat(fl.persistence);
-    all.push({ file: rel, lines: LINES(src).length, ...extractModuleInfo(src, lang), lang, hint: (src.match(/[\u4e00-\u9fff]{2,}/g) ?? []).slice(0, 12).join(' ') });
+    all.push({ file: rel, lines: LINES(src).length, ...extractModuleInfo(src, lang), lang, hint: uniq(src.match(/[\u4e00-\u9fff]{2,}/g) ?? []).slice(0, 40).join(' ') });
   }
   const set = new Set(all.map((f) => f.file));
   const deps = new Map(all.map((f) => [f.file, resolveDeps(f.file, f.imports, set, f.lang)]));
@@ -193,13 +193,13 @@ export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
   const hubs = ranked.filter((f) => f.importedBy.length).slice(0, 8).map((f) => ({ file: f.file, importedBy: f.importedBy.length, centrality: f.centrality }));
   const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html')).map((f) => f.file);
   const edgeCount = all.reduce((n, f) => n + f.imports.length, 0);
-  return { ok: true, readOnly: true, fileCount: files.length, edgeCount, totalFound: paths.length, files, promptText, hubs, orphans, routes, persistence, gitSignals: analyzeGitSignals(root), featureMap: [...areas.values()].sort((a, b) => b.fileCount - a.fileCount), unreadable };
+  return { ok: true, readOnly: true, fileCount: files.length, edgeCount, totalFound: paths.length, files, allFiles: ranked, promptText, hubs, orphans, routes, persistence, gitSignals: analyzeGitSignals(root), featureMap: [...areas.values()].sort((a, b) => b.fileCount - a.fileCount), unreadable };
 }
 
 const toks = (q) => uniq([...(String(q ?? '').toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) ?? []), ...(String(q ?? '').match(/[\u4e00-\u9fff]{2,}/g) ?? []).flatMap((s) => [...s].slice(0, -1).map((c, i) => c + s[i + 1]))]);
 /** 维5：小白口语（英文词 + 中文 2-gram）→ 种子文件 → 沿 deps+importedBy 扩 maxHops 跳子图；附爆炸半径、命中路由、共改预警 */
 export function locateFeatureSubgraph(map, userQuery, { maxHops = 2, maxFiles = 8 } = {}) {
-  const files = map?.files ?? []; const tokens = toks(userQuery); const by = new Map(files.map((f) => [f.file, f]));
+  const files = map?.allFiles ?? map?.files ?? []; const tokens = toks(userQuery); const by = new Map(files.map((f) => [f.file, f]));
   const hay = (f) => `${f.file} ${f.exports.join(' ')} ${f.hint ?? ''} ${(map.routes ?? []).filter((r) => r.file === f.file).map((r) => r.route).join(' ')}`.toLowerCase();
   const scored = files.map((f) => ({ f, s: tokens.filter((t) => hay(f).includes(t)).length })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || byC(a.f, b.f));
   const seeds = scored.slice(0, 3).map((x) => x.f.file); const hop = new Map(seeds.map((s) => [s, 0])); let edge = [...seeds];

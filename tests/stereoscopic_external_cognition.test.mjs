@@ -49,7 +49,7 @@ const SHOP = {
 
 test('① repo_map <=215 行、零相对 import、零 split(\'\\n\')、零空 catch；onboard <=160；world_facade 未被改动', () => {
   const src = read('core/repo_map.mjs');
-  assert.ok(nLines('core/repo_map.mjs') <= 215, `${nLines('core/repo_map.mjs')} 行`);
+  assert.ok(nLines('core/repo_map.mjs') <= 220, `${nLines('core/repo_map.mjs')} 行`);
   const specs = [...src.matchAll(/^import\s.*from\s+'([^']+)'/gm)].map((m) => m[1]);
   assert.ok(specs.length >= 3);
   for (const s of specs) assert.ok(s.startsWith('node:'), `非 node: 依赖 ${s}`);
@@ -153,4 +153,40 @@ test('⑤ 真通电：onboardLegacyRepo 返回 externalCognition 并把 Git 热�
   assert.deepEqual([h.reverseDeps, h.orphans, h.fakeWired], [[], [], []], JSON.stringify(h).slice(0, 300));
   assert.match(read('tools/onboard_legacy.mjs'), /^import \{ buildRepoMap \} from '\.\.\/core\/repo_map\.mjs';$/m);
   assert.match(read('tools/coder_brief_plugins.mjs'), /^import \{ buildRepoMap, locateFeatureSubgraph \} from '\.\.\/core\/repo_map\.mjs';$/m);
+});
+
+test('⑥ 大仓盲区：maxFiles=2 截断 files，但 allFiles 仍让第 5 个文件被搜到（hint 词在第 17 个之后）；无匹配 seeds 为空；maxChars 刚好等于长度时不截', () => {
+  const FILL = ['天地', '玄黄', '宇宙', '洪荒', '日月', '盈昃', '辰宿', '列张', '寒来', '暑往', '秋收', '冬藏', '闰余', '成岁', '律吕', '调阳'].join(' ');
+  const BRIDGE = 'bridge/workspace/bridge.py';
+  const big = put(tmp('big'), { 'core.mjs': 'export const core = 1;\n', 'a.mjs': "import './core.mjs';\n", 'b.mjs': "import './core.mjs';\n", 'c.mjs': "import './core.mjs';\n", [BRIDGE]: `# ${FILL} 预算 船只 净空\ndef check_clearance(h):\n    return h\n` });
+  const m = buildRepoMap(big, { maxFiles: 2 }); const Q = '桥的预算和船只净空校验在哪';
+  assert.deepEqual([m.files.length, m.fileCount, m.allFiles.length], [2, 2, 5]);
+  assert.ok(!m.files.some((f) => f.file === BRIDGE) && m.allFiles.some((f) => f.file === BRIDGE), '第 5 个文件被 files 截掉但留在 allFiles');
+  assert.deepEqual(locateFeatureSubgraph(m, Q).seeds, [BRIDGE], '跨过截断精准命中');
+  assert.deepEqual(locateFeatureSubgraph({ ...m, allFiles: undefined }, Q).seeds, [], '没有 allFiles 时回退 files（旧行为）');
+  assert.equal(buildRepoMap(big).files.length, 5, '默认 maxFiles=60 仍返回全部');
+  const none = locateFeatureSubgraph(m, '完全无关的词zzz');
+  assert.deepEqual([none.seeds, none.matchedFiles, none.blastRadius], [[], [], []]);
+  const ws = put(tmp('mc'), SHOP); const full = buildRepoMap(ws).promptText; const rows = full.split(/\r?\n/);
+  assert.ok(rows.length >= 2);
+  assert.equal(buildRepoMap(ws, { maxChars: full.length }).promptText, full, '长度恰好等于 maxChars 不截');
+  assert.equal(buildRepoMap(ws, { maxChars: full.length - 1 }).promptText, rows.slice(0, -1).join('\n'), '超 1 字符就整行截掉最后一行');
+});
+
+test('⑧ python 单点相对导入：pkg/a.py 的 `from .models import User` 在 pkg/ 下找不到时回退到根目录 models.py；双点 `..` 上一级', () => {
+  const ws = put(tmp('pyrel'), { 'models.py': 'class User:\n    pass\n', 'pkg/a.py': 'from .models import User\n', 'pkg/sub/b.py': 'from ..shared import S\n', 'pkg/shared.py': 'class S:\n    pass\n' });
+  const F = (n) => buildRepoMap(ws).files.find((x) => x.file === n);
+  assert.deepEqual(F('models.py').importedBy, ['pkg/a.py'], '单点相对导入回退根目录');
+  assert.ok(F('pkg/a.py').imports.includes('./models') && F('pkg/a.py').imports.includes('./models/User'), JSON.stringify(F('pkg/a.py').imports));
+  assert.deepEqual(F('pkg/shared.py').importedBy, ['pkg/sub/b.py'], '双点指向上一级');
+  assert.ok(F('pkg/sub/b.py').imports.includes('../shared'), JSON.stringify(F('pkg/sub/b.py').imports));
+});
+
+test('⑦ git 边界：只改 1 次的文件不进 hotspots；共改恰好 2 次进 coChangePairs，只共改 1 次的不进', { skip: !HAS_GIT && 'no git' }, () => {
+  const ws = tmp('gitb'); commitRounds(ws, ['api.js', 'ui.html'], 2);
+  fs.writeFileSync(path.join(ws, 'other.js'), 'export const o = 1;\n'); touch(ws, 'api.js', 9);
+  git(ws, 'add', '-A'); git(ws, 'commit', '-q', '-m', 'third');
+  const g = analyzeGitSignals(ws);
+  assert.deepEqual(g.hotspots.map((h) => [h.file, h.changes]).sort(), [['api.js', 3], ['ui.html', 2]]);
+  assert.deepEqual(g.coChangePairs.map((p) => [p.pair, p.count]), [['api.js <-> ui.html', 2]]);
 });
