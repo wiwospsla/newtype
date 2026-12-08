@@ -93,6 +93,27 @@ export function detectProposerCollapse(proposals = [], { minDiversity = 0.4 } = 
   return { ok: true, collapsed, diversity, samples: list.length, minDiversity: floor, action: collapsed ? 'RAISE_TEMP_AND_RELAX_ASSUMPTION' : 'KEEP_EXPLORING' };
 }
 
+const CHANNEL_LABELS = Object.freeze({ read_file: '文件原文(只读)', grep_code: '全仓正则检索', run_node_test: '0/1物理测试裁判', lookup_experience: '历史经验库', query_world_graph: '场景依赖图', pre_act_check: '动作前风险预演', checkpoint_workspace: '多文件事务快照' });
+
+/** 立体自认知：① 我能拿到哪些一手证据通道 ② 此刻盲什么 ③ 怎么补盲 ④ 历史准度封顶后的置信度与硬动作。纯函数，不读盘 */
+export function buildStereoscopicSelfModel({ availableTools = [], hasTests = true, hasSpatialTool = false, hasNetwork = false, userSpecClear = true, domainHistory = { n: 0, wins: 0 }, verbalConfidence = 0.85 } = {}) {
+  const tools = [...new Set(arr(availableTools).map(String))];
+  const observableChannels = tools.map((tool) => ({ tool, channel: Object.hasOwn(CHANNEL_LABELS, tool) ? CHANNEL_LABELS[tool] : tool }));
+  const hits = [
+    [!hasTests, 'BLIND_RUNTIME_BEHAVIOR', '看不到代码跑起来对不对', '先写最小冒烟测试再改业务代码'],
+    [!hasSpatialTool, 'BLIND_SPATIAL_GEOMETRY', '无肉眼/2D几何碰撞感知', '用脚本做数学/碰撞/边界自检，严禁靠文字盲猜坐标'],
+    [!hasNetwork, 'BLIND_EXTERNAL_LIVE_STATE', '看不到外部实时服务/网页', '只基于本地磁盘事实与已有测试下结论'],
+    [!userSpecClear, 'BLIND_USER_INTENT', '用户隐含约束未明', '先问1句反例确认再动手'],
+    [!tools.includes('read_file'), 'BLIND_SOURCE_CODE', '看不到源码原文', '停止盲写，先申请读权限'],
+  ].filter(([hit]) => hit);
+  const blindSpots = hits.map(([, code, meaning]) => ({ code, meaning }));
+  const acquisitionPlaybook = hits.map(([, code, , action]) => ({ blind: code, action }));
+  const confidence = calibrateSelfConfidence({ verbalConfidence, domainHistory, hasVerbatimEvidence: tools.includes('read_file') });
+  const seen = observableChannels.map((c) => (c.tool === c.channel ? c.tool : `${c.tool}=${c.channel}`)).join('、') || '无';
+  const briefLine = `[立体自认知] 能获:${seen}｜盲区:${blindSpots.map((b) => b.code).join(',') || '无'}｜补盲:${acquisitionPlaybook.map((p) => p.action).join('；') || '无'}`;
+  return { ok: true, observableChannels, blindSpots, acquisitionPlaybook, confidence, briefLine };
+}
+
 /** A/B 双模式同工程并行：A（断言保守）守主干，B（变异提议反坍缩）驱动隔离分支。两者各算各的、互不输入，一边出错也不拖垮另一边 */
 export function runDualModeCalibration({ claimInput = {}, proposerProposals = [], minDiversity = 0.4 } = {}) {
   const guard = (f) => { try { return f(); } catch (e) { return { ok: false, error: String(e?.message ?? e) }; } };

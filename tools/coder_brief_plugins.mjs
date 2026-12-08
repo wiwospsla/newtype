@@ -19,6 +19,7 @@ import { loadExtractorStore, localizeSubject } from '../core/lossless_extractor.
 import { loadConduitNet, propagateLiquidPulse } from '../core/morphable_conduit_net.mjs';
 import { resonateUserWithExperiences } from '../core/mediator_governor.mjs';
 import { loadFlywheelStore } from '../core/cognitive_abstraction_flywheel.mjs';
+import { buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const safe = (fn) => { try { return fn() || ''; } catch { return ''; } };
@@ -80,7 +81,8 @@ export const BRIEF_PLUGINS = Object.freeze([
   { id: 'cognitive_manifold', section: '多维认知纤维', priority: 53, build: (c) => (MANIFOLD_TASK_RE.test(String(c.task ?? '')) ? `[多维认知纤维] 本任务涉空间/物理/数值/审美，不能只靠逻辑一维嘴猜：必须同步校验 ${COGNITIVE_FIBERS.filter((f) => f !== 'logic' && f !== 'subjective').join(' / ')} 四条独立纤维（各自给证据，不折总分）；任一维冲突须上抛，禁止平均掩盖（可调 MCP cognitive_manifold_check）` : '') },
   { id: 'worked_example', section: '3行可抄例', priority: 50, build: (c) => { const f = packWeakModelFeed(c.bankAvoid, { contextKey: 'caged_coder', maxItems: 3 }); return f.count ? `[3行可抄例]\n${f.promptText}` : ''; } },
   { id: 'logic_brief', section: '显性逻辑护栏·导入', priority: 45, build: (c) => { const b = buildLogicBrief(c.dataDir, c.task, { max: 3 }); return b.lines.length ? `[显性逻辑护栏·导入] ${b.lines.join('；')}` : ''; } },
-  { id: 'calibration', section: '自认知校准', priority: 40, build: (c) => { const k = c.calibration; return k?.capsApplied?.length ? `[自认知校准] 嘴上 ${k.verbalConfidence} → 实际 ${k.calibrated}｜${k.controlAction}｜${k.capsApplied.join(',')}` : c.calibLine; } },
+  // 自认知：原有校准行 + 立体自认知（能获什么/盲什么/怎么补盲）；工具清单取自最小工具形态，hasTests 看工作区真实有无 tests/test/spec 目录
+  { id: 'calibration', section: '自认知校准', priority: 40, build: (c) => { const k = c.calibration; const base = k?.capsApplied?.length ? `[自认知校准] 嘴上 ${k.verbalConfidence} → 实际 ${k.calibrated}｜${k.controlAction}｜${k.capsApplied.join(',')}` : c.calibLine; const hasTests = c.workspace ? ['tests', 'test', 'spec'].some((d) => fs.existsSync(path.join(c.workspace, d))) : true; const m = buildStereoscopicSelfModel({ availableTools: list(c.toolForm?.toolIds), hasTests, verbalConfidence: k?.verbalConfidence ?? 0.85 }); return [base, m.briefLine].filter(Boolean).join('\n'); } },
   { id: 'boundary', section: '边界自检', priority: 35, build: (c) => `[边界自检] ${c.boundaryCheck.action}/${c.boundaryCheck.reason}${c.boundaryCheck.missingCapabilities ? ` 缺:${c.boundaryCheck.missingCapabilities.join(',')}` : ''}` },
   { id: 'tool_form', section: '最小工具形态', priority: 30, build: (c) => { const t = c.toolForm; return `[最小工具形态] ${t.toolIds.join(',') || '无'}｜Mode:${t.modes.join(',') || '无'}｜裁剪 ${t.pruned.selected}/${t.pruned.registry}${t.missingCaps.length ? `｜缺能力:${t.missingCaps.join(',')}` : ''}`; } },
 ]);

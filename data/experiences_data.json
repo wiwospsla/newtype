@@ -24287,5 +24287,149 @@
     "contentHash": "e4ec5e3237a8",
     "schemaVersion": 1,
     "ts": "2026-12-08T07:39:33.320Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: ✖ 生成 level4_design.json 并通过几何自检 (2.0009ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "09b24be8fda7",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:04:08.483Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：_newtype_data/world_atlas.json:59: \"tests_red:AssertionError [ERR_ASSERTION]: 几何自检失败: 两端都是锚点: A2-A10\"",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a85c020de309",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:04:27.246Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: ERR(5):",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "23ebdf498882",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:06:01.599Z"
+  },
+  {
+    "title": "调用 edit_file 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 edit_file 执行步骤时",
+    "trap": "中途发生真实报错：Error: old_string 未在 gen_l4_v8.mjs 中找到",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:edit_file"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bc2b1a90b7dd",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:06:05.923Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：[失败] sample1.json 轿车先",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2771238d8538",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:08:45.508Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：自检失败 5 项（仍写出文件供 check 复核）",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "cecaaa2b30e2",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:10:38.472Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：自检失败 4 项（仍写出文件供 check 复核）",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2120bb247428",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:10:47.790Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：✔ ⑧b 停滞误杀修复：每步真编辑 + 报错内容不断变化 = 在进步，8 步不得 ALGEDONIC_HALT；原样重跑同一报错且零编辑仍照停 (2432.4606ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c562688707c7",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:27:29.506Z"
   }
 ]

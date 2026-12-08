@@ -1,4 +1,4 @@
-// tools/onboard_legacy.mjs — 陌生屎山一键空降自主探路器（零外部依赖 · <=135 行）
+// tools/onboard_legacy.mjs — 陌生屎山一键空降自主探路器（零外部依赖 · <=145 行；新增三态分拣 triBucket：现状 / 教训 / 经验）
 // 流程：probeUnknownRepo 物理探针 → 入口/测试/高风险项长成初始 scene_world（每节点 rawRefs 是真实文件路径）→ 按认知水位出人话地形简报。
 // 只读扫描目标仓库；只有给了 outScenePath 才写一个文件（原子落盘），且从不写进目标仓库以外的任何地方。
 // CLI：node tools/onboard_legacy.mjs --repo <dir> [--level L0|L1|L2|L3] [--out <scene_world.json>]
@@ -36,6 +36,56 @@ function growWorld(probe, risks) {
   return w;
 }
 
+const SRC_RE = /\.(mjs|cjs|js|jsx|ts|tsx)$/;
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
+const MARK_RE = /\b(FIXME|HACK|XXX|WORKAROUND)\b/;
+const IMPORT_RE = /(?:from\s*|import\s*\(?\s*|require\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+
+/** 只读收集前 limit 个源码文件（字典序深度优先，跳过依赖/构建目录）；读不了的目录记进 unreadable，不吞 */
+function collectSources(root, limit, unreadable) {
+  const out = [];
+  const walk = (d, depth) => {
+    let ents = [];
+    try { ents = fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)); } catch (e) { unreadable.push({ file: d, why: String(e?.code ?? e?.message ?? e) }); return; }
+    for (const e of ents) {
+      if (out.length >= limit) return;
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && depth < 6) walk(f, depth + 1); } else if (e.isFile() && SRC_RE.test(e.name)) out.push(f);
+    }
+  };
+  walk(root, 0);
+  return out;
+}
+
+/** 三态分拣：现状（客观盘点）/ 教训（风险 + 源码里真实的 FIXME 类标记）/ 经验（被 >=2 个文件相对 import 的公共模块 + 现成测试样板） */
+function triageThreeBuckets(probe, risks, dir) {
+  const rel = (f) => path.relative(dir, f).split(path.sep).join('/');
+  const unreadable = [];
+  const files = collectSources(dir, 40, unreadable);
+  const fileSet = new Set(files);
+  const marks = [];
+  const importers = new Map();
+  for (const f of files) {
+    let text = '';
+    try { text = fs.readFileSync(f, 'utf8'); } catch (e) { unreadable.push({ file: f, why: String(e?.code ?? e?.message ?? e) }); continue; }
+    text.split(/\r?\n/).forEach((ln, i) => { const m = MARK_RE.exec(ln); if (m) marks.push({ kind: m[1], file: rel(f), line: i + 1, text: ln.trim().slice(0, 160) }); });
+    for (const m of text.matchAll(IMPORT_RE)) {
+      const base = path.resolve(path.dirname(f), m[1]);
+      const hit = [base, ...['.mjs', '.js', '.cjs', '.ts', '/index.mjs', '/index.js'].map((x) => base + x)].find((c) => fileSet.has(c) && c !== f);
+      if (hit) { if (!importers.has(hit)) importers.set(hit, new Set()); importers.get(hit).add(f); }
+    }
+  }
+  const lessons = [
+    ...risks.slice(0, 6).map((r) => ({ kind: 'RISK', file: rel(r.evidence) || '.', line: 0, text: r.text })),
+    ...marks,
+    ...unreadable.map((u) => ({ kind: 'UNREADABLE', file: rel(u.file) || '.', line: 0, text: `读不了：${u.why}` })),
+  ].slice(0, 12);
+  const shared = [...importers].filter(([, s]) => s.size >= 2).sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1)).slice(0, 7)
+    .map(([f, s]) => ({ kind: 'PUBLIC_MODULE', file: rel(f), reuseCount: s.size, note: `被 ${s.size} 个文件 import，改它会波及所有调用方` }));
+  const tpl = probe.testFiles.slice(0, 3).map((t) => ({ kind: 'TEST_TEMPLATE', file: t, reuseCount: 0, note: '现成测试样板：新测试照抄它的写法' }));
+  return { currentState: { entries: probe.entryCandidates, tests: probe.testFiles, topDirs: probe.topDirs, depCount: probe.dependencies.length }, lessons, experiences: [...shared, ...tpl].slice(0, 10) };
+}
+
 export function onboardLegacyRepo(repoDir, { outScenePath, level = 'L1' } = {}) {
   const dir = path.resolve(String(repoDir ?? ''));
   let st = null;
@@ -58,9 +108,11 @@ export function onboardLegacyRepo(repoDir, { outScenePath, level = 'L1' } = {}) 
     rawRefs, source: probe.rootDir, data: { probe, risks },
   }, level);
   if (!briefing.ok) return { ok: false, error: briefing.error };
+  const triBucket = triageThreeBuckets(probe, risks, dir);
   briefing.pitfalls = pitfalls; // 避坑清单与水位无关：L0 也要看到，不能被降解吞掉
+  briefing.triBucket = { currentState: triBucket.currentState, lessonCount: triBucket.lessons.length, experienceCount: triBucket.experiences.length, topLesson: triBucket.lessons[0]?.text ?? '' };
   const savedTo = outScenePath ? saveSceneWorld(outScenePath, world).file : null;
-  return { ok: true, probe, sceneSummary: { totalNodes: self.totalNodes, maxDepth: self.maxDepth, observeOk: self.ok, nodeIds: Object.keys(world.nodes), rootSummary: world.nodes.repo.summary }, briefing, savedTo };
+  return { ok: true, probe, sceneSummary: { totalNodes: self.totalNodes, maxDepth: self.maxDepth, observeOk: self.ok, nodeIds: Object.keys(world.nodes), rootSummary: world.nodes.repo.summary }, briefing, triBucket, savedTo };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
