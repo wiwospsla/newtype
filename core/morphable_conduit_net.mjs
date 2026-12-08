@@ -81,11 +81,11 @@ export function curlAtCurvature(net, pipeId, { curvature, bridgeHint = '' } = {}
 }
 
 /** 接一根有向传导管：校验端点与极性，自动建节点；weight / curvature 钳位 0..1 */
-export function connectPipe(net, { id, from, to, fiber = 'logic', direction = 'world_to_state', weight = 0.6, polarity = 1, tau = 1.0, curvature = 0 } = {}) {
+export function connectPipe(net, { id, from, to, fiber = 'logic', direction = 'world_to_state', weight = 0.6, polarity = 1, tau = 1.0, curvature = 0, bandwidth = 1, multiplicity = 1, spike = 0 } = {}) {
   if (!isId(from) || !isId(to) || from === to || (polarity !== 1 && polarity !== -1)) return { ok: false, error: 'INVALID_PIPE' };
   const pid = isId(id) ? id : `${from}->${to}`;
   for (const n of [from, to]) net.nodes[n] ??= { id: n, threshold: 0.05, refractory: 2 };
-  net.pipes[pid] = { id: pid, from, to, fiber, direction, weight: clamp(num(weight, 0.6), 0, 1), polarity, tau: Math.max(0, num(tau, 1)), curvature: clamp(num(curvature, 0), 0, 1) };
+  net.pipes[pid] = { id: pid, from, to, fiber, direction, weight: clamp(num(weight, 0.6), 0, 1), polarity, tau: Math.max(0, num(tau, 1)), curvature: clamp(num(curvature, 0), 0, 1), bandwidth: Math.max(0, num(bandwidth, 1)), multiplicity: Math.max(1, Math.floor(num(multiplicity, 1))), spike: clamp(num(spike, 0), 0, 1) };
   return { ok: true, pipe: net.pipes[pid] };
 }
 
@@ -234,6 +234,27 @@ export function renormalizeMultiScaleConduit(net, { groups = [], seeds = {}, ste
   return { ok: true, scale: 'macro_contracted', foldedGroups, rejectedGroups, macroActivations, highCurvatureBridges, topBubbles };
 }
 
+/** 压缩映射松弛（纯只读）：入边预算 D_v=max(1,Σ|w|·g·k/rho)，增益 a_e=极性·w·g·k·(1-0.7κ)/D_to，Σ|a_e|<=rho<1 → tanh 同步迭代严格压缩；R<=(1-rho)·eps 停机 */
+export function relaxContractiveField(net, { bias = {}, rho = 0.85, eps = 1e-4, maxIter = 40 } = {}) {
+  const r = clamp(num(rho, 0.85), 0.01, 0.99); const tol = (1 - r) * num(eps, 1e-4); const ids = Object.keys(net.nodes).sort(); const cap = {};
+  const edges = Object.values(net.pipes).filter((p) => net.nodes[p.from] && net.nodes[p.to]);
+  const cw = (p) => Math.abs(num(p.weight, 0)) * Math.max(0, num(p.bandwidth, 1)) * Math.max(1, num(p.multiplicity, 1));
+  for (const p of edges) cap[p.to] = (cap[p.to] ?? 0) + cw(p); const gains = edges.map((p) => ({ from: p.from, to: p.to, a: (p.polarity * cw(p) * impedance(p.curvature ?? 0)) / Math.max(1, cap[p.to] / r) }));
+  let x = Object.fromEntries(ids.map((id) => [id, 0])); const residuals = []; let converged = false;
+  for (let it = 0; it < Math.max(1, Math.floor(num(maxIter, 40))) && !converged; it++) {
+    const s = Object.fromEntries(ids.map((id) => [id, num(isRec(bias) ? bias[id] : 0, 0)])); for (const e of gains) s[e.to] += e.a * x[e.from];
+    const nx = Object.fromEntries(ids.map((id) => [id, Math.tanh(s[id])]));
+    residuals.push(ids.reduce((m, id) => Math.max(m, Math.abs(nx[id] - x[id])), 0)); x = nx; converged = residuals.at(-1) <= tol;
+  }
+  return { ok: true, converged, iterations: residuals.length, residual: residuals.at(-1), rho: r, activations: x, residuals };
+}
+
+/** 一维正交粗粒化 Q=(1..1)/√n：macro=(Σv)²/n，discarded=Σ(v-均值)²（独立算补空间）；conserved 校验 ‖v‖²=macro+discarded，明确丢了多少微观能量 */
+export function projectOrthogonalEnergy(values = []) {
+  const v = (Array.isArray(values) ? values : []).map((x) => num(x, 0)); const n = v.length; const mean = n ? v.reduce((s, x) => s + x, 0) / n : 0;
+  const normSq = v.reduce((s, x) => s + x * x, 0); const macroEnergy = n * mean * mean; const discardedEnergy = v.reduce((s, x) => s + (x - mean) ** 2, 0);
+  return { normSq, macroEnergy, discardedEnergy, conserved: Math.abs(normSq - (macroEnergy + discardedEnergy)) < 1e-6 };
+}
 /** 只读摘要：供 API / MCP / UI */
 export function conduitNetSnapshot(net) {
   const pipes = Object.values(net.pipes);
