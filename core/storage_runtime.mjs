@@ -119,8 +119,50 @@ export function verifyReceiptChain(file) {
   return { ok: true, count: lines.length };
 }
 
-/** 结构化 JSONL 日志：{ ts, level, service, reqId, event, ...fields }；保留字段不许被 fields 覆盖；写盘失败只计数，绝不拖垮调用方 */
-export function createStructuredLogger({ file = null, service = 'newtype-cage' } = {}) {
+/**
+ * 非阻塞异步串行写队列：按文件路径分组的 Promise 链，同一文件的写严格先进先出，不同文件互不等待；
+ * 全程 fs.promises，请求路径只入队不等盘，SSE 事件循环不被同步写盘卡住。写失败只计 failed + 回调 onError，绝不抛给调用方。
+ * flush() 等全部挂起写盘落地（app.stop() 优雅退出用）；stats() 供观测端点。
+ */
+export function createAsyncWriteQueue({ onError = null } = {}) {
+  const chains = new Map(); let pending = 0; let completed = 0; let failed = 0; let tmpSeq = 0;
+  const fail = (err, file) => { failed += 1; try { if (typeof onError === 'function') onError(err, file); } catch { /* 回调出错不能连累队列 */ } };
+  const run = (file, job) => {
+    const key = path.resolve(String(file));
+    pending += 1;
+    const next = (chains.get(key) || Promise.resolve()).then(() => job(key)).then(() => { completed += 1; return true; }, (err) => { fail(err, key); return false; })
+      .finally(() => { pending -= 1; if (chains.get(key) === next) chains.delete(key); });
+    chains.set(key, next);
+    return next;
+  };
+  return {
+    /** 入队时即刻序列化（快照语义：入队后再改 data 不影响落盘内容）；原子写 = 同目录 tmp → rename */
+    enqueueJson(file, data) {
+      let text;
+      try { text = JSON.stringify(data, null, 2); if (typeof text !== 'string') throw new TypeError('enqueueJson: data 无法序列化为 JSON'); } catch (err) { fail(err, String(file)); return Promise.resolve(false); }
+      return run(file, async (target) => {
+        const tmp = `${target}.${process.pid}.${tmpSeq++}.tmp`;
+        try {
+          await fs.promises.mkdir(path.dirname(target), { recursive: true });
+          await fs.promises.writeFile(tmp, `${text}\n`, 'utf8');
+          await fs.promises.rename(tmp, target);
+        } catch (err) { await fs.promises.unlink(tmp).catch(() => {}); throw err; }
+      });
+    },
+    /** 追加一行（自动补 \n；非字符串按 JSON 序列化）；同一文件串行保序 */
+    enqueueAppend(file, line) {
+      let text;
+      try { text = typeof line === 'string' ? line : JSON.stringify(line); if (typeof text !== 'string') throw new TypeError('enqueueAppend: line 无法序列化'); } catch (err) { fail(err, String(file)); return Promise.resolve(false); }
+      if (!text.endsWith('\n')) text += '\n';
+      return run(file, async (target) => { await fs.promises.mkdir(path.dirname(target), { recursive: true }); await fs.promises.appendFile(target, text, 'utf8'); });
+    },
+    async flush() { while (chains.size) await Promise.allSettled([...chains.values()]); return { ok: true, ...this.stats() }; },
+    stats: () => ({ pending, completed, failed }),
+  };
+}
+
+/** 结构化 JSONL 日志：{ ts, level, service, reqId, event, ...fields }；保留字段不许被 fields 覆盖；写盘失败只计数，绝不拖垮调用方。传入 queue 则走异步串行队列（不阻塞事件循环） */
+export function createStructuredLogger({ file = null, service = 'newtype-cage', queue = null } = {}) {
   const byEvent = {}; const byLevel = {}; let total = 0; let writeErrors = 0;
   const target = file ? path.resolve(String(file)) : null;
   const write = (level, event, fields) => {
@@ -131,7 +173,8 @@ export function createStructuredLogger({ file = null, service = 'newtype-cage' }
     if (target) {
       let line;
       try { line = JSON.stringify(rec); } catch { line = JSON.stringify({ ts: rec.ts, level, service, reqId: rec.reqId, event: rec.event, logError: 'unserializable_fields' }); }
-      try { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.appendFileSync(target, `${line}\n`); } catch { writeErrors += 1; }
+      if (queue) queue.enqueueAppend(target, line); // 异步串行：不阻塞事件循环；失败由队列 stats().failed 计数
+      else { try { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.appendFileSync(target, `${line}\n`); } catch { writeErrors += 1; } }
     }
     return rec;
   };

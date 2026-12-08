@@ -47,7 +47,7 @@ import { atlasIdleTask } from '../core/living_world_atlas.mjs';
 // ★ 用户数据上传安全核：POST /api/upload/config、/api/upload/run 都要管理口令；红线私密文件物理封杀、密钥脱敏、未勾选同意一律拒收
 import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploadBundle, uploadUserDataBundle } from '../core/user_data_upload.mjs';
 // ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
-import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt } from '../core/storage_runtime.mjs';
+import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
@@ -282,8 +282,10 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   if (!dataDir) throw new Error('createCageApp: 缺少 dataDir');
   // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
   let writerLock = null;
-  const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null });
-  const releaseWriterLock = () => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); logger.info('single_writer_released'); } };
+  // 异步串行写队列：结构化日志走它，请求/SSE 路径只入队不等盘；stop() 先 flush 再释放锁
+  const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.message); } catch { /* 忽略 */ } } });
+  const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null, queue: singleWriter ? writeQueue : null });
+  const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
   const tokenRes = resolveWardenToken(dataDir, wardenToken);
   const token = tokenRes.token;
@@ -306,7 +308,10 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const ready = dataDirOk && lock !== 'not_held';
       return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
-    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: logger.metrics() } }) },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() } } }) },
+    // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
+    { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
+    { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },
   ]);
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
   let backupScheduler = null;
@@ -1304,7 +1309,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const lock = acquireSingleWriterLock(dataDir);
       if (!lock.ok) {
         logger.error('single_writer_denied', { code: lock.code, holderPid: lock.holderPid });
-        return reject(Object.assign(new Error(`DATA_DIR_LOCKED: 数据目录已被进程 ${lock.holderPid} 独占（单写者），拒绝启动第二个写入者`), { code: lock.code, holderPid: lock.holderPid }));
+        const denied = Object.assign(new Error(`DATA_DIR_LOCKED: 数据目录已被进程 ${lock.holderPid} 独占（单写者），拒绝启动第二个写入者`), { code: lock.code, holderPid: lock.holderPid });
+        writeQueue.flush().then(() => reject(denied), () => reject(denied)); // 拒启动事件先落盘再拒绝，保证调用方看到 reject 时日志已在盘上
+        return;
       }
       writerLock = lock; logger.info('single_writer_acquired', { lockPath: lock.lockPath });
     }
@@ -1350,10 +1357,13 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (patrolTimer) clearInterval(patrolTimer);
     if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
     if (backupScheduler) { backupScheduler.stop(); backupScheduler = null; } // 干净清掉定时器：stop 之后绝不再新增备份
-    server.close(() => { logger.info('server_stopped'); releaseWriterLock(); resolve({ ok: true }); });
+    server.close(() => { // 先把收尾日志全部入队，再 flush 落完，最后静默释放单写者锁（释放后不再有任何写盘）
+      logger.info('server_stopped'); if (writerLock) logger.info('single_writer_released');
+      writeQueue.flush().catch(() => {}).finally(() => { releaseWriterLock(true); resolve({ ok: true }); });
+    });
     server.closeAllConnections?.();
   });
-  return { server, bus, state, start, stop, logger, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, writeQueue, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**
