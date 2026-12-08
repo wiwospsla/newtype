@@ -12,8 +12,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 876,
-    "totalCount": 912,
+    "passCount": 903,
+    "totalCount": 939,
     "failedCount": 20,
     "passRate": 0.96,
     "failedBranch": [
@@ -23,13 +23,13 @@
     ],
     "createdAt": "2026-12-05T12:17:31.682Z",
     "lastFailedPlanId": "mp-7a4dc7115fa7",
-    "updatedAt": "2026-12-08T12:21:25.542Z",
+    "updatedAt": "2026-12-08T12:43:33.477Z",
     "circuitIds": [
-      "tc-6a8f916c",
-      "tc-26f48919",
-      "tc-356343c5"
+      "tc-7a0af974",
+      "tc-304523b5",
+      "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-5ec1a0a844c4"
+    "lastPlanId": "mp-902e016a7636"
   },
   {
     "key": "research|medium",
@@ -75,8 +75,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 116,
-    "totalCount": 122,
+    "passCount": 117,
+    "totalCount": 123,
     "failedCount": 3,
     "passRate": 0.95,
     "failedBranch": [
@@ -85,13 +85,13 @@
     ],
     "createdAt": "2026-12-06T01:35:18.017Z",
     "lastFailedPlanId": "mp-209ca983aa76",
-    "updatedAt": "2026-12-08T12:23:13.110Z",
+    "updatedAt": "2026-12-08T12:40:28.602Z",
     "circuitIds": [
-      "tc-26f48919",
-      "tc-356343c5",
-      "tc-304523b5"
+      "tc-304523b5",
+      "tc-07f6d45e",
+      "tc-356343c5"
     ],
-    "lastPlanId": "mp-b0ad938ddb51"
+    "lastPlanId": "mp-7917051f5127"
   },
   {
     "key": "chat|high",
@@ -187,8 +187,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 134,
-    "totalCount": 136,
+    "passCount": 148,
+    "totalCount": 150,
     "failedCount": 1,
     "passRate": 0.99,
     "failedBranch": [
@@ -196,12 +196,12 @@
     ],
     "createdAt": "2026-12-06T05:56:09.079Z",
     "circuitIds": [
-      "tc-26f48919",
       "tc-356343c5",
-      "tc-6a8f916c"
+      "tc-07f6d45e",
+      "tc-304523b5"
     ],
-    "lastPlanId": "mp-4bc92a80b0a9",
-    "updatedAt": "2026-12-08T12:09:59.941Z",
+    "lastPlanId": "mp-c936ab2c9c2f",
+    "updatedAt": "2026-12-08T12:28:06.282Z",
     "lastFailedPlanId": "mp-4edaba7bdffe"
   },
   {
@@ -216,8 +216,8 @@
       "EVIDENCE_FIRST",
       "GLASS_BOARD"
     ],
-    "passCount": 790,
-    "totalCount": 801,
+    "passCount": 791,
+    "totalCount": 802,
     "failedCount": 5,
     "passRate": 0.99,
     "failedBranch": [
@@ -225,12 +225,12 @@
     ],
     "createdAt": "2026-12-06T06:07:51.808Z",
     "circuitIds": [
-      "tc-6a8f916c",
-      "tc-26f48919",
+      "tc-304523b5",
+      "tc-07f6d45e",
       "tc-356343c5"
     ],
-    "lastPlanId": "mp-dbf98b473df5",
-    "updatedAt": "2026-12-08T12:18:53.816Z",
+    "lastPlanId": "mp-0a3259aa8bd2",
+    "updatedAt": "2026-12-08T12:39:03.060Z",
     "lastFailedPlanId": "mp-cf79ccf7b979"
   },
   {
@@ -273,8 +273,8 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1430,
-    "totalCount": 1456,
+    "passCount": 1464,
+    "totalCount": 1490,
     "failedCount": 6,
     "passRate": 0.98,
     "failedBranch": [
@@ -284,13 +284,13 @@
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
     "lastFailedPlanId": "mp-8feae4769603",
-    "updatedAt": "2026-12-08T12:24:37.642Z",
+    "updatedAt": "2026-12-08T12:43:54.166Z",
     "circuitIds": [
-      "tc-26f48919",
-      "tc-356343c5",
-      "tc-304523b5"
+      "tc-7a0af974",
+      "tc-304523b5",
+      "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-e8ec4adf29de"
+    "lastPlanId": "mp-2be885123646"
   },
   {
     "key": "audit|low",
@@ -300,21 +300,22 @@
       "BRAKE_3Q",
       "CIRCUIT",
       "EVIDENCE_FIRST",
-      "GLASS_BOARD"
+      "GLASS_BOARD",
+      "PROVENANCE"
     ],
-    "passCount": 11,
-    "totalCount": 11,
+    "passCount": 12,
+    "totalCount": 12,
     "failedCount": 0,
     "passRate": 1,
     "failedBranch": [],
     "createdAt": "2026-12-07T08:28:54.458Z",
     "circuitIds": [
-      "tc-798f148d",
-      "tc-1a87a009",
-      "tc-4ef31c03"
+      "tc-304523b5",
+      "tc-07f6d45e",
+      "tc-356343c5"
     ],
-    "lastPlanId": "mp-8496a16b0b59",
-    "updatedAt": "2026-12-07T08:44:33.087Z"
+    "lastPlanId": "mp-080859389e2e",
+    "updatedAt": "2026-12-08T12:38:43.231Z"
   },
   {
     "key": "code|low",

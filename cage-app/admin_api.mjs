@@ -344,8 +344,8 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           send(res, 200, { persisted: fs.existsSync(file), ...conduitNetSnapshot(loadConduitNet(file)) });
           break;
         }
-        case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 cognitive_flywheel.json（缺文件/坏盘=空库），绝不写盘
-          const file = path.join(dataDir, 'cognitive_flywheel.json');
+        case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘
+          const file = path.join(dataDir, 'abstraction_flywheel.json');
           send(res, 200, { ok: true, readOnly: true, persisted: fs.existsSync(file), ...flywheelSnapshot(loadFlywheelStore(file)) });
           break;
         }

@@ -214,3 +214,44 @@ test('⑧ 架构零退化门禁：checkArchitectureHealth 全空，world_facade.
   const lines = fs.readFileSync(path.join(ROOT, 'core/world_facade.mjs'), 'utf8').split(/\r?\n/).length;
   assert.ok(lines <= 220, `world_facade.mjs 行数=${lines}`);
 });
+
+test('⑨ 统御官零误报：传 availableTools 不报 BLIND_SOURCE_CODE，磁盘真有的 tests/foo.test.mjs 不报 FALSE_PREMISE', async () => {
+  const { assembleBriefViaEffectBus } = await import('../tools/coder_brief_plugins.mjs');
+  const ws = mk('zx-s9-ws-'); const dd = mk('zx-s9-data-');
+  try {
+    put(ws, 'package.json', '{"name":"s9"}');
+    put(ws, 'index.mjs', "import './lib.mjs';\n");
+    put(ws, 'lib.mjs', 'export const a = 1;\n');
+    put(ws, 'tests/foo.test.mjs', "import '../lib.mjs';\n");
+    const args = { workspace: ws, dataDir: dd, task: '请修复 tests/foo.test.mjs 里失败的断言', toolForm: { toolIds: [], modes: [], pruned: { selected: 0, registry: 0 }, missingCaps: [] }, boundaryCheck: { action: 'PROCEED', reason: 'ok' } };
+    const withTools = assembleBriefViaEffectBus({ ...args, availableTools: ['read_file', 'edit_file', 'run_node_test'] }).brief;
+    assert.ok(!withTools.includes('BLIND_SOURCE_CODE'), `传了 read_file 仍误报 BLIND_SOURCE_CODE:\n${withTools.slice(0, 1500)}`);
+    assert.ok(!withTools.includes('FALSE_PREMISE'), `磁盘真有 tests/foo.test.mjs 却误报 FALSE_PREMISE:\n${withTools.slice(0, 1500)}`);
+    const { diagnoseUserMisalignment } = await import('../core/user_alignment_diagnostician.mjs');
+    const r = diagnoseUserMisalignment({ rawCommand: '请看 tests/Foo.test.mjs 和 ./lib.mjs', repoMap: { allFiles: [{ file: 'index.mjs' }], files: [{ file: './lib.mjs' }], testFiles: ['tests/foo.test.mjs'] } });
+    assert.ok(!r.findings.some((f) => f.kind === 'FALSE_PREMISE'), `合并 files/testFiles 并忽略 ./ 与大小写后不应误报: ${JSON.stringify(r.findings).slice(0, 400)}`);
+    const ghost = diagnoseUserMisalignment({ rawCommand: '请看 tests/ghost.test.mjs', repoMap: { allFiles: [{ file: 'index.mjs' }], files: [], testFiles: ['tests/foo.test.mjs'] } });
+    assert.ok(ghost.findings.some((f) => f.kind === 'FALSE_PREMISE'), '真不存在的文件仍必须报 FALSE_PREMISE（对照组）');
+  } finally { rm(ws); rm(dd); }
+});
+
+test('⑩ 立功断层已通：feedRunOutcomeToAtlas 写 abstraction_flywheel.json，buildMaintenanceDigest 立刻读到非零 L1', async () => {
+  const { feedRunOutcomeToAtlas } = await import('../tools/act_guard.mjs');
+  const { createFlywheelStore, saveFlywheelStore } = await import('../core/cognitive_abstraction_flywheel.mjs');
+  const { buildMaintenanceDigest } = await import('../core/user_data_upload.mjs');
+  const dd = mk('zx-s10-data-');
+  try {
+    const ffile = path.join(dd, 'abstraction_flywheel.json');
+    saveFlywheelStore(ffile, createFlywheelStore());
+    const before = buildMaintenanceDigest(dd);
+    assert.equal(Object.values(before.metaTypeCoverage).reduce((a, b) => a + b, 0), 0, '空飞轮 L1 统计应为 0');
+    const r = feedRunOutcomeToAtlas(dd, { domain: 'coding_exec', files: ['tests/x.test.mjs'], passed: true, ref: 'zx-s10' });
+    assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+    assert.equal(path.basename(r.flywheel?.file ?? ''), 'abstraction_flywheel.json', `飞轮落盘文件名=${r.flywheel?.file}`);
+    assert.ok(r.flywheel.totalL1 >= 1, JSON.stringify(r.flywheel));
+    assert.ok(!fs.existsSync(path.join(dd, 'cognitive_flywheel.json')), '不许再出现旧名 cognitive_flywheel.json');
+    const after = buildMaintenanceDigest(dd);
+    const total = Object.values(after.metaTypeCoverage).reduce((a, b) => a + b, 0);
+    assert.ok(total >= 1, `digest 读不到 L1: metaTypeCoverage=${JSON.stringify(after.metaTypeCoverage)} sources=${JSON.stringify(after.sources)}`);
+  } finally { rm(dd); }
+});

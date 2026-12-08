@@ -497,7 +497,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
  let editStreak = 0; let stallStreak = 0; // 连续只改不测的步数 / 连续停滞步数
   let readOnlyStreak = 0; // 连续只读（read_file/grep_code/inspect_exports/lookup_experience）零编辑的步数；调了 edit_file/write_file 立刻清零
   // 开场全部简报：每个认知器官是 coder_brief_plugins 里的一条声明式插件，统一经 effect_bus 的 INJECT_BRIEF 发射并一处排空拼出 brief
-  const { brief, injectedBriefSections, bankAvoid, nicheBubble } = assembleBriefViaEffectBus({ workspace: exec.workspace, dataDir: exec.dataDir, task, brief0, toolForm, boundaryCheck, calibration, dispatch });
+  const { brief, injectedBriefSections, bankAvoid, nicheBubble } = assembleBriefViaEffectBus({ availableTools: TOOLS.map((t) => t.function.name), workspace: exec.workspace, dataDir: exec.dataDir, task, brief0, toolForm, boundaryCheck, calibration, dispatch });
   // 多 Mode 叠加结果经 effect_bus 的 INJECT_BRIEF 真注入开场简报（modes / gates / strict）
   const modeBus = createEffectBus();
   emitEffects(modeBus, 'mode_stack', { effects: [{ kind: 'INJECT_BRIEF', section: 'mode_stack', priority: 90, text: `[多Mode叠加·三头六臂] modes=${composedModes.modes.join('+')} strict=${composedModes.strict} 必过门禁=${composedModes.gates.join(',')}${composedModes.writable ? '' : ' (只读)'}${activeStrategy ? ` | 自迭代策略=${JSON.stringify(activeStrategy)}` : ''}` }] });

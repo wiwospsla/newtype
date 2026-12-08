@@ -23,7 +23,8 @@ function checkFalsePremise(cmd, repoMap) {
   if (!repoMap) return [];
   const out = []; const m = mentions(cmd);
   const routes = list(repoMap.routes).map((r) => String(r?.route ?? r));
-  const files = list(repoMap.allFiles ?? repoMap.files).map((f) => norm(f?.file ?? f));
+  const files = uniq([...list(repoMap.allFiles), ...list(repoMap.files), ...list(repoMap.testFiles)].map((f) => norm(f?.file ?? f).replace(/^\.\//, '')).filter(Boolean)); // allFiles 可能被 maxFiles 截断，files/testFiles 一并合并
+  const lowerFiles = files.map((f) => f.toLowerCase());
   const knownExt = new Set(files.map(extOf));
   if (routes.length) {
     for (const r of m.routes) {
@@ -34,7 +35,8 @@ function checkFalsePremise(cmd, repoMap) {
     }
   }
   for (const name of m.files) {
-    if (!knownExt.has(extOf(name)) || files.some((f) => f === name || f.endsWith(`/${name}`))) continue;
+    const low = name.toLowerCase().replace(/^\.\//, '');
+    if (!knownExt.has(extOf(name)) || lowerFiles.some((f) => f === low || f.endsWith(`/${low}`))) continue;
     const ws = words(name.replace(/\.[^.]+$/, '')); const near = files.filter((f) => words(f.split('/').pop().replace(/\.[^.]+$/, '')).some((w) => ws.includes(w))).slice(0, 3);
     const real = near.length ? near : files.slice(0, 3);
     out.push({ kind: 'FALSE_PREMISE', claim: `你提到的文件 ${name} 在仓库里不存在`, evidence: [`磁盘上实际存在的相近文件: ${real.join(', ')}`], ask: `${name} 不存在：你指的是 ${real[0]}，还是要新建这个文件？` });

@@ -105,7 +105,7 @@ export function feedRunOutcomeToAtlas(dataDir, { domain = 'coding_exec', files =
     const bank = loadAttentionBank(bfile); const graded = {};
     for (const aid of ids) { const it = recordExperienceLift(bank, aid, { scoreBefore, scoreAfter, injected: true, ref: String(ref) }); if (it) graded[aid] = it.causalGrade; }
     saveAttentionBank(bfile, bank); lift = { file: bfile, graded }; }
-  let flywheel; const ffile = path.join(String(dataDir), 'cognitive_flywheel.json'); // 认知升维飞轮：文件已存在才挂 L1 + 睡一轮，不存在绝不新建（只读测试零污染）
+  let flywheel; const ffile = path.join(String(dataDir), 'abstraction_flywheel.json'); // 认知升维飞轮（与 user_data_upload / forge_specialist 同名）：文件已存在才挂 L1 + 睡一轮，不存在绝不新建（只读测试零污染）
   if (fs.existsSync(ffile)) {
     const fw = loadFlywheelStore(ffile);
     const m = mountL1Case(fw, { domain, situation: id, actionPattern: 'run_node_test', params: { injectedAvoidCount: ids.length }, outcome: passed ? 'pass' : 'fail', cost: 1, evidenceRef: String(ref) || `physical_test:${id}` });

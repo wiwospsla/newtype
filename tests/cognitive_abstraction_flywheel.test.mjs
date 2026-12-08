@@ -124,7 +124,7 @@ test('⑦ 通电：只读端点 0 字节写盘、简报插件可热拔、UI 入�
   const e = await get(); assert.deepEqual([e.ok, e.readOnly, e.persisted, e.counts.l1, e.counts.l2], [true, true, false, 0, 0]);
   assert.equal(ls(), before, '缺文件时不许新建文件');
   const s = createFlywheelStore(); mount(s, { id: 'a', params: { env: 'prod' } }); mount(s, { id: 'f', outcome: 'fail', params: { env: 'dev' } }); mount(s, { id: 'b', situation: 's2' }); runSleepCycle(s);
-  const file = path.join(dd, 'cognitive_flywheel.json'); saveFlywheelStore(file, s);
+  const file = path.join(dd, 'abstraction_flywheel.json'); saveFlywheelStore(file, s);
   const bytes = fs.readFileSync(file); const after = ls();
   const j = await get(); assert.deepEqual([j.persisted, j.counts.l1, j.counts.l2, j.counts.l3], [true, 3, 1, 1]); assert.match(j.l3Rules[0].rule, /env/);
   assert.ok(bytes.equals(fs.readFileSync(file)) && ls() === after, 'GET 0 字节写盘');
@@ -132,7 +132,7 @@ test('⑦ 通电：只读端点 0 字节写盘、简报插件可热拔、UI 入�
   const pd = mk('brief'); t.after(rm(pd));
   const args = { workspace: pd, dataDir: pd, task: 'deploy 到 ops', toolForm: { toolIds: [], modes: [], pruned: { selected: 0, registry: 0 }, missingCaps: [] }, boundaryCheck: { action: 'PROCEED', reason: 'ok' } };
   assert.ok(!assembleBriefViaEffectBus(args).brief.includes('[认知升维飞轮]'), '无盘=本段为空');
-  saveFlywheelStore(path.join(pd, 'cognitive_flywheel.json'), s);
+  saveFlywheelStore(path.join(pd, 'abstraction_flywheel.json'), s);
   assert.match(assembleBriefViaEffectBus(args).brief, /\[认知升维飞轮\] L2套路:deploy\(效率/);
   assert.ok(!assembleBriefViaEffectBus(args, { disabledPlugins: ['cognitive_flywheel'] }).brief.includes('[认知升维飞轮]'), '插件可热拔');
 
