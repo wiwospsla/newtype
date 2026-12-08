@@ -113,3 +113,13 @@ test('⑥ 内外测试官失配：内层 ok:true 但外层验收未过 → INNER
   assert.ok(!diagnoseRunForNextRound({ runResult: { ok: true, trace: [] }, verifyResult: { ok: true } }).rootCauses.includes('INNER_OUTER_JUDGE_MISMATCH'));
   assert.ok(!diagnoseRunForNextRound({ runResult: { ok: false, trace: [] }, verifyResult: { ok: false, output: 'x' } }).rootCauses.includes('INNER_OUTER_JUDGE_MISMATCH'));
 });
+
+test('⑦ 致命基础设施故障（HTTP 402）→ 第 1 轮就熔断，不空转；透出 fatalError / haltedByInfra 并在 history 记 coderError', async () => {
+  let calls = 0;
+  const r = await runSelfEvolvingLoop({ workspace: tmp('fx-ws'), dataDir: tmp('fx-dd'), goal: 'g', verifyFn: () => ({ ok: false, output: 'red' }), maxRounds: 4,
+    coderFn: async () => { calls++; throw new Error('18900 笼子返回 HTTP 402: Insufficient Balance'); } });
+  assert.equal(r.roundsRun, 1); assert.equal(calls, 1); assert.equal(r.ok, false); assert.equal(r.haltedByInfra, true);
+  assert.match(r.fatalError, /402/); assert.match(r.history[0].coderError, /402/);
+  const plain = await runSelfEvolvingLoop({ workspace: tmp('fx2-ws'), dataDir: tmp('fx2-dd'), goal: 'g', verifyFn: () => ({ ok: false, output: 'red' }), maxRounds: 2, coderFn: async () => ({ ok: false, error: 'tests red', trace: [] }) });
+  assert.deepEqual([plain.roundsRun, plain.haltedByInfra], [2, undefined], '普通失败不熔断');
+});

@@ -10,6 +10,7 @@ import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, select
 
 const READ_ONLY = new Set(['read_file', 'grep_code', 'inspect_exports', 'lookup_experience']);
 const LAST_FILE = 'self_loop_last.json';
+const FATAL_INFRA = /HTTP\s+(401|402|403|429)|insufficient_balance|ECONNREFUSED|invalid_api_key/i; // 基础设施致命故障：再转多少轮都是白烧
 export const SELF_LOOP_CONTRACT = Object.freeze({
   protocol: 'tester<->coder',
   roles: { tester: ['verifyFn 验真', 'diagnoseRunForNextRound 出交接单', '写 closure_ledger + attention_bank'], coder: ['按交接单在笼内 edit_file/write_file 修复', '返回 trace'] },
@@ -103,7 +104,7 @@ function evolve(arch, file, { runRef, round, verify, runResult, diag, scores, pe
 
 /** 双角色自转：已绿直接收工；否则 tester 出修复单 → coder 执行 → tester 复验 + 沉淀 + 自迭代，最多 maxRounds 轮 */
 export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepseek-chat', goal, verifyFn, coderFn = runCagedCodingTask, maxRounds = 3, maxStepsPerRound = 12, snapshotFiles = [] } = {}) {
-  const history = []; let roundsRun = 0; let prevRun = {}; let pending = null; let hint = ''; const scores = []; let niche = 'default'; let shifts = 0; let directive = '';
+  const history = []; let roundsRun = 0; let prevRun = {}; let pending = null; let hint = ''; const scores = []; let niche = 'default'; let shifts = 0; let directive = ''; let fatalError = '';
   const archFile = path.join(dataDir, 'self_evolution_archive.json'); const arch = loadEvolutionArchive(archFile);
   const runRef = `selfloop:${crypto.createHash('sha1').update(String(goal)).digest('hex').slice(0, 10)}`;
   let verify = await runVerify(verifyFn, { round: 0, phase: 'tester_pre_verify' }); let prevSig = errSig(verify.output);
@@ -114,7 +115,7 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
     recordSteppingStone(arch, { round: 0, score: verify.score, passed: verify.ok, strategy: arch.activeStrategy, artifactRef: runRef, note: 'baseline best snapshot' });
   }
   const finish = (ok) => {
-    const report = { ok, roundsRun, history, finalVerify: verify, handoffRoleProtocol: 'tester<->coder', activeStrategy: arch.activeStrategy };
+    const report = { ok, roundsRun, history, finalVerify: verify, handoffRoleProtocol: 'tester<->coder', activeStrategy: arch.activeStrategy, ...(fatalError ? { fatalError, haltedByInfra: true } : {}) };
     try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(path.join(dataDir, LAST_FILE), JSON.stringify({ at: Date.now(), goal: String(goal).slice(0, 200), ...report }, null, 1), 'utf8'); } catch { /* 状态落盘失败不影响报告 */ }
     return report;
   };
@@ -126,6 +127,7 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
     let runResult;
     try { runResult = await coderFn({ model, task, maxSteps: maxStepsPerRound, workspace, dataDir, activeStrategy: effStrategy }); }
     catch (e) { runResult = { ok: false, error: `CODER_THROW:${e?.message || e}`, trace: [] }; }
+    const coderError = FATAL_INFRA.test(String(runResult?.error ?? '')) ? String(runResult.error) : ''; if (coderError) fatalError = coderError; // 抛错或返回 error 命中致命故障：本轮收尾后熔断
     verify = await runVerify(verifyFn, { round: roundsRun, phase: 'tester_re_verify' });
     const diag = diagnoseRunForNextRound({ runResult, verifyResult: verify, round: roundsRun });
     const deposited = deposit(dataDir, goal, diag, verify.ok);
@@ -137,8 +139,8 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
     else if (snapOn && ev.rollback) physicallyRestored = restoreBestSnapshot(workspace, dataDir, snapshotFiles);
     const restoreHint = physicallyRestored.length ? `\n[物理恢复·垫脚石] 磁盘上的 ${physicallyRestored.join(',')} 已被物理恢复成历史最佳版本，请在它之上微调，不要推倒重来。` : '';
     pending = ev.pending; hint = `${ev.hint}${restoreHint}${ev.proposed ? `\n[自我改造补丁·试行] ${JSON.stringify(ev.proposed)}（下轮得分不低于本轮且有证据才固化）` : ''}`;
-    history.push({ round: roundsRun, handoffPatch: brief.nextPromptPatch, coderOk: runResult?.ok === true, coderSteps: runResult?.steps ?? runResult?.trace?.length ?? 0, passed: verify.ok, score: verify.score, rootCauses: diag.rootCauses, deposited, physicallyRestored, evolution: { gate: ev.gate, rollbackToBest: ev.rollback, proposed: ev.proposed } });
-    prevRun = runResult;
+    history.push({ round: roundsRun, handoffPatch: brief.nextPromptPatch, coderOk: runResult?.ok === true, coderSteps: runResult?.steps ?? runResult?.trace?.length ?? 0, ...(coderError ? { coderError } : {}), passed: verify.ok, score: verify.score, rootCauses: diag.rootCauses, deposited, physicallyRestored, evolution: { gate: ev.gate, rollbackToBest: ev.rollback, proposed: ev.proposed } });
+    prevRun = runResult; if (coderError) break;
   }
   return finish(verify.ok);
 }

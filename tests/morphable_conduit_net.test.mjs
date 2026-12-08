@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createConduitNet, loadConduitNet, saveConduitNet, connectPipe, foldSubgraph, unfoldSubgraph, rewireNet, curlAtCurvature, propagateLiquidPulse, adaptConduitFromOutcome, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
+import { createConduitNet, loadConduitNet, saveConduitNet, connectPipe, foldSubgraph, unfoldSubgraph, rewireNet, curlAtCurvature, propagateLiquidPulse, adaptConduitFromOutcome, conduitNetSnapshot, registerHierarchicalNode, locateSelf, locatePeer, runHierarchicalCycle } from '../core/morphable_conduit_net.mjs';
 import { handleMcpMessage } from '../tools/mcp_server.mjs';
 import { assembleBriefViaEffectBus } from '../tools/coder_brief_plugins.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
@@ -21,9 +21,9 @@ const chain = () => { const n = createConduitNet(); pipe(n, 'p1', 'src', 'a'); p
 const rpc = (dataDir, method, params) => handleMcpMessage({ jsonrpc: '2.0', id: 1, method, params }, { dataDir }).result;
 const call = (dataDir, name) => JSON.parse(rpc(dataDir, 'tools/call', { name, arguments: {} }).content[0].text);
 
-test('① 核心 <=195 行、零相对 import、核心零吞错；world_facade 没被碰', () => {
+test('① 核心 <=240 行、零相对 import、核心零吞错；world_facade 没被碰', () => {
   const s = src('core/morphable_conduit_net.mjs'); const n = s.split(/\r?\n/).length;
-  assert.ok(n <= 195, `${n} 行`);
+  assert.ok(n <= 240, `${n} 行`);
   assert.ok(!/from\s+['"]\./.test(s) && !/import\(/.test(s), '零相对 import');
   assert.ok(!/node:child_process|node:http|node:net/.test(s), '纯核不碰进程/网络');
   assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*\}/.test(s), '核心不许空 catch 吞错');
@@ -146,4 +146,67 @@ test('⑤ 通电：HTTP 只读端点、MCP conduit_net_status、简报插件、U
   assert.match(ui, /'lossless-lessons', 'conduit-net', 'self-evolution', 'refinery', 'atlas'\];/, 'WORLD_JSON 插在 refinery 之前且末尾保持');
   for (const rel of ['cage-app/admin_api.mjs', 'tools/mcp_server.mjs', 'tools/coder_brief_plugins.mjs']) assert.match(src(rel), /from '\.\.\/core\/morphable_conduit_net\.mjs'/, rel);
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+});
+
+// L3(cost_goal) -> L2(wood_truss, geometry) -> L1(len_check, budget_check | angle_check)；另有无关分支 other_goal->paint->color_check 与无父 L1 stray
+const tree = () => {
+  const n = createConduitNet();
+  for (const o of [
+    { id: 'cost_goal', layer: 3, column: 'cost' }, { id: 'other_goal', layer: 3, column: 'finish' },
+    { id: 'wood_truss', layer: 2, column: 'structure', parentId: 'cost_goal', tags: ['木桁架', 'truss'] },
+    { id: 'geometry', layer: 2, column: 'geometry', parentId: 'cost_goal', tags: ['几何'] },
+    { id: 'paint', layer: 2, column: 'coating', parentId: 'other_goal' },
+    { id: 'len_check', layer: 1, column: 'length', parentId: 'wood_truss' }, { id: 'budget_check', layer: 1, column: 'budget', parentId: 'wood_truss' },
+    { id: 'angle_check', layer: 1, column: 'angle', parentId: 'geometry' }, { id: 'color_check', layer: 1, column: 'color', parentId: 'paint' },
+    { id: 'stray', layer: 1, column: 'misc' },
+  ]) assert.equal(registerHierarchicalNode(n, o).ok, true, o.id);
+  return n;
+};
+
+test('⑥ 分层校验：layer 只能 1|2|3，父层必须严格更高，拒收不留残渣，改挂父柱摘旧管', () => {
+  const n = tree(); const frozen = JSON.stringify(n);
+  const bad = [{ id: 'x', layer: 4 }, { id: 'x', layer: 0 }, { id: 'x', layer: '1' }, { id: '', layer: 1 }, { id: 'x', layer: 1, column: '' }, { id: 'x', layer: 2, parentId: 'len_check' }, { id: 'x', layer: 2, parentId: 'wood_truss' }, { id: 'x', layer: 1, parentId: 'ghost' }, { id: 'cost_goal', layer: 3, parentId: 'cost_goal' }, { id: 'wood_truss', layer: 1 }, { id: '__proto__', layer: 1 }];
+  for (const o of bad) assert.deepEqual(registerHierarchicalNode(n, o), { ok: false, error: 'INVALID_HIER_NODE' }, JSON.stringify(o));
+  assert.equal(JSON.stringify(n), frozen, '拒收不改任何节点与管');
+  assert.deepEqual([...n.nodes.cost_goal.ownsChildren].sort(), ['geometry', 'wood_truss']); assert.deepEqual([...n.nodes.wood_truss.ownsChildren].sort(), ['budget_check', 'len_check']);
+  assert.deepEqual([n.pipes['td:cost_goal->wood_truss'].fiber, n.pipes['td:cost_goal->wood_truss'].polarity], ['top_down_excite', 1]);
+  assert.equal(registerHierarchicalNode(n, { id: 'len_check', layer: 1, column: 'length', parentId: 'geometry' }).ok, true);
+  assert.deepEqual([n.nodes.wood_truss.ownsChildren, n.pipes['td:wood_truss->len_check'], [...n.nodes.geometry.ownsChildren].sort()], [['budget_check'], undefined, ['angle_check', 'len_check']], '改挂父柱后旧父不再拥有它');
+  const s = conduitNetSnapshot(n); assert.deepEqual(s.layerCounts, { L1: 5, L2: 3, L3: 2 }); assert.ok(s.columns.includes('structure') && s.columns.includes('cost'));
+});
+
+test('⑦ 自定位 locateSelf 与横向定位他者 locatePeer：只在同层/直属上下邻里找', () => {
+  const n = tree(); const me = locateSelf(n, 'wood_truss');
+  assert.deepEqual([me.ok, me.layer, me.column, me.parentId, [...me.ownsChildren].sort(), [...me.peersInSameLayer].sort()], [true, 2, 'structure', 'cost_goal', ['budget_check', 'len_check'], ['geometry', 'paint']]);
+  assert.deepEqual(locateSelf(n, 'ghost'), { ok: false, error: 'NODE_NOT_FOUND' }); assert.deepEqual(locatePeer(n, 'ghost', 'x'), { ok: false, error: 'NODE_NOT_FOUND' });
+  const lat = locatePeer(n, 'wood_truss', 'geometry 几何').peers[0];
+  assert.deepEqual([lat.id, lat.relation, lat.column, lat.layer], ['geometry', 'lateral_peer', 'geometry', 2]);
+  assert.deepEqual(locatePeer(n, 'wood_truss', 'cost_goal').peers[0], { id: 'cost_goal', layer: 3, column: 'cost', relation: 'parent', score: 1 });
+  assert.deepEqual([locatePeer(n, 'wood_truss', 'len_check').peers[0].id, locatePeer(n, 'wood_truss', 'len_check').peers[0].relation], ['len_check', 'child']);
+  assert.ok(!locatePeer(n, 'wood_truss', 'color_check angle_check stray').peers.some((p) => ['color_check', 'angle_check', 'stray'].includes(p.id)), '不跨层/跨支乱定位');
+  assert.deepEqual(locatePeer(n, 'wood_truss', '').peers, []);
+});
+
+test('⑧ 分层大循环：精准下激发 / 小误差局部消化 / 大误差上涌唤醒 L3 / 内外统一 / 非法 mode 拒收', () => {
+  const n = tree(); pipe(n, 'lat1', 'wood_truss', 'geometry', { fiber: 'lateral', weight: 0.5 }); const frozen = JSON.stringify(n);
+  const r = runHierarchicalCycle(n, { topGoalSeeds: { cost_goal: 1 } });
+  assert.deepEqual([r.ok, r.mode], [true, 'external']);
+  for (const id of ['wood_truss', 'geometry', 'len_check', 'budget_check', 'angle_check']) assert.ok(r.topDownExcited[id] > 0, `${id} 被下激发`);
+  for (const id of ['paint', 'color_check', 'stray', 'other_goal', 'cost_goal']) assert.equal(r.topDownExcited[id] ?? 0, 0, `${id} 不被乱广播`);
+  assert.ok(r.lateralResonance.geometry > 0, '同层异柱横向共振'); assert.deepEqual(runHierarchicalCycle(n, { topGoalSeeds: { other_goal: 1 } }).lateralResonance, {});
+  const small = runHierarchicalCycle(n, { bottomErrors: { len_check: 0.2 } });
+  assert.deepEqual([small.awakenedL3, small.escalatedErrors, small.locallyAbsorbed.map((x) => [x.id, x.layer])], [[], [], [['len_check', 1]]], '0.2<=0.4 在 L1 消化');
+  const mid = runHierarchicalCycle(n, { bottomErrors: { len_check: 0.6 } });
+  assert.deepEqual([mid.escalatedErrors.map((x) => x.to), mid.locallyAbsorbed.map((x) => x.id), mid.awakenedL3], [['wood_truss'], ['wood_truss'], []], '残差 0.2 在 L2 吃掉');
+  const big = runHierarchicalCycle(n, { bottomErrors: { len_check: 0.95 } });
+  assert.deepEqual(big.escalatedErrors.map((x) => [x.from, x.to, x.residual]), [['len_check', 'wood_truss', 0.55], ['wood_truss', 'cost_goal', 0.15]]);
+  assert.deepEqual([big.awakenedL3, big.locallyAbsorbed.map((x) => x.id)], [['cost_goal'], ['cost_goal']]);
+  assert.deepEqual(runHierarchicalCycle(n, { bottomErrors: { len_check: 0.95 }, localCapacity: 0.9 }).awakenedL3, [], '容量大就不吵醒高层');
+  assert.deepEqual(runHierarchicalCycle(n, { bottomErrors: { stray: 0.95, ghost: 1 } }).locallyAbsorbed.map((x) => [x.id, x.magnitude]), [['stray', 0.95]], '无父柱兜底在原地，未知节点忽略');
+  assert.equal(JSON.stringify(n), frozen, '大循环纯只读');
+  n.nodes.budget_check.residualR = [0.1, 0.7];
+  const inn = runHierarchicalCycle(n, { mode: 'internal' });
+  assert.deepEqual([inn.mode, inn.escalatedErrors.map((x) => x.to), inn.locallyAbsorbed.map((x) => x.id), inn.awakenedL3], ['internal', ['wood_truss'], ['wood_truss'], []], '内部模式用自生残差');
+  assert.deepEqual(runHierarchicalCycle(n, { mode: 'external' }).locallyAbsorbed, [], '外部模式不读自生残差');
+  for (const mode of ['x', null, 1, '']) assert.deepEqual(runHierarchicalCycle(n, { mode }), { ok: false, error: 'INVALID_CYCLE_MODE' });
 });

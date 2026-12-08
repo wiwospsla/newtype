@@ -135,8 +135,92 @@ export function adaptConduitFromOutcome(net, { activePipes = [], passed = true, 
   return { ok: true, ticks: net.ticks, strengthened, weakened, flipped };
 }
 
+// ───── 高度(layer 1|2|3) × 宽度(column) 层级坐标：L3 目标柱 → L2 子目标柱 → L1 检查柱；每个节点自带参考系，不靠全局大杂烩定位 ─────
+const HIER = (n) => isRec(n) && [1, 2, 3].includes(n.layer);
+const get = (net, id) => (Object.hasOwn(net.nodes, id) ? net.nodes[id] : undefined);
+const hierNodes = (net) => Object.values(net.nodes).filter(HIER).sort((a, b) => (a.id < b.id ? -1 : 1));
+const tdId = (a, b) => `td:${a}->${b}`;
+const r6 = (v) => Number(v.toFixed(6));
+const grams = (s) => {
+  const out = new Set();
+  for (const w of String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)) { out.add(w); for (let i = 0; i + 1 < w.length; i++) out.add(w.slice(i, i + 2)); }
+  return out;
+};
+
+/** 登记层级节点：先全量校验再落地（拒收不留残渣）；父层必须严格更高；自动在父柱 ownsChildren 登记并长出 top_down_excite 管；改挂父柱会摘掉旧管 */
+export function registerHierarchicalNode(net, { id, layer = 1, column = 'general', parentId = null, tags = [], horizonH = [], residualR = [] } = {}) {
+  const bad = { ok: false, error: 'INVALID_HIER_NODE' };
+  if (!isId(id) || id === '__proto__' || ![1, 2, 3].includes(layer) || !isId(column)) return bad;
+  const prev = get(net, id); const parent = parentId === null ? null : get(net, parentId);
+  if (prev?.bubble || (parentId !== null && (!HIER(parent) || parent.layer <= layer))) return bad;
+  if (list(prev?.ownsChildren).some((c) => (get(net, c)?.layer ?? 0) >= layer)) return bad;
+  const node = prev ?? (net.nodes[id] = { id, threshold: 0.05, refractory: 2 });
+  if (isId(prev?.parentId) && prev.parentId !== parentId) {
+    const old = get(net, prev.parentId);
+    if (old) old.ownsChildren = list(old.ownsChildren).filter((c) => c !== id);
+    delete net.pipes[tdId(prev.parentId, id)];
+  }
+  Object.assign(node, { layer, column, parentId, ownsChildren: [...list(node.ownsChildren)], tags: list(tags).map(String), horizonH: [...list(horizonH)], residualR: [...list(residualR)] });
+  if (parent) {
+    parent.ownsChildren = [...new Set([...list(parent.ownsChildren), id])];
+    if (!net.pipes[tdId(parentId, id)]) connectPipe(net, { id: tdId(parentId, id), from: parentId, to: id, fiber: 'top_down_excite', direction: 'top_down', weight: 0.8, tau: 0 });
+  }
+  return { ok: true, node };
+}
+
+/** 自定位：只读自己的层/柱/父/子/同层邻居坐标 */
+export function locateSelf(net, nodeId) {
+  const n = get(net, nodeId);
+  if (!HIER(n)) return { ok: false, error: 'NODE_NOT_FOUND' };
+  return { ok: true, id: n.id, layer: n.layer, column: n.column, parentId: n.parentId ?? null, ownsChildren: [...list(n.ownsChildren)], peersInSameLayer: hierNodes(net).filter((m) => m.layer === n.layer && m.id !== n.id).map((m) => m.id), horizonH: [...list(n.horizonH)], residualR: [...list(n.residualR)] };
+}
+
+/** 横向定位他者：候选只限同层(lateral_peer)与直属上下邻(parent/child)，按 词+2-gram 对 id/column/tags 的覆盖度排序 */
+export function locatePeer(net, fromId, query = '') {
+  const me = get(net, fromId);
+  if (!HIER(me)) return { ok: false, error: 'NODE_NOT_FOUND' };
+  const rel = new Map();
+  for (const m of hierNodes(net)) if (m.layer === me.layer && m.id !== me.id) rel.set(m.id, 'lateral_peer');
+  if (HIER(get(net, me.parentId))) rel.set(me.parentId, 'parent');
+  for (const c of list(me.ownsChildren)) if (HIER(get(net, c))) rel.set(c, 'child');
+  const q = grams(query);
+  const peers = [...rel].map(([id, relation]) => {
+    const m = net.nodes[id]; const g = grams(`${m.id} ${m.column} ${list(m.tags).join(' ')}`); let hit = 0;
+    for (const x of q) if (g.has(x)) hit++;
+    return { id, layer: m.layer, column: m.column, relation, score: q.size ? r6(hit / q.size) : 0 };
+  }).filter((p) => p.score > 0).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  return { ok: true, from: me.id, query: String(query), peers };
+}
+
+/** 分层双向大循环（内外统一，纯只读）：①下激发 L3→L2→L1 只走 top_down_excite 管 ②同层异柱横向共振 ③上行误差：<=localCapacity 当层消化，超出的残差沿 parentId 上涌，到 L3 才唤醒；internal 模式额外把 L1 最近一次 residualR 当自生误差 */
+export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}, bottomErrors = {}, localCapacity = 0.4, steps = 2 } = {}) {
+  if (mode !== 'internal' && mode !== 'external') return { ok: false, error: 'INVALID_CYCLE_MODE' };
+  const cap = clamp(num(localCapacity, 0.4), 0, 1);
+  const view = (f) => ({ ...net, pipes: Object.fromEntries(Object.entries(net.pipes).filter(([, p]) => f(p))) });
+  const nodeOf = (id) => { const n = get(net, id); return HIER(n) ? n : null; };
+  const seeds = Object.fromEntries(Object.entries(isRec(topGoalSeeds) ? topGoalSeeds : {}).filter(([id]) => nodeOf(id)));
+  const down = propagateLiquidPulse(view((p) => p.fiber === 'top_down_excite'), { seeds, steps }).activations;
+  const topDownExcited = Object.fromEntries(Object.entries(down).filter(([id]) => nodeOf(id) && !(id in seeds)));
+  const side = (p) => { const a = nodeOf(p.from); const b = nodeOf(p.to); return a && b && a.layer === b.layer && a.column !== b.column && p.fiber !== 'top_down_excite'; };
+  const lat = propagateLiquidPulse(view(side), { seeds: down, steps: 1 });
+  const lateralResonance = Object.fromEntries(lat.activePipes.map((pid) => [net.pipes[pid].to, lat.activations[net.pipes[pid].to] ?? 0]));
+  const own = mode === 'internal' ? hierNodes(net).filter((n) => n.layer === 1 && list(n.residualR).length).map((n) => [n.id, Math.abs(num(list(n.residualR).at(-1), 0))]) : [];
+  const locallyAbsorbed = []; const escalatedErrors = []; const woke = new Set();
+  for (const [id, v] of Object.entries(Object.fromEntries([...own, ...Object.entries(isRec(bottomErrors) ? bottomErrors : {})]))) {
+    let cur = nodeOf(id); let res = Math.abs(num(v, 0));
+    while (cur) {
+      const up = nodeOf(cur.parentId);
+      if (res <= cap || !up || up.layer <= cur.layer) { locallyAbsorbed.push({ id: cur.id, layer: cur.layer, source: id, magnitude: r6(res) }); break; }
+      res -= cap; escalatedErrors.push({ source: id, from: cur.id, to: up.id, layer: up.layer, residual: r6(res) });
+      if (up.layer === 3) woke.add(up.id);
+      cur = up;
+    }
+  }
+  return { ok: true, mode, topDownExcited, lateralResonance, locallyAbsorbed, escalatedErrors, awakenedL3: [...woke].sort() };
+}
+
 /** 只读摘要：供 API / MCP / UI */
 export function conduitNetSnapshot(net) {
   const pipes = Object.values(net.pipes);
-  return { ok: true, readOnly: true, version: net.version, nodeCount: Object.keys(net.nodes).length, pipeCount: pipes.length, inhibitoryCount: pipes.filter((p) => p.polarity === -1).length, curledCount: pipes.filter((p) => (p.curvature ?? 0) >= 0.5).length, bubbles: Object.keys(net.folded), foldedNodeCount: Object.values(net.folded).reduce((n, g) => n + Object.keys(g.nodes).length, 0), ticks: net.ticks, strongestPipes: pipes.sort((a, b) => b.weight - a.weight).slice(0, 5).map((p) => ({ id: p.id, from: p.from, to: p.to, weight: p.weight, polarity: p.polarity })) };
+  return { ok: true, readOnly: true, version: net.version, nodeCount: Object.keys(net.nodes).length, pipeCount: pipes.length, inhibitoryCount: pipes.filter((p) => p.polarity === -1).length, curledCount: pipes.filter((p) => (p.curvature ?? 0) >= 0.5).length, bubbles: Object.keys(net.folded), foldedNodeCount: Object.values(net.folded).reduce((n, g) => n + Object.keys(g.nodes).length, 0), ticks: net.ticks, layerCounts: { L1: hierNodes(net).filter((n) => n.layer === 1).length, L2: hierNodes(net).filter((n) => n.layer === 2).length, L3: hierNodes(net).filter((n) => n.layer === 3).length }, columns: [...new Set(hierNodes(net).map((n) => n.column))].sort(), strongestPipes: pipes.sort((a, b) => b.weight - a.weight).slice(0, 5).map((p) => ({ id: p.id, from: p.from, to: p.to, weight: p.weight, polarity: p.polarity })) };
 }

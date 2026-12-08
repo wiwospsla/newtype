@@ -26,7 +26,7 @@
 
 2. 多维认知纤维与立体神经传导网（连接世界模型与态）：
    - core/cognitive_manifold.mjs     开放动态认知纤维（6 种子维 + registerFiber）+ low/mid/high 高低维升降梯 + 跨维联络桥 + 和乐曲率检测 + reconcileOverlap
-   - core/morphable_conduit_net.mjs  可收缩(foldSubgraph超节点泡仍可中继传递)·可变形(rewireNet)·可卷曲(curlAtCurvature)立体神经传导网 + 赫布/反赫布塑性
+   - core/morphable_conduit_net.mjs  可收缩(foldSubgraph超节点泡仍可中继传递)·可变形(rewireNet)·可卷曲(curlAtCurvature)立体神经传导网 + 高度分层下激发(L3->L2->L1) + 宽度参考系自定位与横向定位他者(locateSelf/locatePeer) + 局部消化/残差上涌内外统一大循环(runHierarchicalCycle) + 赫布/反赫布塑性
    - core/umwelt_planner.mjs         post→pre 逆向拼链 DAG + 能力/信息/价值缺口三分法（能力/信息缺口 agent 自补，价值缺口才问人）
 
 3. 统御官、防污染与元控制层（准确与定位）：
@@ -37,10 +37,11 @@
    - core/self_evolution_archive.mjs DGM 垫脚石档案库 + EFE 信念驱动探索(selectNextFocusWithEFE: 实用+认知探索双支点) + 强制注意力转移(ATTENTION_SHIFT_NEW_BASIN防镜面锁定) + 自认知改造策略 + Anytime-Valid 防退化门禁(REJECTED_REGRESSION)
 
 4. 执行器与自转引擎（薄外壳 + 事务保护 + 五路回流）：
-   - tools/caged_coder.mjs           穿过 18900 笼子的执行器（接收 activeStrategy 真控 maxReadStreak/自动事务/mode_stack + 单一出口 finalizeResult）
+   - tools/caged_coder.mjs           穿过 18900 笼子的执行器（759行，微内核源已抽离至 tools/coder_microkernel_sources.mjs 统一走 effect_bus；接收 activeStrategy 真控 maxReadStreak/自动事务/mode_stack + 单一出口 finalizeResult）
    - tools/coder_brief_plugins.mjs   可热拔插开场简报插件表（全走 effect_bus，支持 disabledPlugins 热拔插）
+   - tools/coder_microkernel_sources.mjs 全部 13 个微内核知识源注册表，统一向 effect_bus 发射效应（unroutedCount === 0）
    - tools/act_guard.mjs             多文件事务检查点 + PPA预演/rollback_cost + 失败原文无损封存 + 五路回流(atlas/lossless/conduit/refinery/attention_bank) + harnessSelfCheck
-   - tools/self_evolving_loop.mjs    tester<->coder 双角色自转 + INNER_OUTER_JUDGE_MISMATCH 检测 + 物理最佳垫脚石自动快照与退化恢复(snapshotFiles)
+   - tools/self_evolving_loop.mjs    tester<->coder 双角色自转 + INNER_OUTER_JUDGE_MISMATCH 检测 + 致命基础设施故障(HTTP 401/402/403/429)1轮熔断止损(haltedByInfra) + EFE 双支点探索 + 物理最佳垫脚石自动快照与退化恢复(snapshotFiles)
 
 ================================================================================
 【三、一键排查与修 Bug 常用命令（直接复制运行）】
