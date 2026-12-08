@@ -80,6 +80,7 @@ const INTENT_RE = /新建|创建|新增|生成|交付|产出|写|建|改|修|cre
 const READ_RE = /读取|看看|查看|跑了|运行|引用|例如|比如|比如说|原本|旧|示例/; // 跨行规则额外排除：前文是“读取/查看/跑了/举例”的文件
 const PLACEHOLDER_RE = /(?:^|\/)(?:x{3,}|y{3,}|foo|bar|none|nope|missing|fake|dummy|sample)(?:\.test)?\.[a-z]+$/i; // 任务说明里的占位名（xxx.mjs）不是交付物
 const RUNTIME_DATA_RE = /(?:^|[_\-])(?:bank|runs|ledger|config|logic)\.jsonl?$|^entrenchment\.jsonl?$/i; // 运行期数据文件名（*_bank/*_runs/*_ledger/*_config/*_logic.json、entrenchment.json）
+const NEG_EXAMPLE_RE = /(?:不要把|不再把|举例|例如|比如|排除|绝不进|非|不是|误报成|不包含|不含|不应含)[^。；，,\n]{0,25}$/; // 文件名紧跟举例/反例否定词（同一小句内）= 只是被提及，不是必交文件
 const EXPLICIT_NEW_RE = /(?:新建|创建|新增|create|add)\s*$/i; // 文件名紧前是「新建/创建/新增」才算明确要在根目录建这个 json
 /** ① 文件名前 24 字（按句/行切）带「新建/写/交付…」且无「不碰/禁止/只读…」→ 交付物；
  *  ② 跨行规则：整段有写/建/改意图 + 文件以「文件 x」「x 导出」「x.test.mjs」形式出现 + 前 24 字（只按句切、不按换行切）无禁止/只读/读取 → 也算 */
@@ -91,6 +92,7 @@ export function extractExpectedFiles(task) {
     const sent = win.slice(Math.max(win.lastIndexOf('。'), win.lastIndexOf('；'), win.lastIndexOf(';')) + 1);
     const f = m[0].replaceAll('\\', '/').replace(/^\.\//, '');
     if (/^[a-z]+:|^\/|\.\./i.test(f) || PLACEHOLDER_RE.test(f) || f.startsWith('dataDir/')) continue; // dataDir/ 是运行期数据目录占位，不是仓库交付物
+    if (NEG_EXAMPLE_RE.test(s.slice(Math.max(0, m.index - 40), m.index))) continue; // 「不再把根目录 acceptance.test.mjs 误报成…」「例如 x.mjs」只是举例，别当漏交
     if (!f.includes('/') && /\.jsonl?$/i.test(f) && (RUNTIME_DATA_RE.test(f) || !EXPLICIT_NEW_RE.test(win))) continue; // 裸 .json 多半是运行期数据文件：命中数据名模式或没有明确「新建 x.json」就不算仓库根交付物
     const tail = s.slice(m.index + m[0].length, m.index + m[0].length + 8);
     const spec = /文件\s*$/.test(win) || /^\s*(?:导出|export)/i.test(tail) || /\.test\.[cm]?[jt]s$/i.test(f);

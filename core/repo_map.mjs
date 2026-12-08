@@ -11,6 +11,7 @@ const CAP = 400; // 最多遍历多少个源码文件，防超大仓库拖死
 const MAX_BYTES = 400000; // 单文件只读前 400K 字符
 const ENTRY = /^(index|main|app|server|cli|__main__)\.\w+$/;
 const TEST_FILE = /(?:^|\/)[^/]+\.(?:test|spec)\.\w+$/i; // 测试文件天然没人 import，不算前任写的死零件
+const SERVER_RE = /\bhttp\.createServer\b|\bcreateServer\s*\(|\.listen\s*\(|^#!|\b__name__\s*==\s*['"]__main__['"]|\bfunc\s+main\s*\(/m; // 真服务器监听/CLI 启动入口：没人 import 也不是死零件
 const TRY_EXT = ['.mjs', '.js', '.cjs', '.ts', '.tsx', '.html'];
 const LINES = (s) => s.split(/\r?\n/);
 const byC = (a, b) => b.centrality - a.centrality || (a.file < b.file ? -1 : 1);
@@ -80,7 +81,7 @@ function goInfo(code) {
   fnSigs(code, /^func[ \t]+(?:\([^)]*\)[ \t]*)?(\w+)[ \t]*\(/gm, exps);
   return { imports: [...imports], exports: [...exps] };
 }
-const htmlInfo = (code) => ({ imports: uniq([...code.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).filter((s) => !/^(?:[a-z]+:)?\/\//i.test(s))), exports: [] });
+const htmlInfo = (code) => ({ imports: uniq([...code.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1]).filter((s) => !/^(?:[a-z]+:)?\/\//i.test(s))), exports: [] });
 
 /** 从单个源码文本抽出 { imports, exports }（正则实现，注释里的 import/export 不算）；ext 取 js(默认，含 ts/tsx/cjs)/py/go/html */
 export function extractModuleInfo(src, ext = 'js') {
@@ -123,10 +124,13 @@ function resolveDeps(file, imports, fileSet, lang) {
     }
     const bases = spec.startsWith('/') ? [path.posix.normalize(spec.slice(1))] : [path.posix.normalize(path.posix.join(dir, spec))];
     if (lang === 'py' && spec.startsWith('./')) bases.push(path.posix.normalize(spec));
+    const hs = path.posix.normalize(spec.replace(/^\//, '')); let got = false; // html 的 <script src=script.js> 是静态托管目录相对引用
+    if (lang === 'html') bases.push(`public/${hs}`, `static/${hs}`);
     for (const b of bases) {
       const hit = [b, ...TRY_EXT.map((e) => b + e), `${b}.py`, `${b}/__init__.py`, ...TRY_EXT.map((e) => `${b}/index${e}`)].find((c) => fileSet.has(c) && c !== file);
-      if (hit) { out.add(hit); break; }
+      if (hit) { out.add(hit); got = true; break; }
     }
+    if (!got && lang === 'html') { const u = [...fileSet].filter((f) => f.endsWith(`/${hs}`)); if (u.length === 1) out.add(u[0]); } // 仍拼不到：全仓唯一同名文件
   }
   return [...out].sort();
 }
@@ -165,12 +169,12 @@ export function analyzeGitSignals(rootDir, { maxCommits = 50 } = {}) {
 /** 扫描 rootDir（跳过 node_modules/.git/backups/_newtype_data/tests），产出 5 维图谱 + 按枢纽分降序的高密度提示词。只读不写盘。 */
 export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
   const root = path.resolve(String(rootDir ?? '.'));
-  const paths = []; const unreadable = []; const all = []; let routes = []; let persistence = [];
+  const paths = []; const unreadable = []; const all = []; let routes = []; let persistence = []; const servers = new Set();
   walk(root, root, paths, unreadable);
   for (const rel of paths) {
     let src = '';
     try { src = fs.readFileSync(path.join(root, rel), 'utf8').slice(0, MAX_BYTES); } catch (e) { unreadable.push({ file: rel, why: String(e?.code ?? e?.message ?? e) }); continue; }
-    const lang = langOf(rel); const fl = flowOf(clean(src, lang), rel);
+    const lang = langOf(rel); const cl = clean(src, lang); const fl = flowOf(cl, rel); if (SERVER_RE.test(cl)) servers.add(rel);
     routes = routes.concat(fl.routes); persistence = persistence.concat(fl.persistence);
     all.push({ file: rel, lines: LINES(src).length, ...extractModuleInfo(src, lang), lang, hint: uniq(src.match(/[\u4e00-\u9fff]{2,}/g) ?? []).slice(0, 40).join(' ') });
   }
@@ -192,7 +196,7 @@ export function buildRepoMap(rootDir, { maxFiles = 60, maxChars = 2400 } = {}) {
   for (const f of ranked) { const a = areaOf(f.file); const o = areas.get(a) ?? { area: a, fileCount: 0, keyFiles: [], routes: [] }; o.fileCount++; if (o.keyFiles.length < 3) o.keyFiles.push(f.file); areas.set(a, o); }
   for (const r of routes) areas.get(areaOf(r.file))?.routes.push(r.route);
   const hubs = ranked.filter((f) => f.importedBy.length).slice(0, 8).map((f) => ({ file: f.file, importedBy: f.importedBy.length, centrality: f.centrality }));
-  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html') && !TEST_FILE.test(f.file)).map((f) => f.file);
+  const orphans = ranked.filter((f) => !f.importedBy.length && !ENTRY.test(path.posix.basename(f.file)) && !f.file.endsWith('.html') && !TEST_FILE.test(f.file) && !servers.has(f.file)).map((f) => f.file);
   const edgeCount = all.reduce((n, f) => n + f.imports.length, 0);
   return { ok: true, readOnly: true, fileCount: files.length, edgeCount, totalFound: paths.length, files, allFiles: ranked, promptText, hubs, orphans, routes, persistence, gitSignals: analyzeGitSignals(root), featureMap: [...areas.values()].sort((a, b) => b.fileCount - a.fileCount), unreadable };
 }

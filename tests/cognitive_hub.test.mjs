@@ -31,3 +31,11 @@ test('extractExpectedFiles 反例：dataDir/ 开头的占位路径（dataDir/wor
   assert.ok(!got.some((f) => f.startsWith('dataDir/')), JSON.stringify(got));
   assert.ok(got.includes('core/real_one.mjs'), JSON.stringify(got));
 });
+
+test('extractExpectedFiles 反例：「不再把根目录 acceptance.test.mjs 误报成死零件」里举例提到的文件不是必交文件，真交付仍保留', () => {
+  const got = extractExpectedFiles('不再把根目录 acceptance.test.mjs 误报成死零件，只改 core/repo_map.mjs');
+  assert.ok(!got.includes('acceptance.test.mjs'), JSON.stringify(got));
+  assert.ok(!extractExpectedFiles('测试里举例提一句 `acceptance.test.mjs`，新建 tests/real.test.mjs').includes('acceptance.test.mjs'));
+  assert.ok(extractExpectedFiles('补 1 条测试：断言结果必须不包含 `acceptance.test.mjs`，只改 core/repo_map.mjs').every((f) => f !== 'acceptance.test.mjs'), '「必须不包含 x」也是反例');
+  assert.ok(extractExpectedFiles('新建 tests/real.test.mjs').includes('tests/real.test.mjs'));
+});

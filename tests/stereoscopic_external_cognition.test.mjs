@@ -200,3 +200,11 @@ test('⑨ 原生 Node 路由（=== / == / startsWith / includes）必被抽出�
   assert.ok(m.allFiles.some((f) => f.file === 'acceptance.test.mjs') && m.allFiles.some((f) => f.file === 'smoke.test.mjs'), '测试文件仍在全量索引里');
   assert.deepEqual(m.orphans, ['dead.mjs'], `只剩真死零件：${m.orphans}`);
 });
+
+test('⑩ 静态托管：<script src=script.js> 回退到 public/script.js、/util.js 回退到 static/util.js 不算孤儿；含 .listen( 的 todoServer.js 是服务入口不算孤儿，真死零件仍报', () => {
+  const ws = put(tmp('static'), { 'index.html': '<html><script src=script.js></script><script src="/util.js"></script></html>', 'public/script.js': 'export const a = 1;\n', 'static/util.js': 'export const u = 1;\n', 'todoServer.js': "import http from 'node:http';\nhttp.createServer((q, r) => r.end('ok')).listen(3000);\n", 'dead.js': 'export const d = 1;\n' });
+  const m = buildRepoMap(ws);
+  assert.deepEqual(m.allFiles.find((f) => f.file === 'index.html').deps, ['public/script.js', 'static/util.js']);
+  assert.ok(!m.orphans.includes('public/script.js') && !m.orphans.includes('static/util.js') && !m.orphans.includes('todoServer.js'), `误报孤儿：${m.orphans}`);
+  assert.deepEqual(m.orphans, ['dead.js'], `只剩真死零件：${m.orphans}`);
+});
