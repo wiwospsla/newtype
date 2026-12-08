@@ -229,9 +229,9 @@ test('⑤b beliefs.digestAndPersist 真落盘 beliefs.json；未通过不写盘�
   assert.equal((await getJson(port, '/api/world/scene-self')).status, 500, '盘上坏文件必须报错，不能当空世界糊弄');
 });
 
-test('⑥ 真通电体检：D:/newtype 与仓库根都 ok:true，reverseDeps / orphans / fakeWired 全空（scene_world_kernel 经 facade→admin_api→proxy 可达）', () => {
+test('⑥ 真通电体检：仓库根都 ok:true，reverseDeps / orphans / fakeWired 全空（scene_world_kernel 经 facade→admin_api→proxy 可达）', () => {
   const ok = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), ok);
+  assert.deepEqual(checkArchitectureHealth(root), ok);
   assert.deepEqual(checkArchitectureHealth(root), ok);
   const f = createWorldFacade(tmp('wire'));
   assert.equal(f.sceneWorld.observeSelf, observeSelf);

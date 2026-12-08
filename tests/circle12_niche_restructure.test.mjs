@@ -138,6 +138,6 @@ test('⑤b GET /api/world/niche 真读盘不写盘；坏账 500；缺文件空�
   assert.deepEqual([e.status, e.json.persisted, e.json.health.status, e.json.coldArchived], [200, false, 'EMPTY', 0]);
   assert.equal((await getJson(pc, '/api/world/niche')).status, 500, '坏 JSON 不静默当空账');
   assert.equal(snap(dir), before, '只读：不许改 dataDir'); assert.equal(snap(empty), beforeEmpty, '空目录也不许被建出文件');
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

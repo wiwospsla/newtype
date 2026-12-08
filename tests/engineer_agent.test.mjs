@@ -13,6 +13,7 @@ import { createCageApp } from '../cage-app/proxy.mjs';
 import { runCagedCodingTask } from '../tools/caged_coder.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(here, '..');
 const tmp = (n) => fs.mkdtempSync(path.join(os.tmpdir(), `eng-${n}-`));
 const readJsonl = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 
@@ -179,5 +180,5 @@ test('⑥c GET /api/world/engineer 免口令只读：返回 4 个字段且不写
 });
 
 test('⑦ 真实仓库体检：ok:true，reverseDeps / orphans / fakeWired 全空（engineer_agent 经 facade→caged_coder 真通电）', () => {
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(REPO_ROOT), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

@@ -187,29 +187,45 @@ export function buildMaintenanceDigest(dataDir) {
   return { ok: true, readOnly: true, generatedAt: new Date().toISOString(), sources, highFailTools, provenLiftCount, pollutantCount: pollutantIds.length, evolutionHealth, metaTypeCoverage, metaTypeGaps, topMaintenanceActions: acts };
 }
 
-/** 标准 .zip：安全校验同 packUploadArchive；staging 在 os.tmpdir()；tar -a（bsdtar 按后缀打 zip）先写 .tmp.zip，tar -tf 回读 0 红线文件后原子改名 */
+const CRC_T = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b) => { let c = 0xFFFFFFFF; for (const x of b) c = CRC_T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/** 纯 Node Buffer 的 Store 模式 ZIP 写入器（CRC32 + Local Header + Central Directory + EOCD）：零依赖、不调系统 tar，Linux/macOS/Windows 产物字节一致 */
+export function buildZipBuffer(entries) {
+  const parts = []; const cen = []; let off = 0;
+  for (const { name, data } of entries) {
+    const n = Buffer.from(name, 'utf8'); const d = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8'); const crc = crc32(d);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(0x0800, 6); l.writeUInt16LE(0x21, 12); // flag 0x0800=UTF-8 名；固定 1980-01-01 保证可复现
+    l.writeUInt32LE(crc, 14); l.writeUInt32LE(d.length, 18); l.writeUInt32LE(d.length, 22); l.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(0x21, 14);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(l, n, d); cen.push(c, n); off += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(cen); const e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0);
+  e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, e]);
+}
+
+/** 标准 .zip：安全校验同 packUploadArchive；纯 JS buildZipBuffer 在内存组包（不落 staging、不调 tar）；写盘前清单 0 红线，写盘后回验 PK 魔数 + 大小 > 0 再原子改名 */
 export function packUploadZip(dataDir, bundle, { outZipPath } = {}) {
   if (!dataDir || bundle?.ok !== true || !Array.isArray(bundle.files) || !/^[A-Za-z0-9_-]+$/.test(String(bundle.bundleId))) return { ok: false, error: 'INVALID_BUNDLE' };
   if (bundle.files.some((f) => unsafeName(f?.name) || typeof f.content !== 'string')) return { ok: false, error: 'UNSAFE_FILE_NAME' };
   if (outZipPath !== undefined && (typeof outZipPath !== 'string' || !/\.zip$/i.test(outZipPath) || BANNED.has(path.basename(outZipPath).toLowerCase()))) return { ok: false, error: 'INVALID_OUT_PATH' };
   const out = outZipPath ? path.resolve(outZipPath) : path.join(dataDir, UPLOAD_OUTBOX_DIR, `${bundle.bundleId}.zip`);
   const tmp = `${out}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp.zip`;
-  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-zip-'));
   try {
     const manifest = { bundleId: bundle.bundleId, createdAt: bundle.createdAt ?? new Date().toISOString(), sha256: bundle.sha256, fileCount: bundle.files.length, redactedCount: bundle.redactedCount ?? 0, tiers: bundle.tiers ?? [] };
-    fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-    for (const f of bundle.files) fs.writeFileSync(path.join(stage, f.name), f.content, 'utf8');
+    const entries = [{ name: 'manifest.json', data: JSON.stringify(manifest, null, 2) }, ...bundle.files.map((f) => ({ name: f.name, data: f.content }))];
+    if (entries.some((e) => BANNED.has(path.basename(e.name).toLowerCase()))) return { ok: false, error: 'BANNED_IN_ARCHIVE' };
     const dir = path.dirname(out); if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    execFileSync('tar', ['-a', '-cf', tmp, '-C', stage, '.'], { stdio: 'pipe' });
-    const entries = execFileSync('tar', ['-tf', tmp], { encoding: 'utf8', stdio: 'pipe' })
-      .split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
-    if (entries.some((e) => BANNED.has(path.basename(e).toLowerCase()))) return { ok: false, error: 'BANNED_IN_ARCHIVE' };
+    fs.writeFileSync(tmp, buildZipBuffer(entries));
+    const head = Buffer.alloc(2); const fd = fs.openSync(tmp, 'r'); try { fs.readSync(fd, head, 0, 2, 0); } finally { fs.closeSync(fd); }
+    if (head.toString('latin1') !== 'PK' || fs.statSync(tmp).size <= 0) return { ok: false, error: 'ZIP_INVALID' };
     fs.renameSync(tmp, out);
     return { ok: true, mode: 'zipped_local', archivePath: out, archiveBytes: fs.statSync(out).size, bundleId: bundle.bundleId, sha256: bundle.sha256, entriesCount: entries.length };
   } catch (e) {
     return { ok: false, error: 'ZIP_FAILED', detail: redactText(e?.message || e).text.slice(0, 200) };
   } finally {
-    fs.rmSync(stage, { recursive: true, force: true }); fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
 }
 

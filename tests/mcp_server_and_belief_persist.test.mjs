@@ -134,7 +134,7 @@ test('③ GET /api/world/beliefs 读盘上 beliefs.json 的 active；没有文�
   assert.equal((await getJson(port, '/api/world/beliefs')).status, 500, '盘上坏文件必须报错，不能当空库糊弄');
 });
 
-test('④ 真通电体检：D:/newtype 保持 ok:true，reverseDeps / orphans / fakeWired 全空', () => {
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+test('④ 真通电体检：仓库根保持 ok:true，reverseDeps / orphans / fakeWired 全空', () => {
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

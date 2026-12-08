@@ -144,7 +144,7 @@ test('④ buildStackConfigs：三份合法配置、默认值正确、可 JSON �
   const c = buildStackConfigs();
   assert.deepEqual(Object.keys(c), ['cherryStudio', 'claudeCodeMcp', 'openWebUI']);
   assert.equal(c.cherryStudio.provider.apiHost, 'http://127.0.0.1:18900/v1');
-  assert.deepEqual(c.claudeCodeMcp.mcpServers['newtype-cage'], { command: 'node', args: ['D:/newtype/tools/mcp_server.mjs', 'D:/newtype/data'] });
+  assert.deepEqual(c.claudeCodeMcp.mcpServers['newtype-cage'], { command: 'node', args: [`${root.replace(/\\/g, '/')}/tools/mcp_server.mjs`, `${root.replace(/\\/g, '/')}/data`] });
   assert.equal(c.openWebUI.env.OPENAI_API_BASE_URL, 'http://127.0.0.1:18900/v1');
   assert.deepEqual([c.cherryStudio.provider.apiKey, c.openWebUI.connection.key, c.openWebUI.env.OPENAI_API_KEY], ['', '', ''], 'key 一律留空');
   const text = JSON.stringify(c);
@@ -180,6 +180,6 @@ test('⑤ GET /api/world/translate 与 MCP epistemic_translate 真实可调（�
   assert.ok(rpc({ level: 'L1', text: '别乱删' }).counterfactualConfirm.confirmQuestion.includes('乱删'));
   const badRpc = handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'epistemic_translate', arguments: { level: 'Lx' } } }, { dataDir: dir, rootDir: root });
   assert.equal(badRpc.result.isError, true, '非法 level 必须标 isError');
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

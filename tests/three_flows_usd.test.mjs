@@ -191,6 +191,6 @@ test('⑥ facade.threeFlows 真接线（死路进死信通道）+ GET /api/world
   assert.deepEqual(fs.readdirSync(dir).sort(), filesBefore, '只读端点不写盘');
 
   const ok = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), ok);
+  assert.deepEqual(checkArchitectureHealth(root), ok);
   assert.deepEqual(checkArchitectureHealth(root), ok);
 });

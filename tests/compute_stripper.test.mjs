@@ -151,5 +151,5 @@ test('④b GET /api/world/stripper 免口令只读；真实仓库体检 ok:true 
   assert.deepEqual(j.json.ops, IDS);
   assert.deepEqual(j.json.sampleRoute.ops, ['locate_cause', 'emit_patch']);
   assert.equal(fs.readdirSync(dir).sort().join(','), before, '只读：不新增任何文件');
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

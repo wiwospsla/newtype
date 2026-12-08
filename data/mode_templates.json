@@ -75,23 +75,23 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 118,
-    "totalCount": 124,
+    "passCount": 137,
+    "totalCount": 143,
     "failedCount": 3,
-    "passRate": 0.95,
+    "passRate": 0.96,
     "failedBranch": [
       "BRAKE_3Q>CIRCUIT>EXPERIENCE>ROOT_CAUSE>EVIDENCE_FIRST>WRITE_GATE>GLASS_BOARD",
       "BRAKE_3Q>EXPERIENCE>CIRCUIT>ROOT_CAUSE>EVIDENCE_FIRST>WRITE_GATE>GLASS_BOARD"
     ],
     "createdAt": "2026-12-06T01:35:18.017Z",
     "lastFailedPlanId": "mp-209ca983aa76",
-    "updatedAt": "2026-12-08T13:17:55.543Z",
+    "updatedAt": "2026-12-08T13:55:48.282Z",
     "circuitIds": [
       "tc-304523b5",
-      "tc-07f6d45e",
-      "tc-7a0af974"
+      "tc-7a0af974",
+      "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-5af0af340450"
+    "lastPlanId": "mp-3ff8fcc7bb13"
   },
   {
     "key": "chat|high",
@@ -214,11 +214,10 @@
       "EXPERIENCE",
       "ROOT_CAUSE",
       "EVIDENCE_FIRST",
-      "GLASS_BOARD",
-      "IMPASSE_SWITCH"
+      "GLASS_BOARD"
     ],
-    "passCount": 792,
-    "totalCount": 803,
+    "passCount": 802,
+    "totalCount": 813,
     "failedCount": 5,
     "passRate": 0.99,
     "failedBranch": [
@@ -226,12 +225,12 @@
     ],
     "createdAt": "2026-12-06T06:07:51.808Z",
     "circuitIds": [
-      "tc-1f315ea3",
-      "tc-11bd8520",
-      "tc-93b7ca48"
+      "tc-7a0af974",
+      "tc-304523b5",
+      "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-facaa10b0a36",
-    "updatedAt": "2026-12-08T12:54:05.742Z",
+    "lastPlanId": "mp-14b25ef5fe6d",
+    "updatedAt": "2026-12-08T13:44:10.920Z",
     "lastFailedPlanId": "mp-cf79ccf7b979"
   },
   {
@@ -274,8 +273,8 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1487,
-    "totalCount": 1513,
+    "passCount": 1512,
+    "totalCount": 1538,
     "failedCount": 6,
     "passRate": 0.98,
     "failedBranch": [
@@ -285,13 +284,13 @@
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
     "lastFailedPlanId": "mp-8feae4769603",
-    "updatedAt": "2026-12-08T13:20:35.542Z",
+    "updatedAt": "2026-12-08T13:57:00.603Z",
     "circuitIds": [
-      "tc-7a0af974",
       "tc-304523b5",
+      "tc-7a0af974",
       "tc-07f6d45e"
     ],
-    "lastPlanId": "mp-c5dd82991a2e"
+    "lastPlanId": "mp-88d990d4414d"
   },
   {
     "key": "audit|low",

@@ -11,8 +11,8 @@ import { redactSecrets } from '../cage-app/auto_backup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.env.CAGE_PACK_OUT || path.join(path.dirname(ROOT), 'newtype_release.tar.gz'));
-const DIRS = ['cage-app', 'core', 'tools', 'tests'];
-const FILES = ['README.md', '极简上手指南.md', '详细上手指南.md', 'NewType_全量思想理论与工程架构总纲_v3.txt', 'AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt', '项目排查与修复速查手册.txt', '启动笼子面板.cmd', '专家级项目复盘与共通经验合集.md'];
+const DIRS = ['cage-app', 'core', 'tools', 'tests', '.github'];
+const FILES = ['package.json', 'LICENSE', 'README.md', '极简上手指南.md', '详细上手指南.md', 'NewType_全量思想理论与工程架构总纲_v3.txt', 'AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt', '项目排查与修复速查手册.txt', '启动笼子面板.cmd', '专家级项目复盘与共通经验合集.md'];
 const DATA = ['experiences_data.json', 'thought_circuits.json', 'evolved_guards.json', 'custom_rules.json', 'allowed_models.json', 'mode_templates.json', 'short_chains.json', 'ace_playbook.json'];
 const BANNED = ['warden_token.txt', 'live_traces.json', 'upstream_alerts.json', 'adaptive_cage.json', 'backups', '全部_大包', 'user原话全集.txt', '黑板.md', 'user_data.json', 'quotes.sqlite', 'scold_lessons.json'];
 const TEXT_EXT = new Set(['.json', '.md', '.txt', '.csv']);
@@ -27,8 +27,41 @@ function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const src = path.join(dir, e.name);
     if (isBanned(e.name)) { skipped.push(path.relative(ROOT, src) + '（红线，绝不打包）'); continue; }
-    if (e.isDirectory()) walk(src); else if (e.isFile()) picked.push(src);
+    if (e.isDirectory()) { walk(src); continue; }
+    if (!e.isFile()) continue;
+    if (isDeadTest(src)) continue;
+    picked.push(src);
   }
+}
+// tests/ 里的探针（_probe/_tmp 开头）和顶层 import 了已不存在的 ../src/ 的旧测试，开源包里跑不起来，点名跳过
+// 整文件多行匹配：多行 import（import {\n a,\n} from '../src/x'）的路径在后面几行，逐行判断会漏
+const OLD_SRC_IMPORT = /^[ \t]*import\b[^;'"]*['"]\.\.\/src\//m;
+function isDeadTest(file) {
+  const rel = path.relative(ROOT, file);
+  const parts = rel.split(path.sep);
+  if (parts[0] !== 'tests') return false;
+  const name = path.basename(file);
+  if (name.startsWith('_probe') || name.startsWith('_tmp')) { skipped.push(rel + '（探针文件，不打包）'); return true; }
+  if (!name.endsWith('.mjs')) return false;
+  const text = fs.readFileSync(file, 'utf8').split(/\r?\n/).join('\n');
+  if (OLD_SRC_IMPORT.test(text)) { skipped.push(rel + '（依赖已不存在的 ../src/，旧死测试）'); return true; }
+  const unpacked = unpackedRootRef(name, text);
+  if (unpacked) { skipped.push(rel + `（依赖发布包未包含的旧根目录/示例文件 ${unpacked}，外部机器会 ERR_MODULE_NOT_FOUND）`); return true; }
+  return false;
+}
+// 发布包只带 DIRS + FILES 白名单：测试若 import/路径拼接引用了白名单之外的根目录 ../xxx.mjs 或 ../examples/，打进去必炸
+// 已知的 5 个旧根目录/示例测试点名兜底（core_handoff 用 PROJECT_ROOT+'cli.mjs' 拼路径，静态正则抓不全）
+const LEGACY_ROOT_TESTS = new Set(['dsh_safe_proxy.test.mjs', 'migrate_cli.test.mjs', 'oc_world_app.test.mjs', 'showcase.test.mjs', 'core_handoff.test.mjs']);
+const EXAMPLES_REF = /['"]\.\.\/examples\//;                       // import ... from '../examples/...'
+const ROOT_MJS_REF = /['"]\.\.\/([^/'"\\]+\.mjs)['"]/g;           // import ... from '../xxx.mjs'
+const ROOT_JOIN_REF = /['"]\.\.['"]\s*,\s*['"]([^/'"\\]+\.mjs)['"]/g; // path.resolve(__dirname, '..', 'xxx.mjs')
+function unpackedRootRef(name, text) {
+  if (LEGACY_ROOT_TESTS.has(name)) return '（旧根目录/示例测试名单）';
+  if (EXAMPLES_REF.test(text)) return '../examples/';
+  for (const re of [ROOT_MJS_REF, ROOT_JOIN_REF]) {
+    for (const m of text.matchAll(re)) if (!FILES.includes(m[1])) return '../' + m[1];
+  }
+  return '';
 }
 for (const d of DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk(p); else skipped.push(d + '（不存在）'); }
 for (const f of FILES) { const p = path.join(ROOT, f); if (fs.existsSync(p)) picked.push(p); else skipped.push(f + '（不存在）'); }

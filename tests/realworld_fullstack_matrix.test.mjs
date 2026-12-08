@@ -6,7 +6,6 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildRepoMap } from '../core/repo_map.mjs';
 import { probeUnknownRepo } from '../core/portable_sync.mjs';
@@ -118,7 +117,13 @@ test('⑤ 矩阵：POST /api/upload/run 传 tiers + format:zip → 真 .zip（PK
   assert.equal(buf.subarray(0, 2).toString('latin1'), 'PK', 'zip 魔数');
   assert.ok(buf.includes(Buffer.from('maintenance_digest.json')), 'zip 目录里有维护摘要');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rwfs-unzip-')); t.after(() => fs.rmSync(out, { recursive: true, force: true }));
-  execFileSync('tar', ['-xf', r.json.archivePath, '-C', out], { stdio: 'pipe' });
+  { // 纯 JS 解析 ZIP Local File Header（Store 模式），不依赖系统 tar/unzip
+    const zb = buf; let p = 0;
+    while (p + 30 <= zb.length && zb.readUInt32LE(p) === 0x04034b50) {
+      const sz = zb.readUInt32LE(p + 18); const nl = zb.readUInt16LE(p + 26); const xl = zb.readUInt16LE(p + 28);
+      const s = p + 30 + nl + xl; fs.writeFileSync(path.join(out, path.basename(zb.subarray(p + 30, p + 30 + nl).toString('utf8'))), zb.subarray(s, s + sz)); p = s + sz;
+    }
+  }
   const all = fs.readdirSync(out).map((n) => fs.readFileSync(path.join(out, n), 'utf8')).join('\n');
   assert.ok(fs.existsSync(path.join(out, 'maintenance_digest.json')) && all.length > 0);
   assert.equal(all.includes(SECRET), false, '解压后任何文件都不许含密钥');

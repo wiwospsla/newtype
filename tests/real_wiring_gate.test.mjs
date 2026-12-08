@@ -72,10 +72,10 @@ test('①·对照：注释里的 import 不算接线；入口 import(字面量) 
 });
 
 /* ================= ② 真实仓库零假接入 ================= */
-test('② 真实仓库 D:/newtype：ok:true，reverseDeps / orphans / fakeWired 全空', () => {
-  const r = checkArchitectureHealth('D:/newtype');
+test('② 真实仓库：ok:true，reverseDeps / orphans / fakeWired 全空', () => {
+  const r = checkArchitectureHealth(REPO);
   assert.deepEqual(r, { ok: true, reverseDeps: [], orphans: [], fakeWired: [] }, JSON.stringify(r));
-  assert.deepEqual(checkArchitectureHealth(REPO), r, '相对本测试文件定位的仓库根与 D:/newtype 结果一致');
+  assert.deepEqual(checkArchitectureHealth(path.resolve(here, '..')), r, '由 import.meta.url 推导的仓库根体检结果一致');
 });
 
 /* ================= ③ 真实入口 proxy 的三个只读体检端点 ================= */

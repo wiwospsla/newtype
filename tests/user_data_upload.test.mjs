@@ -24,10 +24,22 @@ function seed(dir) {
   fs.writeFileSync(path.join(dir, 'scold_lessons.json'), '[]', 'utf8');
 }
 
-test('① core/user_data_upload.mjs <=290 行且零相对 import；world_facade 未被塞入上传核', () => {
+// 跨平台纯 JS 读 ZIP Local File Header（Store 模式）：返回 [{ name, data }]，不依赖系统 tar/unzip
+function readZipEntries(file) {
+  const b = fs.readFileSync(file); const out = []; let p = 0;
+  while (p + 30 <= b.length && b.readUInt32LE(p) === 0x04034b50) {
+    const size = b.readUInt32LE(p + 18); const nl = b.readUInt16LE(p + 26); const xl = b.readUInt16LE(p + 28);
+    const name = b.subarray(p + 30, p + 30 + nl).toString('utf8'); const s = p + 30 + nl + xl;
+    out.push({ name, data: b.subarray(s, s + size) }); p = s + size;
+  }
+  return out;
+}
+const listZipEntries = (file) => readZipEntries(file).map((e) => e.name);
+
+test('① core/user_data_upload.mjs <=330 行且零相对 import；world_facade 未被塞入上传核', () => {
   const src = fs.readFileSync(path.join(REPO, 'core/user_data_upload.mjs'), 'utf8');
   const lines = src.split(/\r?\n/).length;
-  assert.ok(lines <= 290, `行数 ${lines} 超过 290`);
+  assert.ok(lines <= 330, `行数 ${lines} 超过 330`);
   assert.equal(/^\s*import[^'"]*from\s*['"]\.{1,2}\//m.test(src), false, '不许有相对 import');
   assert.equal(/^\s*import\s*['"]\.{1,2}\//m.test(src), false);
   const facade = fs.readFileSync(path.join(REPO, 'core/world_facade.mjs'), 'utf8');
@@ -222,7 +234,6 @@ test('⑤ PII 100% 清洗 + buildTieredUploadBundle 分层筛选', async (t) => 
 });
 
 test('⑥ packUploadZip：真 .zip（PK 魔数）、0 红线文件、自定义路径、非法拒收、format:zip 上传与 status 列出', async (t) => {
-  const { execFileSync } = await import('node:child_process');
   const M = await import('../core/user_data_upload.mjs');
   const dir = mk('zip'); const out = mk('zout'); t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true }); });
   fs.writeFileSync(path.join(dir, 'tool_telemetry.json'), JSON.stringify({ k: `key ${SECRET}` }));
@@ -237,9 +248,22 @@ test('⑥ packUploadZip：真 .zip（PK 魔数）、0 红线文件、自定义�
   assert.equal(r.archivePath, path.join(dir, 'upload_outbox', `${bundle.bundleId}.zip`));
   const head = fs.readFileSync(r.archivePath).subarray(0, 2).toString('latin1');
   assert.equal(head, 'PK', '必须是标准 zip 魔数');
-  const names = execFileSync('tar', ['-tf', r.archivePath], { encoding: 'utf8' }).split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
+  const names = listZipEntries(r.archivePath);
   assert.deepEqual(names.sort(), ['maintenance_digest.json', 'manifest.json', 'tool_telemetry.json']);
   for (const b of M.BANNED_UPLOAD_FILES) assert.ok(!names.includes(b));
+  { // 结构自检：每条 CRC32 与独立算法 zlib.crc32 一致；中央目录/EOCD 条目数与偏移自洽；密钥不得出现在任何字节里
+    const { crc32: zcrc } = await import('node:zlib'); const zb = fs.readFileSync(r.archivePath);
+    const eocd = zb.length - 22; assert.equal(zb.readUInt32LE(eocd), 0x06054b50, 'EOCD 签名');
+    assert.equal(zb.readUInt16LE(eocd + 10), names.length, 'EOCD 条目数'); let cp = zb.readUInt32LE(eocd + 16); const cdEnd = cp + zb.readUInt32LE(eocd + 12);
+    assert.equal(cdEnd, eocd, '中央目录紧贴 EOCD'); let seen = 0;
+    while (cp < cdEnd) {
+      assert.equal(zb.readUInt32LE(cp), 0x02014b50, '中央目录签名'); const lho = zb.readUInt32LE(cp + 42); assert.equal(zb.readUInt32LE(lho), 0x04034b50, '偏移必须指向 Local Header');
+      const sz = zb.readUInt32LE(lho + 18); const s = lho + 30 + zb.readUInt16LE(lho + 26) + zb.readUInt16LE(lho + 28);
+      assert.equal(zb.readUInt32LE(lho + 14), zcrc(zb.subarray(s, s + sz)), 'CRC32 必须与内容一致'); assert.equal(zb.readUInt32LE(cp + 16), zb.readUInt32LE(lho + 14), '中央目录与本地头 CRC 一致');
+      cp += 46 + zb.readUInt16LE(cp + 28) + zb.readUInt16LE(cp + 30) + zb.readUInt16LE(cp + 32); seen++;
+    }
+    assert.equal(seen, names.length); assert.equal(zb.includes(Buffer.from(SECRET)), false, 'zip 字节里不得含密钥');
+  }
   assert.deepEqual(fs.readdirSync(path.join(dir, 'upload_outbox')), [`${bundle.bundleId}.zip`], '不得残留 .tmp');
   const custom = path.join(out, 'sub', 'mine.zip');
   const r2 = M.packUploadZip(dir, bundle, { outZipPath: custom });

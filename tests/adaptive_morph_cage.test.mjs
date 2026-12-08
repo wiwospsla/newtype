@@ -130,7 +130,7 @@ test('⑥ GET /api/world/cage-morph 真起服务可调、免口令、不写盘�
   assert.equal(fs.readdirSync(mdir).length, 0, 'MCP 工具不写盘');
 });
 
-test('⑦ 真通电体检：D:/newtype ok:true，reverseDeps / orphans / fakeWired 全空', () => {
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+test('⑦ 真通电体检：ok:true，reverseDeps / orphans / fakeWired 全空', () => {
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

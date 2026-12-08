@@ -146,6 +146,6 @@ test('④ GET /api/world/compile-view 与 MCP compile_state_view 真实可调、
   assert.equal(typeof createWorldFacade(dir).stateCompiler.compileView, 'function');
 
   const ok = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), ok);
+  assert.deepEqual(checkArchitectureHealth(root), ok);
   assert.deepEqual(checkArchitectureHealth(root), ok);
 });

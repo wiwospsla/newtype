@@ -1,265 +1,5 @@
 [
   {
-    "id": "tc-7c01db9a",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test | s4.0:",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "d92d71b9dcab",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "7c01db9a2ccb",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:03:25.045Z",
-    "hits": 12,
-    "lastHitAt": "2026-12-08T07:28:18.568Z"
-  },
-  {
-    "id": "tc-53f040af",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s8.0:run_node_test [VSM 阻尼]",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":100,\"rel_path\":\"tools/coder_microkernel_sources.mjs）踩雷：[tools/coder_microkernel_sources.mjs lines 1-72 of 72] 1: // tools/cod"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "fe3d0d7b261d",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "53f040af0433",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T07:05:23.150Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T07:05:30.945Z"
-  },
-  {
-    "id": "tc-525b218b",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.0:run_node_test | s11.0",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":100,\"rel_path\":\"tools/coder_microkernel_sources.mjs）踩雷：[tools/coder_microkernel_sources.mjs lines 1-72 of 72] 1: // tools/cod"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "2777bac85b7d",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "525b218bf97c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T07:05:54.815Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-08T08:06:59.555Z"
-  },
-  {
-    "id": "tc-f92883e9",
-    "problemType": "同类问题：继续「造桥大赛」第 1 关极限压价（100% 公平起跑线，无坐标/结构提示）： 你已经造出 4015 元、0 根断杆、3/3 通过（87.42 分）的优秀桥梁（备份在 level1_best_4015",
-    "triggerPattern": "继续|造桥大赛|关极限压价|100|公平起跑线|无坐标",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "f92883e93f39",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:10:32.947Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T07:11:39.793Z"
-  },
-  {
-    "id": "tc-662fd3a7",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:edit_file:gen_l2.mjs",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "662fd3a71329",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:11:25.490Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-6ec13e1b",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s3.0:read_file:level2_desig",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "6ec13e1be1a0",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:11:34.550Z",
-    "hits": 6,
-    "lastHitAt": "2026-12-08T07:11:50.377Z"
-  },
-  {
-    "id": "tc-ffe5372a",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点 [对症3行可抄例] 刚才的报错在避坑账本里有同类，照抄： [遇到] avoid:gen_l1.m",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ffe5372aa6dd",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:11:58.618Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-6fa24a11",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1.5,
-    "reuseCount": 1,
-    "contentHash": "6fa24a11015c",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:11:59.618Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-08T12:38:37.623Z",
-    "lastReinforcedAt": "2026-12-08T12:38:40.261Z"
-  },
-  {
-    "id": "tc-e758881a",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test | s3.0:r",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"RULES.md\"}）踩雷：[RULES.md lines 1-221 of 221] 1: # 造桥大赛 · 规则（选手版） 2: 3: ## 0. 一句话 4: 5"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "236652b4fb0c",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "e758881adcde",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T07:12:16.716Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T07:12:18.262Z"
-  },
-  {
     "id": "tc-477c3bae",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test | s6.0:",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -1364,8 +1104,8 @@
     "contentHash": "31129a547f09",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T07:39:33.293Z",
-    "hits": 46,
-    "lastHitAt": "2026-12-08T13:20:35.559Z"
+    "hits": 57,
+    "lastHitAt": "2026-12-08T13:54:15.038Z"
   },
   {
     "id": "tc-ec011298",
@@ -2942,13 +2682,13 @@
     "conclusionHash": "438b42f2ff71",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 96,
+    "reuseCount": 150,
     "contentHash": "07f6d45e9560",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T10:15:32.098Z",
-    "hits": 98,
-    "lastHitAt": "2026-12-08T13:20:24.712Z",
-    "lastReinforcedAt": "2026-12-08T13:20:35.553Z"
+    "hits": 152,
+    "lastHitAt": "2026-12-08T13:56:50.230Z",
+    "lastReinforcedAt": "2026-12-08T13:57:00.617Z"
   },
   {
     "id": "tc-eddc0474",
@@ -3517,13 +3257,13 @@
     "conclusionHash": "49ddb4e38283",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 127,
+    "reuseCount": 181,
     "contentHash": "304523b58504",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:02:57.201Z",
-    "hits": 132,
-    "lastHitAt": "2026-12-08T13:20:24.712Z",
-    "lastReinforcedAt": "2026-12-08T13:20:35.548Z"
+    "hits": 186,
+    "lastHitAt": "2026-12-08T13:56:50.230Z",
+    "lastReinforcedAt": "2026-12-08T13:57:00.606Z"
   },
   {
     "id": "tc-1e69324a",
@@ -4034,13 +3774,13 @@
     "conclusionHash": "",
     "verificationLevel": "L0_DRAFT",
     "weight": 10,
-    "reuseCount": 78,
+    "reuseCount": 132,
     "contentHash": "7a0af974bfae",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T11:53:33.547Z",
-    "hits": 79,
-    "lastHitAt": "2026-12-08T13:20:24.712Z",
-    "lastReinforcedAt": "2026-12-08T13:20:35.544Z"
+    "hits": 133,
+    "lastHitAt": "2026-12-08T13:56:50.230Z",
+    "lastReinforcedAt": "2026-12-08T13:57:00.612Z"
   },
   {
     "id": "tc-3bc0a8f3",
@@ -5699,8 +5439,8 @@
     "contentHash": "ca2665747281",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T13:18:04.219Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T13:18:10.067Z"
+    "hits": 3,
+    "lastHitAt": "2026-12-08T13:40:49.213Z"
   },
   {
     "id": "tc-2ccea2fd",
@@ -5728,7 +5468,255 @@
     "contentHash": "2ccea2fd135c",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T13:18:18.892Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-08T13:52:53.881Z"
+  },
+  {
+    "id": "tc-2d06c04d",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.1:grep_code | s10.2:gre",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":91,\"offset\":145,\"rel_path\":\"core/user_data_upload.m）踩雷：[core/user_data_upload.mjs lines 145-235 of 289] 145: const red = reda"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "af7f012fb371",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "2d06c04d4878",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:42:36.300Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-08T13:43:08.678Z"
+  },
+  {
+    "id": "tc-46c8e4e6",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.1:grep_code | s13.0:run",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":91,\"offset\":145,\"rel_path\":\"core/user_data_upload.m）踩雷：[core/user_data_upload.mjs lines 145-235 of 289] 145: const red = reda"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "b88b8e57f78a",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "46c8e4e621c4",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:43:15.785Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-08T13:44:10.940Z"
+  },
+  {
+    "id": "tc-4c6ca24e",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] FREEZE_STATE: 锁定 TEST_NOT_GREEN#false 不再来回切换，合并 A/B 两侧改动后",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":45,\"offset\":220,\"rel_path\":\"tests/user_data_upload.）踩雷：[tests/user_data_upload.test.mjs lines 220-264 of 291] 220: assert.dee"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "3ed73791a4d0",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4c6ca24eac93",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:43:31.632Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-d0f35992",
+    "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），完成剩余的开源可移植性清零任务（注意本任务书无多余双引号，绝不碰 world_facade.mjs、零",
+    "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "3dd382b310c1",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d0f35992ba1e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:48:28.834Z",
     "hits": 1,
-    "lastHitAt": "2026-12-08T13:18:53.352Z"
+    "lastHitAt": "2026-12-08T13:48:34.605Z"
+  },
+  {
+    "id": "tc-8420c21b",
+    "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），完成剩余的开源可移植性清零任务（注意本任务书无多余双引号，绝不碰 world_facade.mjs、零",
+    "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":54,\"offset\":56,\"rel_path\":\"tools/pack_release.mjs\"}）踩雷：[tools/pack_release.mjs lines 56-109 of 109] 56: 57: const stageParent"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "acfd4efac24d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "8420c21b696b",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:48:49.334Z",
+    "hits": 11,
+    "lastHitAt": "2026-12-08T13:50:33.675Z"
+  },
+  {
+    "id": "tc-db68242d",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
+    "steps": [
+      "按 grep_code → lookup_experience 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 grep_code 的真实返回",
+      "查 lookup_experience 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "0f842afb0f0d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "db68242df520",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:52:21.394Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-2c6302a6",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
+    "steps": [
+      "按 grep_code → lookup_experience → grep_code 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 grep_code 的真实返回",
+      "查 lookup_experience 的真实返回",
+      "查 grep_code 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "8ea21fcf00d6",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "2c6302a6bd25",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:52:27.666Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-3dbbce3b",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
+    "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/pack_release.mjs\"}）踩雷：[tools/pack_release.mjs lines 1-110 of 110] 1: // tools/pack_release.m"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 lookup_experience 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "47670d2218d0",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "3dbbce3bc10f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:56:00.270Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-08T13:56:48.470Z"
+  },
+  {
+    "id": "tc-0c7b28b0",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
+    "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/pack_release.mjs\"}）踩雷：[tools/pack_release.mjs lines 1-110 of 110] 1: // tools/pack_release.m"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 lookup_experience 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "0c7b28b05c67",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-08T13:56:42.652Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-08T13:57:00.621Z"
   }
 ]

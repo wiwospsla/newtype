@@ -127,7 +127,7 @@ test('④ GET /api/world/self-diagnosis 与 /global-map 真实可调（读盘三
   const nope = await getJson(port, '/api/world/global-map?caps=nope');
   assert.deepEqual([nope.json.toolForm.ok, nope.json.toolForm.missingCaps], [false, ['nope']]);
   assert.equal(snap(dir), before, '只读：不许改 dataDir'); assert.equal(snap(empty), beforeEmpty);
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });
 

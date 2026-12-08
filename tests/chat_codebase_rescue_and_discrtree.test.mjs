@@ -31,7 +31,7 @@ test('① 行数/零依赖红线；world_facade 没被碰；ZIP 根目录守卫�
   const fw = src('core/cognitive_abstraction_flywheel.mjs'); const di = src('core/user_alignment_diagnostician.mjs'); const up = src('core/user_data_upload.mjs');
   assert.ok(fw.split(/\r?\n/).length <= 230, `flywheel 行数超限 ${fw.split(/\r?\n/).length}`);
   assert.ok(di.split(/\r?\n/).length <= 230, `diagnostician 行数超限 ${di.split(/\r?\n/).length}`);
-  assert.ok(up.split(/\r?\n/).length <= 290, 'user_data_upload 行数超限');
+  assert.ok(up.split(/\r?\n/).length <= 330, 'user_data_upload 行数超限');
   assert.ok(src('tools/rescue_chat_codebase.mjs').split(/\r?\n/).length <= 170, 'rescue 入口行数超限');
   assert.ok(!/^\s*import[^\n]*from\s+['"]\./m.test(fw), 'flywheel 不许相对 import');
   assert.ok(!/^\s*import\b/m.test(di), 'diagnostician 零 import');

@@ -188,7 +188,7 @@ test('facade 薄端口走通：哈希链 / 守恒断言 / 磁带 / bootstrap 都
   assert.equal(f.replayTape(rec.tape, (s, st) => ({ n: st.input.n }), {}).ok, true);
 });
 
-test('真实仓库体检 D:/newtype：新模块不制造孤儿、不引入反向耦合', () => {
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+test('真实仓库体检：新模块不制造孤儿、不引入反向耦合', () => {
+  assert.deepEqual(checkArchitectureHealth(repo), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(repo), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

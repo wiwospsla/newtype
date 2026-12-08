@@ -120,5 +120,5 @@ test('⑤ GET /api/world/microkernel 免口令只读可调且不写 dataDir；�
   assert.deepEqual(j.json, JSON.parse(JSON.stringify({ readOnly: true, contract: MICROKERNEL_CONTRACT, ...microkernelSelfCheck() })), '与内存自检同口径');
   assert.equal(fs.readdirSync(dir).sort().join(','), before, '只读：不新增文件');
   const DONE = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), DONE); assert.deepEqual(checkArchitectureHealth(root), DONE);
+  assert.deepEqual(checkArchitectureHealth(root), DONE); assert.deepEqual(checkArchitectureHealth(root), DONE);
 });

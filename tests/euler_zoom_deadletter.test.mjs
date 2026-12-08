@@ -149,7 +149,7 @@ test('facade 薄端口：世界模型/行为树/场账/成长/死信/变焦都�
   assert.ok(z.nodes.every((n) => n.status === 'ok'), `第 4 级不得有红灯：${JSON.stringify(z.nodes.filter((n) => n.status !== 'ok'))}`);
 });
 
-test('真实仓库体检 D:/newtype：0 反向耦合、0 孤儿', () => {
+test('真实仓库体检：0 反向耦合、0 孤儿', () => {
   const r = checkArchitectureHealth(repo);
   assert.deepEqual(r, { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

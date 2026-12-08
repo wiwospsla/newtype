@@ -116,7 +116,7 @@ test('⑤ 真通电：HTTP 端点 / MCP 工具 / 简报插件 / UI 同步 / 体�
   assert.equal(assembleBriefViaEffectBus({ workspace: ws, dataDir: dir, task: '造桥', disabledPlugins: ['cognitive_manifold'] }).brief.includes('多维认知纤维'), false, '可热拔');
   const ui = read('cage-app/user_ui.html');
   assert.match(ui, /\['manifold',\s*'[^']+',/); assert.match(ui, /const WORLD_JSON = \[[^\]]*'manifold'/);
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
   assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });
 

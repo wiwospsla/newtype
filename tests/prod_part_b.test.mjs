@@ -104,5 +104,5 @@ test('⑤ GET /api/world/beliefs 免口令只读；facade 同一份实现；user
   assert.match(html, /\/api\/world\/projection\?mode=easy/); assert.match(html, /\/api\/world\/modes\?ids=builder&ui=1/);
   assert.match(html, /<body class="easy">/, '默认 Easy');
   for (const keep of ['id="glass"', 'id="dossierDrawer"', 'id="omniDrawer"', 'id="chatBox"', 'id="rulesDrawer"', 'onclick="send()"']) assert.ok(html.includes(keep), `Hard 面板不许丢：${keep}`);
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+  assert.deepEqual(checkArchitectureHealth(root), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
 });

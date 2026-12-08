@@ -62,8 +62,8 @@ test('③ GET /api/world/compile-view：盘上无账 => source:empty；盘上有
   assert.deepEqual(prod.json.paretoFront[0].rawRefs, ['sha256:abc'], '读出的是刚落盘的真实事件，不是 demo');
 });
 
-test('④ 真通电体检：D:/newtype 与当前仓库 reverseDeps / orphans / fakeWired 全空', () => {
+test('④ 真通电体检：仓库根与当前仓库 reverseDeps / orphans / fakeWired 全空', () => {
   const ok = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
-  assert.deepEqual(checkArchitectureHealth('D:/newtype'), ok);
+  assert.deepEqual(checkArchitectureHealth(root), ok);
   assert.deepEqual(checkArchitectureHealth(root), ok);
 });

@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runPropertyCheck, runMutationCheck, runMetamorphicCheck, ddmin, unPropertyCheck, generateMutants } from '../core/verify_gate.mjs';
 import { createWorldGraph, ingestToWorldGraph, liftToSchema, inferFromCue, saveWorldGraph, loadWorldGraph } from '../core/world_experience_graph.mjs';
 import { createWorldModel, runBehaviorTree, compileReactivePPA, SUCCESS, FAILURE } from '../core/world_model_bt.mjs';
 import { createWorldFacade, checkArchitectureHealth } from '../core/world_facade.mjs';
 
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = (t) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'b2-'));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
@@ -159,16 +161,16 @@ test('facade: verify_gate 薄端口可用 + 架构体检仍 ok', () => {
   const f = createWorldFacade(path.join(os.tmpdir(), `b2-facade-${process.pid}`));
   assert.equal(f.verify_gate.ddmin([1, 2, 3, 4], (s) => s.includes(3)).join(), '3');
   assert.equal(f.verify_gate.propertyCheck((x) => x, (i, o) => i === o).ok, true);
-  const h = checkArchitectureHealth('D:/newtype');
+  const h = checkArchitectureHealth(REPO_ROOT);
   assert.equal(h.ok, true, JSON.stringify(h));
   assert.deepEqual(h.reverseDeps, []);
   assert.deepEqual(h.orphans, []);
   const lines = (p) => fs.readFileSync(p, 'utf8').split('\n').length;
-  assert.ok(lines('D:/newtype/core/world_facade.mjs') <= 215);
-  assert.ok(lines('D:/newtype/core/verify_gate.mjs') <= 155);
-  assert.ok(lines('D:/newtype/core/world_experience_graph.mjs') <= 190);
-  assert.ok(lines('D:/newtype/core/world_model_bt.mjs') <= 150);
+  assert.ok(lines(path.join(REPO_ROOT, 'core/world_facade.mjs')) <= 215);
+  assert.ok(lines(path.join(REPO_ROOT, 'core/verify_gate.mjs')) <= 155);
+  assert.ok(lines(path.join(REPO_ROOT, 'core/world_experience_graph.mjs')) <= 190);
+  assert.ok(lines(path.join(REPO_ROOT, 'core/world_model_bt.mjs')) <= 150);
   for (const n of ['verify_gate', 'world_experience_graph', 'world_model_bt']) {
-    assert.doesNotMatch(fs.readFileSync(`D:/newtype/core/${n}.mjs`, 'utf8'), /from\s+['"]\./, `${n} 不许相对 import`);
+    assert.doesNotMatch(fs.readFileSync(path.join(REPO_ROOT, 'core', `${n}.mjs`), 'utf8'), /from\s+['"]\./, `${n} 不许相对 import`);
   }
 });
