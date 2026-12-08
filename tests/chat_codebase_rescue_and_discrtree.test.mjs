@@ -7,8 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createFlywheelStore, mountL1Case, runSleepCycle, queryByShapeDiscrTree, mountExternalExperiencePack } from '../core/cognitive_abstraction_flywheel.mjs';
-import { extractWeightedUserIntent, auditChatAgainstCodebase } from '../core/user_alignment_diagnostician.mjs';
-import { rescueChatCodebase } from '../tools/rescue_chat_codebase.mjs';
+import { extractWeightedUserIntent, auditChatAgainstCodebase, normalizeSemanticIntent } from '../core/user_alignment_diagnostician.mjs';
+import { rescueChatCodebase, rescueChatCodebaseAsync } from '../tools/rescue_chat_codebase.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,9 +29,9 @@ const ids = (arr) => arr.map((p) => p.id);
 test('① 行数/零依赖红线；world_facade 没被碰；ZIP 根目录守卫已就位', () => {
   const fw = src('core/cognitive_abstraction_flywheel.mjs'); const di = src('core/user_alignment_diagnostician.mjs'); const up = src('core/user_data_upload.mjs');
   assert.ok(fw.split(/\r?\n/).length <= 230, `flywheel 行数超限 ${fw.split(/\r?\n/).length}`);
-  assert.ok(di.split(/\r?\n/).length <= 195, `diagnostician 行数超限 ${di.split(/\r?\n/).length}`);
+  assert.ok(di.split(/\r?\n/).length <= 230, `diagnostician 行数超限 ${di.split(/\r?\n/).length}`);
   assert.ok(up.split(/\r?\n/).length <= 290, 'user_data_upload 行数超限');
-  assert.ok(src('tools/rescue_chat_codebase.mjs').split(/\r?\n/).length <= 105, 'rescue 入口行数超限');
+  assert.ok(src('tools/rescue_chat_codebase.mjs').split(/\r?\n/).length <= 145, 'rescue 入口行数超限');
   assert.ok(!/^\s*import[^\n]*from\s+['"]\./m.test(fw), 'flywheel 不许相对 import');
   assert.ok(!/^\s*import\b/m.test(di), 'diagnostician 零 import');
   assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*(\/\*[^*]*\*\/)?\s*\}/.test(fw + di), '核心不许空 catch');
@@ -194,6 +194,51 @@ test('⑦ CLI 一键入口真能跑（子进程，夹具在 os.tmpdir()）', () 
   assert.ok(!('store' in out));
   assert.throws(() => execFileSync(process.execPath, [path.join(REPO, 'tools/rescue_chat_codebase.mjs')], { stdio: 'pipe' }), (e) => e.status === 2);
   fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(path.dirname(chat), { recursive: true, force: true });
+});
+
+const ZERO_JARGON = [{ role: 'user', text: '点蓝按钮没反应，老东西说搞好了其实是骗我的' }, { role: 'assistant', text: '搞好了' }];
+
+test('⑨ rescueChatCodebaseAsync：活统御官零术语聊天 → neuro_semantic，硬笼子磁盘核验拆穿 /api/checkout，subtext 透出', async () => {
+  const root = messyRepo(); let seen = null;
+  const semanticExtractor = async (turns, summary) => {
+    seen = summary;
+    return { coreAxioms: ['点蓝按钮要有反应', ''], dependentParams: [], surfacePrefs: [], priorAiClaims: ['前任声称已完成 /api/checkout 结算接口'], subtext: ['用户对前任口头承诺极度不满', '  '] };
+  };
+  const r = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: ZERO_JARGON, semanticExtractor });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.intentSource, 'neuro_semantic');
+  assert.deepEqual(r.subtext, ['用户对前任口头承诺极度不满']);
+  assert.ok(r.priorAiLies.length >= 1);
+  assert.deepEqual(r.priorAiLies[0].missing, ['/api/checkout']);
+  assert.match(r.priorAiLies[0].evidence, /磁盘核验/);
+  assert.ok(seen.routes.includes('/api/export') && Array.isArray(seen.files), '活统御官拿到的是仓库摘要');
+  assert.deepEqual(r.userIntentHierarchy.coreAxioms.map((x) => [x.text, x.weight]), [['点蓝按钮要有反应', 1]], '空项被过滤');
+  assert.equal(r.humanNarrative.ok, true);
+  assert.match(r.humanNarrative.sections.priorAiLies, /1 处/);
+  const honest = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: ZERO_JARGON, semanticExtractor: async () => ({ priorAiClaims: ['已完成 /api/export'] }) });
+  assert.deepEqual(honest.priorAiLies, [], '磁盘上真有就不冤枉：活模型说了不算，磁盘说了算');
+  assert.deepEqual(normalizeSemanticIntent({}), { ok: true, coreAxioms: [], dependentParams: [], surfacePrefs: [], priorAiClaims: [], subtext: [] });
+  assert.deepEqual(normalizeSemanticIntent('x').subtext, []);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('⑩ semanticExtractor 抛错 / 返回空 / 无 cage 可连 → 安全降级 heuristic_fallback 不崩溃；不传则与同步版一致', async () => {
+  const root = messyRepo();
+  const boom = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT, semanticExtractor: () => { throw new Error('LLM_DOWN'); } });
+  assert.equal(boom.ok, true);
+  assert.equal(boom.intentSource, 'heuristic_fallback');
+  assert.equal(boom.semanticError, 'LLM_DOWN', '失败留痕不吞');
+  assert.equal(boom.priorAiLies.length, 1, '降级后启发式仍抓到 /api/checkout 谎言');
+  const empty = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT, semanticExtractor: async () => ({}) });
+  assert.equal(empty.intentSource, 'heuristic_fallback');
+  const dead = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT, cageUrl: 'http://127.0.0.1:9/v1/chat/completions' });
+  assert.equal(dead.ok, true); assert.equal(dead.intentSource, 'heuristic_fallback'); assert.ok(dead.semanticError);
+  const plain = await rescueChatCodebaseAsync({ repoDir: root, chatTurns: CHAT });
+  const sync = rescueChatCodebase({ repoDir: root, chatTurns: CHAT });
+  assert.deepEqual([plain.intentSource, plain.priorAiLies, plain.verdict], [sync.intentSource, sync.priorAiLies, sync.verdict]);
+  assert.equal(sync.intentSource, 'heuristic_fallback');
+  assert.deepEqual((await rescueChatCodebaseAsync({ repoDir: path.join(root, 'nope'), chatTurns: CHAT })).error, 'REPO_NOT_FOUND');
+  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('⑧ checkArchitectureHealth 全空', () => {

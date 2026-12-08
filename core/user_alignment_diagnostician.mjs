@@ -116,10 +116,28 @@ export function extractWeightedUserIntent(chatTurns) {
   return out;
 }
 
+const normRoute = (r) => String(r ?? '').toLowerCase().replace(/[/-]+$/, '');
+function normItems(v, weight) {
+  return list(v).map((x) => {
+    const text = txt(x); if (!text) return null; // 空项一律过滤
+    const m = mentions(text);
+    const routes = uniq([...m.routes, ...list(x?.routes).map(normRoute)].filter((r) => r && r !== '/api'));
+    const files = uniq([...m.files, ...list(x?.files).map((f) => String(f).trim()).filter(Boolean)]);
+    return weight === undefined ? { text, routes, files } : { text, weight, routes, files };
+  }).filter(Boolean);
+}
+/** Neuro-Symbolic 活语义插槽：把活 LLM 统御官吐出的 { coreAxioms, dependentParams, surfacePrefs, priorAiClaims, subtext } 标准化；缺省/非法字段兜底为空数组；权重按桶固定 1.0/0.7/0.3，路由文件名一律由本核重抽并并集（核验永远走磁盘） */
+export function normalizeSemanticIntent(rawIntent) {
+  const r = rawIntent && typeof rawIntent === 'object' && !Array.isArray(rawIntent) ? rawIntent : {};
+  return { ok: true, coreAxioms: normItems(r.coreAxioms, 1.0), dependentParams: normItems(r.dependentParams, 0.7), surfacePrefs: normItems(r.surfacePrefs, 0.3), priorAiClaims: normItems(r.priorAiClaims), subtext: list(r.subtext).map(txt).filter(Boolean) };
+}
+
 /** 聊天记录 + 烂代码体检：前任 AI 谎言（声称做了磁盘上没有）/ 意图漂移 / 部件缺陷（triBucket.lessons + orphans）；fixOrder 按 1.0→0.7→0.3；每条结论带磁盘铁证，绝不附和 */
-export function auditChatAgainstCodebase({ chatTurns, repoMap, triBucket = null, selfModel = null, userTaboos = [] } = {}) {
+export function auditChatAgainstCodebase({ chatTurns, repoMap, triBucket = null, selfModel = null, userTaboos = [], semanticIntent = null } = {}) {
   if (!repoMap) return { ok: false, error: 'NO_REPO_MAP' };
-  const intent = extractWeightedUserIntent(chatTurns);
+  const neuro = !!semanticIntent && typeof semanticIntent === 'object' && !Array.isArray(semanticIntent) && Object.keys(semanticIntent).length > 0; // 活统御官优先；无网才回落正则
+  const intent = neuro ? normalizeSemanticIntent(semanticIntent) : extractWeightedUserIntent(chatTurns);
+  const intentSource = neuro ? 'neuro_semantic' : 'heuristic_fallback'; const subtext = neuro ? intent.subtext : [];
   const fileList = list(repoMap.allFiles ?? repoMap.files);
   const routes = list(repoMap.routes).map((r) => String(r?.route ?? r).toLowerCase());
   const files = fileList.map((f) => norm(f?.file ?? f)); const known = new Set(files.map(extOf));
@@ -150,7 +168,7 @@ export function auditChatAgainstCodebase({ chatTurns, repoMap, triBucket = null,
   const lines = [...priorAiLies.map((l) => `前任 AI 声称「${l.claim}」，但${l.evidence}`), ...specDrifts.map((d) => `你的要求(权重${d.weight})「${d.text}」未满足：${d.evidence}`),
     ...(componentDefects.length ? [`部件缺陷 ${componentDefects.length} 处，例：${componentDefects.slice(0, 3).map((d) => `${d.file}(${d.kind})`).join('、')}`] : []), ...(blind.length ? [`执行者自身盲区：${blind.join('、')}，先补盲再动手`] : [])];
   const anchoredReplyToUser = lines.length ? `只认磁盘核验结果：\n${lines.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '磁盘与你的要求暂无冲突。';
-  return { ok: true, userIntentHierarchy: { coreAxioms: intent.coreAxioms, dependentParams: intent.dependentParams, surfacePrefs: intent.surfacePrefs }, priorAiLies, specDrifts, componentDefects, verdict, anchoredReplyToUser, fixOrder };
+  return { ok: true, intentSource, subtext, userIntentHierarchy: { coreAxioms: intent.coreAxioms, dependentParams: intent.dependentParams, surfacePrefs: intent.surfacePrefs }, priorAiLies, specDrifts, componentDefects, verdict, anchoredReplyToUser, fixOrder };
 }
 
 /** 反向诊断：返回 { ok, aligned, verdict, findings, directFeedbackToUser, highVoIQuestion }；findings 按 MISALIGNMENT_KINDS 优先级排好 */
