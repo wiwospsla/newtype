@@ -12,8 +12,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 837,
-    "totalCount": 872,
+    "passCount": 838,
+    "totalCount": 873,
     "failedCount": 20,
     "passRate": 0.96,
     "failedBranch": [
@@ -23,13 +23,13 @@
     ],
     "createdAt": "2026-12-05T12:17:31.682Z",
     "lastFailedPlanId": "mp-7a4dc7115fa7",
-    "updatedAt": "2026-12-08T08:23:40.745Z",
+    "updatedAt": "2026-12-08T08:51:51.898Z",
     "circuitIds": [
       "tc-26f48919",
-      "tc-4ab82912",
-      "tc-9ae40d75"
+      "tc-9ae40d75",
+      "tc-4ab82912"
     ],
-    "lastPlanId": "mp-0a998f184937"
+    "lastPlanId": "mp-8e1f4af01fd3"
   },
   {
     "key": "research|medium",
@@ -187,8 +187,8 @@
       "WRITE_GATE",
       "GLASS_BOARD"
     ],
-    "passCount": 111,
-    "totalCount": 112,
+    "passCount": 112,
+    "totalCount": 113,
     "failedCount": 1,
     "passRate": 0.99,
     "failedBranch": [
@@ -197,11 +197,11 @@
     "createdAt": "2026-12-06T05:56:09.079Z",
     "circuitIds": [
       "tc-26f48919",
-      "tc-7a0af974",
-      "tc-4ab82912"
+      "tc-4ab82912",
+      "tc-9ae40d75"
     ],
-    "lastPlanId": "mp-61c08cbc3c2f",
-    "updatedAt": "2026-12-08T08:12:08.652Z",
+    "lastPlanId": "mp-b46040c6eea6",
+    "updatedAt": "2026-12-08T08:56:32.342Z",
     "lastFailedPlanId": "mp-4edaba7bdffe"
   },
   {
@@ -216,8 +216,8 @@
       "EVIDENCE_FIRST",
       "GLASS_BOARD"
     ],
-    "passCount": 722,
-    "totalCount": 732,
+    "passCount": 727,
+    "totalCount": 737,
     "failedCount": 4,
     "passRate": 0.99,
     "failedBranch": [
@@ -226,11 +226,11 @@
     "createdAt": "2026-12-06T06:07:51.808Z",
     "circuitIds": [
       "tc-7a0af974",
-      "tc-9ae40d75",
-      "tc-4ab82912"
+      "tc-4ab82912",
+      "tc-9ae40d75"
     ],
-    "lastPlanId": "mp-2df9359633ac",
-    "updatedAt": "2026-12-08T08:13:51.130Z",
+    "lastPlanId": "mp-1c986604dc11",
+    "updatedAt": "2026-12-08T09:05:02.279Z",
     "lastFailedPlanId": "mp-0d0079388d55"
   },
   {
@@ -273,8 +273,8 @@
       "CIRCUIT",
       "GLASS_BOARD"
     ],
-    "passCount": 1202,
-    "totalCount": 1219,
+    "passCount": 1211,
+    "totalCount": 1228,
     "failedCount": 4,
     "passRate": 0.99,
     "failedBranch": [
@@ -284,13 +284,13 @@
     ],
     "createdAt": "2026-12-07T01:56:11.890Z",
     "lastFailedPlanId": "mp-6484a813267d",
-    "updatedAt": "2026-12-08T08:28:00.540Z",
+    "updatedAt": "2026-12-08T09:04:48.526Z",
     "circuitIds": [
       "tc-4ab82912",
       "tc-9ae40d75",
       "tc-7a0af974"
     ],
-    "lastPlanId": "mp-fcc0edcc5521"
+    "lastPlanId": "mp-80c54b82a6b1"
   },
   {
     "key": "audit|low",

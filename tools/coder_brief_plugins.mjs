@@ -11,7 +11,7 @@ import { loadBeliefStore, snapshotBeliefs } from '../core/belief_digest.mjs';
 import { locateOnFiveD } from '../core/five_d_compass.mjs';
 import { closureLedgerStatus } from '../core/closure_ledger.mjs';
 import { entrenchmentStatus } from '../core/epistemic_entrenchment.mjs';
-import { buildRepoMap } from '../core/repo_map.mjs';
+import { buildRepoMap, locateFeatureSubgraph } from '../core/repo_map.mjs';
 import { loadWorldAtlas, readUmweltFromAtlas } from '../core/living_world_atlas.mjs';
 import { planFromAtlas } from '../core/umwelt_planner.mjs';
 import { COGNITIVE_FIBERS } from '../core/cognitive_manifold.mjs';
@@ -55,7 +55,7 @@ export const BRIEF_PLUGINS = Object.freeze([
   { id: 'focus_window', section: '工程师聚焦窗', priority: 100, build: (c) => c.brief0 },
   { id: 'workspace_map', section: '世界模型·地图', priority: 95, build: (c) => (c.s.mapLine = buildWorkspaceMapLine(c.workspace, c.dataDir)) },
   // 结构依赖图：工作区 .mjs/.js 文件数在 [2,60] 才注入精简版（<=900 字）；太少没必要、太多会撑爆开场
-  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); return m.totalFound >= 2 && m.totalFound <= 60 ? `[结构依赖图·RepoMap]\n${m.promptText}` : ''; } },
+  { id: 'repo_map', section: '结构依赖图·RepoMap', priority: 90, build: (c) => { const m = buildRepoMap(c.workspace, { maxFiles: 60, maxChars: 900 }); if (!(m.totalFound >= 2 && m.totalFound <= 60)) return ''; const l = locateFeatureSubgraph(m, c.task); const ext = l.seeds.length ? `\n[外部立体定位] 命中: ${l.matchedFiles.join(',')} | 爆炸半径(importedBy): ${l.blastRadius.join(',') || '无'} | 隐性共改: ${l.coChangeWarnings.map((p) => p.pair).join(';') || '无'}` : ''; return `[结构依赖图·RepoMap]\n${m.promptText}${ext}`; } },
   { id: 'five_d_compass', section: '五维定位罗盘', priority: 85, build: (c) => { c.s.compass = locateCompass({ task: c.task, toolIds: list(c.toolForm?.toolIds), missingCaps: list(c.toolForm?.missingCaps), facts: c.s.mapLine ? ['工作区地图已列出'] : [] }); return c.s.compass ? compassLine(c.s.compass) : ''; } },
   // 上下分流下行拆包：>=2 条原子子任务才注入（带 commitId，最多 6 条），让模型按清单逐条核销
   { id: 'dispatch', section: '上下分流·原子子任务', priority: 80, build: (c) => (c.dispatch?.ok && c.dispatch.subTasks.length >= 2 ? `[上下分流·原子子任务] ${c.dispatch.subTasks.slice(0, 6).map((s) => `${s.commitId} ${s.text}`).join('；')}` : '') },

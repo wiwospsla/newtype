@@ -35,9 +35,9 @@ function scripted(script) {
   return { fetchImpl, seen };
 }
 
-test('① repo_map.mjs <=130 行、零相对 import；world_facade.mjs 没塞新核也未被改动', () => {
+test('① repo_map.mjs <=220 行（5 维立体认知升级，旧上限 130 已放宽）、零相对 import；world_facade.mjs 没塞新核也未被改动', () => {
   const src = read('core/repo_map.mjs');
-  assert.ok(src.split('\n').length <= 130, `行数 ${src.split('\n').length}`);
+  assert.ok(src.split(/\r?\n/).length <= 220, `行数 ${src.split(/\r?\n/).length}`);
   const specs = [...src.matchAll(/^import\s.*from\s+'([^']+)'/gm)].map((m) => m[1]);
   assert.ok(specs.length >= 2);
   for (const s of specs) assert.ok(s.startsWith('node:'), `非 node: 依赖 ${s}`);

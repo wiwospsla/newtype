@@ -1,4 +1,4 @@
-// tools/onboard_legacy.mjs — 陌生屎山一键空降自主探路器（零外部依赖 · <=145 行；新增三态分拣 triBucket：现状 / 教训 / 经验）
+// tools/onboard_legacy.mjs — 陌生屎山一键空降自主探路器（零外部依赖 · <=160 行；融合 repo_map 外部 5 维立体认知（枢纽/路由/持久化/Git 热点与共改）；新增三态分拣 triBucket：现状 / 教训 / 经验）
 // 流程：probeUnknownRepo 物理探针 → 入口/测试/高风险项长成初始 scene_world（每节点 rawRefs 是真实文件路径）→ 按认知水位出人话地形简报。
 // 只读扫描目标仓库；只有给了 outScenePath 才写一个文件（原子落盘），且从不写进目标仓库以外的任何地方。
 // CLI：node tools/onboard_legacy.mjs --repo <dir> [--level L0|L1|L2|L3] [--out <scene_world.json>]
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { probeUnknownRepo } from '../core/portable_sync.mjs';
 import { createSceneWorld, growSceneNode, compressSceneNode, observeSelf, saveSceneWorld } from '../core/scene_world_kernel.mjs';
 import { translateForLevel } from '../core/epistemic_translator.mjs';
+import { buildRepoMap } from '../core/repo_map.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 const safeId = (s) => String(s).replace(/[^\w.:/-]/g, '_');
@@ -108,11 +109,18 @@ export function onboardLegacyRepo(repoDir, { outScenePath, level = 'L1' } = {}) 
     rawRefs, source: probe.rootDir, data: { probe, risks },
   }, level);
   if (!briefing.ok) return { ok: false, error: briefing.error };
-  const triBucket = triageThreeBuckets(probe, risks, dir);
+  const tb = triageThreeBuckets(probe, risks, dir);
+  const map = buildRepoMap(dir); // 外部 5 维立体认知：枢纽/路由/持久化/Git 信号/功能地图
+  const g = map.gitSignals;
+  const gitLessons = [...g.hotspots.slice(0, 2).map((h) => ({ kind: 'GIT_HOTSPOT', file: h.file, line: 0, text: `高频返工热点：最近 ${h.changes} 次提交都改过它，动之前先看清上下文` })),
+    ...g.coChangePairs.slice(0, 2).map((p) => ({ kind: 'CO_CHANGE', file: p.files[0], line: 0, text: `隐性共改：${p.pair} 一起改了 ${p.count} 次，改一个要同步查另一个` }))];
+  const hubExp = map.hubs.filter((h) => h.importedBy >= 2).slice(0, 4).map((h) => ({ kind: 'HUB_MODULE', file: h.file, reuseCount: h.importedBy, note: `核心枢纽（枢纽分 ${h.centrality}）：${h.importedBy} 个文件依赖它` }));
+  const triBucket = { currentState: tb.currentState, lessons: [...tb.lessons.slice(0, 9), ...gitLessons].slice(0, 12), experiences: [...tb.experiences, ...hubExp].slice(0, 10) };
+  const externalCognition = { hubs: map.hubs, routes: map.routes, persistence: map.persistence, gitSignals: g, featureMap: map.featureMap };
   briefing.pitfalls = pitfalls; // 避坑清单与水位无关：L0 也要看到，不能被降解吞掉
   briefing.triBucket = { currentState: triBucket.currentState, lessonCount: triBucket.lessons.length, experienceCount: triBucket.experiences.length, topLesson: triBucket.lessons[0]?.text ?? '' };
   const savedTo = outScenePath ? saveSceneWorld(outScenePath, world).file : null;
-  return { ok: true, probe, sceneSummary: { totalNodes: self.totalNodes, maxDepth: self.maxDepth, observeOk: self.ok, nodeIds: Object.keys(world.nodes), rootSummary: world.nodes.repo.summary }, briefing, triBucket, savedTo };
+  return { ok: true, probe, sceneSummary: { totalNodes: self.totalNodes, maxDepth: self.maxDepth, observeOk: self.ok, nodeIds: Object.keys(world.nodes), rootSummary: world.nodes.repo.summary }, briefing, triBucket, externalCognition, savedTo };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {

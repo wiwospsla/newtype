@@ -24431,5 +24431,59 @@
     "contentHash": "c562688707c7",
     "schemaVersion": 1,
     "ts": "2026-12-08T08:27:29.506Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tests/ablation_real_effect.test.mjs:109: assert.throws(() => recordExperienceLift(bank, 'good', { scoreBefore: NaN, scoreAfter: 1 }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "14ef6310b60c",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T08:54:12.834Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: ✖ ① repo_map.mjs <=130 行、零相对 import；world_facade.mjs 没塞新核也未被改动 (3.9881ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "db8daaf139b4",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T09:01:39.417Z"
+  },
+  {
+    "title": "调用 run_node_test 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 run_node_test 执行步骤时",
+    "trap": "中途发生真实报错：Error [exit code: 1]: ✔ ① repo_map <=215 行、零相对 import、零 split('\\n')、零空 catch；onboard <=160；world_facade 未被改动 (56.2427ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:run_node_test"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "50e7dc9d836c",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T09:04:51.220Z"
   }
 ]
