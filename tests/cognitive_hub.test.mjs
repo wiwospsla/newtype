@@ -39,3 +39,16 @@ test('extractExpectedFiles 反例：「不再把根目录 acceptance.test.mjs �
   assert.ok(extractExpectedFiles('补 1 条测试：断言结果必须不包含 `acceptance.test.mjs`，只改 core/repo_map.mjs').every((f) => f !== 'acceptance.test.mjs'), '「必须不包含 x」也是反例');
   assert.ok(extractExpectedFiles('新建 tests/real.test.mjs').includes('tests/real.test.mjs'));
 });
+
+test('extractExpectedFiles 真实任务书原文：多处只是举例/断言反例提到 acceptance.test.mjs，整段抽取仍不含它，真交付文件保留', () => {
+  const task = [
+    '修清 2 颗真 Bug（绝不碰 world_facade.mjs）：',
+    '2. 修真 Bug ①（`core/repo_map.mjs`，保持 <= 225 行）：避免把 `todoServer.js` 误报成死零件！',
+    '3. 修真 Bug ②（`core/cognitive_hub.mjs`）：杜绝测试里举例提一句 `acceptance.test.mjs` 就被当成漏交文件导致 `devBounce`！',
+    '4. 在 `tests/cognitive_hub.test.mjs` 补 1 条测试：`extractExpectedFiles(\'不再把根目录 acceptance.test.mjs 误报成死零件，只改 core/repo_map.mjs\')` 必须不包含 `acceptance.test.mjs`！',
+  ].join('\n');
+  const got = extractExpectedFiles(task);
+  assert.ok(!got.includes('acceptance.test.mjs'), JSON.stringify(got));
+  assert.ok(!got.includes('todoServer.js') && !got.includes('world_facade.mjs'), JSON.stringify(got)); // 举例/禁碰的文件都不抽
+  assert.deepEqual(got, ['tests/cognitive_hub.test.mjs'], '只剩任务书真要求补测试的那个文件');
+});
