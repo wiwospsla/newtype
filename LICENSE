@@ -1,21 +1,43 @@
-MIT License
+Copyright (c) 2025 wiwospsla. All rights reserved.
 
-Copyright (c) 2025 NewType contributors
+This software, including all source code, documentation, configuration, and
+associated files (collectively, the "Software"), is proprietary and
+confidential. No part of the Software may be copied, reproduced, modified,
+translated, adapted, published, displayed, distributed, disclosed,
+sublicensed, sold, leased, or otherwise transferred or used, in whole or in
+part, in any form or by any means, without the prior written permission of
+the copyright holder.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Any unauthorized use, reproduction, distribution, or disclosure of the
+Software, or of any information contained in it, is strictly prohibited and
+may result in civil and/or criminal penalties under applicable law.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL
+THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF,
+OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+For licensing inquiries and permission requests, contact the copyright
+holder.
+
+--------------------------------------------------------------------------
+
+版权所有 (c) 2025 wiwospsla。保留所有权利。
+
+本软件（包括所有源代码、文档、配置及相关文件，统称“本软件”）为专有且保密的
+财产。未经版权所有者事先书面许可，不得以任何形式、任何手段，对本软件的全部或
+任何部分进行复制、再现、修改、翻译、改编、出版、展示、分发、披露、再许可、
+出售、出租或以其他方式转让或使用。
+
+任何未经授权的使用、复制、分发或披露本软件及其所含任何信息的行为均被严格禁止，
+并可能依据适用法律承担民事和/或刑事责任。
+
+本软件按“现状”提供，不附带任何明示或暗示的保证，包括但不限于对适销性、特定
+用途适用性及非侵权的保证。在任何情况下，版权所有者均不对因本软件或本软件的使用
+或其他交易而产生或与之相关的任何索赔、损害或其他责任承担责任，无论是在合同
+诉讼、侵权诉讼还是其他诉讼中。
+
+如需授权或咨询许可事宜，请联系版权所有者。

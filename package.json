@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Zero-dependency cognitive harness: cage proxy, experience store and verification tooling for LLM agents",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "private": false,
   "engines": {
     "node": ">=23.4.0"
