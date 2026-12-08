@@ -137,3 +137,29 @@ test('④ five_d_compass.rankProbesByDecisionVoI：能排除死路并抬高期�
   assert.ok(r[1].decisionVoI <= 0 && r[1].changesDecision === false);
   assert.deepEqual(rankProbesByDecisionVoI(), []);
 });
+
+test('② 多模态烂摊子冷启动：代码/文档/媒体/配置四类分拣 + world_atlas.json 落盘 + 无清单/缺测试显式 isSorry 洞 + 立体首诊 + world_facade 未动', () => {
+  const repo = tmp('mm-repo'); const out = path.join(tmp('mm-out'), 'data');
+  put(repo, 'Server/index.js', "const http = require('http');\n// FIXME: 缺鉴权\nhttp.createServer((req, res) => res.end('ok')).listen(3000);\n");
+  put(repo, 'docs/chat_dump.md', '# 聊天记录\n用户：这个英雄图是谁画的？\n');
+  put(repo, 'assets/hero.png', 'not-a-real-png');
+  put(repo, 'config/app.yaml', 'port: 3000\n');
+  const r = coldStartRepoToWorld({ repoDir: repo, outDataDir: out });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.multimodalCounts, { code: 1, docsAndChats: 1, mediaAssets: 1, configsAndData: 1 });
+  assert.ok(fs.existsSync(path.join(out, 'world_atlas.json')), 'world_atlas.json 必须落盘');
+  const atlas = JSON.parse(fs.readFileSync(path.join(out, 'world_atlas.json'), 'utf8'));
+  const holes = (atlas.sorryHoles ?? []).map((h) => h.id);
+  assert.ok(holes.includes('blind:media_no_manifest'), '有媒体资产无引用清单 => isSorry 洞');
+  assert.ok(holes.includes('blind:config_code_no_tests'), '有配置/代码缺测试 => isSorry 洞');
+  const types = new Set(Object.values(atlas.worlds).flatMap((w) => Object.values(w.nodes).map((n) => n.worldType)));
+  for (const t of ['structural_topo', 'social_epistemic', 'physical_causal', 'normative_boundary']) assert.ok(types.has(t), `世界模型分类缺 ${t}`);
+  assert.ok(r.stereoSummary.correspondences.length >= 2, '一场景多重对应：至少两根锚柱');
+  assert.ok(typeof r.stereoSummary.verdict === 'string' && /多模态分拣/.test(r.plainSummary));
+  const h = checkArchitectureHealth(REPO);
+  assert.deepEqual({ reverseDeps: h.reverseDeps, orphans: h.orphans, fakeWired: h.fakeWired }, { reverseDeps: [], orphans: [], fakeWired: [] });
+  const wf = fs.readFileSync(path.join(REPO, 'core/world_facade.mjs'), 'utf8');
+  assert.ok(!/scanMultimodalWorkspace|cold_start_repo|evaluateStereoWorldAnchor/.test(wf), 'world_facade.mjs 未动');
+  assert.ok(fs.readFileSync(path.join(REPO, 'tools/cold_start_repo.mjs'), 'utf8').split(/\r?\n/).length <= 156);
+  fs.rmSync(repo, { recursive: true, force: true }); fs.rmSync(path.dirname(out), { recursive: true, force: true });
+});

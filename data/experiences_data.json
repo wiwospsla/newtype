@@ -25889,5 +25889,41 @@
     "contentHash": "9ba69060ca59",
     "schemaVersion": 1,
     "ts": "2026-12-08T17:17:18.505Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tools/caged_coder.mjs:166: if (protectTests && isProtectedTest(ws, p)) return { err: `Error: --protect-tests 已开启，物理禁止修改已有测试 ${rel}。",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fde793a5c4f1",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T17:30:58.137Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：tests/impasse_adapt.test.mjs:144: assert.match(sys, /物理禁止再用相同参数重试同一个失败动作/);",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "be5f149e9c07",
+    "schemaVersion": 1,
+    "ts": "2026-12-08T17:30:58.161Z"
   }
 ]

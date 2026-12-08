@@ -671,7 +671,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       if (testRed) sawFail = true;
       events.push({ source: name, ok: !(bad || testRed), ...(bad || testRed ? { error: errSig(name, out).replace(/^[^:]*:/, '') } : {}) });
       if (events.length > 200) events.shift();
-      if (/路径越界|物理禁止/.test(String(out))) vsmRedline = true;
+      if (bad && /路径越界|物理禁止/.test(String(out))) vsmRedline = true; // 只认真实工具报错（Error 开头）；grep/read 回显的任务词不算红线
       if ((name === 'edit_file' || name === 'write_file') && !bad) { edited.add(String(args.rel_path).replaceAll('\\', '/')); greenAfterEdit = false; madeProgress = true; }
       if (name === 'check_real_wiring' && !bad) { wired = true; try { wiringOk = JSON.parse(out).ok === true; } catch { /* 解析不了不当成断线 */ } }
       if (name === 'run_node_test') {
