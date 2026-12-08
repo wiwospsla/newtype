@@ -6,7 +6,7 @@ import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants, condenseFaceLossless, expandFaceLossless } from '../core/topological_cell_complex.mjs';
+import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants, condenseFaceLossless, expandFaceLossless, locateInPlaneByAnchors } from '../core/topological_cell_complex.mjs';
 import { fetchEmbeddingDistance, buildComfyWorkflow, dispatchComfyDiffusion, runTriModalStep } from '../tools/multimodal_runtime_adapter.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
@@ -24,9 +24,9 @@ const triangle = () => {
 const listen = (handler) => new Promise((resolve) => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => resolve({ s, url: `http://127.0.0.1:${s.address().port}` })); });
 const readBody = (req) => new Promise((resolve) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => resolve(JSON.parse(b || '{}'))); });
 
-test('① 门禁：拓扑核 <=160 行零 import 不碰盘网；适配器 <=145 行零 npm 依赖', () => {
+test('① 门禁：拓扑核 <=190 行零 import 不碰盘网；适配器 <=145 行零 npm 依赖', () => {
   const core = src('core/topological_cell_complex.mjs');
-  assert.ok(lines('core/topological_cell_complex.mjs') <= 161, '拓扑核行数');
+  assert.ok(lines('core/topological_cell_complex.mjs') <= 190, '拓扑核行数');
   assert.ok(!/^\s*import\s/m.test(core) && !/require\(/.test(core), '核心零 import');
   assert.ok(!/node:fs|writeFileSync|fetch\(/.test(core), '纯计算');
   assert.ok(lines('tools/multimodal_runtime_adapter.mjs') <= 146, '适配器行数');
@@ -122,4 +122,36 @@ test('⑥ 通电：GET /api/world/field-bridge 200 且含 topology、0 字节写
   assert.match(api, /import \{[^}]*createCellComplex[^}]*addPoint[^}]*addLine[^}]*addFace[^}]*computeTopologicalInvariants[^}]*condenseFaceLossless[^}]*\} from '\.\.\/core\/topological_cell_complex\.mjs'/);
   assert.ok(!/topological_cell_complex|multimodal_runtime_adapter/.test(src('core/world_facade.mjs')), 'world_facade 未动');
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+});
+
+test('⑦ locateInPlaneByAnchors：3 锚点重心权重和=1、命中锚点精确权重 1、非法距离/锚点不足拒收', () => {
+  const coords = { a: [0, 0], b: [3, 0], c: [0, 3] };
+  const eq = locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 2 }, { id: 'b', distance: 2 }, { id: 'c', distance: 2 }], anchorCoords: coords });
+  assert.equal(eq.ok, true); near(Object.values(eq.barycentricWeights).reduce((s, x) => s + x, 0), 1, '权重和');
+  for (const w of Object.values(eq.barycentricWeights)) near(w, 1 / 3); near(eq.position[0], 1); near(eq.position[1], 1);
+  const sk = locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 1 }, { id: 'b', distance: 2 }, { id: 'c', distance: 4 }], anchorCoords: coords });
+  const w = sk.barycentricWeights; near(w.a + w.b + w.c, 1); assert.ok(w.a > w.b && w.b > w.c, '反距离平方：越近权重越大'); assert.equal(sk.nearestAnchor, 'a');
+  near(w.a, 1 / (1 + 1 / 4 + 1 / 16)); near(sk.position[0], 3 * w.b);
+  const hit = locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 5 }, { id: 'b', distance: 0 }, { id: 'c', distance: 1 }], anchorCoords: coords });
+  assert.deepEqual(hit.barycentricWeights, { a: 0, b: 1, c: 0 }); assert.deepEqual(hit.position, [3, 0]); assert.equal(hit.nearestAnchor, 'b'); assert.equal(hit.exact, true);
+  assert.equal(locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 1 }, { id: 'b', distance: 2 }] }).position, null, '无坐标不编造位置');
+  for (const bad of [-1, NaN, Infinity, '1', null]) assert.deepEqual(locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 1 }, { id: 'b', distance: bad }, { id: 'c', distance: 1 }] }), { ok: false, error: 'INVALID_DISTANCE' }, String(bad));
+  assert.deepEqual(locateInPlaneByAnchors({ anchorDistances: [{ id: 'a', distance: 1 }] }), { ok: false, error: 'INSUFFICIENT_ANCHORS' });
+  assert.deepEqual(locateInPlaneByAnchors(), { ok: false, error: 'INSUFFICIENT_ANCHORS' });
+});
+
+test('⑧ llmUrl 本地 Mock /v1/chat/completions：三位一体 3 次真实 HTTP（嵌入+LLM+ComfyUI），LLM 改写词进入工作流', async (t) => {
+  const table = { goal: [1, 0], now: [1, 1], before: [0, 1] }; const hits = { embed: [], llm: [], comfy: [] };
+  const emb = await listen(async (req, res) => { const b = await readBody(req); hits.embed.push(req.url); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: b.input.map((x, index) => ({ index, embedding: table[x] })) })); });
+  const llm = await listen(async (req, res) => { const b = await readBody(req); hits.llm.push({ url: req.url, body: b }); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ choices: [{ message: { content: '  ink wash spring rain, calm  ' } }] })); });
+  const cmf = await listen(async (req, res) => { const b = await readBody(req); hits.comfy.push({ url: req.url, body: b }); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ prompt_id: 'pid-llm' })); });
+  t.after(() => { emb.s.close(); llm.s.close(); cmf.s.close(); });
+  const r = await runTriModalStep({ embeddingUrl: emb.url, comfyUrl: cmf.url, llmUrl: llm.url, llmModel: 'mock-llm', goalText: 'goal', currentText: 'now', previousText: 'before' });
+  assert.equal(hits.embed.length + hits.llm.length + hits.comfy.length, 3, '三位一体各 1 次真实 HTTP');
+  assert.equal(hits.llm[0].url, '/v1/chat/completions'); assert.equal(hits.llm[0].body.model, 'mock-llm'); assert.equal(hits.llm[0].body.messages[1].content, 'goal');
+  assert.ok(Object.values(hits.comfy[0].body.prompt).some((n) => n.inputs?.text === 'ink wash spring rain, calm'), 'LLM 改写后的提示词（已 trim）进入 ComfyUI 工作流');
+  assert.equal(r.ok, true); assert.equal(r.promptId, 'pid-llm'); assert.equal(r.proximity.status, 'APPROACHING'); near(r.embedding.distance, (1 - Math.SQRT1_2) / 2);
+  const dead = await listen((req, res) => { res.statusCode = 500; res.end('x'); }); t.after(() => dead.s.close());
+  const fb = await runTriModalStep({ embeddingUrl: emb.url, comfyUrl: cmf.url, llmUrl: dead.url, goalText: 'goal', currentText: 'now' });
+  assert.ok(Object.values(fb.workflow).some((n) => n.inputs?.text === 'goal'), 'LLM 失败回退原 goalText');
 });

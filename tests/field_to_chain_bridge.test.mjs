@@ -198,3 +198,17 @@ test('⑪ normAttribution：数字字符串 share 不再静默归零，硬冲突
   assert.deepEqual([b.state.spikes.eV, b.state.spikes.eW, b.state.spikes.eX], [0, 0, 0], '非数字串仍为 0'); assert.ok(!b.state.forbidden.includes('eV') && !b.state.forbidden.includes('eW'));
   near(b.state.spikes.eY, 0.8, '字符串 7 钳位到 1'); assert.ok(b.state.forbidden.includes('eY'));
 });
+
+test('⑫ DeepSeek Bug ②：PROMOTE_TO_LEMMAS 同步衰减 spikes，后续轻微回执不能一键复活旧曲率峰值', () => {
+  const b = createFieldBridge({ runId: 't' });
+  b.applyFailure(rcpt(b, 'p1', 'eHi', { severity: 1 }));
+  const peak = b.state.curvatures.eHi; const spike0 = b.state.spikes.eHi; near(spike0, 0.8); near(peak, 0.32);
+  const r = b.dualMetaStep({ modelProposal: { id: 'ok1', edges: ['eHi'] }, leanCheck: { ok: true } });
+  assert.equal(r.action, 'PROMOTE_TO_LEMMAS'); near(b.state.spikes.eHi, 0.4, 'spike 真实减半'); assert.ok(b.state.curvatures.eHi < peak);
+  near(b.state.curvatures.eHi, b.state.baseCurvatures.eHi + 0.4 * b.state.spikes.eHi, '曲率 = base + beta*spike 保持一致'); const promoted = b.state.curvatures.eHi;
+  b.applyFailure(rcpt(b, 'p2', 'eHi', { severity: 0.1 }));
+  near(b.state.spikes.eHi, 0.48); assert.ok(b.state.spikes.eHi < spike0, '旧尖刺不复活');
+  assert.ok(b.state.curvatures.eHi < peak, '轻微失败后曲率仍低于旧峰值'); assert.ok(b.state.curvatures.eHi - promoted < 0.05, '只按轻微回执小幅上涨');
+  const fresh = createFieldBridge({ runId: 't' }); fresh.dualMetaStep({ modelProposal: { id: 'ok2', edges: ['eN'] }, leanCheck: { ok: true } });
+  assert.deepEqual([fresh.state.spikes.eN, fresh.state.curvatures.eN], [0, 0], '无尖刺边晋升不出现负数/NaN');
+});

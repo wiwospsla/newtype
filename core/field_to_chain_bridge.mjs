@@ -4,6 +4,7 @@
 // 未闭环的前置不假装通过：保留在 FieldDraft.holes（sorry 洞）。幂等：回执 id 重放返回 duplicate；修订号落后返回 stale。
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
 const isStr = (s) => typeof s === 'string' && s.trim() !== '';
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -70,7 +71,12 @@ export function createFieldBridge({ runId = 'run-1', beta = 0.4, eta = 0.8, lamb
     const edges = [...new Set((Array.isArray(p.edges) ? p.edges : []).filter(isStr))];
     if (!isStr(p.id) || edges.length === 0 || typeof c.ok !== 'boolean') return { action: 'INVALID', ref: ref() };
     if (c.ok) {
-      for (const e of edges) { const cur = num(state.curvatures[e], num(state.baseCurvatures[e], 0)); state.baseCurvatures[e] ??= 0; state.curvatures[e] = Math.max(0, cur - beta * 0.5); }
+      // 曲率是派生量 κ=base+beta*spike：降曲率必须同步降 base 并衰减 spike，否则下一次轻微回执会从旧尖刺一键复活旧峰值
+      for (const e of edges) {
+        state.baseCurvatures[e] = r6(clamp(num(state.baseCurvatures[e], 0) - beta * 0.5, 0, 1));
+        state.spikes[e] = r6(clamp(num(state.spikes[e], 0) * 0.5, 0, 1));
+        state.curvatures[e] = r6(clamp(state.baseCurvatures[e] + beta * state.spikes[e], 0, 1));
+      }
       if (!state.promoted.includes(p.id)) state.promoted.push(p.id);
       state.revision += 1;
       return { action: 'PROMOTE_TO_LEMMAS', ref: ref(), promoted: p.id, edges, curvatures: Object.fromEntries(edges.map((e) => [e, state.curvatures[e]])) };

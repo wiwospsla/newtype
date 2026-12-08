@@ -117,3 +117,24 @@ export function expandFaceLossless(cx, faceId) {
   const invariants = computeTopologicalInvariants(cx);
   return { ok: true, invariants, distortion: gap(rec.before, invariants) };
 }
+
+/** 平面内锚点重心定位（纯函数）：所有定位都在链接。输入到 >=2 个已知锚点的链接距离，按 1/d² 权重归一化为重心坐标（和严格=1，浮点残差并入最近锚点）；
+ * 命中锚点(d<=eps)直接返回该锚点权重 1；给了 anchorCoords[id]=[x,y] 且每个参与锚点都有坐标才插值 position，否则 position=null。 */
+export function locateInPlaneByAnchors({ anchorDistances = [], anchorCoords = {}, eps = 1e-6 } = {}) {
+  const rows = []; const seen = new Set();
+  for (const a of Array.isArray(anchorDistances) ? anchorDistances : []) {
+    if (a === null || typeof a !== 'object' || !isStr(a.id) || seen.has(a.id)) continue;
+    if (!finite(a.distance) || a.distance < 0) return { ok: false, error: 'INVALID_DISTANCE' };
+    seen.add(a.id); rows.push({ id: a.id, d: a.distance });
+  }
+  if (rows.length < 2) return { ok: false, error: 'INSUFFICIENT_ANCHORS' };
+  const tol = finite(eps) && eps >= 0 ? eps : 1e-6; const near = rows.reduce((m, r) => (r.d < m.d ? r : m), rows[0]); const exact = near.d <= tol;
+  const raw = rows.map((r) => (exact ? (r === near ? 1 : 0) : 1 / (r.d * r.d))); const total = raw.reduce((s, w) => s + w, 0);
+  const w = raw.map((x) => x / total); const k = rows.indexOf(near); w[k] = 1 - w.reduce((s, x, i) => (i === k ? s : s + x), 0);
+  const barycentricWeights = Object.fromEntries(rows.map((r, i) => [r.id, w[i]]));
+  const cs = rows.map((r) => (isRec(anchorCoords) ? anchorCoords[r.id] : null));
+  const planar = cs.every((c) => Array.isArray(c) && c.length >= 2 && finite(c[0]) && finite(c[1]));
+  const position = planar ? [0, 1].map((j) => cs.reduce((s, c, i) => s + w[i] * c[j], 0)) : null;
+  return { ok: true, readOnly: true, exact, barycentricWeights, position, nearestAnchor: near.id };
+}
+const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
