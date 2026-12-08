@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Zero-dependency cognitive harness: cage proxy, experience store and verification tooling for LLM agents",
   "license": "UNLICENSED",
-  "private": false,
+  "private": true,
   "engines": {
     "node": ">=23.4.0"
   },
@@ -12,7 +12,8 @@
     "test": "node --test \"tests/*.test.mjs\"",
     "start:cage": "node cage-app/proxy.mjs",
     "audit:arch": "node tools/post_code_audit.mjs --root . --data-dir data",
-    "pack:release": "node tools/pack_release.mjs"
+    "pack:release": "node tools/pack_release.mjs",
+    "bench:ab": "node tools/benchmark_ab_repro.mjs --mock"
   },
   "files": [
     "cage-app",
