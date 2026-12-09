@@ -50,6 +50,7 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 // ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
+import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
@@ -281,7 +282,7 @@ function resolveUpstreamAuth(upstream) {
   } catch (err) { void err; /* 凭据文件缺失/不可读：返回空，由调用方按无鉴权处理 */ return ''; }
 }
 
-export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false } = {}) {
+export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false, maxConcurrentPerUpstream = 32, otlpUrl = process.env.CAGE_OTLP_URL || '' } = {}) {
   if (!upstream) throw new Error('createCageApp: 缺少 upstream');
   if (!dataDir) throw new Error('createCageApp: 缺少 dataDir');
   // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
@@ -289,6 +290,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   // 异步串行写队列：结构化日志走它，请求/SSE 路径只入队不等盘；stop() 先 flush 再释放锁
   const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.message); } catch { /* 忽略 */ } } });
   const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null, queue: singleWriter ? writeQueue : null });
+  const prodGov = createProductionGovernor({ maxConcurrentPerUpstream, otlpUrl, onWarn: (code, detail) => logger.error('production_governor_alert', { code, detail }) });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
   const tokenRes = resolveWardenToken(dataDir, wardenToken);
@@ -354,7 +356,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const ready = dataDirOk && lock !== 'not_held';
       return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
-    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, physicsSubstrate: { active: true, hdcBits: 256, steps: physicsFlow.steps, lastDistance: physicsFlow.lastDistance, triadEnergy: physicsFlow.triadEnergy, sharedWorld: { id: physicsFlow.world.id, version: physicsFlow.world.version, entityCount: physicsFlow.world.entities.size } } } }) },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, production: prodGov.snapshot(), physicsSubstrate: { active: true, hdcBits: 256, steps: physicsFlow.steps, lastDistance: physicsFlow.lastDistance, triadEnergy: physicsFlow.triadEnergy, sharedWorld: { id: physicsFlow.world.id, version: physicsFlow.world.version, entityCount: physicsFlow.world.entities.size } } } }) },
     // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
     { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
     { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },
@@ -440,7 +442,19 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     try { target = resolveTarget(opts.upstream || upstream, new URL(opts.path || req.url || '/', 'http://cage.local')); }
     catch { res.writeHead(502, JSON_H); res.end(JSON.stringify({ error: 'bad_request_url' })); return; }
     const tls = target.protocol === 'https:';
+    // 生产治理：W3C traceparent 透传/生成 + 按上游分桶的并发舱壁（超限立刻 429，不拖垮其他健康上游；res close 时幂等释放槽位）
+    const tp = prodGov.ensureTraceparent(req.headers['traceparent']);
+    const t0 = Date.now(); let ttftMs = -1;
+    const slot = prodGov.acquireBulkhead(`upstream:${target.hostname}:${target.port || ''}`);
+    if (!slot.ok) {
+      req.resume();
+      res.writeHead(429, { ...JSON_H, 'x-traceparent': tp });
+      res.end(JSON.stringify({ error: { code: 'BULKHEAD_REJECTED', message: 'Upstream concurrency limit reached' } }));
+      return;
+    }
+    res.on('close', () => { slot.release(); });
     const headers = pick(req.headers, REQ_DROP);
+    headers.traceparent = tp;
     // 客户端（如傻瓜用户端页面）没带鉴权头时，由代理服务端自动补上本机上游 Key，不让 0 经验用户撞 401
     const key = opts.apiKey === undefined ? fallbackKey : opts.apiKey;
     if (key && !headers.authorization && !headers['x-api-key']) {
@@ -455,7 +469,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       let alertTs = '';
       if (upStatus >= 400) alertTs = recordUpstreamAlert(dataDir, { status: upStatus, model: modelName(), message: `HTTP ${upStatus} ${upRes.statusMessage || 'upstream_error'}`.trim() }).ts;
       try {
-        res.writeHead(upRes.statusCode || 502, upRes.statusMessage, { ...pick(upRes.headers, RES_DROP), 'x-accel-buffering': 'no' });
+        ttftMs = Date.now() - t0; // 收到上游响应头 = TTFT
+        res.writeHead(upRes.statusCode || 502, upRes.statusMessage, { ...pick(upRes.headers, RES_DROP), 'x-accel-buffering': 'no', 'x-traceparent': tp });
         res.flushHeaders();
         res.socket?.setNoDelay(true);
       } catch { try { res.destroy(); } catch { /* 客户端已走 */ } return; }
@@ -464,6 +479,11 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const chunks = []; let size = 0;
       // 网关执行收据：独立旁路计量完整回包（不受 MAX_RAW 截断影响）；监听先于 pipe 注册，所以收据一定在客户端收到结束之前落盘；出错只记 logger，绝不阻断主响应
       const rcptHash = crypto.createHash('sha256'); let rcptBytes = 0;
+      upRes.on('end', () => { // 流结束：记总耗时进滑窗，并非阻塞上报 OTLP span（未配 otlpUrl 时是零开销 no-op）
+        const endMs = Date.now(); const parts = tp.split('-');
+        prodGov.recordLatency({ ttftMs, totalMs: endMs - t0 });
+        void prodGov.exportOtlpSpan({ traceId: parts[1], parentSpanId: parts[2], spanId: prodGov.newSpanId(), name: 'gateway.forward', startMs: t0, endMs, ok: upStatus < 400, attributes: { 'http.status_code': upStatus, 'cage.ttft_ms': Math.max(0, ttftMs) } });
+      });
       upRes.on('data', (c) => { rcptHash.update(c); rcptBytes += c.length; });
       upRes.on('end', () => {
         try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(opts.upstream || upstream), model: modelName(), status: upStatus, bytes: rcptBytes, bodySha12: rcptHash.digest('hex').slice(0, 12) }); }
@@ -1410,7 +1430,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     });
     server.closeAllConnections?.();
   });
-  return { server, bus, state, start, stop, logger, writeQueue, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, writeQueue, prodGov, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**

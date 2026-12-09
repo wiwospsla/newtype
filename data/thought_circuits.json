@@ -1,151 +1,5 @@
 [
   {
-    "id": "tc-1e1b3c86",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 4 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/src/routes/cart.routes.js\"}）踩雷：[Server/src/routes/cart.routes.js lines 1-192 of 192] 1: /** 2: * Buil"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "c1be0e17bfd3",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "1e1b3c864e07",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:56.580Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:27:01.643Z"
-  },
-  {
-    "id": "tc-197bfb93",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/src/routes/cart.routes.js\"}）踩雷：[Server/src/routes/cart.routes.js lines 1-192 of 192] 1: /** 2: * Buil"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "94a726a7ab95",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 2,
-    "reuseCount": 2,
-    "contentHash": "197bfb935454",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:58.991Z",
-    "hits": 8,
-    "lastHitAt": "2026-12-08T17:00:46.865Z",
-    "lastReinforcedAt": "2026-12-08T17:00:59.203Z"
-  },
-  {
-    "id": "tc-3434bf03",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 2 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/src/routes/cart.routes.js\"}）踩雷：[Server/src/routes/cart.routes.js lines 1-192 of 192] 1: /** 2: * Buil"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "3a17163b3d64",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "3434bf035094",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:01:11.925Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:01:20.757Z"
-  },
-  {
-    "id": "tc-047a3c8e",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:Server/src/routes/fake_cart.js、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|server",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 1-113 of 113] 1: // tools/coder_b"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "b0f931c5be92",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "047a3c8e6c14",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:06:50.946Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:06:58.395Z"
-  },
-  {
-    "id": "tc-5e17405e",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:Server/src/routes/fake_cart.js、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|server",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 1-113 of 113] 1: // tools/coder_b"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "816512138fb2",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "5e17405e7cfd",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:07:16.011Z",
-    "hits": 13,
-    "lastHitAt": "2026-12-08T12:09:52.180Z"
-  },
-  {
     "id": "tc-36442001",
     "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:tests/zero_external_full_stress_suite.test.mjs、MISSING_FILE:Server/ind",
     "triggerPattern": "偏差|温度|仍差|missing_file|tests|zero_external_full_stress_suite\\.test\\.mjs",
@@ -5695,5 +5549,148 @@
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-09T06:26:40.060Z",
     "hits": 0
+  },
+  {
+    "id": "tc-6f89954e",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:cage-app/production_governor.mjs、MISSING_FILE:tools/load_test_gateway.",
+    "triggerPattern": "偏差|温度|仍差|missing_file|cage|app",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":40,\"offset\":335,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 335-374 of 1452] 335: const sampleFlow = (re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "9b8ff4dc3a06",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6f89954e8f08",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:04:00.935Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-d2bdb10d",
+    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:tools/load_test_gateway.mjs、MISSING_FILE:tests/production_governor_a",
+    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|tools",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":40,\"offset\":335,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 335-374 of 1452] 335: const sampleFlow = (re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "fbffb66d72aa",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d2bdb10dc825",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:04:16.421Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-09T07:05:34.023Z"
+  },
+  {
+    "id": "tc-e0379aaf",
+    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/production_governor_and_load.test.mjs、TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":40,\"offset\":335,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 335-374 of 1452] 335: const sampleFlow = (re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "8dcf8ba39290",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e0379aaf37a5",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:06:27.445Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-a6aba206",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.417 v=0.083 accel=0 τ=5 空腔=cage-app/production_gover",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":40,\"offset\":335,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 335-374 of 1452] 335: const sampleFlow = (re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "abf2c899123c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "a6aba206a5c4",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:06:30.031Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-09T07:06:45.967Z"
+  },
+  {
+    "id": "tc-cd1ecd88",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.417 v=0.083 accel=0 τ=5 空腔=cage-app/production_gover",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
+    "steps": [
+      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 edit_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "grep_code 原路（{\"pattern\":\"return \\\\{ server|async start|start\\\\(|stop\\\\(|r）踩雷：cage-app/admin_api.mjs:199: const c4 = buildC4ContextMap({ systemName:"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 edit_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "965ba0a86f94",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "cd1ecd887f27",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:06:50.969Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T07:06:59.942Z"
   }
 ]
