@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Zero-dependency cognitive harness: cage proxy, experience store and verification tooling for LLM agents",
-  "license": "UNLICENSED",
-  "private": true,
+  "license": "MIT",
+  "private": false,
   "bin": {
     "newtype": "./tools/cli.mjs"
   },

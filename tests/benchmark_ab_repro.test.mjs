@@ -11,18 +11,18 @@ import { runAbBenchmark, BENCH_TASKS } from '../tools/benchmark_ab_repro.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(/\r?\n/).join('\n');
 
-test('package.json：UNLICENSED + private，含 bench:ab，仍零依赖', () => {
+test('package.json：MIT + private:false，含 bench:ab，仍零依赖', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.license, 'UNLICENSED');
-  assert.equal(pkg.private, true);
+  assert.equal(pkg.license, 'MIT');
+  assert.equal(pkg.private, false);
   assert.equal(pkg.scripts['bench:ab'], 'node tools/benchmark_ab_repro.mjs --mock');
   assert.deepEqual(pkg.dependencies, {});
 });
 
-test('README.md：All Rights Reserved、无 MIT 开源协议字样、链接 CORE_MODULES_MAP.md 与 bench:ab、写明黑箱边界', () => {
+test('README.md：MIT License、链接 CORE_MODULES_MAP.md 与 bench:ab、写明黑箱边界', () => {
   const md = read('README.md');
-  assert.ok(md.includes('All Rights Reserved'));
-  assert.ok(!md.includes('MIT 开源协议'));
+  assert.ok(md.includes('MIT License'));
+  assert.ok(!md.includes('All Rights Reserved'));
   assert.ok(md.includes('六、许可证'));
   assert.match(md, /\[[^\]]*CORE_MODULES_MAP\.md[^\]]*\]\(\.\/CORE_MODULES_MAP\.md\)/);
   assert.ok(md.includes('npm run bench:ab'));

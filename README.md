@@ -41,7 +41,7 @@ NewType 根植于《动子自由能》公理体系（**态恒在 / 动即定向 
 
 ## 三、可复现验证与诚实边界声明
 
-- **运行环境要求**：**Node.js `>= 23.4.0`**（推荐 Node 24+，使用原生 `node:sqlite`，**零外部 npm 依赖**，许可证为 All Rights Reserved，详见 `LICENSE`，未经书面许可不得复制或再分发；支持 Linux / macOS / Windows）。
+- **运行环境要求**：**Node.js `>= 23.4.0`**（推荐 Node 24+，使用原生 `node:sqlite`，**零外部 npm 依赖**，采用最宽松的 **MIT 开源协议**，详见 `LICENSE`，支持 Linux / macOS / Windows）。
 - **一键本地复现全部测试与架构体检**（克隆或解压到任意目录均可直接运行，无硬编码本地路径）：
   ```bash
   npm test
@@ -74,8 +74,8 @@ NewType 绝不闭门重造重型轮子，而是坚持**“极薄认知核 + 透�
 
 ---
 
-## 六、许可证（All Rights Reserved）
+## 六、许可证（MIT License）
 
-- 本仓库为 **All Rights Reserved**（`package.json` 中为 `UNLICENSED` 且 `private: true`），未经书面许可不得复制、修改或再分发，详见 `LICENSE`。
+- 本仓库采用最宽松的 **MIT License**（`package.json` 中为 `"license": "MIT"` 且 `"private": false`），可自由使用、复制、修改、合并、发布与分发，详见 `LICENSE`。
 - **30 秒定位地图**：想知道每个核心模块做什么、谁在用、有哪些测试，请看 [**CORE_MODULES_MAP.md**](./CORE_MODULES_MAP.md)。重新生成：`node tools/generate_core_map.mjs`。
 - **外部可复现的开/关笼子准基准**：`npm run bench:ab`（默认 `--mock`，无需任何付费 Key，离线打印 JSON 与 Markdown 对比表：通过率 / 拦截数 / 步骤数 / 耗时）。接真实上游：`node tools/benchmark_ab_repro.mjs --mode both --base-url http://127.0.0.1:18900 --model deepseek-chat`。
