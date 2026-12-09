@@ -7,7 +7,7 @@ export const LEVELS = Object.freeze(['L0', 'L1', 'L2', 'L3']);
 const DIMS = ['P', 'C', 'O', 'L', 'I'];
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v, fallback = '') => String(v ?? '').trim() || fallback;
-const clone = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return undefined; } };
+const clone = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch (e) { if (e instanceof TypeError) return undefined; throw e; } }; // 循环引用 / BigInt 只会抛 TypeError
 /** L0 专用：抹掉代码块 / 行内代码 / 文件路径，只留人话 */
 const plain = (s) => str(s).replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/[\w./\\-]+\.[cm]?[jt]sx?(?::\d+)?/g, '').replace(/\s+/g, ' ').trim();
 

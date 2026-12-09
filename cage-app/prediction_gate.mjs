@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { upsertPolicies } from '../core/sqlite_store.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const PREDICT_FILE = 'prediction_commits.json';
 export const POLICY_FILE = 'standing_policies.json';
@@ -17,7 +18,7 @@ export const PROMOTE_MIN_RATE = 0.8;
 export const ENVELOPE_VER = 1;
 const h12 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(path.join(String(dir), name), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } };
+const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(path.join(String(dir), name), 'utf8')); return Array.isArray(a) ? a : []; } catch (e) { return noteFault('prediction_gate#1', e, []); } };
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;

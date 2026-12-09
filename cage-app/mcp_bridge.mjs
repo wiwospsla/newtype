@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { appendExecutionReceipt } from '../core/storage_runtime.mjs';
 import { queryExperienceTree } from './exp_tree.mjs';
 import { checkBridge } from './pao_bridge.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 export const MCP_SERVERS_FILE = 'mcp_servers.json', MCP_PROTOCOL_VERSION = '2024-11-05', SERVER_INFO = { name: 'cage-mcp-bridge', version: '1.0.0' };
 /** 命令白名单：只允许这些可执行名（CAGE_MCP_ALLOWED_COMMANDS 逗号追加）；未登记的一律拒启动 */
 export const DEFAULT_ALLOWED_COMMANDS = ['node', 'nodejs', 'python', 'python3', 'uvx', 'uv', 'deno', 'bun', 'npx'];
@@ -33,7 +34,7 @@ export function loadMcpServers(dataDir) { // 读注册表 dataDir/mcp_servers.js
     const raw = JSON.parse(fs.readFileSync(path.join(String(dataDir), MCP_SERVERS_FILE), 'utf8'));
     const list = Array.isArray(raw) ? raw : Array.isArray(raw?.servers) ? raw.servers : [];
     return list.filter((s) => s && typeof s.id === 'string' && s.id).map((s) => ({ id: s.id, command: String(s.command || ''), args: Array.isArray(s.args) ? s.args.map(String) : [], ...(s.env && typeof s.env === 'object' ? { env: s.env } : {}) }));
-  } catch { return []; }
+  } catch (e) { return noteFault('mcp_bridge#1', e, []); }
 }
 export function resolveMcpServer(dataDir, serverId) { // 只按 serverId 从注册表取服务器：未注册直接抛错，HTTP 传进来的 command 永远进不了 spawn
   const id = String(serverId || '').trim();

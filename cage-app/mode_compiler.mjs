@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { queryExperienceTree } from './exp_tree.mjs';
 import { matchThoughtCircuits } from './thought_circuits.mjs';
 import { searchQuoteProvenance } from './quote_memory.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const TEMPLATES_FILE = 'mode_templates.json';
 export const PASS_RATE_MIN = 0.6; // 固化模板被复用所需的真实通过率下限
@@ -58,7 +59,7 @@ export function extractProblemFeatures(userText, body) {
 export function compileDynamicMode(dataDir, { userText = '', body = {}, baseMode = 'enforce', excludeCircuitIds = [], hasImpasse = false } = {}) {
   const features = extractProblemFeatures(userText, body);
   if (hasImpasse) features.hasImpasse = true;
-  const guard = (fn) => { try { return userText.trim() ? fn() : []; } catch { return []; } };
+  const guard = (fn) => { try { return userText.trim() ? fn() : []; } catch (e) { return noteFault('mode_compiler#1', e, []); } };
   const exclude = new Set((excludeCircuitIds || []).map(String));
   const rawCircuits = guard(() => matchThoughtCircuits(dataDir, userText, 3 + exclude.size));
   const isExcluded = (c) => exclude.has(String(c.id)) || exclude.has(String(c.contentHash));

@@ -130,7 +130,7 @@ export function isFsmSlotReply(text) {
   try {
     const o = JSON.parse(raw);
     return Boolean(o && typeof o === 'object' && !Array.isArray(o) && SLOTS.every((k) => typeof o[k] === 'string'));
-  } catch { return false; }
+  } catch (e) { if (e instanceof SyntaxError) return false; throw e; } // 非合法 JSON = 不是槽位回复
 }
 
 /**

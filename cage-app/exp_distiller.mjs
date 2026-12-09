@@ -3,19 +3,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { noteFault } from '../core/safe_io.mjs';
 
 function readJsonList(dir, name) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
     return Array.isArray(d) ? d : [];
-  } catch { return []; }
+  } catch (e) { return noteFault('exp_distiller#1', e, []); }
 }
 
 function readCageChains(dir) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(dir, 'adaptive_cage.json'), 'utf8'));
     return Array.isArray(d?.chains) ? d.chains : [];
-  } catch { return []; }
+  } catch (e) { return noteFault('exp_distiller#2', e, []); }
 }
 
 /** 1. 去特化：抹掉具体盘符、本地端口、临时随机哈希，把单次流水账抽象成换项目也能用的共通经验 */

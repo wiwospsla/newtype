@@ -5,13 +5,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const CHAINS_FILE = 'short_chains.json';
 export const AGENTS_FILE = 'custom_agents.json';
 const MAX_AGENTS = 100;
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fileOf = (dir, name) => path.join(String(dir || ''), name);
-const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(fileOf(dir, name), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } };
+const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(fileOf(dir, name), 'utf8')); return Array.isArray(a) ? a : []; } catch (e) { return noteFault('custom_agents#1', e, []); } };
 const writeList = (dir, name, data) => { // 原子写：tmp + rename，绝不留半截文件
   const f = fileOf(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true });
   const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8'); fs.renameSync(tmp, f);

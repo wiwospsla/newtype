@@ -9,6 +9,7 @@ import { classifyDomain, deSpecialize } from './exp_distiller.mjs';
 import { bm25Score, SEMANTIC_MIN_SCORE } from './semantic_rank.mjs';
 // ★ 检索热路径接 SQLite(WAL)+FTS5：cage_store.sqlite 存在时毫秒级全文检索并合并；不存在/查询为空/任何异常一律回落内存 JSON 检索
 import { searchExperiencesFts, openCageDb } from '../core/sqlite_store.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 /** 可信分级：L0_IMPORTED（外部导入，本机还没跑过）→ L1_LOCAL（本机自己沉淀）→ L2_VERIFIED（真实任务命中并跑通） */
 export const GRADE_IMPORTED = 'L0_IMPORTED';
@@ -50,7 +51,7 @@ function readList(dir, name) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
     return Array.isArray(d) ? d : [];
-  } catch { return []; }
+  } catch (e) { return noteFault('exp_tree#1', e, []); }
 }
 
 /** 否定/禁止词：同一情境下「一方含否定词、另一方相反」才可能是真冲突（判冲突的第一道闸） */

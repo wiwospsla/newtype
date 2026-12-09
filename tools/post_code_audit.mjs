@@ -5,10 +5,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 import { extractExpectedFiles } from '../core/cognitive_hub.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const slash = (p) => p.replaceAll('\\', '/');
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return noteFault('post_code_audit#1', e, ''); } };
 function listMjs(dir, out = []) {
   let es = [];
   try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }

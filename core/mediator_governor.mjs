@@ -19,7 +19,7 @@ const SPLIT = /[。；;！!？?\n\r]+|(?:^|[\s，,])(?:\d{1,2}|[一二三四五�
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => String(v ?? '').trim();
 const uniq = (a) => Object.freeze([...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))]);
-const clone = (v) => { try { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); } catch { return undefined; } };
+const clone = (v) => { try { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); } catch (e) { if (e instanceof TypeError) return undefined; throw e; } }; // 循环引用 / BigInt 只会抛 TypeError
 const sha = (s, n) => createHash('sha256').update(s).digest('hex').slice(0, n);
 /** 去掉代码块 / 行内代码 / 文件路径，只留人话 */
 const plain = (s) => str(s).replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/[\w./\\-]+\.[cm]?[jt]sx?(?::\d+)?/g, '').replace(/\s+/g, ' ').trim();

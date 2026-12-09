@@ -3,6 +3,7 @@
 // 任何一次提问都能精确答出“这条要求最早/最近是在第几条（#N）、什么时间提过”，并逼它核对旧要求有没有被丢掉。
 import fs from 'node:fs';
 import path from 'node:path';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const PROVENANCE_BANNER = '[历史原话精确溯源 · 必须对照以下编号回答“什么时候提过”并核对旧要求]';
 export const QUOTES_FILE = 'user原话全集.txt';
@@ -36,7 +37,7 @@ export function readNumberedQuotes(dataDir) {
       if (text) out.push({ no: Number(m[1]), text });
     }
     return out.sort((a, b) => a.no - b.no);
-  } catch { return []; }
+  } catch (e) { return noteFault('quote_memory#1', e, []); }
 }
 
 /** 错题本（data/scold_lessons.json）：每条都带精确 ts，用来把“什么时候提过”补成真时间 */
@@ -44,7 +45,7 @@ function readLessons(dataDir) {
   try {
     const a = JSON.parse(fs.readFileSync(path.join(String(dataDir), 'scold_lessons.json'), 'utf8'));
     return Array.isArray(a) ? a.filter((x) => x && typeof x.userScold === 'string') : [];
-  } catch { return []; }
+  } catch (e) { return noteFault('quote_memory#2', e, []); }
 }
 /** 这条原话在错题本里的精确时间戳：原话与 lesson 文本互相包含即视为同一条要求 */
 function tsFor(text, lessons) {

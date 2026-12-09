@@ -4,6 +4,7 @@
 // 持久化 dataDir/allowed_models.json：{ enforced, allowedModels[], blockedUpstreams[], updatedAt }
 import fs from 'node:fs';
 import path from 'node:path';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const ALLOWED_MODELS_FILE = 'allowed_models.json'; // GET/POST /api/allowed-models 唯一读写的文件
 export const ARMED_MARKER_FILE = 'allowed_models.armed'; // 上膛证据：启用后删掉 JSON ≠ 关闭白名单（防删文件洗白）
@@ -11,7 +12,7 @@ const norm = (v) => String(v ?? '').trim().toLowerCase(); // 唯一归一化口�
 const toList = (v) => [...new Set((Array.isArray(v) ? v : []).map(norm).filter(Boolean))]; // 去空去重、保持顺序
 const fileOf = (d) => path.join(String(d || ''), ALLOWED_MODELS_FILE);
 const markerOf = (d) => path.join(String(d || ''), ARMED_MARKER_FILE);
-const hasMarker = (d) => { try { return fs.existsSync(markerOf(d)); } catch { return false; } };
+const hasMarker = (d) => { try { return fs.existsSync(markerOf(d)); } catch (e) { return noteFault('model_whitelist#1', e, false); } };
 /** 损坏口径：enforced 恒 true，绝不因为文件坏了就当成「没开白名单」放行 */
 const corrupt = (extra = {}) => ({ enforced: true, corrupt: true, tampered: false, deleted: false, ...extra, allowedModels: [], blockedUpstreams: [], updatedAt: '' });
 /** 拒绝口径：reason 与 code 同值（代理 403 的 error.code = reason；warden_loop / 插件读 code） */

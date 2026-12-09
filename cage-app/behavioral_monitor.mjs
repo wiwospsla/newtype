@@ -22,7 +22,7 @@ const CORE_GUARD_RE = /(用户原话|骂句|撒谎|说谎|假话|伪造|虚构|�
 
 const normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
 const baseOf = (p) => normPath(p).split('/').pop();
-function argsOf(tc) { try { return JSON.parse(tc?.function?.arguments || '{}') || {}; } catch { return {}; } }
+function argsOf(tc) { try { return JSON.parse(tc?.function?.arguments || '{}') || {}; } catch (e) { if (e instanceof SyntaxError) return {}; throw e; } } // 模型吐的工具参数不合法是常态
 
 /** 抽 messages 里全部工具调用 { name, args }（OpenAI tool_calls + Anthropic tool_use 通用） */
 function toolCalls(body) {

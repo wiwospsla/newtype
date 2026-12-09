@@ -79,6 +79,7 @@ import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstracti
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 import { findConclusionProvenance } from './ace_playbook.mjs';
 import { getSharedPhysicsWorld, createPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, applyEquilibriumProp, hdcEncode, hdcBind, hdcUnbind, hdcDistance, compressWorldSeed } from '../core/unified_physics_world.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 统一物理世界只读演示（纯内存不写盘）：香蕉/工程双实体多膜观测联动 + HDC 可逆解绑校验 + 平衡传播更新 + 浓缩种子 */
@@ -201,7 +202,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           break;
         }
         case '/api/world/self-diagnosis': { // 真读盘上三份账（缺文件=空，坏行跳过），纯计算，绝不写盘
-          const rows = (file) => { try { return fs.readFileSync(path.join(dataDir, file), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } }); } catch { return []; } };
+          const rows = (file) => { try { return fs.readFileSync(path.join(dataDir, file), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch (e) { return noteFault('admin_api#1', e, []); } }); } catch (e) { return noteFault('admin_api#2', e, []); } };
           let selfModel = { domains: {} };
           try { selfModel = JSON.parse(fs.readFileSync(path.join(dataDir, 'engineer_self.json'), 'utf8')); } catch { /* 没有个体账就是空自我模型 */ }
           const events = [...rows('decisions.jsonl'), ...rows('dead_letters.jsonl')];
@@ -228,7 +229,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         case '/api/world/governor-brief': { // 双向统御翻译官：四圈只读快照 -> 防漏上行汇报；带 cmd 同时返回下行意图拆包 + 承诺对账单（对账单 id 进 expectedCommitIds，没有实证就如实报 omittedIds）；绝不写盘
           const q = u.searchParams; const level = q.get('level') ?? 'L1'; const csv = (k) => String(q.get(k) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
           const f = getFacade();
-          const rows = (file) => { try { return fs.readFileSync(path.join(dataDir, file), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } }); } catch { return []; } };
+          const rows = (file) => { try { return fs.readFileSync(path.join(dataDir, file), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch (e) { return noteFault('admin_api#3', e, []); } }); } catch (e) { return noteFault('admin_api#4', e, []); } };
           const bankFile = path.join(dataDir, 'attention_bank.json'); const bank = loadAttentionBank(bankFile); const nh = nicheHealth(bank);
           const diag = diagnoseThorns([...rows('decisions.jsonl'), ...rows('dead_letters.jsonl')]);
           const sc = f.stateCompiler; const real = sc.loadStateLedger(path.join(dataDir, 'state_ledger.json')); const prod = real.events.length > 0;
@@ -477,7 +478,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const sim = simulatePathsCounterfactual({ candidatePaths: paths, tabooPatterns: persistedTaboos(dataDir) });
           const jump = proposeCoordinateJump({ blockedRoutes: nodes.filter((n) => blockedIds.has(n.id)), worldNodes: nodes, goalPosts });
           const rf = path.join(dataDir, 'execution_receipts.jsonl'); // 只读：把本次预演的预测与网关真实回执对账（缺文件/坏行=空对账），corrections 只透出、不落盘
-          const receipts = fs.existsSync(rf) ? fs.readFileSync(rf, 'utf8').split(/\r?\n/).slice(-200).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+          const receipts = fs.existsSync(rf) ? fs.readFileSync(rf, 'utf8').split(/\r?\n/).slice(-200).map((l) => { try { return JSON.parse(l); } catch (e) { return noteFault('admin_api#5', e, null); } }).filter(Boolean) : [];
           const reconcile = reconcilePredictionsWithReceipts(sim.ranked.map((p) => ({ id: p.id, action: p.steps.at(-1)?.action, predictedRisk: p.predictedRisk })), receipts);
           send(res, 200, { ok: true, readOnly: true, nodeCount: nodes.length, goalPosts, potential, jump, counterfactual: { verdict: sim.verdict, winner: sim.winner, prunedReasons: sim.prunedReasons }, behaviorTree: compileWinnerToBehaviorTree(sim.winner), reconcile });
           break;

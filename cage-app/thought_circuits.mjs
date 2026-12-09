@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { noteFault } from '../core/safe_io.mjs';
 const FILE = 'thought_circuits.json';
 const MAX_CIRCUITS = 200; // 只留最近 200 条，超了沉掉最老的（回路宁可沉底也不删干净）
 const W_INIT = 1.0, W_STEP = 0.5, W_MIN = 0.1, W_MAX = 10;
@@ -57,7 +58,7 @@ function readAll(dataDir) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(dataDir, FILE), 'utf8'));
     return Array.isArray(d) ? d.filter((x) => x && typeof x === 'object').map((c) => ({ ...c, ...causalOf(c), weight: clampW(c.weight), reuseCount: Number(c.reuseCount) || 0 })) : [];
-  } catch { return []; }
+  } catch (e) { return noteFault('thought_circuits#1', e, []); }
 }
 function writeAll(dataDir, list) {
   fs.mkdirSync(dataDir, { recursive: true });

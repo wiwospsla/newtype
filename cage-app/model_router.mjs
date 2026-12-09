@@ -11,7 +11,7 @@ export const ROUTE_TARGETS = Object.freeze({
 /** 标准远程上游白名单：只有这些 host 才允许「按模型名自动改道」，其余（尤其 127.0.0.1 测试假上游）一律不改道 */
 const REMOTE_HOSTS = new Set(['api.deepseek.com', 'api.lmuai.ai', 'api.codekey.ai', 'api.anthropic.com', 'api.openai.com']);
 const LOCAL_HOST_RE = /^(127\.|localhost$|::1$|\[::1\]$|0\.0\.0\.0$)/i;
-const hostOf = (u) => { try { return new URL(String(u || '')).hostname.toLowerCase(); } catch { return ''; } };
+const hostOf = (u) => { try { return new URL(String(u || '')).hostname.toLowerCase(); } catch (e) { if (e instanceof TypeError) return ''; throw e; } }; // 非法 URL 只会抛 TypeError
 export const isLocalUpstream = (u) => LOCAL_HOST_RE.test(hostOf(u));
 export const isStandardRemoteUpstream = (u) => REMOTE_HOSTS.has(hostOf(u));
 const DEFAULT_SUGGEST = [['claude', ROUTE_TARGETS.claude], ['deepseek', ROUTE_TARGETS.deepseek]];
@@ -55,7 +55,7 @@ export function resolveRouteForModel(model, defaultUpstream, routeMap = null, de
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p === 'string' ? p : String(p?.text || ''))).join('') : '');
 const toolIn = (t) => (t?.function ? { name: String(t.function.name || ''), ...(t.function.description ? { description: String(t.function.description) } : {}), input_schema: t.function.parameters || { type: 'object', properties: {} } } : (t && typeof t === 'object' ? t : null));
 const CHOICE = { auto: { type: 'auto' }, required: { type: 'any' }, none: { type: 'none' } };
-const parseArgs = (s) => { try { return JSON.parse(String(s || '{}')); } catch { return {}; } };
+const parseArgs = (s) => { try { return JSON.parse(String(s || '{}')); } catch (e) { if (e instanceof SyntaxError) return {}; throw e; } }; // 模型吐的参数不合法是常态；JSON.parse 只会抛 SyntaxError，其他异常照实上抛
 
 /** OpenAI /v1/chat/completions 请求体 → Anthropic /v1/messages 请求体（一律非流式，回包再透明转回 OpenAI） */
 export function openaiToAnthropicBody(body = {}) {

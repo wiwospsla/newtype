@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { noteFault } from '../core/safe_io.mjs';
 
 /** 核心资产：dataDir 下的治理数据；PARENT_ASSETS 是上级目录里的用户原话全集 */
 export const CORE_ASSETS = ['experiences_data.json', 'scold_lessons.json', 'thought_circuits.json', 'evolved_guards.json', 'custom_rules.json', 'adaptive_cage.json', 'allowed_models.json', 'warden_runs.json', 'latest_report.md'];
@@ -46,7 +47,7 @@ function decryptBuf(packed, pass) {
   d.setAuthTag(packed.subarray(packed.length - 16));
   return Buffer.concat([d.update(packed.subarray(28, packed.length - 16)), d.final()]); // 口令错/被篡改在这抛错，绝不返回脏数据
 }
-function readManifest(dir) { try { return JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8')); } catch { return null; } }
+function readManifest(dir) { try { return JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8')); } catch (e) { return noteFault('auto_backup#1', e, null); } }
 /** 备份清单（最旧在前，名字排序 = 创建顺序）：只读 manifest 摘要，坏备份当空，绝不让一个坏备份拖垮接口 */
 export function listBackups(backupRoot) {
   try {
@@ -57,7 +58,7 @@ export function listBackups(backupRoot) {
         const files = Array.isArray(m.files) ? m.files : [];
         return { name, path: full, at: String(m.backupAt || ''), files: files.length, encrypted: m.encrypted === true, redactedCount: Number(m.redactedCount) || 0, bytes: files.reduce((n, f) => n + (Number(f.bytes) || 0), 0) };
       });
-  } catch { return []; }
+  } catch (e) { return noteFault('auto_backup#2', e, []); }
 }
 /**
  * 独立验真（防篡改）：逐文件读取（加密先解密）重算 sha256 与 manifest 比对。

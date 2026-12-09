@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 // ★ 零依赖同义词扩展 + BM25：用户换一套同义词问（字面零重合）也能召回对口的坑
 import { bm25Score, SEMANTIC_MIN_SCORE } from './semantic_rank.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 export const PLAYBOOK_FILE = 'ace_playbook.json';
 const MAX_ENTRIES = 500; // 账本上限：超量只丢最老的一条，绝不无限涨
 const LEGACY_FILE = 'experiences_data.json';
@@ -21,7 +22,7 @@ function readAll(dataDir) {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(dataDir, PLAYBOOK_FILE), 'utf8'));
     return (Array.isArray(d) ? d : Array.isArray(d?.entries) ? d.entries : []).filter((x) => x && typeof x === 'object');
-  } catch { return []; }
+  } catch (e) { return noteFault('ace_playbook#1', e, []); }
 }
 /** 写账本：先写临时文件再 rename（原子替换，绝不留半截 JSON） */
 function writeAll(dataDir, list) {

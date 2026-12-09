@@ -11,6 +11,7 @@ import { coldStartRepoToWorld } from './cold_start_repo.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants } from '../core/topological_cell_complex.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const CAVITIES = ['entry', 'core', 'data', 'tests'];
 const EDGES = [['entry', 'core'], ['core', 'data'], ['entry', 'data'], ['tests', 'entry'], ['tests', 'core'], ['tests', 'data']];
@@ -21,7 +22,7 @@ const SKIP = new Set(['node_modules', '.git', '.newtype', 'dist', 'build', '__py
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const split = (s) => String(s).split(/\r?\n/);
 const nt = (dir, name) => path.join(dir, '.newtype', name);
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return noteFault('cli#1', e, null); } };
 const classify = (rel) => (/(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]+$/i.test(rel) ? 'tests'
   : /(^|\/)(data|db|models?|schema|migrations?|store)(\/|\.[a-z]+$)|\.sql$/i.test(rel) ? 'data'
   : /(^|\/)(index|main|cli|app|server)\.[a-z]+$|(^|\/)bin\//i.test(rel) ? 'entry' : 'core');
@@ -74,7 +75,7 @@ function topology(present) {
 export function runDoctor({ cwd = process.cwd() } = {}) {
   const ver = process.versions.node.split('.').map(Number); const need = [23, 4, 0];
   const nodeOk = (() => { for (let i = 0; i < 3; i++) if (ver[i] !== need[i]) return ver[i] > need[i]; return true; })();
-  const probe = (cmd) => { try { return spawnSync(`${cmd} --version`, { shell: true, encoding: 'utf8', timeout: 5000, windowsHide: true }).status === 0; } catch { return false; } };
+  const probe = (cmd) => { try { return spawnSync(`${cmd} --version`, { shell: true, encoding: 'utf8', timeout: 5000, windowsHide: true }).status === 0; } catch (e) { return noteFault('cli#2', e, false); } };
   const capabilities = { git: probe('git'), tsc: probe('tsc'), ollama: probe('ollama'), comfyui: probe('comfy') || Boolean(process.env.COMFYUI_PATH) };
   const hasGraymodel = fs.existsSync(nt(path.resolve(cwd), 'graymodel.md'));
   const nextStep = !nodeOk ? `请先把 Node 升级到 >= 23.4.0（当前 ${process.versions.node}）` : hasGraymodel ? '已有灰模：改完代码后运行 newtype guard 校验' : '运行 newtype graymodel 生成灰模（空目录会生成初始骨架）';
@@ -156,5 +157,5 @@ function main(argv) {
   if (!run) { process.stderr.write('用法: newtype doctor | graymodel [dir] [--goal "..."] | guard [dir] [--expect a,b] [--test-cmd "..."] | handoff [dir] [--parallel N]\n'); return 2; }
   const r = run(); process.stdout.write(`${JSON.stringify(r, null, 2)}\n`); return cmd === 'doctor' || r.ok ? 0 : 1; // doctor 只汇报，Node 版本不够也是退出码 0，结论看 JSON 里的 ok
 }
-const self = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+const self = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch (e) { return noteFault('cli#3', e, false); } })();
 if (self) process.exit(main(process.argv.slice(2)));

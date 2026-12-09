@@ -5,6 +5,7 @@
 // ④ 只做加法不做覆盖：先写临时文件再 rename 原子替换，绝不因为并发或断电写出半截统计。
 import fs from 'node:fs';
 import path from 'node:path';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const QUOTA_CONFIG_FILE = 'quota_config.json';
 export const QUOTA_USAGE_FILE = 'quota_usage.json';
@@ -16,7 +17,7 @@ const n0 = (v) => Math.max(0, Math.floor(Number(v) || 0));
 export const todayKey = (nowMs = Date.now()) => { const d = new Date(nowMs); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const emptyCounters = () => ({ requests: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 });
 function readJsonSafe(file) {
-  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && typeof d === 'object' ? d : null; } catch { return null; }
+  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && typeof d === 'object' ? d : null; } catch (e) { return noteFault('quota_guard#1', e, null); }
 }
 function writeJsonAtomic(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

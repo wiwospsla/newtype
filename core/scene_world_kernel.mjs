@@ -13,7 +13,7 @@ const okId = (s) => /^(?!\d+$)[\w.:/-]+$/.test(s) && !BAD.has(s); // 纯数字 i
 const BLOAT_BYTES = 256;
 const fail = (error, extra = {}) => ({ ok: false, error, ...extra });
 /** JSON 深拷贝：保证可落盘，不可序列化返回 undefined */
-const clone = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return undefined; } };
+const clone = (v) => { try { const s = JSON.stringify(v); return s === undefined ? undefined : JSON.parse(s); } catch (e) { if (e instanceof TypeError) return undefined; throw e; } }; // 循环引用 / BigInt 抛 TypeError；undefined/function/Symbol 序列化得 undefined
 const ports = (a) => (Array.isArray(a) ? a.map(str).filter(Boolean) : []);
 const getNode = (w, id) => (has(w.nodes, id) ? w.nodes[id] : null);
 const childrenOf = (w, id) => Object.values(w.nodes).filter((n) => n.parentId === id);
