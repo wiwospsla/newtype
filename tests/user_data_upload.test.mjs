@@ -156,10 +156,10 @@ test('③b packUploadArchive：真 .tar.gz 含 manifest+脱敏文件、无红线
   assert.equal(r.archivePath, path.join(dir, 'upload_outbox', `${bundle.bundleId}.tar.gz`));
   assert.ok(r.archiveBytes > 0 && fs.statSync(r.archivePath).size === r.archiveBytes);
   assert.equal(r.entriesCount, 2);
-  const names = execFileSync('tar', ['-tzf', r.archivePath], { encoding: 'utf8' }).split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
+  const names = execFileSync('tar', ['-tzf', path.basename(r.archivePath)], { cwd: path.dirname(r.archivePath), encoding: 'utf8' }).split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
   assert.deepEqual(names.sort(), ['experiences_data.json', 'manifest.json']);
   for (const b of M.BANNED_UPLOAD_FILES) assert.ok(!names.includes(b), `压缩包不得含 ${b}`);
-  execFileSync('tar', ['-xzf', r.archivePath, '-C', ex]);
+  execFileSync('tar', ['-xzf', path.basename(r.archivePath), '-C', ex.replaceAll('\\', '/')], { cwd: path.dirname(r.archivePath) });
   const man = JSON.parse(fs.readFileSync(path.join(ex, 'manifest.json'), 'utf8'));
   assert.equal(man.bundleId, bundle.bundleId); assert.equal(man.sha256, bundle.sha256);
   assert.equal(man.fileCount, 1); assert.equal(man.redactedCount, bundle.redactedCount);

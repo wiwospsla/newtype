@@ -1494,7 +1494,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const upstream = flag('--upstream', process.env.CAGE_UPSTREAM);
   if (!upstream) { console.error('用法: node cage-app/proxy.mjs --upstream <url> [--port 18900] [--host 127.0.0.1] [--data-dir <dir>]'); process.exit(2); }
   const dataDirCli = flag('--data-dir', process.env.CAGE_DATA_DIR || path.join(process.cwd(), 'data'));
-  const appCli = createCageApp({ upstream, dataDir: dataDirCli, host: flag('--host', '127.0.0.1'), port: Number(flag('--port', 18900)), allowedRoot: flag('--allowed-root', process.env.CAGE_ALLOWED_ROOT || ''), singleWriter: true });
+  const appCli = createCageApp({ upstream, dataDir: dataDirCli, host: flag('--host', process.env.CAGE_HOST || '127.0.0.1'), port: Number(flag('--port', process.env.CAGE_PORT || 18900)), allowedRoot: flag('--allowed-root', process.env.CAGE_ALLOWED_ROOT || ''), singleWriter: true, maxConcurrentPerUpstream: Number(process.env.CAGE_MAX_CONCURRENT) > 0 ? Number(process.env.CAGE_MAX_CONCURRENT) : 32 });
   installProcessGuards(appCli, { logger: appCli.logger, dataDir: dataDirCli });
   appCli.start().catch((e) => { console.error('[cage-app] 启动失败:', e?.message); process.exitCode = 1; });
 }

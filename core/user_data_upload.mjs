@@ -241,8 +241,10 @@ export function packUploadArchive(dataDir, bundle) {
     fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
     for (const f of bundle.files) fs.writeFileSync(path.join(stage, f.name), f.content, 'utf8');
     const dir = path.dirname(out); if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    execFileSync('tar', ['-czf', tmp, '-C', stage, '.'], { stdio: 'pipe' });
-    const entries = execFileSync('tar', ['-tzf', tmp], { encoding: 'utf8', stdio: 'pipe' })
+    // cwd + 相对文件名：GNU tar（Git-bash）会把 C:\... 当成 host:path 远程路径而失败
+    const tarOpt = { cwd: dir, stdio: 'pipe' }; const tmpName = path.basename(tmp);
+    execFileSync('tar', ['-czf', tmpName, '-C', stage, '.'], tarOpt);
+    const entries = execFileSync('tar', ['-tzf', tmpName], { ...tarOpt, encoding: 'utf8' })
       .split(/\r?\n/).map((s) => s.replace(/^\.\//, '')).filter((s) => s && !s.endsWith('/'));
     if (entries.some((e) => BANNED.has(path.basename(e).toLowerCase()))) return { ok: false, error: 'BANNED_IN_ARCHIVE' };
     fs.renameSync(tmp, out);

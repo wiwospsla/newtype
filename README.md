@@ -6,6 +6,15 @@
 
 ---
 
+## 30 秒生产极速上手
+
+1. **极简 CLI（4 个大白话动词）**（零依赖，Node >= 23.4）：`node tools/cli.mjs doctor` 体检环境；`graymodel` 生成项目灰模；`guard` 改完代码后校验；`handoff` 出交接包。`npm i -g .` 之后可直接写 `newtype doctor / graymodel / guard / handoff`。
+2. **Docker 一键起生产网关**：`cp .env.example .env`，在 `.env` 里填 `CAGE_UPSTREAM`（和按需填 `CAGE_UPSTREAM_KEY`、`CAGE_WARDEN_TOKEN`），然后 `docker compose up -d`。网关监听 18900，`./data` 挂载为持久化目录，容器自带 `/api/healthz` 健康检查。
+3. **零官方账号接入 Claude Code / Codex**：网关起来后运行 `tools\claude-local.cmd`（Codex 用 `tools\codex-local.cmd`），自动指向 `http://127.0.0.1:18900`。
+4. **生产观测**：Prometheus 抓 `/api/metrics?format=prometheus`；`CAGE_OTLP_URL` 上报 OTLP/HTTP 追踪；`CAGE_SENTRY_DSN` 上报 Sentry（灰度熔断回滚会自动发事件）。
+
+---
+
 ## 一、我们到底在解决什么真实问题？
 
 市面上绝大多数 AI 应用和 Agent 存在 5 个根本顽疾：

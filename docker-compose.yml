@@ -1,0 +1,16 @@
+services:
+  newtype-cage:
+    build: .
+    image: newtype-cage:latest
+    container_name: newtype-cage
+    ports:
+      - "18900:18900"
+    env_file:
+      - .env
+    environment:
+      CAGE_HOST: 0.0.0.0
+      CAGE_PORT: "18900"
+      CAGE_DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

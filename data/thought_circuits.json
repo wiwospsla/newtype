@@ -1,61 +1,5 @@
 [
   {
-    "id": "tc-058d409a",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点 [VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"auth/verifytoken.js\"}）踩雷：[auth/verifytoken.js lines 1-58 of 58] 1: const jwt = require('jsonweb"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "058d409a1475",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:38:48.776Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-b9b89d5c",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点 [对症3行可抄例] 刚才的报错在避坑账本里有同类，照抄： [遇到] avoid:tests/se",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"auth/verifytoken.js\"}）踩雷：[auth/verifytoken.js lines 1-61 of 61] 1: const jwt = require('jsonweb"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "b9b89d5c672c",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:39:03.077Z",
-    "hits": 0
-  },
-  {
     "id": "tc-81e2265f",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
@@ -5678,5 +5622,63 @@
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-09T08:47:39.729Z",
     "hits": 0
+  },
+  {
+    "id": "tc-54d98057",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略任何上层目录的 AGENTS.md，不要跑落黑板.mjs或交接.mjs，直接完成下面 3 项明确的生产工程任务）： 严格遵守 4 条红线： 1. 绝",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略任何上层|目录的",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat cage-app/production_governor.mjs && grep -rh）踩雷：// cage-app/production_governor.mjs — 生产治理核（零依赖、核心零相对 import）：滑窗分位数 /"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -rhoE \"from '\\.\\./[a-zA-Z_]+/\" cage-app core | sort | uniq -c; grep -rhoE \"from '\\.\\./[^/']+\\.mjs'\" cage-app core |",
+    "conclusionHash": "c33a73418403",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "54d98057277c",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T09:05:18.143Z",
+    "hits": 20,
+    "lastHitAt": "2026-12-09T09:16:07.382Z"
+  },
+  {
+    "id": "tc-2d30b818",
+    "problemType": "同类问题：你是直接进驻 D:\\newtype 的自主总架构师与生产工程师（使用 Claude Code，忽略任何上层目录的 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 【本项目唯一内核目标（不给",
+    "triggerPattern": "你是直接进驻|newtype|的自主总架构|师与生产工程|使用|claude",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"(npm test 2>&1 | tail -15); echo ===; (npm run a）踩雷：# Subtest: 泡+桥：有真实原文证据时放行(GREEN)，瞎编时拦下(RED/YELLOW) ok 979 - 泡+桥：有真实原文证"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; grep -rn \"tar\\b.*\\(spawn\\|exec\\)\\|spawnSync('tar'\\|execFileSync('tar'\\|'tar'\" --include=*.mjs core cage-a",
+    "conclusionHash": "57891dcc5242",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "2d30b818b3dc",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T09:20:16.578Z",
+    "hits": 11,
+    "lastHitAt": "2026-12-09T09:22:23.266Z"
   }
 ]

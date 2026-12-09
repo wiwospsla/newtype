@@ -270,6 +270,54 @@ test('⑦ Sentry Envelope：未配置 no-op；本地 /api/42/envelope/ 真收到
   assert.equal((await createProductionGovernor().reportSentry('error', 'x', {}, 'not a dsn')).reason, 'bad_dsn');
 });
 
+test('⑦b reportSentry 边界：非法 DSN / 缺 key / 缺 projectId 不抛错，返回 sent:false 并计失败、记告警', async () => {
+  for (const bad of ['not a dsn', 'http://127.0.0.1:9/', 'http://127.0.0.1:9']) {
+    const gov = createProductionGovernor();
+    const r = await gov.reportSentry('error', 'x', {}, bad);
+    assert.deepEqual(r, { sent: false, reason: 'bad_dsn' }, bad);
+    const s = gov.snapshot();
+    assert.equal(s.sentryFailed, 1); assert.equal(s.sentryExported, 0);
+    assert.ok(s.alerts.some((a) => a.code === 'SENTRY_BAD_DSN'));
+  }
+  const noKey = createProductionGovernor();
+  assert.equal((await noKey.reportSentry('error', 'x', {}, 'http://127.0.0.1:9/42')).reason, 'bad_dsn', '缺 key');
+  assert.equal(noKey.snapshot().sentryConfigured, false);
+  assert.equal(createProductionGovernor({ sentryDsn: 'http://k@127.0.0.1:9/1' }).snapshot().sentryConfigured, true);
+  const warns = [];
+  const w = createProductionGovernor({ onWarn: (c, d) => warns.push([c, d]) });
+  await w.reportSentry('error', 'x', {}, 'nope');
+  assert.equal(warns[0][0], 'SENTRY_BAD_DSN');
+  let status = 500;
+  const http500 = createProductionGovernor({ sentryDsn: 'http://k@h/7', fetchImpl: async () => ({ ok: false, status, text: async () => '' }) });
+  assert.deepEqual(await http500.reportSentry('error', 'x'), { sent: false, reason: 'http_500' });
+  status = 200;
+  const okGov = createProductionGovernor({ sentryDsn: 'http://k@h/7', fetchImpl: async (u) => ({ ok: true, status: 200, text: async () => (u.includes('/api/7/envelope/') ? '' : 'wrong-url') }) });
+  const ok = await okGov.reportSentry(undefined, 123);
+  assert.equal(ok.sent, true); assert.match(ok.eventId, /^[0-9a-f]{32}$/);
+});
+
+test('⑦c 告警缓冲有界：灌 60 条 bad DSN，缓冲恰好封顶 50 条，快照只露最近 10 条', async () => {
+  const gov = createProductionGovernor();
+  for (let i = 0; i < 49; i++) await gov.reportSentry('error', 'x', {}, 'bad' + i);
+  assert.equal(gov.snapshot().alertsBuffered, 49);
+  await gov.reportSentry('error', 'x', {}, 'bad49');
+  assert.equal(gov.snapshot().alertsBuffered, 50, '第 50 条不能被提前挤掉');
+  for (let i = 0; i < 10; i++) await gov.reportSentry('error', 'x', {}, 'bad' + i);
+  const s = gov.snapshot();
+  assert.equal(s.alertsBuffered, 50); assert.equal(s.alerts.length, 10); assert.equal(s.sentryFailed, 60);
+});
+
+test('⑨ 容器化配置：Dockerfile / docker-compose.yml / .env.example 存在且含关键生产指令，且不含真实密钥', () => {
+  const read = (f) => { assert.ok(fs.existsSync(path.join(REPO, f)), f + ' 存在'); return readLines(f).join('\n'); };
+  const df = read('Dockerfile'); const dc = read('docker-compose.yml'); const env = read('.env.example');
+  for (const n of ['FROM node:24-alpine', 'HEALTHCHECK', '/api/healthz', 'EXPOSE 18900', 'USER node', 'cage-app/proxy.mjs']) assert.ok(df.includes(n), 'Dockerfile 含 ' + n);
+  for (const n of ['./data:/app/data', '18900:18900', 'restart: unless-stopped', 'env_file']) assert.ok(dc.includes(n), 'compose 含 ' + n);
+  for (const n of ['CAGE_UPSTREAM', 'CAGE_UPSTREAM_KEY', 'CAGE_PORT', 'CAGE_OTLP_URL', 'CAGE_SENTRY_DSN', 'CAGE_MAX_CONCURRENT', 'CAGE_FSM_SLOT_LOCK']) assert.ok(env.includes(n + '='), '.env.example 含 ' + n);
+  assert.ok(!/sk-[A-Za-z0-9]{10,}/.test(env), '.env.example 不含真实密钥');
+  const pack = readLines('tools/pack_release.mjs').join('\n');
+  for (const f of ['Dockerfile', 'docker-compose.yml', '.env.example']) assert.ok(pack.includes("'" + f + "'"), f + ' 在打包白名单');
+});
+
 test('⑧ 本机网关一键启动脚本：claude-local.cmd / codex-local.cmd 存在且指向 127.0.0.1:18900', () => {
   const cases = [['tools/claude-local.cmd', 'ANTHROPIC_BASE_URL=http://127.0.0.1:18900', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1', 'ANTHROPIC_AUTH_TOKEN', 'npx -y @anthropic-ai/claude-code %*'], ['tools/codex-local.cmd', 'OPENAI_BASE_URL=http://127.0.0.1:18900/v1', 'OPENAI_API_KEY', 'npx -y @openai/codex %*']];
   for (const [f, ...needles] of cases) {

@@ -167,7 +167,7 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
       latency: latency(),
       bulkhead: { defaultMaxConcurrent: defaultMax, rejectedTotal, buckets: bulk },
       canary: { ...canary, lanes: { baseline: laneStats(lanes.baseline), candidate: laneStats(lanes.candidate) } },
-      otelExported, otelFailed, otlpConfigured: Boolean(otlpUrl), sentryExported, sentryFailed, sentryConfigured: Boolean(sentryDsn), alerts: alerts.slice(-10),
+      otelExported, otelFailed, otlpConfigured: Boolean(otlpUrl), sentryExported, sentryFailed, sentryConfigured: Boolean(sentryDsn), alertsBuffered: alerts.length, alerts: alerts.slice(-10),
     };
   }
   return { recordLatency, latency, acquireBulkhead, configureCanary, selectCanaryRoute, recordCanaryOutcome, parseTraceparent, ensureTraceparent, newSpanId, exportOtlpSpan, reportSentry, snapshot };
