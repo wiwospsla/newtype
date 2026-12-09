@@ -151,14 +151,19 @@ export function anthropicSseChunkToOpenaiLines(eventType, dataObj, model = '', i
     const blk = obj?.content_block || {};
     if (blk.type !== 'tool_use') return ''; // 文本块开场不推空 delta，等真正的 text_delta 再推
     const slot = state && typeof state === 'object' ? (Number(state.toolIndex) || 0) : Math.max(0, Number(obj?.index) || 0);
-    if (state && typeof state === 'object') state.toolIndex = slot + 1;
+    if (state && typeof state === 'object') {
+      state.toolIndex = slot + 1;
+      if (!state.blockToSlot) state.blockToSlot = new Map();
+      state.blockToSlot.set(Number(obj?.index), slot); // Anthropic block index → OpenAI tool slot，交错 delta 按它精确归位
+    }
     return sseChunk(outId, model, { tool_calls: [{ index: slot, id: String(blk.id || `call_cage_${slot}`), type: 'function', function: { name: String(blk.name || ''), arguments: '' } }] });
   }
   if (t === 'content_block_delta') {
     const d = obj?.delta || {};
     if (d.type === 'text_delta') return sseChunk(outId, model, { content: String(d.text || '') });
     if (d.type === 'input_json_delta') {
-      const slot = state && typeof state === 'object' ? Math.max(0, (Number(state.toolIndex) || 1) - 1) : Math.max(0, Number(obj?.index) || 0);
+      const mapped = state && typeof state === 'object' && state.blockToSlot instanceof Map ? state.blockToSlot.get(Number(obj?.index)) : undefined;
+      const slot = Number.isInteger(mapped) ? mapped : (state && typeof state === 'object' ? Math.max(0, (Number(state.toolIndex) || 1) - 1) : Math.max(0, Number(obj?.index) || 0)); // 查不到映射才回退到最近一个槽
       return sseChunk(outId, model, { tool_calls: [{ index: slot, function: { arguments: String(d.partial_json || '') } }] });
     }
     if (d.type === 'thinking_delta') return sseChunk(outId, model, { reasoning_content: String(d.thinking || '') }); // 思考增量映射成 OpenAI 兼容的 reasoning_content

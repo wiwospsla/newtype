@@ -53,16 +53,23 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
 
   // ② 并发舱壁：按桶限流，超限立刻拒绝（不排队、不拖累别的桶）
   const buckets = new Map();
-  function acquireBulkhead(bucket = 'default', maxConcurrent = defaultMax) {
+  // 每个活跃槽位带 expiresAt：异常路径漏调 release 也会在 ttlMs 后被自动回收，不会永久 429
+  const sweepBucket = (s, now) => {
+    for (const [tok, expiresAt] of s.slots) if (expiresAt <= now) { s.slots.delete(tok); s.active -= 1; s.expired += 1; }
+  };
+  function acquireBulkhead(bucket = 'default', maxConcurrent = defaultMax, { ttlMs = 120000 } = {}) {
     const name = String(bucket || 'default');
     let s = buckets.get(name);
-    if (!s) { s = { active: 0, maxConcurrent: defaultMax, admitted: 0, rejected: 0 }; buckets.set(name, s); }
+    if (!s) { s = { active: 0, maxConcurrent: defaultMax, admitted: 0, rejected: 0, expired: 0, slots: new Map() }; buckets.set(name, s); }
     const max = Math.max(1, Math.floor(num(maxConcurrent, defaultMax)));
     s.maxConcurrent = max;
+    const now = Date.now();
+    sweepBucket(s, now);
     if (s.active >= max) { s.rejected += 1; return { ok: false, code: 'BULKHEAD_REJECTED', active: s.active, maxConcurrent: max }; }
+    const token = Symbol('slot'); s.slots.set(token, now + Math.max(1, num(ttlMs, 120000)));
     s.active += 1; s.admitted += 1;
     let released = false;
-    return { ok: true, active: s.active, maxConcurrent: max, release() { if (released) return false; released = true; s.active -= 1; return true; } };
+    return { ok: true, active: s.active, maxConcurrent: max, release() { if (released) return false; released = true; if (!s.slots.delete(token)) return false; s.active -= 1; return true; } };
   }
 
   // ③ 灰度分流 + 自动熔断回滚
@@ -112,8 +119,10 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
   // 标准 OTLP/HTTP JSON span 异步上报：没配 url 零开销；失败只记结构化告警，永不抛、永不阻塞转发
   async function exportOtlpSpan(span = {}, url = otlpUrl) {
     if (!url) return { exported: false, reason: 'no_otlp_url' };
+    const okTime = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+    if (!okTime(span.startMs) || !okTime(span.endMs) || Number(span.endMs) < Number(span.startMs)) return { exported: false, reason: 'invalid_span_times' }; // 绝不用 Date.now() 补出负时长 span
     try {
-      const nano = (ms) => String(BigInt(Math.round(num(ms, Date.now()))) * 1000000n);
+      const nano = (ms) => String(BigInt(Math.round(Number(ms))) * 1000000n);
       const attributes = Object.entries(span.attributes || {}).map(([key, v]) => ({ key, value: Number.isInteger(v) ? { intValue: String(v) } : { stringValue: String(v) } }));
       const otlpSpan = { traceId: span.traceId, spanId: span.spanId, name: span.name || 'gateway.forward', kind: span.kind ?? 2, startTimeUnixNano: nano(span.startMs), endTimeUnixNano: nano(span.endMs), attributes, status: { code: span.ok === false ? 2 : 1 } };
       if (span.parentSpanId) otlpSpan.parentSpanId = span.parentSpanId;
@@ -129,8 +138,8 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
   }
 
   function snapshot() {
-    const bulk = {}; let rejectedTotal = 0;
-    for (const [k, s] of buckets) { bulk[k] = { ...s }; rejectedTotal += s.rejected; }
+    const bulk = {}; let rejectedTotal = 0; const now = Date.now();
+    for (const [k, s] of buckets) { sweepBucket(s, now); bulk[k] = { active: s.active, maxConcurrent: s.maxConcurrent, admitted: s.admitted, rejected: s.rejected, expired: s.expired }; rejectedTotal += s.rejected; }
     return {
       latency: latency(),
       bulkhead: { defaultMaxConcurrent: defaultMax, rejectedTotal, buckets: bulk },

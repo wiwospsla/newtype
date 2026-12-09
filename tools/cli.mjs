@@ -27,7 +27,7 @@ const classify = (rel) => (/(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.[a-z]
   : /(^|\/)(index|main|cli|app|server)\.[a-z]+$|(^|\/)bin\//i.test(rel) ? 'entry' : 'core');
 function writeAtomic(file, text) { // tmp + rename，崩在半路也不会留下半截文件
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
 }
 
 /** 扫磁盘实然：源码文件按 4 个标准腔体归类，并收集 TODO/FIXME 等半吊子标记（= 漂移） */

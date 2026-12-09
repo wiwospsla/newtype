@@ -112,6 +112,35 @@ test('② 舱壁真网关：maxConcurrent=2，6 个慢请求严格放行 2 个�
   assert.equal(app.prodGov.snapshot().bulkhead.rejectedTotal, 4);
 });
 
+test('②b 舱壁 TTL 兜底：故意不 release，ttlMs 到期后自动回收，不会永久 429 死锁', async () => {
+  const gov = createProductionGovernor();
+  const leaked = gov.acquireBulkhead('ttl-b', 1, { ttlMs: 30 }); // 故意不调 release()
+  assert.ok(leaked.ok);
+  assert.equal(gov.acquireBulkhead('ttl-b', 1, { ttlMs: 30 }).ok, false, 'TTL 未到仍被舱壁拦住');
+  await sleep(50);
+  const again = gov.acquireBulkhead('ttl-b', 1, { ttlMs: 30 });
+  assert.equal(again.ok, true, 'TTL 到期后自动回收，不死锁');
+  assert.equal(leaked.release(), false, '过期槽位的迟到 release 不能多还名额');
+  assert.equal(gov.acquireBulkhead('ttl-b', 1).ok, false, '迟到 release 没有放出多余名额');
+  const snapGov = createProductionGovernor();
+  assert.ok(snapGov.acquireBulkhead('snap-b', 2, { ttlMs: 30 }).ok);
+  await sleep(50);
+  assert.equal(snapGov.snapshot().bulkhead.buckets['snap-b'].active, 0, 'snapshot() 也会先清理过期槽位');
+});
+
+test('④b exportOtlpSpan 时间戳非法（start>end / 缺 startMs / 非有限数）一律拒绝，不用 Date.now() 补洞', async (t) => {
+  const sink = await bootOtlpSink(t);
+  const gov = createProductionGovernor({ otlpUrl: sink.url });
+  const base = { traceId: '4bf92f3577b34da6a3ce929d0e0e4736', spanId: '00f067aa0ba902b7' };
+  const bad = { exported: false, reason: 'invalid_span_times' };
+  assert.deepEqual(await gov.exportOtlpSpan({ ...base, startMs: 2000, endMs: 1000 }), bad, 'start > end');
+  assert.deepEqual(await gov.exportOtlpSpan({ ...base, endMs: 1000 }), bad, '缺 startMs');
+  assert.deepEqual(await gov.exportOtlpSpan({ ...base, startMs: 1000 }), bad, '缺 endMs');
+  assert.deepEqual(await gov.exportOtlpSpan({ ...base, startMs: NaN, endMs: 1000 }), bad, '非有限数字');
+  assert.equal(sink.spans.length, 0, '非法 span 一个字节都不能发出去');
+  assert.equal((await gov.exportOtlpSpan({ ...base, startMs: 1000, endMs: 1000 })).exported, true, '零时长合法');
+});
+
 test('③ 灰度自动熔断回滚：candidate 6 样本 4 失败 → enabled=false ratio=0 rolledBack=true', () => {
   const gov = createProductionGovernor();
   gov.configureCanary({ enabled: true, candidateModel: 'cand-v2', ratio: 0.5, maxErrorRate: 0.25, minSamples: 6 });
@@ -167,7 +196,7 @@ test('④ OTLP：未配置是 no-op；配置后本地接收端真收到标准 sp
   assert.deepEqual(span.attributes[0], { key: 'http.status_code', value: { intValue: '200' } });
   assert.equal(gov.snapshot().otelExported, 1);
   const dead = createProductionGovernor({ otlpUrl: 'http://127.0.0.1:9/v1/traces' });
-  assert.equal((await dead.exportOtlpSpan({ traceId, spanId })).exported, false);
+  assert.equal((await dead.exportOtlpSpan({ traceId, spanId, startMs: 1700000000000, endMs: 1700000000010 })).exported, false); // 时间戳合法才会真去连接收端
   assert.ok(dead.snapshot().alerts.some((a) => a.code === 'OTLP_EXPORT_FAILED'), '失败要有结构化告警');
   const gw = await bootGateway(t, { otlpUrl: sink.url });
   sink.spans.length = 0;

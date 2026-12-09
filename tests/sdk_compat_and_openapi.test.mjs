@@ -90,6 +90,23 @@ test('③ SSE 互转：thinking_delta → reasoning_content；message_delta 的 
   assert.equal(anthropicSseChunkToOpenaiLines('content_block_delta', { index: 0, delta: { type: 'signature_delta', signature: 's' } }, 'm', 'id', {}), '');
 });
 
+test('③b 并行双 tool_use + input_json_delta 交错到达：参数按 block index 精确归槽，绝不串槽', () => {
+  const state = {};
+  const feed = (type, obj) => anthropicSseChunkToOpenaiLines(type, { type, ...obj }, 'claude-x', 'm2', state);
+  const tc = (line) => JSON.parse(line.replace(/^data: /, '')).choices[0].delta.tool_calls[0];
+  const s0 = tc(feed('content_block_start', { index: 0, content_block: { type: 'tool_use', id: 'toolu_a', name: 'read_file' } }));
+  const s1 = tc(feed('content_block_start', { index: 1, content_block: { type: 'tool_use', id: 'toolu_b', name: 'grep_code' } }));
+  assert.equal(s0.index, 0); assert.equal(s1.index, 1);
+  const delta = (index, json) => tc(feed('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: json } }));
+  const seq = [[0, '{"path":'], [1, '{"pattern":'], [0, '"a.mjs"}'], [1, '"foo"}']].map(([i, j]) => ({ i, ...delta(i, j) }));
+  assert.deepEqual(seq.map((d) => d.index), [0, 1, 0, 1], '每个增量必须落回自己的槽位');
+  const joined = [0, 1].map((slot) => seq.filter((d) => d.index === slot).map((d) => d.function.arguments).join(''));
+  assert.equal(joined[0], '{"path":"a.mjs"}');
+  assert.equal(joined[1], '{"pattern":"foo"}');
+  assert.deepEqual(JSON.parse(joined[0]), { path: 'a.mjs' });
+  assert.deepEqual(JSON.parse(joined[1]), { pattern: 'foo' });
+});
+
 test('④ GET /api/openapi.json 免口令返回 OpenAPI 3.0.3；.coderabbit.yaml 已落盘并进发布白名单；world_facade.mjs 未动', async (t) => {
   const { port } = await boot(t, 'openapi');
   const r = await req(port, 'GET', '/api/openapi.json'); // 不带任何口令
