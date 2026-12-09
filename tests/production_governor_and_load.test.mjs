@@ -229,10 +229,54 @@ test('⑤ 真压测：runGatewayLoadTest + /api/metrics 含 production + 0 崩�
     assert.ok(!/catch\s*(\([^)]*\))?\s*\{\s*\}/.test(src) && !/\.catch\(\s*\(\)\s*=>\s*\{\s*\}\s*\)/.test(src), `${f} 无空 catch`);
   }
   const gov = readLines('cage-app/production_governor.mjs');
-  assert.ok(gov.length <= 176, `治理核行数 ${gov.length}`);
+  assert.ok(gov.length <= 195, `治理核行数 ${gov.length}`);
   assert.ok(!gov.some((l) => /^\s*import\s.+from\s+['"]\./.test(l) || /require\(['"]\./.test(l)), '核心零相对 import');
   assert.ok(readLines('tools/load_test_gateway.mjs').length <= 121);
   assert.equal(JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).scripts['bench:load'], 'node tools/load_test_gateway.mjs');
+});
+
+test('⑦ Sentry Envelope：未配置 no-op；本地 /api/42/envelope/ 真收到 x-sentry-envelope；灰度熔断自动上报；坏端点只告警', async (t) => {
+  assert.deepEqual(await createProductionGovernor().reportSentry('error', 'x'), { sent: false, reason: 'no_dsn' });
+  const got = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => { got.push({ url: req.url, ct: req.headers['content-type'], body: Buffer.concat(chunks).toString('utf8') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  const gov = createProductionGovernor({ sentryDsn: `http://abc123key@127.0.0.1:${server.address().port}/42` });
+  const r = await gov.reportSentry('error', 'boom-sentry', { k: 1 });
+  assert.equal(r.sent, true);
+  assert.equal(got[0].url, '/api/42/envelope/?sentry_key=abc123key&sentry_version=7');
+  assert.equal(got[0].ct, 'application/x-sentry-envelope');
+  const lines = got[0].body.split(/\r?\n/).filter(Boolean);
+  assert.equal(lines.length, 3, 'Envelope 固定 3 行：header + item header + event');
+  const [head, item, ev] = lines.map((l) => JSON.parse(l));
+  assert.equal(item.type, 'event'); assert.equal(head.event_id, ev.event_id); assert.equal(ev.event_id, r.eventId);
+  assert.match(ev.event_id, /^[0-9a-f]{32}$/);
+  assert.equal(ev.message, 'boom-sentry'); assert.equal(ev.platform, 'node'); assert.equal(ev.level, 'error'); assert.deepEqual(ev.extra, { k: 1 });
+  assert.equal(gov.snapshot().sentryExported, 1);
+  gov.configureCanary({ enabled: true, candidateModel: 'c', ratio: 1, maxErrorRate: 0.25, minSamples: 4 });
+  for (let i = 0; i < 4; i++) gov.recordCanaryOutcome('candidate', { ok: false, latencyMs: 10 });
+  const t0 = Date.now();
+  while (gov.snapshot().sentryExported < 2 && Date.now() - t0 < 3000) await sleep(10);
+  assert.equal(gov.snapshot().sentryExported, 2, '熔断回滚自动上报一次');
+  const rb = JSON.parse(got[1].body.split(/\r?\n/).filter(Boolean)[2]);
+  assert.equal(rb.message, 'CANARY_AUTO_ROLLBACK'); assert.equal(rb.level, 'warning'); assert.match(rb.extra.rollbackReason, /errorRate/);
+  const dead = createProductionGovernor({ sentryDsn: 'http://k@127.0.0.1:9/1' });
+  assert.deepEqual(await dead.reportSentry('error', 'x'), { sent: false, reason: 'error' });
+  assert.ok(dead.snapshot().alerts.some((a) => a.code === 'SENTRY_EXPORT_FAILED'), '失败要有结构化告警');
+  assert.equal((await createProductionGovernor().reportSentry('error', 'x', {}, 'not a dsn')).reason, 'bad_dsn');
+});
+
+test('⑧ 本机网关一键启动脚本：claude-local.cmd / codex-local.cmd 存在且指向 127.0.0.1:18900', () => {
+  const cases = [['tools/claude-local.cmd', 'ANTHROPIC_BASE_URL=http://127.0.0.1:18900', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1', 'ANTHROPIC_AUTH_TOKEN', 'npx -y @anthropic-ai/claude-code %*'], ['tools/codex-local.cmd', 'OPENAI_BASE_URL=http://127.0.0.1:18900/v1', 'OPENAI_API_KEY', 'npx -y @openai/codex %*']];
+  for (const [f, ...needles] of cases) {
+    const src = readLines(f).join('\n');
+    assert.ok(src.includes('127.0.0.1:18900'), `${f} 指向本机 18900 网关`);
+    for (const n of needles) assert.ok(src.includes(n), `${f} 含 ${n}`);
+  }
 });
 
 test('⑥ 灰度端到端：candidate 连续 500 → 第 4 次后自动熔断回滚，第 5 次安全切回 base-v1 返回 200', async (t) => {

@@ -32,11 +32,11 @@ function unitHash(str) {
 const mkLane = () => ({ n: 0, err: 0, lat: createRing(200) });
 const laneStats = (l) => ({ count: l.n, errors: l.err, errorRate: l.n ? l.err / l.n : 0, p99: percentile(l.lat.values(), 99) });
 
-export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUrl = '', windowSize = 500, fetchImpl = null, serviceName = 'newtype-cage', onWarn = null } = {}) {
+export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUrl = '', windowSize = 500, fetchImpl = null, serviceName = 'newtype-cage', onWarn = null, sentryDsn = process.env.CAGE_SENTRY_DSN || '' } = {}) {
   const cap = Math.max(1, Math.floor(num(windowSize, 500)));
   const defaultMax = Math.max(1, Math.floor(num(maxConcurrentPerUpstream, 32)));
   const ttftRing = createRing(cap); const totalRing = createRing(cap);
-  const alerts = []; let otelExported = 0; let otelFailed = 0;
+  const alerts = []; let otelExported = 0; let otelFailed = 0; let sentryExported = 0; let sentryFailed = 0;
   // 结构化告警：留在内存（有界）并转给外部 onWarn（proxy 里接 logger），绝不静默
   const warn = (code, detail) => {
     alerts.push({ ts: new Date().toISOString(), code, detail: String(detail) });
@@ -100,6 +100,7 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
     if (!reason) return { rolledBack: false, rollbackReason: '' };
     Object.assign(canary, { enabled: false, ratio: 0, rolledBack: true, rollbackReason: reason, rolledBackAt: new Date().toISOString() });
     warn('CANARY_ROLLBACK', reason);
+    void reportSentry('warning', 'CANARY_AUTO_ROLLBACK', { rollbackReason: reason }); // 即发即弃：reportSentry 内部吞不掉也不抛，只记 warn
     return { rolledBack: true, rollbackReason: reason };
   }
 
@@ -137,6 +138,28 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
     }
   }
 
+  // Sentry Envelope 原生上报（零依赖）：没配 DSN 零开销；失败只记 warn，永不抛、永不阻塞主链路
+  async function reportSentry(level, message, extra = {}, dsnOverride = '') {
+    const dsn = dsnOverride || sentryDsn;
+    if (!dsn) return { sent: false, reason: 'no_dsn' };
+    let u; try { u = new URL(dsn); } catch (err) { sentryFailed += 1; warn('SENTRY_BAD_DSN', err?.message || err); return { sent: false, reason: 'bad_dsn' }; }
+    const projectId = u.pathname.split('/').filter(Boolean).pop();
+    if (!u.username || !projectId) { sentryFailed += 1; warn('SENTRY_BAD_DSN', 'missing key or projectId'); return { sent: false, reason: 'bad_dsn' }; }
+    const eventId = globalThis.crypto.randomUUID().replace(/-/g, '');
+    const event = { event_id: eventId, timestamp: new Date().toISOString(), platform: 'node', level: String(level || 'error'), message: String(message), server_name: serviceName, extra };
+    const body = [{ event_id: eventId, sent_at: event.timestamp }, { type: 'event' }, event].map((x) => JSON.stringify(x)).join('\n');
+    try {
+      const url = `${u.protocol}//${u.host}/api/${projectId}/envelope/?sentry_key=${u.username}&sentry_version=7`;
+      const r = await (fetchImpl || globalThis.fetch)(url, { method: 'POST', headers: { 'content-type': 'application/x-sentry-envelope' }, body, signal: AbortSignal.timeout(2000) });
+      await r.text();
+      if (!r.ok) { sentryFailed += 1; warn('SENTRY_EXPORT_HTTP_ERROR', `HTTP ${r.status}`); return { sent: false, reason: `http_${r.status}` }; }
+      sentryExported += 1; return { sent: true, eventId };
+    } catch (err) {
+      sentryFailed += 1; warn('SENTRY_EXPORT_FAILED', err?.message || err);
+      return { sent: false, reason: 'error' };
+    }
+  }
+
   function snapshot() {
     const bulk = {}; let rejectedTotal = 0; const now = Date.now();
     for (const [k, s] of buckets) { sweepBucket(s, now); bulk[k] = { active: s.active, maxConcurrent: s.maxConcurrent, admitted: s.admitted, rejected: s.rejected, expired: s.expired }; rejectedTotal += s.rejected; }
@@ -144,8 +167,8 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
       latency: latency(),
       bulkhead: { defaultMaxConcurrent: defaultMax, rejectedTotal, buckets: bulk },
       canary: { ...canary, lanes: { baseline: laneStats(lanes.baseline), candidate: laneStats(lanes.candidate) } },
-      otelExported, otelFailed, otlpConfigured: Boolean(otlpUrl), alerts: alerts.slice(-10),
+      otelExported, otelFailed, otlpConfigured: Boolean(otlpUrl), sentryExported, sentryFailed, sentryConfigured: Boolean(sentryDsn), alerts: alerts.slice(-10),
     };
   }
-  return { recordLatency, latency, acquireBulkhead, configureCanary, selectCanaryRoute, recordCanaryOutcome, parseTraceparent, ensureTraceparent, newSpanId, exportOtlpSpan, snapshot };
+  return { recordLatency, latency, acquireBulkhead, configureCanary, selectCanaryRoute, recordCanaryOutcome, parseTraceparent, ensureTraceparent, newSpanId, exportOtlpSpan, reportSentry, snapshot };
 }

@@ -26375,5 +26375,23 @@
     "contentHash": "b986ebfaaf28",
     "schemaVersion": 1,
     "ts": "2026-12-09T08:01:40.048Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/production_governor.mjs:39: const alerts = []; let otelExported = 0; let otelFailed = 0; let sentryExported = 0; let sentr",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c586b917ac39",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T08:51:34.714Z"
   }
 ]
