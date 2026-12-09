@@ -18,29 +18,38 @@ const DEFAULT_SUGGEST = [['claude', ROUTE_TARGETS.claude], ['deepseek', ROUTE_TA
 const suggestFor = (m) => DEFAULT_SUGGEST.find(([p]) => m.startsWith(p))?.[1] || null;
 
 /** routeMap 归一化：[{match|prefix, upstream, upstreamProtocol}] / { "claude-": {...} } / Map 三种写法都认 */
-function rulesOf(routeMap) {
+function rulesOf(routeMap, warnings = []) {
   if (!routeMap) return [];
-  if (routeMap instanceof Map) return [...routeMap.entries()].map(([k, v]) => ({ k, v }));
-  if (Array.isArray(routeMap)) return routeMap.filter((r) => r && typeof r === 'object').map((r) => ({ k: String(r.match ?? r.prefix ?? ''), v: r }));
-  return Object.entries(routeMap).map(([k, v]) => ({ k, v }));
+  let rules;
+  if (routeMap instanceof Map) rules = [...routeMap.entries()].map(([k, v]) => ({ k, v }));
+  else if (Array.isArray(routeMap)) rules = routeMap.filter((r) => r && typeof r === 'object').map((r) => ({ k: String(r.match ?? r.prefix ?? ''), v: r }));
+  else rules = Object.entries(routeMap).map(([k, v]) => ({ k, v }));
+  // 空字符串前缀会匹配所有模型，既不能当通配悄悄生效也不能静默吞掉：丢弃该规则并显式记 warning
+  return rules.filter(({ k }) => {
+    if (String(k) !== '') return true;
+    warnings.push({ code: 'route_map_empty_prefix', message: 'routeMap 含空字符串前缀 \'\'，该规则已被忽略' });
+    return false;
+  });
 }
 
 /** 多上游路由决策：{ model, upstream, upstreamProtocol, routed, reason }；routed=false 表示原样沿用 defaultUpstream */
 export function resolveRouteForModel(model, defaultUpstream, routeMap = null, defaultProtocol = 'openai') {
   const base = String(defaultUpstream || '');
   const m = String(model || '').trim();
-  const rules = rulesOf(routeMap);
+  const warnings = [];
+  const rules = rulesOf(routeMap, warnings);
+  const withWarn = (r) => (warnings.length ? { ...r, warnings } : r); // 无告警时返回结构与之前完全一致
   for (const { k, v } of rules) { // 调用方显式规则永远优先于按前缀的默认建议
     if (k && v && v.upstream && m.toLowerCase().startsWith(String(k).toLowerCase())) {
-      return { model: m, upstream: String(v.upstream), upstreamProtocol: String(v.upstreamProtocol || 'openai'), routed: true, reason: 'route_map' };
+      return withWarn({ model: m, upstream: String(v.upstream), upstreamProtocol: String(v.upstreamProtocol || 'openai'), routed: true, reason: 'route_map' });
     }
   }
   const sug = suggestFor(m.toLowerCase());
   // 按模型名前缀的「自动」改道只认标准远程上游：只要默认上游是 127.0.0.1 / 内网自建网关，一律不改道（本地假上游零影响）。
   // routeMap 里显式写死的规则则永远优先照办（上面已处理），所以「显式传 routeMap」照样能按模型切上游。
   const canAuto = isStandardRemoteUpstream(base);
-  if (!sug || !canAuto) return { model: m, upstream: base, upstreamProtocol: defaultProtocol, routed: false, reason: sug ? 'not_standard_remote' : 'no_model_rule' };
-  return { model: m, upstream: sug.upstream, upstreamProtocol: sug.upstreamProtocol, routed: true, reason: 'model_prefix' };
+  if (!sug || !canAuto) return withWarn({ model: m, upstream: base, upstreamProtocol: defaultProtocol, routed: false, reason: sug ? 'not_standard_remote' : 'no_model_rule' });
+  return withWarn({ model: m, upstream: sug.upstream, upstreamProtocol: sug.upstreamProtocol, routed: true, reason: 'model_prefix' });
 }
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p === 'string' ? p : String(p?.text || ''))).join('') : '');
@@ -70,7 +79,7 @@ export function openaiToAnthropicBody(body = {}) {
   // ★ 真机实测（api.lmuai.ai）：claude-sonnet-5-5 不吃非默认 temperature，带了直接 400
   //   `400: claude-sonnet-5-5 does not support non-default temperature`。转包时按 Anthropic 默认值 1 判：非默认一律剥离
   //   （等于默认值 1 的照常传，别的模型一个字节都不动），错误体绝不透传成网页上的「AI 不说话」。
-  const noDefaultTemp = String(src.model || '').toLowerCase().includes('claude-sonnet-5-5');
+  const noDefaultTemp = String(src.model || '').trim().toLowerCase() === 'claude-sonnet-5-5'; // 精确匹配：claude-sonnet-5-5-mini 等变体不误伤
   if (src.temperature !== undefined) { if (noDefaultTemp && Number(src.temperature) !== 1) warnings.push('temperature_stripped'); else out.temperature = src.temperature; }
   if (src.top_p !== undefined) out.top_p = src.top_p;
   const stop = Array.isArray(src.stop) ? src.stop : src.stop ? [src.stop] : [];

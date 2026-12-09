@@ -239,7 +239,8 @@ test('③ openaiToAnthropicBody 对 claude-sonnet-5-5 自动剥离非默认 temp
   assert.ok(!('temperature' in claude), '剥离就是彻底不发这个字段，绝不留 undefined 空位');
   assert.equal(claude.model, 'claude-sonnet-5-5');
   assert.ok(Number(claude.max_tokens) >= 1, 'Anthropic 必填 max_tokens 绝不被顺手删掉');
-  assert.equal(openaiToAnthropicBody({ ...base, model: 'Claude-Sonnet-5-5-Preview', temperature: 0 }).temperature, undefined, '大小写/后缀变体同样剥离（0 也是非默认）');
+  assert.equal(openaiToAnthropicBody({ ...base, model: 'Claude-Sonnet-5-5', temperature: 0 }).temperature, undefined, '大小写无关精确匹配 claude-sonnet-5-5（0 也是非默认）');
+  assert.equal(openaiToAnthropicBody({ ...base, model: 'claude-sonnet-5-5-mini', temperature: 0.2 }).temperature, 0.2, '精确匹配不误伤 mini 等变体');
   assert.equal(openaiToAnthropicBody({ ...base, model: 'claude-sonnet-5-5', temperature: 1 }).temperature, 1, '等于默认值 1 的照常透传（不动一个字节）');
   assert.equal(openaiToAnthropicBody({ ...base, model: 'claude-sonnet-5-5' }).temperature, undefined, '没给 temperature 就绝不凭空塞一个');
   const other = openaiToAnthropicBody({ ...base, model: 'claude-opus-4-1', temperature: 0.3 });

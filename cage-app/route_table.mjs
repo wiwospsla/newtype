@@ -28,7 +28,8 @@ export async function dispatchRoute(table, ctx = {}) {
   if (route.auth === 'admin' && !ctx.isAdmin) return { handled: true, status: 403, body: { ok: false, error: 'admin_required' } };
   try {
     const out = (await route.handler(ctx)) || {};
-    return { handled: true, status: out.status ?? 200, body: out.body };
+    // handler 可选返回 { text, contentType } 输出纯文本（如 Prometheus）；不带 text 时行为与之前完全一致
+    return { handled: true, status: out.status ?? 200, body: out.body, ...(typeof out.text === 'string' ? { text: out.text, contentType: String(out.contentType || 'text/plain; charset=utf-8') } : {}) };
   } catch (err) {
     return { handled: true, status: 500, body: { ok: false, error: 'route_handler_failed', message: String(err?.message || err) } };
   }

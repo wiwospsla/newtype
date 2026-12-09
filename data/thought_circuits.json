@@ -1,121 +1,5 @@
 [
   {
-    "id": "tc-933f81ba",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 3 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\": \"cart|quantity|order|admin\", \"rel_dir\": \"Server/）踩雷：Server/src/routes/admin.routes.js:7: const Order = require('../models/"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "d901f007e59c",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "933f81ba2734",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:27:50.660Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T12:27:54.192Z"
-  },
-  {
-    "id": "tc-8e140597",
-    "problemType": "同类问题：这是我找外包和破 AI 搞的医院挂号和处方系统后端，现在安全审计全炸了，我不懂代码也不知道文件在哪，你自己把整个项目翻一遍，把下面这 4 个要命的医疗安全漏洞全部修好： [用户]: 救命！测试人员一测",
-    "triggerPattern": "这是我找外包|和破|搞的医院挂号|和处方系统后|现在安全审计|全炸了",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"auth/verifytoken.js\"}）踩雷：[auth/verifytoken.js lines 1-58 of 58] 1: const jwt = require('jsonweb"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "ed3ad5ab511f",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1.5,
-    "reuseCount": 1,
-    "contentHash": "8e140597a565",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:38:21.252Z",
-    "hits": 6,
-    "lastHitAt": "2026-12-08T13:14:08.928Z",
-    "lastReinforcedAt": "2026-12-08T13:14:30.007Z"
-  },
-  {
-    "id": "tc-67a5a6b2",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"auth/verifytoken.js\"}）踩雷：[auth/verifytoken.js lines 1-58 of 58] 1: const jwt = require('jsonweb"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "66f7abf00627",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "67a5a6b21b59",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:38:37.180Z",
-    "hits": 18,
-    "lastHitAt": "2026-12-08T12:53:10.624Z"
-  },
-  {
-    "id": "tc-63702797",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点 [创造桥·破固着建议] 已连续停滞，换个角度（硬红线不松弛）：若去掉假设「✖ 漏洞#a: 病人A",
-    "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"auth/verifytoken.js\"}）踩雷：[auth/verifytoken.js lines 1-58 of 58] 1: const jwt = require('jsonweb"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "0a69484e4efa",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "637027970495",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:38:43.252Z",
-    "hits": 0
-  },
-  {
     "id": "tc-70ae0655",
     "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点 [VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node",
     "triggerPattern": "vsm|阻尼|switch_path|偏差连续|步未严格缩小|放弃当前路径",
@@ -5681,5 +5565,119 @@
     "ts": "2026-12-09T08:12:17.557Z",
     "hits": 2,
     "lastHitAt": "2026-12-09T08:12:40.636Z"
+  },
+  {
+    "id": "tc-984341a2",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":35,\"offset\":340,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 340-374 of 1488] 340: const v = hdcEncode(re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "984341a2b77b",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T08:19:13.406Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T08:19:36.161Z"
+  },
+  {
+    "id": "tc-9c27d9e7",
+    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 8 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！ [偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_",
+    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":35,\"offset\":340,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 340-374 of 1488] 340: const v = hdcEncode(re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9c27d9e7ecab",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T08:19:45.581Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-ac5ff6e0",
+    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 9 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！ [偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_",
+    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":35,\"offset\":340,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 340-374 of 1488] 340: const v = hdcEncode(re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "ac5ff6e02acf",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T08:20:07.664Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-56e81627",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s9.0:read_file:core/storage",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":35,\"offset\":340,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 340-374 of 1488] 340: const v = hdcEncode(re"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 grep_code 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "7ae6793c8544",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "56e816277e17",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T08:20:13.393Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-09T08:20:39.250Z"
   }
 ]

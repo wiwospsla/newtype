@@ -356,7 +356,20 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const ready = dataDirOk && lock !== 'not_held';
       return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
-    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, production: prodGov.snapshot(), physicsSubstrate: { active: true, hdcBits: 256, steps: physicsFlow.steps, lastDistance: physicsFlow.lastDistance, triadEnergy: physicsFlow.triadEnergy, sharedWorld: { id: physicsFlow.world.id, version: physicsFlow.world.version, entityCount: physicsFlow.world.entities.size } } } }) },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: (ctx) => {
+      // Prometheus 文本：仅当 ?format=prometheus 或 Accept: text/plain 才输出；默认（含 Accept: application/json / 无头）仍是原 JSON
+      const wantProm = String(ctx?.url?.searchParams?.get('format') || '').toLowerCase() === 'prometheus' || /text\/plain/i.test(String(ctx?.req?.headers?.accept || ''));
+      if (!wantProm) return { body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, production: prodGov.snapshot(), physicsSubstrate: { active: true, hdcBits: 256, steps: physicsFlow.steps, lastDistance: physicsFlow.lastDistance, triadEnergy: physicsFlow.triadEnergy, sharedWorld: { id: physicsFlow.world.id, version: physicsFlow.world.version, entityCount: physicsFlow.world.entities.size } } } };
+      const pg = prodGov.snapshot(); const bks = Object.values(pg.bulkhead.buckets);
+      const sum = (f) => bks.reduce((a, b) => a + Number(b[f] || 0), 0);
+      const g = (name, help, type, val) => `# HELP ${name} ${help}\n# TYPE ${name} ${type}\n${name} ${Number.isFinite(Number(val)) ? Number(val) : 0}\n`;
+      const text = g('newtype_requests_total', 'Requests seen by the upstream bulkhead (admitted + rejected).', 'counter', sum('admitted') + sum('rejected'))
+        + g('newtype_ttft_p95_ms', 'P95 time to first token in ms (sliding window).', 'gauge', pg.latency.ttft.p95)
+        + g('newtype_total_p95_ms', 'P95 total request time in ms (sliding window).', 'gauge', pg.latency.total.p95)
+        + g('newtype_bulkhead_active', 'Currently active upstream bulkhead slots.', 'gauge', sum('active'))
+        + g('newtype_canary_rolled_back', '1 if the canary was auto rolled back.', 'gauge', pg.canary.rolledBack ? 1 : 0);
+      return { text, contentType: 'text/plain; version=0.0.4; charset=utf-8' };
+    } },
     // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
     { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
     { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },

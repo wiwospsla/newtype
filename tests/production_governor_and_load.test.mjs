@@ -99,7 +99,7 @@ test('② 舱壁真网关：maxConcurrent=2，6 个慢请求严格放行 2 个�
   const statuses = []; const texts = [];
   const all = Array.from({ length: 6 }, (_, i) => chat(port, `slow-${i}`).then((r) => { statuses.push(r.status); texts.push(r.text); return r; }));
   const t0 = Date.now();
-  while (statuses.filter((s) => s === 429).length < 4 && Date.now() - t0 < 5000) await sleep(10);
+  while ((statuses.filter((s) => s === 429).length < 4 || up.st.held.length < 2) && Date.now() - t0 < 5000) await sleep(10);
   assert.equal(statuses.filter((s) => s === 429).length, 4, '4 个在上游还没回话时就被快速拒绝');
   assert.equal(up.st.held.length, 2, '上游只收到 2 个请求');
   for (const txt of texts.filter(Boolean)) { const j = JSON.parse(txt); assert.deepEqual(j.error, { code: 'BULKHEAD_REJECTED', message: 'Upstream concurrency limit reached' }); }

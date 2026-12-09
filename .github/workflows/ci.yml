@@ -22,3 +22,7 @@ jobs:
         run: npm test
       - name: Architecture audit
         run: npm run audit:arch
+      - name: Gateway production load test
+        run: npm run bench:load
+      - name: Reproducible A/B harness benchmark (mock)
+        run: npm run bench:ab
