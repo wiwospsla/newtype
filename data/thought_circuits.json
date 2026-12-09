@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-c0e1ce4b",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：MISSING_FILE:.test.mjs [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c0e1ce4bf51a",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:43:54.185Z",
-    "hits": 0
-  },
-  {
     "id": "tc-2b971a16",
     "problemType": "同类问题：面对这个已经把所有逻辑塞在一起的电商后端（当前工作区 Server/），不要继续往 index.js 里糊大段业务代码！ 请用干净的分层架构完成以下【新建子系统 + 重构接线】： 1. **新建独立「",
     "triggerPattern": "面对这个已经|把所有逻辑塞|在一起的电商|后端|当前工作区|server",
@@ -5681,5 +5653,34 @@
     "ts": "2026-12-09T12:02:22.982Z",
     "hits": 4,
     "lastHitAt": "2026-12-09T12:03:01.822Z"
+  },
+  {
+    "id": "tc-be30be68",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 三方架构师（AWS AI-DLC + BMAD Brownfield + Open",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat tests/ui_governor_workbench.test.mjs | head ）踩雷：// tests/ui_governor_workbench.test.mjs — 双向统御官客户端：Easy 一句话三连直连 + 系统活状"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Write 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "0612b1d8aca0",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "be30be684aae",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T12:13:16.888Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-09T12:15:57.040Z"
   }
 ]

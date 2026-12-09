@@ -130,6 +130,17 @@
 <div class="split">
 
 <main>
+  <!-- 第一眼罗盘工作台 & 常驻退路灯：数据来自 /api/cockpit/overview（免口令只读），五维各自独立，没有总分 -->
+  <div id="cockpitCard" style="border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:#f8fafc;flex:none;">
+    <div class="row" style="margin:0 0 4px;justify-content:space-between;">
+      <strong>🧭 第一眼罗盘工作台</strong>
+      <span id="retreatLight" title="常驻退路灯" style="font-size:13px;"><span id="retreatDot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#9ca3af;margin-right:5px;"></span><span id="retreatText">我还退得回去（读取中…）</span></span>
+    </div>
+    <ol id="cockpitNarrative" class="muted" style="margin:0 0 6px;padding-left:18px;"><li>加载中…</li></ol>
+    <div id="cockpitCompass" class="row" style="margin:2px 0;font-size:12.5px;"></div>
+    <div id="cockpitTerrain" class="muted" style="font-size:12.5px;"></div>
+    <div id="cockpitProbe" class="muted" style="font-size:12.5px;color:#92400e;"></div>
+  </div>
   <!-- A2UI Easy 视图：数据来自 /api/world/projection?mode=easy 与 /api/world/modes?ids=builder&ui=1（免口令只读） -->
   <div id="easyView">
     <!-- 第五方面：L0–L3 可变认知水位（拉 /api/world/translate?level=）+ 四圈思维显影带（niche / self-diagnosis / compile-view） -->
@@ -1458,6 +1469,18 @@ async function loadWorldJson() {
   }));
   body.innerHTML = parts.join(''); $('worldJsonTip').textContent = '已刷新 ' + new Date().toLocaleTimeString();
 }
+async function loadCockpit() {
+  try {
+    const { j } = await getJ('/api/cockpit/overview');
+    if (!j || j.ok !== true) throw new Error('bad');
+    $('cockpitNarrative').innerHTML = (j.narrative || []).map((t) => '<li>' + esc(t) + '</li>').join('');
+    $('cockpitCompass').innerHTML = ['P', 'C', 'O', 'L', 'I'].map((k) => { const d = j.compass[k]; return '<span class="pill" style="cursor:default;' + (d.ok ? '' : 'border-color:var(--red);color:var(--red);') + '" title="' + esc(d.humanSentence) + '">' + k + ' ' + esc(d.label) + ' ' + d.score + '</span>'; }).join('');
+    const t = j.terrain || {}; $('cockpitTerrain').textContent = t.humanSentence || '';
+    $('cockpitProbe').textContent = j.voiProbe ? '建议先探一下：' + j.voiProbe.suggestion : '';
+    const r = j.retreatLight || {}; $('retreatDot').style.background = r.light === 'green' ? '#16a34a' : '#9ca3af';
+    $('retreatText').textContent = r.light === 'green' ? '我还退得回去（' + r.undoableCount + ' 件可撤销）' : '我还退得回去（暂无待撤销项）';
+  } catch (e) { $('cockpitNarrative').innerHTML = '<li>罗盘暂时读不到</li>'; }
+}
 function easySend() {
   const v = $('easyInput').value.trim(); if (!v) return;
   $('input').value = v; $('easyInput').value = ''; send();
@@ -1472,6 +1495,7 @@ function setView(v) {
 }
 let savedView = 'easy'; try { savedView = localStorage.getItem('cageView') === 'hard' ? 'hard' : 'easy'; } catch { /* 默认 easy */ }
 setView(savedView);
+loadCockpit();
 syncStatus(); checkAuth(); loadTraces(); loadAgents(); setInterval(syncStatus, 5000); setInterval(loadTraces, 2500);
 </script>
 </body>

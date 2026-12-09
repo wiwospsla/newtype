@@ -56,6 +56,7 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
 import { createIdempotencyStore, createDlqStore } from './idempotency.mjs'; // 幂等键回放 + 脱敏死信队列
+import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
@@ -306,6 +307,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const evalPlane = createEvalPlane({ dataDir, bus: planeBus, writeQueue });
   const statePlane = createStatePlane({ dataDir, bus: planeBus });
   const agentPlane = createAgentPlane({ dataDir, bus: planeBus, dlqStore });
+  const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus });
   const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
@@ -422,6 +424,28 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const id = ctx?.url?.searchParams?.get('id');
       if (id) { const r = agentPlane.getRun(id); return r ? { body: { ok: true, run: r } } : { status: 404, body: { ok: false, error: 'run_not_found' } }; }
       return { body: { ok: true, runs: agentPlane.listRuns(50) } };
+    } },
+    // 人类驾驶舱：总览与目的预检只读（免口令，绝不写本体）；确认 / 撤销走 wardenTokenOk（auth:'admin'）+ CSRF
+    { method: 'GET', path: '/api/cockpit/overview', auth: 'public', handler: (ctx) => {
+      const q = ctx?.url?.searchParams; const list = (k) => String(q?.get(k) || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const locks = list('locks').map((s) => { const [from, to] = s.split('>'); return { from, to, kind: 'depends' }; });
+      return { body: humanCockpit.buildOverview({ purpose: String(q?.get('purpose') || ''), desiredEntities: list('desired'), actualEntities: list('actual'), locks }) };
+    } },
+    { method: 'POST', path: '/api/cockpit/purpose', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      return { body: humanCockpit.translatePurpose({ purpose: String(b.value?.purpose || ''), mode: String(b.value?.mode || 'preview') }) };
+    } },
+    { method: 'POST', path: '/api/cockpit/confirm', auth: 'admin', handler: async (ctx) => {
+      const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = humanCockpit.confirmAction({ actor: String(b.value?.actor || 'human'), summary: String(b.value?.summary || ''), payload: b.value?.payload, reversibleMs: b.value?.reversibleMs });
+      return { status: r.ok ? 200 : 500, body: r };
+    } },
+    { method: 'POST', path: '/api/cockpit/undo', auth: 'admin', handler: async (ctx) => {
+      const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = humanCockpit.undoConfirmation(String(b.value?.id || ''));
+      return { status: r.ok ? 200 : (r.error === 'NOT_FOUND' ? 404 : 409), body: r };
     } },
   ]);
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
@@ -1580,7 +1604,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
-  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**

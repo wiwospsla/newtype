@@ -27203,5 +27203,77 @@
     "contentHash": "f1cef0afc8e2",
     "schemaVersion": 1,
     "ts": "2026-12-09T12:02:38.775Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：/* ★ 上游欠费/不可用告警：红底大字常驻，不折叠、不进抽屉，绝不把上游失败藏成“AI 不说话” */",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "582f4112a209",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T12:11:38.924Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：try { raw = JSON.parse(fs.readFileSync(policyFile, 'utf8')); } catch (e) { noteFault(`policy_plane.load:${policyFile}`, e, null); }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "786b27b3e149",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T12:11:49.945Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：} catch (err) { logger.error('physics_flow_sample_failed', { error: String(err?.message || err) }); } // 采样失败只记日志，绝不影响转发",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b918b70be592",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T12:11:55.221Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!ct.includes('application/json')) return { error: 'csrf_content_type_required', message: 'Cookie 鉴权的治理写接口只收 application/json 请求",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "756e5409c675",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T12:11:58.861Z"
   }
 ]
