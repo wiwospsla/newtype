@@ -50,6 +50,7 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 // ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
+import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
 // 逐跳头 + 会和重建后的连接冲突的头；authorization / x-api-key / anthropic-version / anthropic-beta 等一律保留
@@ -336,7 +337,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const ready = dataDirOk && lock !== 'not_held';
       return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
-    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() } } }) },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, physicsSubstrate: { active: hdcDistance(hdcEncode('newtype-cage'), hdcEncode('newtype-cage')) === 0, hdcBits: 256 } } }) },
     // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
     { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
     { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },

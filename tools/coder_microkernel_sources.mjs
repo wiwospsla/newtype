@@ -9,6 +9,7 @@ import { chunkSlowTraceToFast } from '../core/three_flows.mjs';
 import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
 import { synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
 import { propagateLockRipple, formatFlowDashboard } from '../core/blueprint_reconciler.mjs';
+import { createPhysicsWorld, upsertWorldEntity, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
 
@@ -23,6 +24,14 @@ export function registerCoderMicrokernelSources(board, deps) {
   const emit = (id, effects) => emitEffects(effectBus, id, effects.length ? { effects } : { noOp: true });
   /** 统一包装：run 产出原样回给黑板，同时登记 TELEMETRY 效应（key 非空才合法，不会被总线拒收成死输出） */
   const reg = (spec) => registerKnowledgeSource(board, { ...spec, run: (b) => { const out = spec.run(b); emit(spec.id, [{ kind: 'TELEMETRY', key: `microkernel:${spec.id}`, value: plain(out), priority: 1 }]); return out; } });
+  // 统一物理世界：白模距离 D 作为“空间膜”实测喂给观测器（独立证据=已收敛实体数，已验证锁=白模锁链数），见微知著联动其余膜；纯内存
+  const physWorld = createPhysicsWorld({ id: 'microkernel', selfLocation: 'caged_coder', capabilities: ['edit'] });
+  upsertWorldEntity(physWorld, { id: 'blueprint', kind: 'blueprint', affordances: ['edit'], reqRef: 'blueprint_flow_sensor' });
+  const observeBlueprintPhysics = (b) => {
+    const o = observeMembranePut(physWorld, { entityId: 'blueprint', membrane: 'spatial', observed: b.rec.D, indepEvidenceCount: b.rec.counts?.converged ?? 0, verifiedLockCount: b.desired?.locks?.length ?? 0 });
+    const { spatial, mass, lod } = o.linkedPredictions;
+    return { mass: o.mass, linked: { spatial, mass, lod }, seed: compressWorldSeed(physWorld, { focusEntityId: 'blueprint' }) };
+  };
   const algedonic = () => { const s = st(); return evaluateAlgedonic({ redlineHit: s.vsmRedline, auditFailed: s.lastProbe ? !s.lastProbe.ok : false }); };
   reg({ id: 'vigil', circle: 'risk', canTrigger: (b) => b.cognition.risk.failed === true, urgency: () => 0.9, run: () => ({ thornCount: diagnoseThorns(events).thornCount }) });
   reg({ id: 'state_compiler', circle: 'env', canTrigger: (b) => miss(b).length > 0, urgency: (b) => Math.min(1, miss(b).length / 5), run: (b) => ({ gaps: miss(b).slice(0, 6) }) });
@@ -67,8 +76,9 @@ export function registerCoderMicrokernelSources(board, deps) {
   const flowBad = new Set(['REGRESSING', 'STALL_LOW_PROGRESS', 'OSCILLATION_CYCLE']);
   reg({ id: 'blueprint_flow_sensor', circle: 'env', canTrigger: () => { const b = bpNow?.(); return Boolean(b) && b.sup.status !== 'CONVERGED' && (flowBad.has(b.sup.status) || b.rec.nextWorkSlot != null); }, urgency: () => (flowBad.has(bpNow().sup.status) ? 0.85 : 0.5), run: () => {
     const b = bpNow(); const slot = b.rec.nextWorkSlot; const ripple = slot && b.desired ? propagateLockRipple(b.desired, [slot.id]) : null;
-    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: formatFlowDashboard(b.rec, b.sup, ripple) }]);
-    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [] };
+    const phys = observeBlueprintPhysics(b); // 白模距离 D 作为物理膜观测喂进观测器：透出结合能质量 M 与跨膜联动预测
+    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')}` }]);
+    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount } };
   } });
   reg({ id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
     const { greenAfterEdit, sawFail } = st();

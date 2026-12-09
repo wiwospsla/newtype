@@ -77,8 +77,21 @@ import { createFieldBridge, evaluateStereoWorldAnchor, computeIntersectionProxim
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 import { findConclusionProvenance } from './ace_playbook.mjs';
+import { createPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, applyEquilibriumProp, hdcEncode, hdcBind, hdcUnbind, hdcDistance, compressWorldSeed } from '../core/unified_physics_world.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** 统一物理世界只读演示（纯内存不写盘）：香蕉/工程双实体多膜观测联动 + HDC 可逆解绑校验 + 平衡传播更新 + 浓缩种子 */
+function buildUnifiedPhysicsDemo() {
+  const w = createPhysicsWorld({ id: 'api-demo', selfLocation: 'api-demo', humanGoal: 'peel banana', capabilities: ['peel', 'edit'] });
+  upsertWorldEntity(w, { id: 'banana', kind: 'fruit', affordances: ['peel', 'eat'], reqRef: 'demo', membranes: { vision: [1, 1, 0, 0], taste: [0, 1, 0, 0], mechanics: [1, 0, 1, 0] } });
+  upsertWorldEntity(w, { id: 'engineering', kind: 'project', affordances: ['edit', 'deploy'], reqRef: 'demo' });
+  linkWorldEdge(w, { from: 'banana', to: 'engineering', w: 0.5 });
+  const observed = observeMembranePut(w, { entityId: 'banana', membrane: 'vision', observed: 0.9, indepEvidenceCount: 2, verifiedLockCount: 1 });
+  const a = hdcEncode('banana'); const b = hdcEncode('vision');
+  const hdc = { bits: 256, bindUnbindDistance: hdcDistance(hdcUnbind(hdcBind(a, b), b), a), unrelatedDistance: hdcDistance(a, b) };
+  const equilibrium = applyEquilibriumProp(w, { freeStates: { banana: 0.5, engineering: 0.5 }, nudgedStates: { banana: 1, engineering: 1 }, eta: 0.2 });
+  return { readOnly: true, observed, hdc, equilibrium, seed: compressWorldSeed(w, { focusEntityId: 'banana' }) };
+}
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const send = (res, code, obj) => { const s = JSON.stringify(obj); res.writeHead(code, { ...JSON_H, 'content-length': Buffer.byteLength(s) }); res.end(s); };
 const ROUTES = new Set(['/api/user-links', '/api/handoff', '/api/seal/audit', '/api/sheaf/glue']);
@@ -375,7 +388,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const topology = { readOnly: true, openHole, filled, condensed: { ok: cond.ok, repId: cond.repId, distortion: cond.distortion, after: cond.after } };
           const bpRec = reconcileActualToDesired(createDesiredBlueprint({ id: 'api-demo', goal: 'field-bridge', entities: [{ id: 'core' }, { id: 'api' }, { id: 'tests' }] }), { selfLocation: 'api-demo', actualEntities: [{ id: 'core', lod: 300 }, { id: 'api', lod: 100 }, { id: 'extra' }] }); // 白模对撞只读样例：纯内存，不写盘
           const blueprintReconcile = { ...bpRec, supervisor: evaluateSupervisorQuota({ history: [{ D: 0.9, stateSig: 's0' }, { D: bpRec.D, stateSig: 's1' }] }) };
-          send(res, 200, { ok: true, readOnly: true, blueprintReconcile, stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
+          send(res, 200, { ok: true, readOnly: true, blueprintReconcile, unifiedPhysics: buildUnifiedPhysicsDemo(), stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘

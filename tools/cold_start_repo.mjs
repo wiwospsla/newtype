@@ -10,9 +10,11 @@ import { createRefineryStore, refineExternalItem, saveRefineryStore } from '../c
 import { loadWorldAtlas, elaborateExternalIntoAtlas, tickAtlas, saveWorldAtlas } from '../core/living_world_atlas.mjs';
 import { evaluateStereoWorldAnchor } from '../core/field_to_chain_bridge.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
-
+import { createPhysicsWorld, upsertWorldEntity, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
 const HERE = fileURLToPath(import.meta.url);
 const coldBlueprintStatus = (repo, mc, nTests) => reconcileActualToDesired(createDesiredBlueprint({ id: 'standard_field', entities: ['code', 'docs', 'config', 'tests'].map((id) => ({ id, kind: 'slot', targetLod: 1 })) }), { selfLocation: repo, actualEntities: [mc.code > 0 && 'code', mc.docsAndChats > 0 && 'docs', mc.configsAndData > 0 && 'config', nTests > 0 && 'tests', mc.mediaAssets > 0 && 'media'].filter(Boolean).map((id) => ({ id, lod: 1 })) }); // 标准场地白模：缺槽=空腔，白模外媒体=孤儿
+/** 冷启动物理种子：白模距离 D 作为空间膜实测喂观测器，浓缩成最小充分种子（纯内存） */
+const coldPhysicsSeed = (repo, bp) => { const w = createPhysicsWorld({ id: 'cold_start', selfLocation: repo, capabilities: ['read'] }); upsertWorldEntity(w, { id: 'repo', kind: 'repo', affordances: ['read'], reqRef: 'standard_field' }); if (bp?.ok) observeMembranePut(w, { entityId: 'repo', membrane: 'spatial', observed: bp.D, indepEvidenceCount: bp.counts.converged }); return compressWorldSeed(w, { focusEntityId: 'repo' }); };
 const slug = (s) => String(s).replace(/[^\w\u4e00-\u9fff./-]+/g, '_').slice(0, 60);
 // 4 类模态 → 世界模型分类（代码=结构拓扑 / 文档聊天=社会认知 / 媒体资产=物理因果 / 配置数据=规范边界）
 const MODAL_EXT = { code: '.js .mjs .ts .tsx .jsx .py .go .rs .java .c .cpp', docsAndChats: '.md .txt .jsonl .chat .log',
@@ -26,7 +28,6 @@ const ANCHORS = [
   { id: 'runtime_risk', pillar: 'RuntimeRiskPillar', domain: 'physical_causal', keywords: ['fixme', 'todo', 'risk', 'test'], invariants: ['has_safety_net', 'no_unmarked_hotspot'] },
   { id: 'multimodal', pillar: 'MultimodalPillar', domain: 'normative_boundary', keywords: ['media', 'docs', 'config', 'manifest'], invariants: ['assets_have_manifest', 'config_has_tests'] },
 ];
-
 /** 轻量多模态分拣：只读路径/扩展名/大小（不读文件内容），跳过依赖与构建目录，毫秒级 */
 export function scanMultimodalWorkspace(repoDir) {
   const root = path.resolve(String(repoDir)); const files = { code: [], docsAndChats: [], mediaAssets: [], configsAndData: [] }; let seen = 0;
@@ -111,9 +112,8 @@ export function coldStartRepoToWorld({ repoDir, outDataDir } = {}) {
     tests.length ? `已有 ${tests.length} 个测试文件。` : '没有找到任何测试：现在改代码没有安全网，建议先补测试。',
     risky.length ? `雷区标记：${risky.join('、')}，动手前先看。` : '没扫到 FIXME/TODO 雷区标记，但这不等于安全。',
     `已把 ${verified.length} 条核实过的事实写进世界模型，另有 ${sorryHolesCount} 个盲区待补（见 ${path.basename(atlasFile)} 的觅食队列，共 ${tick.foragingCount ?? 0} 项）。`].join('\n');
-  return { ok: true, repoDir: repo, outDataDir: out, totalFiles: map.totalFound, routesCount: map.routes.length, orphansCount: map.orphans.length, atlasNodes, sorryHolesCount, multimodalCounts: mc, stereoSummary, blueprintStatus: coldBlueprintStatus(repo, mc, tests.length), plainSummary };
+  return { ok: true, repoDir: repo, outDataDir: out, totalFiles: map.totalFound, routesCount: map.routes.length, orphansCount: map.orphans.length, atlasNodes, sorryHolesCount, multimodalCounts: mc, stereoSummary, blueprintStatus: coldBlueprintStatus(repo, mc, tests.length), physicsSeed: coldPhysicsSeed(repo, coldBlueprintStatus(repo, mc, tests.length)), plainSummary };
 }
-
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   if (!arg('--repo') || !arg('--out')) { process.stderr.write('用法: node tools/cold_start_repo.mjs --repo <dir> --out <dataDir>\n'); process.exit(2); }
