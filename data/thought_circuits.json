@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-81e2265f",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "0f6d008dd191",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "81e2265f4de9",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:40:39.311Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:41:00.643Z"
-  },
-  {
-    "id": "tc-04542309",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说 [VSM 阻尼] SW",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "045423090a39",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:41:15.184Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:41:23.315Z"
-  },
-  {
     "id": "tc-1a59130e",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
@@ -5680,5 +5622,63 @@
     "ts": "2026-12-09T09:20:16.578Z",
     "hits": 34,
     "lastHitAt": "2026-12-09T10:12:55.320Z"
+  },
+  {
+    "id": "tc-f6643e5a",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户已正式拍板你刚才给出的生产数据流组件方案，且两项边界按最稳方案定死： - 流式",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat core/safe_io.mjs tools/cli.mjs; cat tests/pr）踩雷：<persisted-output> Output too large (31.4KB). Full output saved to: C:"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"forward(\\|async function chat\\|function chat\\|async function handle\\|dispatchRoute\\|SWALLOWED\\|JSON_H =\" cage-a",
+    "conclusionHash": "123babed20a3",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "f6643e5a7edd",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T10:41:48.950Z",
+    "hits": 19,
+    "lastHitAt": "2026-12-09T10:47:53.693Z"
+  },
+  {
+    "id": "tc-1b31e4a7",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 第 1 批（idempotency + DLQ + drain）已经 32/32",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"wc -l tools/cli.mjs && cat tools/cli.mjs && cat ）踩雷：167 tools/cli.mjs #!/usr/bin/env node // tools/cli.mjs — newtype 极简门面："
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Write 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1b31e4a76ef0",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T10:50:18.960Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T10:50:50.991Z"
   }
 ]

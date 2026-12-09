@@ -50,6 +50,8 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 // ★ 工程底座：单写者 O_EXCL 锁 + 结构化 JSONL 日志；声明式路由表先托管 /api/healthz|readyz|metrics
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
+import { createIdempotencyStore, createDlqStore } from './idempotency.mjs'; // 幂等键回放 + 脱敏死信队列
+import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
@@ -282,7 +284,7 @@ function resolveUpstreamAuth(upstream) {
   } catch (err) { void err; /* 凭据文件缺失/不可读：返回空，由调用方按无鉴权处理 */ return ''; }
 }
 
-export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false, maxConcurrentPerUpstream = 32, otlpUrl = process.env.CAGE_OTLP_URL || '' } = {}) {
+export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false, maxConcurrentPerUpstream = 32, otlpUrl = process.env.CAGE_OTLP_URL || '', drainTimeoutMs = Number(process.env.CAGE_DRAIN_MS || 5000), drainCloseDelayMs = Number(process.env.CAGE_DRAIN_CLOSE_DELAY_MS || 0) } = {}) {
   if (!upstream) throw new Error('createCageApp: 缺少 upstream');
   if (!dataDir) throw new Error('createCageApp: 缺少 dataDir');
   // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
@@ -291,6 +293,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.message); } catch { /* 忽略 */ } } });
   const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null, queue: singleWriter ? writeQueue : null });
   const prodGov = createProductionGovernor({ maxConcurrentPerUpstream, otlpUrl, onWarn: (code, detail) => logger.error('production_governor_alert', { code, detail }) });
+  const idempotencyStore = createIdempotencyStore({ dataDir });
+  const dlqStore = createDlqStore({ dataDir });
+  const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
   const tokenRes = resolveWardenToken(dataDir, wardenToken);
@@ -353,8 +358,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {
       let dataDirOk = true; try { fs.accessSync(dataDir, fs.constants.R_OK | fs.constants.W_OK); } catch { dataDirOk = false; }
       const lock = singleWriter ? (writerLock ? 'held' : 'not_held') : 'disabled';
-      const ready = dataDirOk && lock !== 'not_held';
-      return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
+      const draining = drainCtrl.isDraining();
+      const ready = dataDirOk && lock !== 'not_held' && !draining;
+      return { status: ready ? 200 : 503, body: { ok: ready, ready, draining, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
     { method: 'GET', path: '/api/metrics', auth: 'public', handler: (ctx) => {
       // Prometheus 文本：仅当 ?format=prometheus 或 Accept: text/plain 才输出；默认（含 Accept: application/json / 无头）仍是原 JSON
@@ -450,18 +456,52 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   /** 转发：上游字节原样 pipe；tee 旁路收集完整响应，流结束后异步审计（不阻塞、不抛）
    *  opts.upstream / opts.path / opts.apiKey：多上游路由时把这次请求改道到 route.upstream（默认一律走原 upstream，行为零变化） */
   function forward(req, res, payload, ctx, opts = {}) {
+    if (drainCtrl.isDraining()) { // 排水中：不再接新活，让上游负载均衡换实例重试
+      req.resume();
+      res.writeHead(503, { ...JSON_H, 'retry-after': '5' });
+      res.end(JSON.stringify({ error: { code: 'SERVER_DRAINING', message: 'Server is draining, retry on another instance' } }));
+      return;
+    }
     sampleFlow(req, payload, ctx);
     let target;
     try { target = resolveTarget(opts.upstream || upstream, new URL(opts.path || req.url || '/', 'http://cage.local')); }
     catch { res.writeHead(502, JSON_H); res.end(JSON.stringify({ error: 'bad_request_url' })); return; }
     const tls = target.protocol === 'https:';
+    // 幂等键：只对带请求体的非流式请求生效；键按调用方凭据分区，别人的键永远回放不到你的响应
+    let idem = null;
+    const idemKey = payload ? String(req.headers['idempotency-key'] || '').trim() : '';
+    if (idemKey) {
+      const rejectIdem = (status, code, message) => { req.resume(); res.writeHead(status, JSON_H); res.end(JSON.stringify({ error: { code, message } })); };
+      let wantsStream = false;
+      try { wantsStream = JSON.parse(String(payload))?.stream === true; } catch (err) { void err; /* 非 JSON 体按非流式处理 */ }
+      if (wantsStream) { rejectIdem(400, 'IDEMPOTENCY_STREAM_UNSUPPORTED', 'Idempotency-Key is not supported with stream:true requests'); return; }
+      const scope = crypto.createHash('sha256').update(String(req.headers.authorization || req.headers['x-api-key'] || '')).digest('hex').slice(0, 16);
+      const acq = idempotencyStore.acquire({ key: idemKey, method: req.method, path: req.url || '/', body: opts.idemBody ?? payload, scope });
+      if (acq.state === 'replay') {
+        const rec = acq.record; const buf = Buffer.from(rec.bodyBase64 || '', 'base64');
+        req.resume();
+        res.writeHead(rec.status, { ...rec.headers, 'content-length': buf.length, 'idempotent-replay': 'true' });
+        res.end(buf);
+        return;
+      }
+      if (acq.state === 'inflight') { rejectIdem(409, 'IDEMPOTENCY_IN_FLIGHT', 'A request with this Idempotency-Key is still being processed'); return; }
+      if (acq.state === 'mismatch') { rejectIdem(422, 'IDEMPOTENCY_KEY_REUSED', 'Idempotency-Key was already used with a different request'); return; }
+      idem = acq;
+      res.on('close', () => idem.fail('client_closed_or_incomplete')); // 完成后 fail 是空操作；中途断开则释放占位允许重试
+    }
+    const toDlq = (status, error) => { // 失败进死信队列（入队内部强制脱敏）；带体请求才有重放价值
+      if (!payload) return;
+      try { dlqStore.enqueue({ path: req.url || '/', method: req.method, headers: req.headers, body: opts.idemBody ?? payload, status, error, attempts: 1 }); }
+      catch (err) { logger.error('dlq_enqueue_failed', { error: String(err?.message || err) }); }
+    };
     // 生产治理：W3C traceparent 透传/生成 + 按上游分桶的并发舱壁（超限立刻 429，不拖垮其他健康上游；res close 时幂等释放槽位）
     const tp = prodGov.ensureTraceparent(req.headers['traceparent']);
     const t0 = Date.now(); let ttftMs = -1;
     const slot = prodGov.acquireBulkhead(`upstream:${target.hostname}:${target.port || ''}`);
     if (!slot.ok) {
       req.resume();
-      res.writeHead(429, { ...JSON_H, 'x-traceparent': tp });
+      if (idem) idem.fail('bulkhead_rejected');
+      res.writeHead(429, { ...JSON_H, 'x-traceparent': tp, 'retry-after': '2' });
       res.end(JSON.stringify({ error: { code: 'BULKHEAD_REJECTED', message: 'Upstream concurrency limit reached' } }));
       return;
     }
@@ -515,6 +555,17 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(opts.upstream || upstream), model: modelName(), status: upStatus, bytes: rcptBytes, bodySha12: rcptHash.digest('hex').slice(0, 12) }); }
         catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
       });
+      if (idem || upStatus >= 500) { // 幂等落盘 / 死信：5xx 不缓存（释放键让客户端可重试）并入 DLQ；其余完整响应落 idempotency.jsonl（超 MAX_RAW 不缓存）
+        const idemChunks = []; let idemSize = 0;
+        upRes.on('data', (c) => { if (idem && idemSize <= MAX_RAW) { idemChunks.push(c); idemSize += c.length; } });
+        upRes.on('end', () => {
+          if (upStatus >= 500) { toDlq(upStatus, `upstream HTTP ${upStatus}`); if (idem) idem.fail(`upstream_${upStatus}`); return; }
+          if (!idem) return;
+          if (idemSize > MAX_RAW) { idem.fail('response_too_large'); return; }
+          try { idem.complete({ status: upStatus, headers: pick(upRes.headers, new Set([...RES_DROP, 'set-cookie'])), body: Buffer.concat(idemChunks) }); }
+          catch (err) { logger.error('idempotency_complete_failed', { error: String(err?.message || err) }); idem.fail(err); }
+        });
+      }
       if (tee) upRes.on('data', (c) => { if (size < MAX_RAW) { chunks.push(c); size += c.length; } }); // tee 旁路，不影响 pipe
       upRes.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8');
@@ -532,6 +583,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch { /* 忽略 */ } });
     upReq.on('error', (err) => {
       settleLane(false);
+      toDlq(502, `upstream_unreachable: ${String(err?.message || err)}`);
+      if (idem) idem.fail(err);
       // 连不上上游 = 502：同样第一时间落告警，绝不只剩一句“连接失败”没人知道
       recordUpstreamAlert(dataDir, { status: 502, code: 'UPSTREAM_UNREACHABLE', message: `上游不可达：${String(err?.message || err)}` });
       try {
@@ -719,7 +772,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (route.routed && route.upstreamProtocol === 'anthropic' && protocol !== 'anthropic') {
       return forwardAnthropicChat(req, res, ctx, route, ctx?.body || body);
     }
-    forward(req, res, out, ctx, route.routed ? { upstream: route.upstream, apiKey: resolveUpstreamAuth(route.upstream) || fallbackKey } : {});
+    // idemBody：客户端原始请求体。幂等指纹与 DLQ 都按它算，不受插件链改写（注入时间戳/上下文）影响
+    forward(req, res, out, ctx, { idemBody: raw, ...(route.routed ? { upstream: route.upstream, apiKey: resolveUpstreamAuth(route.upstream) || fallbackKey } : {}) });
   }
 
   async function api(req, res, u) {
@@ -1392,6 +1446,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
 
   const server = http.createServer((req, res) => {
     try { idleWorker.markHumanActive(Date.now()); } catch { /* 忽略 */ }
+    const reqDone = drainCtrl.trackRequest(); // 在途计数：响应关闭（含流式结束 / 客户端断开）才算完
+    res.on('close', reqDone);
     handle(req, res).catch((err) => {
       console.error('[cage-app] 处理异常（已兜底）:', err?.message);
       try { if (!res.headersSent) { res.writeHead(500, JSON_H); res.end(JSON.stringify({ error: 'cage_internal', message: String(err?.message || err) })); } else res.destroy(); } catch { /* 忽略 */ }
@@ -1411,6 +1467,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       }
       writerLock = lock; logger.info('single_writer_acquired', { lockPath: lock.lockPath });
     }
+    drainCtrl.reset(); // 允许 stop 之后同一实例重新 start
     const onListenError = (e) => { releaseWriterLock(); reject(e); }; // 端口被占等启动失败：锁必须还回去，否则下次启动被自己的残锁挡住
     server.once('error', onListenError);
     server.listen(port, host, () => {
@@ -1449,17 +1506,18 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     }
     console.log(`[cage-app] 一次性授权链接（只打印在本控制台，页面 HTML 与任何接口都不含口令）: http://${h}:${p}/?auth=${token}`);
   }
-  const stop = () => new Promise((resolve) => {
+  const stop = async () => {
+    // 先排水：readyz/新请求立刻 503，等在途请求跑完（超 drainTimeoutMs 才强断），之后才清定时器、flush 写队列、放锁
+    const drained = await drainCtrl.startDrain(server, { onForceClose: ({ inflight }) => logger.error('drain_force_close', { inflight }) });
     if (patrolTimer) clearInterval(patrolTimer);
     if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
     if (backupScheduler) { backupScheduler.stop(); backupScheduler = null; } // 干净清掉定时器：stop 之后绝不再新增备份
-    server.close(() => { // 先把收尾日志全部入队，再 flush 落完，最后静默释放单写者锁（释放后不再有任何写盘）
-      logger.info('server_stopped'); if (writerLock) logger.info('single_writer_released');
-      writeQueue.flush().catch(() => {}).finally(() => { releaseWriterLock(true); resolve({ ok: true }); });
-    });
-    server.closeAllConnections?.();
-  });
-  return { server, bus, state, start, stop, logger, writeQueue, prodGov, wardenToken: token, allowedRoot: paoRoot };
+    logger.info('server_stopped', { forced: drained.forced }); if (writerLock) logger.info('single_writer_released'); // 先把收尾日志全部入队，再 flush 落完，最后静默释放单写者锁（释放后不再有任何写盘）
+    await writeQueue.flush().catch((err) => { console.error('[cage-app] stop 时 flush 写队列失败:', err?.message); });
+    releaseWriterLock(true);
+    return { ok: true, forced: drained.forced };
+  };
+  return { server, bus, state, start, stop, logger, writeQueue, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**

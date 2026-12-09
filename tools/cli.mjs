@@ -12,6 +12,9 @@ import { buildRepoMap } from '../core/repo_map.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants } from '../core/topological_cell_complex.mjs';
 import { noteFault } from '../core/safe_io.mjs';
+import { mainDlq } from './dlq_cli.mjs'; // dlq 子命令实现放在 dlq_cli.mjs，保持本门面精简
+export { runDlq } from './dlq_cli.mjs';
+import { mainBatch } from './batch.mjs'; export { runBatch } from './batch.mjs'; // batch 主逻辑在 batch.mjs
 
 const CAVITIES = ['entry', 'core', 'data', 'tests'];
 const EDGES = [['entry', 'core'], ['core', 'data'], ['entry', 'data'], ['tests', 'entry'], ['tests', 'core'], ['tests', 'data']];
@@ -154,8 +157,13 @@ function main(argv) {
   const run = { doctor: () => runDoctor({ cwd: dir }), graymodel: () => runGraymodel({ targetDir: dir, goal: flags.goal ?? '' }),
     guard: () => runGuard({ targetDir: dir, expectedFiles: flags.expect ? flags.expect.split(',') : [], testCmd: flags['test-cmd'] ?? '' }),
     handoff: () => runHandoff({ targetDir: dir, goal: flags.goal ?? '', parallel: Number(flags.parallel ?? 1) }) }[cmd];
-  if (!run) { process.stderr.write('用法: newtype doctor | graymodel [dir] [--goal "..."] | guard [dir] [--expect a,b] [--test-cmd "..."] | handoff [dir] [--parallel N]\n'); return 2; }
+  if (!run) { process.stderr.write('用法: newtype doctor | graymodel [dir] [--goal "..."] | guard [dir] [--expect a,b] [--test-cmd "..."] | handoff [dir] [--parallel N] | dlq list|replay <id> | batch --in x --out y [--concurrency 4] [--url u]\n'); return 2; }
   const r = run(); process.stdout.write(`${JSON.stringify(r, null, 2)}\n`); return cmd === 'doctor' || r.ok ? 0 : 1; // doctor 只汇报，Node 版本不够也是退出码 0，结论看 JSON 里的 ok
 }
 const self = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch (e) { return noteFault('cli#3', e, false); } })();
-if (self) process.exit(main(process.argv.slice(2)));
+if (self) {
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'dlq') mainDlq(argv.slice(1)).then((code) => process.exit(code));
+  else if (argv[0] === 'batch') mainBatch(argv.slice(1)).then((code) => process.exit(code));
+  else process.exit(main(argv));
+}
