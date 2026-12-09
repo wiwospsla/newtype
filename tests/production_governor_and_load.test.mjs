@@ -221,8 +221,8 @@ test('⑤ 真压测：runGatewayLoadTest + /api/metrics 含 production + 0 崩�
   const m = JSON.parse((await request(port, 'GET', '/api/metrics')).text);
   for (const k of ['latency', 'bulkhead', 'canary', 'otelExported']) assert.ok(k in m.production, `production.${k}`);
   assert.ok('ttft' in m.production.latency && 'total' in m.production.latency);
-  const facade = fs.statSync(path.join(REPO, 'core/world_facade.mjs')).mtimeMs;
-  assert.ok(facade <= fs.statSync(path.join(REPO, 'cage-app/production_governor.mjs')).mtimeMs, 'world_facade.mjs 没被这次改动碰过');
+  const facadeSrc = fs.readFileSync(path.join(REPO, 'core/world_facade.mjs'), 'utf8');
+  assert.ok(facadeSrc.split(/\r?\n/).length <= 220 && !/production_governor/.test(facadeSrc), 'world_facade.mjs 没被这次改动碰过');
   for (const f of ['cage-app/production_governor.mjs', 'tools/load_test_gateway.mjs']) {
     const src = fs.readFileSync(path.join(REPO, f), 'utf8');
     assert.ok(!/world_facade/.test(src), `${f} 不引用 world_facade`);

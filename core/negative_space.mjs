@@ -69,9 +69,10 @@ export const persistedTaboos = (dataDir) => {
 function writeNegativeSpace(dataDir, ns) {
   const file = path.join(String(dataDir), NEGATIVE_FILE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(ns, null, 2), 'utf8');
   fs.renameSync(tmp, file);
+  _bloomCache.delete(file); // Windows 文件系统 mtime 粒度粗，写完必须主动清缓存防读到旧快照
 }
 
 /** anti-chain 键 = 排序后的 pre 集合 + action（同一死路的同义写法必须落同键，否则布隆预筛会漏） */
