@@ -12,6 +12,7 @@ import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuo
 import { getSharedPhysicsWorld, resetSharedPhysicsWorld } from '../core/unified_physics_world.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
+import { evaluateOptionPromotion, stepTriadCayley } from '../core/oak_triad_subject.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FACADE = path.join(REPO, 'core', 'world_facade.mjs');
@@ -65,6 +66,18 @@ test('关卡1 共享活世界真一致：微内核写入的 blueprint 被网关�
   await Promise.all(Array.from({ length: 20 }, async () => { micro(() => b); }));
   assert.equal(world.entities.size, n0, '重复注册 20 次实体数绝不翻倍'); assert.equal(world.edges.length, e0); assert.equal(world.version, ver0, '重复注册不覆盖 version');
   assert.equal([...world.entities.keys()].filter((k) => k === 'blueprint').length, 1);
+  // 补强5：coder（微内核写 blueprint）↔ proxy（/api/metrics）↔ admin_api（HTTP GET /api/world/field-bridge）三方读同一个 default 世界，version 同步递增
+  assert.ok(getSharedPhysicsWorld('default') === world && world.id === 'default', '三方共用 getSharedPhysicsWorld(default) 同一实例');
+  const trio = micro(() => b); let prevV = world.version;
+  for (let i = 0; i < 3; i++) {
+    trio.specs.blueprint_flow_sensor.run({}); const vc = world.version; assert.ok(vc > prevV, `coder 第${i}步写世界 version 必须递增 ${prevV}->${vc}`); prevV = vc;
+    const mx = (await (await fetch(`${base}/api/metrics`)).json()).physicsSubstrate.sharedWorld;
+    const resF = await fetch(`${base}/api/world/field-bridge`); assert.equal(resF.status, 200); const fb = findShared(await resF.json());
+    assert.ok(fb, 'admin_api HTTP 必须暴露共享世界'); assert.equal(fb.id, 'default');
+    assert.equal(mx.version, vc, `proxy 读到 coder 刚写的 version ${mx.version} vs ${vc}`); assert.equal(fb.version, vc, `admin_api HTTP 读到同一 version ${fb.version} vs ${vc}`);
+    assert.equal(mx.entityCount, world.entities.size); assert.equal(fb.entityCount, world.entities.size);
+    assert.ok(fb.entities.some((e) => e.id === 'blueprint'), 'admin_api 经 HTTP 读到 coder 写入的 blueprint 实体'); assert.equal(world.version, vc, '读取接口不得偷偷推进 version');
+  }
 });
 
 test('关卡2 灵活监控员：[跨刻度跃迁] + 配额动态缩小的整数且 >= qMin', () => {
@@ -105,6 +118,79 @@ test('关卡4 Lean 元 β1 环洞 + fieldBridge 排斥尖刺抬高失败边能�
   const calm = micro(() => frame(dir, OKH)); calm.specs.blueprint_flow_sensor.run({}); const l2 = tele(calm.sent).at(-1).lean; // 对照：顺利帧不打尖刺
   assert.equal(l2.spikeStatus, 'skip'); assert.equal(l2.energyAfter, l2.energyBefore); assert.ok(l2.betti1 >= 1, '环洞是白模结构属性，与是否退化无关');
   const open = micro(() => frame(dir, BAD, 8, TRI.slice(0, 2))); open.specs.blueprint_flow_sensor.run({}); assert.equal(tele(open.sent).at(-1).lean.betti1, 0, '开链无环洞');
+});
+
+const STALL = [{ D: 0.6, stateSig: 'a' }, { D: 0.62, stateSig: 'b' }, { D: 0.6, stateSig: 'c' }]; // 隔步低进展：STALL_LOW_PROGRESS（也触发 escalateScale）
+const zero = (f) => ({ ...f, rec: { ...f.rec, D: 0 } }); // 只把残差 D 压 0；sup 仍是真实监控员产物，绝不经 hold() 摁平
+
+test('补强1 监控员 escalateScale 真跃迁（真 REGRESSING/STALL 帧，不经 hold）：INJECT_STEP 含 [跨刻度跃迁]，advisedQuota 严格 < nextQuota 且随退化缩小 >= 1', () => {
+  resetSharedPhysicsWorld('default'); const dir = writeDisk(mk('r1'));
+  for (const [name, hist] of [['REGRESSING', BAD], ['STALL_LOW_PROGRESS', STALL]]) {
+    const b = frame(dir, hist, 12); assert.equal(b.sup.status, name); assert.strictEqual(b.sup.escalateScale, true);
+    const { specs, sent } = micro(() => b); const out = specs.blueprint_flow_sensor.run({}); const inj = effs(sent, 'INJECT_STEP');
+    assert.strictEqual(out.escalateScale, true); assert.equal(inj.length, 1); assert.match(inj[0].text, /\[跨刻度跃迁\]/);
+    assert.equal(out.quota, b.sup.nextQuota); assert.ok(out.advisedQuota < b.sup.nextQuota, `${name}: advised ${out.advisedQuota} 必须严格小于满额 ${b.sup.nextQuota}`); assert.ok(Number.isInteger(out.advisedQuota) && out.advisedQuota >= 1);
+  }
+  let q = 12; const advs = []; const nexts = [];
+  for (let i = 0; i < 4; i++) { // 连续退化：配额随之严格缩小，永不为 0
+    const b = frame(dir, BAD, q); const { specs } = micro(() => b); const out = specs.blueprint_flow_sensor.run({});
+    assert.ok(out.advisedQuota < b.sup.nextQuota, `step${i}: ${out.advisedQuota} < ${b.sup.nextQuota}`); assert.ok(out.advisedQuota >= 1); advs.push(out.advisedQuota); nexts.push(b.sup.nextQuota); q = b.sup.nextQuota;
+  }
+  assert.ok(nexts.every((x, i) => i === 0 || x < nexts[i - 1]), `满额 nextQuota 严格缩小 ${nexts}`); assert.ok(advs.every((x, i) => i === 0 || x <= advs[i - 1]) && advs[0] > advs[advs.length - 1], `建议配额随退化缩小 ${advs}`);
+  const calm = frame(dir, OKH, 8); const c = micro(() => calm); const co = c.specs.blueprint_flow_sensor.run({}); // 对照：顺利帧不跃迁、不减半
+  assert.strictEqual(co.escalateScale, false); assert.ok(!/跨刻度跃迁/.test(injText(c.sent)[0])); assert.equal(co.advisedQuota, co.quota);
+});
+
+test('补强2 OaK F 剪枝 + O 二项/乘积误差门：热窗口混入 ok:false 毒样本与重复特征，毒样本绝不晋升，高胜率低误差真晋升', () => {
+  resetSharedPhysicsWorld('default'); const dir = writeDisk(mk('r2')); const W = zero(frame(dir, OKH)); const F = zero(frame(dir, BAD));
+  assert.ok(W.sup.v > W.sup.eps && F.sup.v < -F.sup.eps, '胜样本 v>eps；败样本 v<-eps（ok=false）');
+  const run = (isWin, n, Wf = W) => { let cur = Wf; const m = micro(() => cur); const T = []; for (let i = 0; i < n; i++) { cur = isWin(i) ? Wf : F; m.specs.blueprint_flow_sensor.run({}); T.push(tele(m.sent).at(-1)); } return T; };
+  const mixed = run((i) => i % 20 !== 19, 40); const L = mixed.at(-1).oakLoop; // 38 胜 2 败（末步为失败）
+  assert.equal(L.trials, 40); assert.equal(L.wins, 38, '两个 ok:false 样本真混进窗口'); assert.equal(L.oakPromotion, 'PROMOTED_TO_OPTION'); assert.ok(L.pBinom <= 0.05 / 3, `pBinom=${L.pBinom}`);
+  assert.ok(mixed.slice(0, 5).every((x) => x.oakLoop.oakPromotion !== 'PROMOTED_TO_OPTION'), '小样本不晋升');
+  const ids = mixed.flatMap((x) => x.oakLoop.prunedIds); assert.equal(ids.length, L.prunedCount, '逐步 prunedIds 之和 == 累计 prunedCount'); assert.equal(new Set(ids).size, ids.length, '同一特征绝不重复剪');
+  assert.ok(ids.includes('f_regress'), `顺风时 f_regress 被剪 ${ids}`); assert.ok(ids.some((x) => /^f_progress/.test(x)), `失败样本拉低 f_progress/f_progress_dup 其一被剪 ${ids}`);
+  assert.equal(evaluateOptionPromotion({ trials: L.trials, wins: L.wins, errors: Array(L.trials).fill(0) }).promote, true);
+  const allFail = run(() => false, 40); const A = allFail.at(-1).oakLoop; // 毒 A：全 ok:false
+  assert.equal(A.wins, 0); assert.ok(allFail.every((x) => x.oakLoop.oakPromotion === 'HOLD_SUCCESS_GATE')); assert.equal(evaluateOptionPromotion({ trials: 40, wins: 0, errors: Array(40).fill(0) }).promote, false);
+  const aIds = allFail.flatMap((x) => x.oakLoop.prunedIds); assert.ok(aIds.includes('f_progress') && aIds.includes('f_progress_dup'), `重复特征被依次剪 ${aIds}`); assert.ok(A.prunedCount >= 2);
+  const third = run((i) => i % 3 !== 2, 40).at(-1).oakLoop; // 毒 B：三分之一失败 → 27/40 胜
+  assert.equal(third.wins, 27); assert.equal(third.oakPromotion, 'HOLD_SUCCESS_GATE'); assert.ok(third.pBinom > 0.05 / 3);
+  const hiErr = run((i) => i % 20 !== 19, 40, { ...W, rec: { ...W.rec, D: 0.9 } }); // 毒 C：38 胜但胜样本残差 0.9 → 成功门过、误差门必拒
+  assert.ok(hiErr.every((x) => x.oakLoop.oakPromotion !== 'PROMOTED_TO_OPTION')); assert.equal(hiErr.at(-1).oakLoop.oakPromotion, 'HOLD_ERROR_GATE'); assert.ok(hiErr.at(-1).oakLoop.pBinom <= 0.05 / 3);
+});
+
+test('补强3 Lean 元：真 REGRESSING 帧 + 三角形闭合环白模 → fieldBridge status===applied（非 skip）、失败边能量严格升高、betti1===1', () => {
+  resetSharedPhysicsWorld('default'); const dir = writeDisk(mk('r3'));
+  for (const [name, hist] of [['REGRESSING', BAD], ['STALL_LOW_PROGRESS', STALL]]) { // 两种“坏”状态都必须真打尖刺
+    const b = frame(dir, hist); assert.equal(b.sup.status, name); assert.equal(b.desired.locks.length, 3, '白模锁链是三角形');
+    const { specs, sent } = micro(() => b); specs.blueprint_flow_sensor.run({}); const lean = tele(sent).at(-1).lean;
+    assert.strictEqual(lean.betti1, 1, `${name}: 三角形环路 β1 必须恰为 1，实得 ${lean.betti1}`); assert.equal(lean.V, 3); assert.equal(lean.E, 3);
+    assert.equal(lean.spikeStatus, 'applied', `${name}: fieldBridge 必须 applied，绝不是 skip`); assert.notEqual(lean.spikeStatus, 'skip');
+    assert.deepEqual([...lean.blame].sort(), ['api->tests', 'core->api', 'tests->core'], '失败边 = 三角形三条锁链边');
+    assert.ok(lean.energyAfter > lean.energyBefore, `${name}: 失败边能量必须严格升高 ${lean.energyBefore}->${lean.energyAfter}`); assert.ok(lean.blame.every((e) => lean.spikes[e] > 0), '每条失败边都有正尖刺');
+    assert.match(injText(sent)[0], /Lean:β1盲区洞=1 排斥尖刺=3边/);
+  }
+  const b2 = frame(dir, BAD); const rep = micro(() => b2); let prev = -Infinity; // 同一桥连续吃 3 次真退化：每步都 applied 且能量每步严格升高于该步之前
+  for (let i = 0; i < 3; i++) { rep.specs.blueprint_flow_sensor.run({}); const l = tele(rep.sent).at(-1).lean; assert.equal(l.spikeStatus, 'applied'); assert.ok(l.energyAfter > l.energyBefore); assert.ok(l.energyAfter >= prev, '尖刺累积不倒退'); assert.strictEqual(l.betti1, 1); prev = l.energyAfter; }
+  const calm = micro(() => frame(dir, OKH)); calm.specs.blueprint_flow_sensor.run({}); const lc = tele(calm.sent).at(-1).lean; assert.equal(lc.spikeStatus, 'skip', '对照：顺利帧才 skip'); assert.strictEqual(lc.betti1, 1);
+});
+
+test('补强4 凯莱三元多步有界：连续 >= 15 步（退化/靠近交替），triadEnergy 与 z 全程有限、范数严格有界', () => {
+  resetSharedPhysicsWorld('default'); const dir = writeDisk(mk('r4')); const BADF = frame(dir, BAD); const OKF = frame(dir, OKH); let cur = BADF;
+  const { specs, sent } = micro(() => cur); let z = [0, 0, 0]; const energies = []; const norms = []; const STEPS = 20;
+  for (let i = 0; i < STEPS; i++) {
+    cur = i % 2 === 0 ? BADF : OKF; const out = specs.blueprint_flow_sensor.run({});
+    const N = Math.max(1, Number(cur.rec.N) || 1); const c = cur.rec.counts ?? {}; const D = Number.isFinite(Number(cur.rec.D)) ? Number(cur.rec.D) : 1;
+    const mirror = stepTriadCayley({ z, jAW: 0.6, jLA: 0.3, jWL: 0.5, rA: 0.1, rW: 0.1, rL: 0.1, r: 0.05, b: [(c.converged ?? 0) / N, D, (c.missing ?? 0) / N], h: 0.2 }); z = mirror.zNext; // 独立复算 z（与微内核同参）
+    const e = out.oakTriad.energy; assert.ok(Number.isFinite(e) && !Number.isNaN(e) && e >= 0, `step${i} triadEnergy=${e}`); assert.ok(z.every((x) => Number.isFinite(x)), `step${i} z=${z}`);
+    assert.ok(Math.abs(e - mirror.energyAfter) < 1e-9, `step${i} 微内核 triadEnergy ${e} 必须等于独立复算 ${mirror.energyAfter}`); energies.push(e); norms.push(Math.hypot(...z));
+  }
+  assert.ok(energies.length >= 15 && norms.length >= 15); assert.equal(tele(sent).length, STEPS, '每步都真出遥测');
+  const BOUND = 20; // 稳态 |z| <= |b|/最小阻尼 = √3/0.15 ≈ 11.5，取 20 作严格上界
+  assert.ok(Math.max(...norms) < BOUND, `z 范数发散 ${Math.max(...norms)}`); assert.ok(Math.max(...energies) < 0.5 * BOUND * BOUND);
+  assert.ok(norms.slice(-5).every((x) => x < BOUND) && Math.max(...norms.slice(-5)) <= Math.max(...norms.slice(0, 15)) * 1.5 + 1e-9, '尾段不比前段暴涨（不发散）');
+  assert.ok(new Set(energies.map((x) => x.toFixed(6))).size > 3, '三元态真在演化，不是常数');
 });
 
 test('关卡5 18900 网关 × 微内核 × 共享物理世界全员同频转', async (t) => {

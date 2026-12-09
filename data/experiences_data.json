@@ -26285,5 +26285,41 @@
     "contentHash": "8d9db8fabb9a",
     "schemaVersion": 1,
     "ts": "2026-12-09T04:47:51.546Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/builtin_locks.mjs:224: export function toolResultFailed(name, text) {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9985da2e6ae7",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T04:52:32.067Z"
+  },
+  {
+    "title": "调用 grep_code 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 grep_code 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/route_table.mjs:28: if (route.auth === 'admin' && !ctx.isAdmin) return { handled: true, status: 403, body: { ok: false, er",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:grep_code"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0901b86fe0b8",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T04:52:45.051Z"
   }
 ]
