@@ -9,6 +9,7 @@ import { computeMomentumRide, createOakSubject, evaluateOakFeatures, spawnReward
 import { registerCoderMicrokernelSources } from '../tools/coder_microkernel_sources.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { createCageApp } from '../cage-app/proxy.mjs';
+import { resetSharedPhysicsWorld } from '../core/unified_physics_world.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,4 +85,43 @@ test('④ 真接线：微内核 blueprint_flow_sensor 带 OaK 遥测；GET /api/
   assert.equal(j.oakTriad.readOnly, true); assert.equal(j.oakTriad.promotion.status, 'PROMOTED_TO_OPTION'); assert.equal(j.oakTriad.triad.mode, 'CONSERVATIVE'); assert.ok(j.oakTriad.ride.uNorm <= 1 + 1e-9); assert.ok(j.oakTriad.subtasks.count >= 1);
   assert.equal(fs.readdirSync(dd).sort().join('|'), before, '只读端点不许新建文件');
   assert.deepEqual(checkArchitectureHealth(REPO), { ok: true, reverseDeps: [], orphans: [], fakeWired: [] });
+});
+
+const mkSources = (bpNow) => {
+  const specs = {}; const fn = () => ({}); const list = (x) => (Array.isArray(x) ? x : []);
+  registerCoderMicrokernelSources({}, { registerKnowledgeSource: (_b, s) => { specs[s.id] = s; }, emitEffects: () => {}, effectBus: {}, st: () => ({}), events: [], trace: [], task: 't', list, miss: () => [], nicheBubble: '', jitFeed: () => ({ count: 0 }), jitFed: new Set(), lastErr: () => '', vsmUnclog: fn, morphNow: fn, closureNow: fn, entrenchNow: fn, bpNow });
+  return specs;
+};
+
+test('⑤ 空指针与缺失 D 语义：bpNow 返回 undefined 不抛；D 缺失按最大未收敛 1，绝不当 0', () => {
+  resetSharedPhysicsWorld('default'); // 共享活世界跨测试/跨探测保留 blueprint 潜态；每次探测必须从干净世界起步才可比
+  const specs = mkSources(() => undefined);
+  assert.doesNotThrow(() => specs.blueprint_flow_sensor.canTrigger({ cognition: { risk: {} } }));
+  assert.doesNotThrow(() => specs.blueprint_flow_sensor.urgency({}));
+  assert.equal(specs.blueprint_flow_sensor.canTrigger({ cognition: { risk: {} } }), false);
+  assert.equal(specs.blueprint_flow_sensor.run({}), null, 'b 缺失时安全返回 null');
+  assert.ok(specs.belief_retract_dryrun && specs.scene_overlay_dryrun, '微内核挂出 retractPremise / applyOverlayLayer 只读知识源');
+  assert.equal(specs.belief_retract_dryrun.canTrigger({ cognition: { risk: { failed: true } } }), false, '没有信念库不举手');
+  const desired = createDesiredBlueprint({ id: 't', goal: 'g', entities: [{ id: 'core' }, { id: 'api' }] });
+  const rec = reconcileActualToDesired(desired, { selfLocation: 't', actualEntities: [{ id: 'core', lod: 300 }] });
+  const sup = evaluateSupervisorQuota({ history: [{ D: 0.9, stateSig: 's0' }, { D: rec.D, stateSig: 's1' }] });
+  const spatialOf = (D) => { resetSharedPhysicsWorld('default'); const s = mkSources(() => ({ rec: { ...rec, D }, sup, desired })); return s.blueprint_flow_sensor.run({}).physics.linked.spatial; };
+  const missing = spatialOf(undefined); const nan = spatialOf(Number.NaN); const one = spatialOf(1); const zero = spatialOf(0);
+  assert.equal(String(missing), String(one), 'D 缺失 == D=1');
+  assert.equal(String(nan), String(one), 'D=NaN == D=1');
+  assert.notEqual(String(missing), String(zero), '缺失绝不等同完美收敛 0');
+});
+
+test('⑥ 端到端：主网关真实请求驱动 physicsSubstrate 流动（steps>=2，triadEnergy 有限非负）', async (t) => {
+  assert.match(src('cage-app/proxy.mjs'), /import \{[^}]*stepTriadCayley[^}]*\} from '\.\.\/core\/oak_triad_subject\.mjs'/);
+  const dd = mk('flow'); t.after(() => fs.rmSync(dd, { recursive: true, force: true }));
+  const app = createCageApp({ dataDir: dd, upstream: 'http://127.0.0.1:9/v1', port: 0, modelWhitelist: [] });
+  const { port } = await app.start(); t.after(async () => { await app.stop(); });
+  const m0 = await (await fetch(`http://127.0.0.1:${port}/api/metrics`)).json(); assert.equal(m0.physicsSubstrate.steps, 0);
+  for (const p of ['/v1/models', '/v1/models?x=2']) { const r = await fetch(`http://127.0.0.1:${port}${p}`); await r.text(); }
+  const j = await (await fetch(`http://127.0.0.1:${port}/api/metrics`)).json();
+  assert.equal(j.physicsSubstrate.active, true); assert.equal(j.physicsSubstrate.hdcBits, 256);
+  assert.ok(j.physicsSubstrate.steps >= 2, `steps=${j.physicsSubstrate.steps}`);
+  assert.ok(Number.isFinite(j.physicsSubstrate.triadEnergy) && j.physicsSubstrate.triadEnergy >= 0);
+  assert.ok(Number.isFinite(j.physicsSubstrate.lastDistance) && j.physicsSubstrate.lastDistance > 0, '两次不同请求的 HDC 位移应 >0');
 });

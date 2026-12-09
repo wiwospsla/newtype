@@ -51,6 +51,8 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
+import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
+import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
 // 逐跳头 + 会和重建后的连接冲突的头；authorization / x-api-key / anthropic-version / anthropic-beta 等一律保留
@@ -328,6 +330,21 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   let idleTimer = null;
   const worldApi = createWorldAdminApi({ dataDir, idleStatus: () => idleWorker.status() }); // 只读体检端点；facade 首次请求才懒创建，启动期不碰磁盘
   const state = { degradedReadOnly: false, missed: [] };
+  // 物理底座真实流动：每个进入 forward 的请求做一次纯内存采样（HDC 位移 + 1 步三元凯莱），只读统计，不改转发内容、不写盘
+  const physicsFlow = { steps: 0, prevVec: null, lastDistance: 0, triadZ: [0, 0, 0], triadEnergy: 0, world: getSharedPhysicsWorld('default', { selfLocation: 'gateway', capabilities: ['edit'] }) };
+  const sampleFlow = (req, payload, ctx) => {
+    try {
+      const reqKey = `${req.method} ${req.url} ${String(ctx?.body?.model || '')} ${payload ? Buffer.byteLength(payload) : 0}`;
+      const v = hdcEncode(reqKey);
+      const d = physicsFlow.prevVec ? hdcDistance(physicsFlow.prevVec, v) : 0;
+      const dn = d / 256; // 归一化位移 ∈ [0,1]
+      const tri = stepTriadCayley({ z: physicsFlow.triadZ, jAW: 0.6, jLA: 0.3, jWL: 0.5, r: 0.05, b: [dn, 0.5 * dn, 0.1], h: 0.2 });
+      physicsFlow.triadZ = tri.zNext; physicsFlow.triadEnergy = tri.energyAfter; physicsFlow.prevVec = v; physicsFlow.lastDistance = d; physicsFlow.steps += 1;
+      const sw = physicsFlow.world; // 每次真实转发都把“请求位移”作为空间膜实测写进共享活世界：steps 与 world.version 同步推进
+      if (!sw.entities.has('gateway')) upsertWorldEntity(sw, { id: 'gateway', kind: 'gateway', affordances: ['edit'], reqRef: 'proxy:sampleFlow' });
+      observeMembranePut(sw, { entityId: 'gateway', membrane: 'spatial', observed: Math.min(1, Math.max(0, d)), indepEvidenceCount: physicsFlow.steps, verifiedLockCount: 0 });
+    } catch (err) { logger.error('physics_flow_sample_failed', { error: String(err?.message || err) }); } // 采样失败只记日志，绝不影响转发
+  };
   // P1 声明式路由表：探针与指标走显式表（public 只读），其余历史路由仍由下面的 handle 分支处理
   const routeTable = createRouteTable([
     { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
@@ -337,7 +354,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const ready = dataDirOk && lock !== 'not_held';
       return { status: ready ? 200 : 503, body: { ok: ready, ready, dataDir: dataDirOk ? 'accessible' : 'inaccessible', lock } };
     } },
-    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, physicsSubstrate: { active: hdcDistance(hdcEncode('newtype-cage'), hdcEncode('newtype-cage')) === 0, hdcBits: 256 } } }) },
+    { method: 'GET', path: '/api/metrics', auth: 'public', handler: () => ({ body: { ok: true, service: 'newtype-cage', metrics: { ...logger.metrics(), writeQueue: writeQueue.stats() }, physicsSubstrate: { active: true, hdcBits: 256, steps: physicsFlow.steps, lastDistance: physicsFlow.lastDistance, triadEnergy: physicsFlow.triadEnergy, sharedWorld: { id: physicsFlow.world.id, version: physicsFlow.world.version, entityCount: physicsFlow.world.entities.size } } } }) },
     // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
     { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
     { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },
@@ -418,6 +435,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   /** 转发：上游字节原样 pipe；tee 旁路收集完整响应，流结束后异步审计（不阻塞、不抛）
    *  opts.upstream / opts.path / opts.apiKey：多上游路由时把这次请求改道到 route.upstream（默认一律走原 upstream，行为零变化） */
   function forward(req, res, payload, ctx, opts = {}) {
+    sampleFlow(req, payload, ctx);
     let target;
     try { target = resolveTarget(opts.upstream || upstream, new URL(opts.path || req.url || '/', 'http://cage.local')); }
     catch { res.writeHead(502, JSON_H); res.end(JSON.stringify({ error: 'bad_request_url' })); return; }

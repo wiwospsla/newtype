@@ -275,7 +275,7 @@ test('MCP 安全红线：子进程环境变量只给最小白名单，CAGE_WARDE
   for (const name of ['cage_warden_token', 'cage_upstream_key', 'wuying_api_key']) assert.ok(!seenKeys.includes(name), `密钥名「${name}」连键名都不许透传`);
   // 注意：Windows 自己会往任何子进程里补一批“登录环境”变量（HOMEDRIVE/HOMEPATH/USERNAME/WINDIR/SYSTEMDRIVE…），那不是我们传的、也不含密钥；
   // 真正要卡死的是「白名单外的父进程变量」一个都不许混进去。
-  const OS_INJECTED = new Set(['homedrive', 'homepath', 'logonserver', 'systemdrive', 'systemroot', 'windir', 'temp', 'tmp', 'userdomain', 'username', 'userprofile', 'path', 'pathext', 'comspec', 'appdata', 'localappdata', 'lang', 'node_env']);
+  const OS_INJECTED = new Set(['homedrive', 'homepath', 'logonserver', 'systemdrive', 'systemroot', 'windir', 'temp', 'tmp', 'userdomain', 'username', 'userprofile', 'path', 'pathext', 'comspec', 'appdata', 'localappdata', 'lang', 'node_env', 'sbox_shared_data_name']); // sbox_shared_data_name：Windows 沙盒内核给所有子进程注入的共享数据名，只是名字、不含密钥（密钥断言见上方，未放宽）
   const allow = new Set(MCP_ENV_WHITELIST.map((k) => k.toLowerCase()));
   const smuggled = Object.keys(seen).filter((k) => !allow.has(k.toLowerCase()) && !OS_INJECTED.has(k.toLowerCase()));
   assert.deepEqual(smuggled, [], `白名单外的父进程变量绝不许透传（实测混进了 ${smuggled.join(',')}）`);

@@ -9,8 +9,12 @@ import { chunkSlowTraceToFast } from '../core/three_flows.mjs';
 import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
 import { synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
 import { propagateLockRipple, formatFlowDashboard } from '../core/blueprint_reconciler.mjs';
-import { createPhysicsWorld, upsertWorldEntity, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
-import { computeMomentumRide, spawnRewardRespectingSubtasks, stepTriadCayley, createOakSubject } from '../core/oak_triad_subject.mjs';
+import { retractPremise } from '../core/belief_digest.mjs';
+import { applyOverlayLayer } from '../core/scene_world_kernel.mjs';
+import { getSharedPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
+import { computeMomentumRide, spawnRewardRespectingSubtasks, stepTriadCayley, createOakSubject, evaluateOakFeatures, evaluateOptionPromotion } from '../core/oak_triad_subject.mjs';
+import { createFieldBridge } from '../core/field_to_chain_bridge.mjs';
+import { createCellComplex, addPoint, addLine, computeTopologicalInvariants } from '../core/topological_cell_complex.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
 
@@ -26,22 +30,57 @@ export function registerCoderMicrokernelSources(board, deps) {
   /** 统一包装：run 产出原样回给黑板，同时登记 TELEMETRY 效应（key 非空才合法，不会被总线拒收成死输出） */
   const reg = (spec) => registerKnowledgeSource(board, { ...spec, run: (b) => { const out = spec.run(b); emit(spec.id, [{ kind: 'TELEMETRY', key: `microkernel:${spec.id}`, value: plain(out), priority: 1 }]); return out; } });
   // 统一物理世界：白模距离 D 作为“空间膜”实测喂给观测器（独立证据=已收敛实体数，已验证锁=白模锁链数），见微知著联动其余膜；纯内存
-  const physWorld = createPhysicsWorld({ id: 'microkernel', selfLocation: 'caged_coder', capabilities: ['edit'] });
-  upsertWorldEntity(physWorld, { id: 'blueprint', kind: 'blueprint', affordances: ['edit'], reqRef: 'blueprint_flow_sensor' });
+  // 共享唯一活世界：与 proxy 网关 / admin_api 同一个实例；重复注册微内核只并入、绝不覆盖已有实体与 version
+  const physWorld = getSharedPhysicsWorld('default', { selfLocation: 'caged_coder', capabilities: ['edit'] });
+  if (!physWorld.entities.has('blueprint')) upsertWorldEntity(physWorld, { id: 'blueprint', kind: 'blueprint', affordances: ['edit'], reqRef: 'blueprint_flow_sensor' });
   const observeBlueprintPhysics = (b) => {
-    const o = observeMembranePut(physWorld, { entityId: 'blueprint', membrane: 'spatial', observed: b.rec.D, indepEvidenceCount: b.rec.counts?.converged ?? 0, verifiedLockCount: b.desired?.locks?.length ?? 0 });
+    const dVal = Number.isFinite(Number(b.rec?.D)) ? Number(b.rec.D) : 1; // D 缺失/NaN = 最大未收敛 1，绝不当成“完美收敛 0”
+    const o = observeMembranePut(physWorld, { entityId: 'blueprint', membrane: 'spatial', observed: dVal, indepEvidenceCount: b.rec.counts?.converged ?? 0, verifiedLockCount: b.desired?.locks?.length ?? 0 });
     const { spatial, mass, lod } = o.linkedPredictions;
     return { mass: o.mass, linked: { spatial, mass, lod }, seed: compressWorldSeed(physWorld, { focusEntityId: 'blueprint' }) };
   };
   // OaK 元主体 × 三元凯莱嵌合：状态 z=[主体A=已收敛占比, 世界W=白模距离D, 工具L=缺口占比] 跨步保留；纯内存
-  const oak = createOakSubject({ id: 'microkernel_oak' }); let triadZ = [0, 0, 0];
+  const oak = createOakSubject({ id: 'microkernel_oak', features: ['f_progress', 'f_progress_dup', 'f_regress', 'f_missing'], options: ['converge_policy'] }); let triadZ = [0, 0, 0];
   const stepOakTriad = (b, task0) => {
     const N = Math.max(1, Number(b.rec.N) || 1); const c = b.rec.counts ?? {};
-    const tri = stepTriadCayley({ z: triadZ, jAW: 0.6, jLA: 0.3, jWL: 0.5, rA: 0.1, rW: 0.1, rL: 0.1, r: 0.05, b: [(c.converged ?? 0) / N, Number(b.rec.D) || 0, (c.missing ?? 0) / N], h: 0.2 });
+    const dVal = Number.isFinite(Number(b.rec?.D)) ? Number(b.rec.D) : 1; // 缺数据按最大未收敛 1，不伪装成 0
+    const tri = stepTriadCayley({ z: triadZ, jAW: 0.6, jLA: 0.3, jWL: 0.5, rA: 0.1, rW: 0.1, rL: 0.1, r: 0.05, b: [(c.converged ?? 0) / N, dVal, (c.missing ?? 0) / N], h: 0.2 });
     triadZ = tri.zNext;
     const ride = computeMomentumRide({ envSlope: [-(Number(b.sup.v) || 0), Number(b.sup.accel) || 0], targetDir: [1, 0], uMax: 1 }); // 目标=收敛方向；v<0（D 在降）即顺势
     const sp = spawnRewardRespectingSubtasks(oak, { blindHoles: (b.rec.missingIds ?? []).map((id) => ({ id, kind: 'sorry' })), highResidualEntities: (b.rec.driftIds ?? []).map((id) => ({ id, residual: 0.6 })), humanGoal: String(task0 ?? '').slice(0, 80) });
     return { energy: tri.energyAfter, mode: tri.mode, a: ride.a, uNorm: ride.uNorm, subtasks: oak.subtasks.length, spawned: sp.spawned };
+  };
+  // 热路径真闭环：监控员配额/跨刻度跃迁 + OaK F(剪枝)+O(Option 晋升) + Lean 元 β1 盲区洞/排斥尖刺 + 同步写共享活世界。产出全部进 INJECT_STEP 文本与 TELEMETRY，无死输出
+  const fieldBridge = createFieldBridge({ runId: 'microkernel' }); const win = []; let hotStep = 0; // win = Option 晋升滚动窗口（最近 40 步 {ok, err}）
+  const asArr = (x) => (Array.isArray(x) ? x : []); const bid = (x) => `bp:${x}`;
+  const structOf = (b) => { // 白模实体 id + 合法锁链（from→to，去自环）
+    const es = b.desired?.entities; const base = es instanceof Map ? [...es.keys()] : Array.isArray(es) ? es.map((e) => e?.id) : Object.keys(es ?? {});
+    const locks = asArr(b.desired?.locks).filter((l) => l?.from && l?.to && l.from !== l.to);
+    return { ids: [...new Set([...base, ...locks.flatMap((l) => [l.from, l.to])].filter((x) => typeof x === 'string' && x))].slice(0, 60), locks };
+  };
+  const hotLoop = (b, ripple) => {
+    hotStep++; const sup = b.sup; const v = Number(sup.v) || 0; const eps = Number.isFinite(Number(sup.eps)) ? Number(sup.eps) : 0.01; const qMin = Math.max(1, Math.floor(Number(sup.qMin) || 1));
+    const D = Number.isFinite(Number(b.rec.D)) ? Number(b.rec.D) : 1; const N = Math.max(1, Number(b.rec.N) || 1);
+    // ① 真配额与跨刻度跃迁：quota=监控员 nextQuota；escalateScale 时发 [跨刻度跃迁] 并把建议动作配额减半（不低于 qMin）
+    const quota = Number.isFinite(Number(sup.nextQuota)) ? Math.max(qMin, Math.floor(Number(sup.nextQuota))) : qMin; const escalate = sup.escalateScale === true;
+    const advised = escalate ? Math.max(qMin, Math.floor(quota / 2)) : quota;
+    // ② OaK F+S+O：每步成败与残差记在 oak 上；特征单删剪枝；窗口内精确二项 + 乘积误差门做 Option 晋升
+    const ok = v > eps; const err = Math.min(1, Math.max(0, D)); (oak.history ??= []).push({ step: hotStep, ok, residual: err }); if (oak.history.length > 200) oak.history.shift();
+    win.push({ ok, err }); if (win.length > 40) win.shift();
+    const fe = evaluateOakFeatures(oak, { marginals: { f_progress: Math.max(0, v), f_progress_dup: Math.max(0, v), f_regress: Math.max(0, -v), f_missing: (b.rec.counts?.missing ?? 0) / N }, n: 1e5 });
+    const promo = evaluateOptionPromotion({ trials: win.length, wins: win.filter((x) => x.ok).length, errors: win.map((x) => x.err), targetSuccess: 0.8 }); oak.options[0].status = promo.status;
+    // ③ Lean 元：REGRESSING/STALL 时对锁链边（无锁链则对工作槽）打排斥尖刺刻世界曲率；白模实体+锁链建胞腔复形算 β1 盲区洞数
+    const { ids, locks } = structOf(b); const slotId = b.rec.nextWorkSlot?.id; const edgeIds = locks.map((l) => `${l.from}->${l.to}`); const blame = edgeIds.length ? edgeIds : (slotId ? [`slot:${slotId}`] : []);
+    const eBefore = fieldBridge.scoreRouteEnergy(blame, 0).energy; const bad = sup.status === 'REGRESSING' || sup.status === 'STALL_LOW_PROGRESS';
+    const failure = bad && blame.length ? fieldBridge.applyFailure({ id: `mk:${hotStep}`, evidenceRef: `blueprint#t${sup.t ?? hotStep}`, severity: Math.min(1, 0.5 + Math.abs(v)), attribution: blame.map((edgeId) => ({ edgeId, share: 1 / blame.length })) }) : { status: 'skip' };
+    const eAfter = fieldBridge.scoreRouteEnergy(blame, 0).energy; const spikes = fieldBridge.snapshot().spikes;
+    const cx = createCellComplex(); ids.forEach((id) => addPoint(cx, { id })); locks.forEach((l) => addLine(cx, { id: `${l.from}->${l.to}`, from: l.from, to: l.to })); const topo = computeTopologicalInvariants(cx);
+    // ④ 写共享活世界：白模实体、锁链边、波及边（D 与质量 M 已由 observeBlueprintPhysics 写入同一世界）
+    for (const id of ids) if (!physWorld.entities.has(bid(id))) upsertWorldEntity(physWorld, { id: bid(id), kind: 'blueprint_entity', affordances: ['edit'], reqRef: 'blueprint:desired' });
+    const inSet = new Set(ids); for (const l of locks) if (inSet.has(l.from) && inSet.has(l.to)) linkWorldEdge(physWorld, { from: bid(l.from), to: bid(l.to), w: 0.5 });
+    for (const id of asArr(ripple?.impactedIds)) if (slotId && inSet.has(id) && inSet.has(slotId) && !physWorld.edges.some((e) => e.u === bid(slotId) && e.v === bid(id))) linkWorldEdge(physWorld, { from: bid(slotId), to: bid(id), w: 0.3 });
+    const text = `${escalate ? '[跨刻度跃迁] 当前尺度无法收敛，先上升一级：重划模块边界/换更粗切入点再动手；' : ''}建议动作配额=${advised}(监控员=${quota}${escalate ? '，跃迁减半' : ''}) OaK剪枝=${fe.prunedIds.length}/累计${oak.pruned.length} Option=${promo.status} Lean:β1盲区洞=${topo.betti1} 排斥尖刺=${failure.status === 'applied' ? blame.length : 0}边 E=${eAfter.toFixed(2)}`;
+    return { text, quota, advisedQuota: advised, escalateScale: escalate, oakLoop: { prunedCount: oak.pruned.length, prunedIds: fe.prunedIds, kept: fe.kept, oakPromotion: promo.status, pBinom: promo.pBinom, trials: promo.n, wins: promo.wins, prod: promo.prod, errThreshold: promo.errThreshold }, lean: { betti1: topo.betti1, V: topo.V, E: topo.E, spikeStatus: failure.status, blame, spikes: Object.fromEntries(blame.map((e) => [e, spikes[e] ?? 0])), energyBefore: eBefore, energyAfter: eAfter }, world: { version: physWorld.version, entityCount: physWorld.entities.size } };
   };
   const algedonic = () => { const s = st(); return evaluateAlgedonic({ redlineHit: s.vsmRedline, auditFailed: s.lastProbe ? !s.lastProbe.ok : false }); };
   reg({ id: 'vigil', circle: 'risk', canTrigger: (b) => b.cognition.risk.failed === true, urgency: () => 0.9, run: () => ({ thornCount: diagnoseThorns(events).thornCount }) });
@@ -85,12 +124,29 @@ export function registerCoderMicrokernelSources(board, deps) {
   } });
   // 流动传感：监控员判 REGRESSING / STALL_LOW_PROGRESS / OSCILLATION_CYCLE，或仍有空腔且未收敛时举手；一行 4D 仪表盘（D/v/accel/τ/空腔/锁链波及）真注入本步 messages
   const flowBad = new Set(['REGRESSING', 'STALL_LOW_PROGRESS', 'OSCILLATION_CYCLE']);
-  reg({ id: 'blueprint_flow_sensor', circle: 'env', canTrigger: () => { const b = bpNow?.(); return Boolean(b) && b.sup.status !== 'CONVERGED' && (flowBad.has(b.sup.status) || b.rec.nextWorkSlot != null); }, urgency: () => (flowBad.has(bpNow().sup.status) ? 0.85 : 0.5), run: () => {
-    const b = bpNow(); const slot = b.rec.nextWorkSlot; const ripple = slot && b.desired ? propagateLockRipple(b.desired, [slot.id]) : null;
+  reg({ id: 'blueprint_flow_sensor', circle: 'env', canTrigger: () => { const b = bpNow?.(); return Boolean(b?.sup) && Boolean(b.rec) && b.sup.status !== 'CONVERGED' && (flowBad.has(b.sup.status) || b.rec.nextWorkSlot != null); }, urgency: () => (flowBad.has(bpNow?.()?.sup?.status) ? 0.85 : 0.5), run: () => {
+    const b = bpNow?.(); if (!b?.sup || !b.rec) return null; const slot = b.rec.nextWorkSlot; const ripple = slot && b.desired ? propagateLockRipple(b.desired, [slot.id]) : null;
     const phys = observeBlueprintPhysics(b); // 白模距离 D 作为物理膜观测喂进观测器：透出结合能质量 M 与跨膜联动预测
     const tri = stepOakTriad(b, task); // 同频跑 1 步三元凯莱 + 接势顺流 + 主体自生子任务
-    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')} OaK三元E=${tri.energy.toFixed(3)} 接势a=${tri.a.toFixed(2)}|u|=${tri.uNorm.toFixed(2)} 自生子任务=${tri.subtasks}` }]);
-    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned } };
+    const hot = hotLoop(b, ripple); // 配额/跃迁 + OaK F+S+O + Lean β1/尖刺 + 写共享世界
+    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')} OaK三元E=${tri.energy.toFixed(3)} 接势a=${tri.a.toFixed(2)}|u|=${tri.uNorm.toFixed(2)} 自生子任务=${tri.subtasks} ${hot.text}` }]);
+    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned }, quota: hot.quota, advisedQuota: hot.advisedQuota, escalateScale: hot.escalateScale, oakLoop: hot.oakLoop, lean: hot.lean, sharedWorld: hot.world };
+  } });
+  // 只读机会主义知识源：只在真实报错 / 白模高失配时举手；一律在 JSON 深拷贝的沙盘上预演，绝不改 live 信念库/场景世界、不写盘；产出经 reg 统一登记 TELEMETRY
+  const cloneOf = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return null; } };
+  const liveOf = (fn) => { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } };
+  reg({ id: 'belief_retract_dryrun', circle: 'metacog', canTrigger: (b) => b.cognition.risk.failed === true && Boolean(liveOf(deps.beliefNow)?.beliefs), urgency: () => 0.5, run: () => {
+    const sandbox = cloneOf(liveOf(deps.beliefNow)); const err = String(lastErr() ?? '');
+    const hit = sandbox ? Object.values(sandbox.beliefs ?? {}).find((x) => x.validTo === null && err && (err.includes(x.id) || String(x.claim ?? '').includes(err.slice(0, 40)))) : null;
+    if (!hit) return { dryRun: true, premiseId: null, retractedIds: [], preservedIds: [] };
+    const r = retractPremise(sandbox, hit.id, Date.now()); // 仅作用于沙盘拷贝：预估“撤销该前提会连带失效哪些结论”
+    return { dryRun: true, premiseId: hit.id, ok: r.ok, retractedIds: r.retractedIds, preservedIds: r.preservedIds };
+  } });
+  reg({ id: 'scene_overlay_dryrun', circle: 'env', canTrigger: (b) => { const w = liveOf(deps.sceneNow); const bp = liveOf(bpNow); return b.cognition.risk.failed === true || Number(bp?.rec?.D) >= 0.6 ? Boolean(w?.nodes) : false; }, urgency: () => 0.4, run: () => {
+    const sandbox = cloneOf(liveOf(deps.sceneNow)); const ids = Object.keys(sandbox?.nodes ?? {}).slice(0, 1);
+    if (!sandbox || !ids.length) return { dryRun: true, ok: false, error: 'NO_SCENE' };
+    const r = applyOverlayLayer(sandbox, 'dryrun:overlay', { [ids[0]]: { summary: `失配预演:${String(task ?? '').slice(0, 40)}` } }); // 仅作用于沙盘拷贝
+    return { dryRun: true, ok: r.ok, error: r.error ?? null, nodes: r.nodes ?? [] };
   } });
   reg({ id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
     const { greenAfterEdit, sawFail } = st();

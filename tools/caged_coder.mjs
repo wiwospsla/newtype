@@ -430,7 +430,7 @@ const errSig = (name, out) => {
 };
 /** 测试输出内容签名：抹掉耗时/时间戳噪声后做 FNV-1a 哈希，原样报错签名一致、报错内容变了签名才变 */
 export const testOutSig = (out) => {
-  const s = String(out).replace(/\(\d+(?:\.\d+)?ms\)/g, '').replace(/duration_ms\s+[\d.]+/g, '').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '').slice(-1500);
+  const s = String(out).replace(/\(\d+(?:\.\d+)?ms\)/g, '').replace(/duration_ms[:\s]+[\d.]+/g, '').replace(/\(node:\d+\)/g, '(node:#)').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '').slice(-1500);
   let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return `${s.length}:${h.toString(16)}`;
 };

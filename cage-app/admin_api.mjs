@@ -78,7 +78,7 @@ import { createFieldBridge, evaluateStereoWorldAnchor, computeIntersectionProxim
 import { loadFlywheelStore, flywheelSnapshot } from '../core/cognitive_abstraction_flywheel.mjs';
 import { DEFAULT_MOUTH_STYLE, buildFreeMouthPrompt } from '../tools/rescue_chat_codebase.mjs';
 import { findConclusionProvenance } from './ace_playbook.mjs';
-import { createPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, applyEquilibriumProp, hdcEncode, hdcBind, hdcUnbind, hdcDistance, compressWorldSeed } from '../core/unified_physics_world.mjs';
+import { getSharedPhysicsWorld, createPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, applyEquilibriumProp, hdcEncode, hdcBind, hdcUnbind, hdcDistance, compressWorldSeed } from '../core/unified_physics_world.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 统一物理世界只读演示（纯内存不写盘）：香蕉/工程双实体多膜观测联动 + HDC 可逆解绑校验 + 平衡传播更新 + 浓缩种子 */
@@ -91,7 +91,9 @@ function buildUnifiedPhysicsDemo() {
   const a = hdcEncode('banana'); const b = hdcEncode('vision');
   const hdc = { bits: 256, bindUnbindDistance: hdcDistance(hdcUnbind(hdcBind(a, b), b), a), unrelatedDistance: hdcDistance(a, b) };
   const equilibrium = applyEquilibriumProp(w, { freeStates: { banana: 0.5, engineering: 0.5 }, nudgedStates: { banana: 1, engineering: 1 }, eta: 0.2 });
-  return { readOnly: true, observed, hdc, equilibrium, seed: compressWorldSeed(w, { focusEntityId: 'banana' }) };
+  const sw = getSharedPhysicsWorld('default', { selfLocation: 'api-demo', capabilities: ['peel', 'edit'] }); // 与 coder 微内核 / 网关同一个活世界：只读快照，不在 GET 里改它
+  const shared = { id: sw.id, version: sw.version, entityCount: sw.entities.size, edgeCount: sw.edges.length, blindHoleCount: sw.blindHoles.length, entities: [...sw.entities.values()].map((e) => ({ id: e.id, kind: e.kind, mass: e.mass, observed: e.observed })), blueprint: sw.entities.has('blueprint') ? compressWorldSeed(sw, { focusEntityId: 'blueprint' }) : null };
+  return { readOnly: true, observed, hdc, equilibrium, seed: compressWorldSeed(w, { focusEntityId: 'banana' }), shared };
 }
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const send = (res, code, obj) => { const s = JSON.stringify(obj); res.writeHead(code, { ...JSON_H, 'content-length': Buffer.byteLength(s) }); res.end(s); };

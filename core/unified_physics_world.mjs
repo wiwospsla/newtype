@@ -119,6 +119,19 @@ export function observeMembranePut(world, { entityId, membrane = null, membraneW
   return { ok: true, entityId: eid, membrane, mode: exactPutGet === true ? 'EXACT_PUTGET' : 'INERTIAL', yHat, residual: r, mass: M, yAfter, errBefore: r * r, errAfter: (y - yAfter) ** 2, latentBefore: before, latent: ent.latent.slice(), linkedPredictions, version: world.version };
 }
 
+// ───────────────────────── ②b 共享活世界注册表（纯内存 Map 单例，零写盘） ─────────────────────────
+const SHARED_WORLDS = new Map();
+/** 同 key 永远返回同一个活世界实例：coder 微内核 / 网关 / 管理端共用，绝不各 new 各的。已存在时只并入 capabilities、补空 selfLocation，绝不覆盖实体与 version */
+export function getSharedPhysicsWorld(key = 'default', opts = {}) {
+  const k = String(key ?? 'default') || 'default'; const o = opts ?? {}; let w = SHARED_WORLDS.get(k);
+  if (!w) { w = createPhysicsWorld({ id: k, ...o }); SHARED_WORLDS.set(k, w); return w; }
+  for (const c of list(o.capabilities).map(String)) if (!w.horizon.capabilities.includes(c)) w.horizon.capabilities.push(c);
+  if (w.horizon.selfLocation == null && o.selfLocation != null) w.horizon.selfLocation = o.selfLocation;
+  return w;
+}
+/** 丢弃某 key 的共享世界（下次 get 重新创建）；返回是否真的删掉了 */
+export function resetSharedPhysicsWorld(key = 'default') { return SHARED_WORLDS.delete(String(key ?? 'default') || 'default'); }
+
 // ───────────────────────── ③ 无显卡平衡传播（Free vs Nudged） ─────────────────────────
 /** 每条边 Δ = s_u^n·s_v^n - s_u^f·s_v^f（状态夹到 [0,1] ⇒ Δ ∈ [-1,1]）；w' = w + η(0.9Δ - |Δ|w)；η 夹到 [0,1] ⇒ |w'| <= max(|w|, 0.9) 永不饱和爆炸 */
 export function applyEquilibriumProp(world, { freeStates = {}, nudgedStates = {}, eta = 0.2, mode = 'cumulative' } = {}) {

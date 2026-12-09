@@ -159,7 +159,7 @@ test('④ 全链路：coldStart 带 physicsSeed；field-bridge 200 含 unifiedPh
   assert.equal(u.readOnly, true); assert.equal(u.hdc.bits, 256); assert.equal(u.hdc.bindUnbindDistance, 0); assert.ok(u.hdc.unrelatedDistance > 0.35 && u.hdc.unrelatedDistance < 0.65);
   assert.ok(u.observed.linkedPredictions.taste > 0.5 && u.observed.mass > 1); assert.ok(u.equilibrium.maxAbsW <= 0.9 && u.equilibrium.updated[0].step > 0);
   assert.deepEqual(u.seed.focus.affordances, ['peel']); assert.equal(fs.readdirSync(dd).sort().join('|'), before, '只读端点不许新建文件');
-  const m = await (await fetch(`http://127.0.0.1:${port}/api/metrics`)).json(); assert.deepEqual(m.physicsSubstrate, { active: true, hdcBits: 256 });
+  const m = await (await fetch(`http://127.0.0.1:${port}/api/metrics`)).json(); assert.equal(m.physicsSubstrate.active, true); assert.equal(m.physicsSubstrate.hdcBits, 256); for (const k of ['steps', 'lastDistance', 'triadEnergy']) assert.ok(Number.isFinite(m.physicsSubstrate[k]) && m.physicsSubstrate[k] >= 0, `physicsSubstrate.${k} 必须是有限非负数`);
   for (const [f, re] of [['tools/coder_microkernel_sources.mjs', /observeMembranePut/], ['tools/cold_start_repo.mjs', /compressWorldSeed/], ['cage-app/admin_api.mjs', /applyEquilibriumProp[\s\S]*unifiedPhysics/], ['cage-app/proxy.mjs', /hdcEncode, hdcDistance \} from '\.\.\/core\/unified_physics_world\.mjs'/]]) assert.match(src(f), re, f);
   assert.ok(!/unified_physics_world/.test(src('core/world_facade.mjs')), 'world_facade 未动');
   const h = checkArchitectureHealth(REPO);
