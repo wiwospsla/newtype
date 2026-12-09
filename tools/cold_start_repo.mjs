@@ -9,8 +9,10 @@ import { captureRawSpans, loadExtractorStore, saveExtractorStore } from '../core
 import { createRefineryStore, refineExternalItem, saveRefineryStore } from '../core/epistemic_refinery.mjs';
 import { loadWorldAtlas, elaborateExternalIntoAtlas, tickAtlas, saveWorldAtlas } from '../core/living_world_atlas.mjs';
 import { evaluateStereoWorldAnchor } from '../core/field_to_chain_bridge.mjs';
+import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
+const coldBlueprintStatus = (repo, mc, nTests) => reconcileActualToDesired(createDesiredBlueprint({ id: 'standard_field', entities: ['code', 'docs', 'config', 'tests'].map((id) => ({ id, kind: 'slot', targetLod: 1 })) }), { selfLocation: repo, actualEntities: [mc.code > 0 && 'code', mc.docsAndChats > 0 && 'docs', mc.configsAndData > 0 && 'config', nTests > 0 && 'tests', mc.mediaAssets > 0 && 'media'].filter(Boolean).map((id) => ({ id, lod: 1 })) }); // 标准场地白模：缺槽=空腔，白模外媒体=孤儿
 const slug = (s) => String(s).replace(/[^\w\u4e00-\u9fff./-]+/g, '_').slice(0, 60);
 // 4 类模态 → 世界模型分类（代码=结构拓扑 / 文档聊天=社会认知 / 媒体资产=物理因果 / 配置数据=规范边界）
 const MODAL_EXT = { code: '.js .mjs .ts .tsx .jsx .py .go .rs .java .c .cpp', docsAndChats: '.md .txt .jsonl .chat .log',
@@ -109,7 +111,7 @@ export function coldStartRepoToWorld({ repoDir, outDataDir } = {}) {
     tests.length ? `已有 ${tests.length} 个测试文件。` : '没有找到任何测试：现在改代码没有安全网，建议先补测试。',
     risky.length ? `雷区标记：${risky.join('、')}，动手前先看。` : '没扫到 FIXME/TODO 雷区标记，但这不等于安全。',
     `已把 ${verified.length} 条核实过的事实写进世界模型，另有 ${sorryHolesCount} 个盲区待补（见 ${path.basename(atlasFile)} 的觅食队列，共 ${tick.foragingCount ?? 0} 项）。`].join('\n');
-  return { ok: true, repoDir: repo, outDataDir: out, totalFiles: map.totalFound, routesCount: map.routes.length, orphansCount: map.orphans.length, atlasNodes, sorryHolesCount, multimodalCounts: mc, stereoSummary, plainSummary };
+  return { ok: true, repoDir: repo, outDataDir: out, totalFiles: map.totalFound, routesCount: map.routes.length, orphansCount: map.orphans.length, atlasNodes, sorryHolesCount, multimodalCounts: mc, stereoSummary, blueprintStatus: coldBlueprintStatus(repo, mc, tests.length), plainSummary };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {

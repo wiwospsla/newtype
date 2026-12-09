@@ -30,6 +30,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorldFacade } from '../core/world_facade.mjs';
+import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { readUserLayer, auditAndDecayLinks } from '../core/user_links.mjs';
 import { createCellComplex, addPoint, addLine, addFace, computeTopologicalInvariants, condenseFaceLossless } from '../core/topological_cell_complex.mjs';
 import { buildHandoff } from '../core/handoff.mjs';
@@ -372,7 +373,9 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const openHole = computeTopologicalInvariants(cx); addFace(cx, { id: 'T', boundaryEdges: ['pq', 'qr', 'rp'], invariant: 'p→q→r→p 因果环自洽', holonomyError: 0.02 });
           const filled = computeTopologicalInvariants(cx); const cond = condenseFaceLossless(cx, 'T');
           const topology = { readOnly: true, openHole, filled, condensed: { ok: cond.ok, repId: cond.repId, distortion: cond.distortion, after: cond.after } };
-          send(res, 200, { ok: true, readOnly: true, stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
+          const bpRec = reconcileActualToDesired(createDesiredBlueprint({ id: 'api-demo', goal: 'field-bridge', entities: [{ id: 'core' }, { id: 'api' }, { id: 'tests' }] }), { selfLocation: 'api-demo', actualEntities: [{ id: 'core', lod: 300 }, { id: 'api', lod: 100 }, { id: 'extra' }] }); // 白模对撞只读样例：纯内存，不写盘
+          const blueprintReconcile = { ...bpRec, supervisor: evaluateSupervisorQuota({ history: [{ D: 0.9, stateSig: 's0' }, { D: bpRec.D, stateSig: 's1' }] }) };
+          send(res, 200, { ok: true, readOnly: true, blueprintReconcile, stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘

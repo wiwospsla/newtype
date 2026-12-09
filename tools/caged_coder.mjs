@@ -32,6 +32,7 @@ import { redescribeChainsToLogic } from '../core/logic_redescription.mjs';
 import { createMorphPolicy, evaluateCageMorph } from '../core/adaptive_morph_cage.mjs';
 import { retractPremise, createBeliefStore, assertBelief } from '../core/belief_digest.mjs';
 import { createSceneWorld, applyOverlayLayer, removeOverlayLayer } from '../core/scene_world_kernel.mjs';
+import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { createDelWorld, applyDelEvent, checkSubjectCoherence } from '../core/multi_subject_del.mjs';
 import { detectHostTools } from './detect_host_tools.mjs';
 import { closureLedgerStatus } from '../core/closure_ledger.mjs';
@@ -43,7 +44,6 @@ import { createEffectBus, emitEffects, drainStepEffects, drainBlockEffects, drai
 import { assembleBriefViaEffectBus } from './coder_brief_plugins.mjs';
 import { createWorkspaceTx, preActCheck, feedRunOutcomeToAtlas, diagnoseHarnessSelf, detectCreatedOrphans } from './act_guard.mjs';
 import { composeModes } from '../core/mode_stack.mjs';
-
 const WORKSPACE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FOLD_CHAR_BUDGET = Number(process.env.CAGE_FOLD_CHARS || 64000);
 const msgChars = (ms) => list(ms).reduce((s, m) => s + String(m?.content ?? '').length, 0);
@@ -74,7 +74,6 @@ export function foldBigReads(messages, keepTail = 10) {
   }
   return folded;
 }
-
 function safeResolve(ws, relPath) {
   const full = path.resolve(ws, String(relPath || ''));
   if (!full.toLowerCase().startsWith(ws.toLowerCase() + path.sep)) throw new Error(`路径越界拒绝访问: ${relPath}`);
@@ -82,7 +81,6 @@ function safeResolve(ws, relPath) {
 }
 /** 已存在的 tests/*.test.mjs（新建测试文件不受限，只有改动既有测试才算作弊） */
 const isProtectedTest = (ws, full) => TEST_FILE_RE.test(path.relative(ws, full).split(path.sep).join('/')) && fs.existsSync(full);
-
 const fn = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 export const TOOLS = [
   fn('read_file', '读取当前工作区内的文本文件（支持 offset/limit 行号分页读取大文件）', {
@@ -135,7 +133,6 @@ export const TOOLS = [
     action: { type: 'string' }, rel_path: { type: 'string' }, rollback_cost: { type: 'string', enum: ['low', 'medium', 'high', 'irreversible'] },
   }, ['action', 'rel_path']),
 ];
-
 const TRANSIENT_RE = /(UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_CONNECT_TIMEOUT|ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|fetch failed|TimeoutError|AbortError|aborted due to timeout|timed? ?out)/i;
 /** 请求笼子：每次带 AbortSignal.timeout(180000)，响应体读取也算在超时内；瞬时超时/断连自动重试 1 次，其余错误原样抛 */
 export async function cageFetch(url, init, { timeoutMs = CAGE_TIMEOUT_MS, retries = 1, fetchImpl = globalThis.fetch } = {}) {
@@ -539,10 +536,14 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   };
   const entrenchNow = () => { try { return entrenchmentStatus(exec.dataDir); } catch (err) { void err; /* 非关键只读降级：信念快照读不出当未知 */ return null; } }; // 信念权重只读快照；读不出来不拖垮主任务
   // 13 个微内核知识源已抽到 coder_microkernel_sources.mjs，统一经 effect_bus 登记 TELEMETRY / INJECT_STEP；st() 每次现读 let 变量
-  registerCoderMicrokernelSources(board, { registerKnowledgeSource, emitEffects, effectBus, st: () => ({ stallStreak, greenAfterEdit, sawFail, vsmRedline, lastProbe }), events, trace, task, list, miss, nicheBubble, jitFeed, jitFed, lastErr, vsmUnclog, morphNow, closureNow, entrenchNow });
+  registerCoderMicrokernelSources(board, { registerKnowledgeSource, emitEffects, effectBus, st: () => ({ stallStreak, greenAfterEdit, sawFail, vsmRedline, lastProbe }), events, trace, task, list, miss, nicheBubble, jitFeed, jitFed, lastErr, vsmUnclog, morphNow, closureNow, entrenchNow, bpNow: () => bpLast });
+  // 白模对撞 + 4D 流动传感：期望文件 = 应然白模，每步实测磁盘（存在但未绿 = DRIFT）；bpLast 经 bpNow 实时喂 blueprint_flow_sensor
+  const desiredBp = expectedFiles.length > 0 ? createDesiredBlueprint({ id: 'task', goal: String(task).slice(0, 60), entities: expectedFiles.map((f) => ({ id: f, kind: 'file', targetLod: 1, reqRef: 'task' })) }) : null; const bpHistory = []; let bpQuota = 4; let bpLast = null;
+  const bpTick = () => { if (!desiredBp?.ok) return; const rec = reconcileActualToDesired(desiredBp, { selfLocation: exec.workspace, actualEntities: expectedFiles.filter((f) => fs.existsSync(path.join(exec.workspace, f))).map((f) => ({ id: f, lod: 1, drifted: !greenAfterEdit })) }); bpHistory.push({ D: rec.D, stateSig: `${rec.missingIds.join('|')}#${rec.driftIds.join('|')}` }); const sup = evaluateSupervisorQuota({ history: bpHistory, currentQuota: bpQuota }); bpQuota = sup.nextQuota; bpLast = { rec, sup, desired: desiredBp }; };
+  const blueprintNow = () => (bpLast ? { ...bpLast.rec, nextQuota: bpLast.sup.nextQuota, status: bpLast.sup.status, escalateScale: bpLast.sup.escalateScale, flow: { v: bpLast.sup.v, accel: bpLast.sup.accel, tau: bpLast.sup.tau }, frames: bpHistory.length } : null);
   const tickBoard = (phase, signal, dev, ref) => {
     try {
-      if (phase === 'post') vsmSummary();
+      if (phase === 'post') vsmSummary(); bpTick();
       vsmHashes.push(`${[...dev.missing].sort().join('|')}#${sawFail}`); vsmMags.push(dev.magnitude);
       recordSituationDelta(board, { phase, signal, prevMag: lastMag ?? dev.magnitude, nextMag: dev.magnitude, cognitionPatch: { env: { missing: dev.missing }, risk: { failed: sawFail }, self: { edited: edited.size, greenAfterEdit }, user: { task: String(task).slice(0, 60) } }, verbatimRef: ref });
       lastMag = dev.magnitude; tickOpportunisticSchedule(board);
@@ -593,7 +594,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   // 唯一出口：所有 return 只传“本出口特有字段”，公共尾巴由这里统一补齐，物理杜绝某个出口漏字段
   // 孤儿守门员：本轮新建且没被任何入口 import/require 的代码文件，经 effect_bus(TELEMETRY) 收束后并入 harnessSelfCheck.issues
   let orphanGuardError = null; const createdOrphansNow = () => { try { const found = detectCreatedOrphans({ workspace: exec.workspace, createdFiles: [...exec.createdFiles] }); emitEffects(effectBus, 'created_orphan_guard', found.length ? { effects: [{ kind: 'TELEMETRY', key: 'createdOrphans', value: found }] } : { noOp: true }); return drainTelemetryEffects(effectBus).createdOrphans ?? []; } catch (e) { orphanGuardError = String(e?.message ?? e); return []; } };
-  const finalizeResult = (patch) => ({ ...patch, modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace, createdOrphans: createdOrphansNow() }), ...selfDiagnosis() });
+  const finalizeResult = (patch) => ({ ...patch, blueprintReconcile: blueprintNow(), modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace, createdOrphans: createdOrphansNow() }), ...selfDiagnosis() });
   const finish = (passed, why) => { try { eng?.updateCompetence({ domain: [...edited][0]?.split('/')[0] || 'general', passed, strategy: why }); } catch { /* 个体账失败不影响交付 */ } };
   for (let step = 1; step <= maxSteps; step++) {
     if (msgChars(messages) > FOLD_CHAR_BUDGET) foldBigReads(messages); // 按真实上下文字节压力动态折叠（不再写死 step>=8）
@@ -741,7 +742,6 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   tickBoard('post', 'max_steps', deviationNow(), `msg#${messages.length - 1}`);
   return finalizeResult({ ok: false, model, steps: maxSteps, trace, error: 'max_steps_reached', deviation: deviationNow() });
 }
-
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
   const arg = (n) => { const i = process.argv.indexOf(n); const v = i >= 0 ? process.argv[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
   const task = arg('--task') || ''; const model = arg('--model') || 'deepseek-chat'; const protectTests = process.argv.includes('--protect-tests');

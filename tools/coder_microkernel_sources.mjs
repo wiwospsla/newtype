@@ -8,6 +8,7 @@ import { breakFixationCK } from '../core/creative_bridge.mjs';
 import { chunkSlowTraceToFast } from '../core/three_flows.mjs';
 import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
 import { synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
+import { propagateLockRipple, formatFlowDashboard } from '../core/blueprint_reconciler.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
 
@@ -15,10 +16,10 @@ const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); }
  * 把全部微内核知识源注册到 board。deps 由主循环注入：
  *  registerKnowledgeSource / emitEffects / effectBus —— 注册器与统一效应总线
  *  st() —— 主循环实时可变态 { stallStreak, greenAfterEdit, sawFail, vsmRedline, lastProbe }（let 变量不能按值传）
- *  其余为各源只读闭包：events trace task list miss nicheBubble jitFeed jitFed lastErr vsmUnclog morphNow closureNow entrenchNow
+ *  其余为各源只读闭包：events trace task list miss nicheBubble jitFeed jitFed lastErr vsmUnclog morphNow closureNow entrenchNow bpNow（白模 { rec, sup, desired }）
  */
 export function registerCoderMicrokernelSources(board, deps) {
-  const { registerKnowledgeSource, emitEffects, effectBus, st, events, trace, task, list, miss, nicheBubble, jitFeed, jitFed, lastErr, vsmUnclog, morphNow, closureNow, entrenchNow } = deps;
+  const { registerKnowledgeSource, emitEffects, effectBus, st, events, trace, task, list, miss, nicheBubble, jitFeed, jitFed, lastErr, vsmUnclog, morphNow, closureNow, entrenchNow, bpNow } = deps;
   const emit = (id, effects) => emitEffects(effectBus, id, effects.length ? { effects } : { noOp: true });
   /** 统一包装：run 产出原样回给黑板，同时登记 TELEMETRY 效应（key 非空才合法，不会被总线拒收成死输出） */
   const reg = (spec) => registerKnowledgeSource(board, { ...spec, run: (b) => { const out = spec.run(b); emit(spec.id, [{ kind: 'TELEMETRY', key: `microkernel:${spec.id}`, value: plain(out), priority: 1 }]); return out; } });
@@ -61,6 +62,13 @@ export function registerCoderMicrokernelSources(board, deps) {
   reg({ id: 'epistemic_entrenchment', circle: 'metacog', canTrigger: () => (entrenchNow()?.highWeightCount ?? 0) > 0, urgency: () => 0.6, run: () => {
     const e = entrenchNow(); // 盘上有高权重信念：举手提醒被骂/施压时先剥离情绪、只认带出处的反证（只读，不写盘）
     return { entrenchment: { highWeightCount: e.highWeightCount, byTier: e.byTier, top: e.highWeight.slice(0, 3).map((b) => ({ id: b.id, weight: b.weight, tier: b.tier })) } };
+  } });
+  // 流动传感：监控员判 REGRESSING / STALL_LOW_PROGRESS / OSCILLATION_CYCLE，或仍有空腔且未收敛时举手；一行 4D 仪表盘（D/v/accel/τ/空腔/锁链波及）真注入本步 messages
+  const flowBad = new Set(['REGRESSING', 'STALL_LOW_PROGRESS', 'OSCILLATION_CYCLE']);
+  reg({ id: 'blueprint_flow_sensor', circle: 'env', canTrigger: () => { const b = bpNow?.(); return Boolean(b) && b.sup.status !== 'CONVERGED' && (flowBad.has(b.sup.status) || b.rec.nextWorkSlot != null); }, urgency: () => (flowBad.has(bpNow().sup.status) ? 0.85 : 0.5), run: () => {
+    const b = bpNow(); const slot = b.rec.nextWorkSlot; const ripple = slot && b.desired ? propagateLockRipple(b.desired, [slot.id]) : null;
+    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: formatFlowDashboard(b.rec, b.sup, ripple) }]);
+    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [] };
   } });
   reg({ id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
     const { greenAfterEdit, sawFail } = st();
