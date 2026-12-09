@@ -31,15 +31,16 @@ function writeAtomic(file, text) { // tmp + rename，崩在半路也不会留下
 }
 
 /** 扫磁盘实然：源码文件按 4 个标准腔体归类，并收集 TODO/FIXME 等半吊子标记（= 漂移） */
-function inspectDir(dir) {
-  const files = [];
+export function inspectDir(dir, { limit = 5000, maxBytes = 200000, read = fs.readFileSync, readdir = fs.readdirSync } = {}) { // 绝不静默：读失败→unreadableFiles，文件数触顶→truncatedAt，超长裁剪→slicedFiles
+  const files = []; const unreadableFiles = []; const slicedFiles = []; let truncatedAt = null;
   const walk = (d, depth) => {
-    let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    let ents = []; try { ents = readdir(d, { withFileTypes: true }); } catch { if (fs.existsSync(d)) unreadableFiles.push(`${path.relative(dir, d).split(path.sep).join('/') || '.'}/`); return; }
     for (const e of ents) {
       const full = path.join(d, e.name);
       if (e.isDirectory()) { if (depth < 8 && !SKIP.has(e.name)) walk(full, depth + 1); continue; }
       const rel = path.relative(dir, full).split(path.sep).join('/');
-      if (files.length < 5000 && (SRC_RE.test(rel) || (/\.(json|sql)$/i.test(rel) && classify(rel) === 'data'))) files.push(rel);
+      if (!(SRC_RE.test(rel) || (/\.(json|sql)$/i.test(rel) && classify(rel) === 'data'))) continue;
+      if (files.length >= limit) truncatedAt = limit; else files.push(rel);
     }
   };
   walk(dir, 0);
@@ -47,11 +48,12 @@ function inspectDir(dir) {
   for (const rel of files) {
     const cav = classify(rel); by[cav].push(rel);
     if (!SRC_RE.test(rel)) continue;
-    let txt = ''; try { txt = fs.readFileSync(path.join(dir, rel), 'utf8').slice(0, 200000); } catch { /* 读不了按空文件，不影响分类 */ }
+    let txt = ''; try { txt = read(path.join(dir, rel), 'utf8'); } catch { unreadableFiles.push(rel); continue; }
+    if (txt.length > maxBytes) { txt = txt.slice(0, maxBytes); slicedFiles.push(rel); }
     split(txt).forEach((l, i) => { if (/\b(TODO|FIXME|HACK|XXX)\b|not implemented/i.test(l)) marks.push({ rel, line: i + 1, cavity: cav }); });
   }
   const drifted = new Set(marks.map((m) => m.cavity));
-  return { files, by, marks, hasSource: files.some((f) => SRC_RE.test(f)), entities: CAVITIES.filter((c) => by[c].length).map((id) => ({ id, lod: 300, drifted: drifted.has(id) })) };
+  return { files, by, marks, unreadableFiles, truncatedAt, slicedFiles, hasSource: files.some((f) => SRC_RE.test(f)), entities: CAVITIES.filter((c) => by[c].length).map((id) => ({ id, lod: 300, drifted: drifted.has(id) })) };
 }
 const blueprint = (goal, lod) => createDesiredBlueprint({ id: 'graymodel', goal, entities: CAVITIES.map((id) => ({ id, kind: 'cavity', targetLod: lod, reqRef: `cavity:${id}` })) });
 const reconcile = (desired, cur) => reconcileActualToDesired(desired, { selfLocation: 'newtype', actualEntities: cur.entities });
@@ -96,16 +98,21 @@ export function runGraymodel({ targetDir = '.', goal = '' } = {}) {
   const slots = desired.entities.map((e) => ({ id: e.id, lod: e.targetLod, status: rec.missingIds.includes(e.id) ? 'MISSING' : rec.driftIds.includes(e.id) ? 'DRIFT' : 'CONVERGED', tip: TIPS[e.id], files: cur.by[e.id].slice(0, 4) }));
   const first = rec.nextWorkSlot ? `${rec.nextWorkSlot.id}（${rec.nextWorkSlot.status}）：${TIPS[rec.nextWorkSlot.id]}` : '四个腔体都已对齐：改完运行 newtype guard 留回执';
   const accept = acceptCmd(dir, cur.by.tests.length > 0);
-  const json = { schema: 'newtype.graymodel/1', mode, goal, createdAt: stamp, blueprint: { entities: desired.entities }, slots, baselineD: rec.D, counts: rec.counts, topology: inv, sorryHoles: sorry, orphans: orphans.slice(0, 10), acceptance: [accept], firstStep: first };
-  const L = [`# 灰模一页纸 · ${path.basename(dir)}`, `> 目标：${goal || '（未填，可用 --goal 补一句）'} ｜ 模式：${mode} ｜ ${stamp}`, '', '## 1. 模块分布（4 个标准腔体）', '| 腔体 | LOD | 状态 | 现有文件 |', '|---|---|---|---|',
+  const json = { schema: 'newtype.graymodel/1', mode, goal, createdAt: stamp, blueprint: { entities: desired.entities }, slots, baselineD: rec.D, counts: rec.counts, topology: inv, sorryHoles: sorry, orphans: orphans.slice(0, 10), acceptance: [accept], firstStep: first, unreadableFiles: cur.unreadableFiles, truncatedAt: cur.truncatedAt, slicedFiles: cur.slicedFiles };
+  const head = [`# 灰模一页纸 · ${path.basename(dir)}`, `> 目标：${goal || '（未填，可用 --goal 补一句）'} ｜ 模式：${mode} ｜ ${stamp}`, ''];
+  const warn = cur.unreadableFiles.length || cur.truncatedAt != null || cur.slicedFiles.length ? [`> ⚠ 扫描不完整：读失败 ${cur.unreadableFiles.length} 个｜文件数触顶 ${cur.truncatedAt ?? '否'}｜超长裁剪 ${cur.slicedFiles.length} 个`] : [];
+  const mid = ['## 1. 模块分布（4 个标准腔体）', '| 腔体 | LOD | 状态 | 现有文件 |', '|---|---|---|---|',
     ...slots.map((s) => `| ${s.id} | LOD ${s.lod} | ${s.status} | ${s.files.join('、') || '（空白槽位）'} |`), '', '## 2. 白模对齐',
     `距离 D=${rec.D.toFixed(3)}（0=完全对齐）｜已对齐 ${rec.counts.converged} / 偏离 ${rec.counts.drift} / 空腔 ${rec.counts.missing} / 孤儿 ${rec.counts.orphan}`,
     `空腔：${rec.missingIds.join('、') || '无'}｜偏离（含 TODO/FIXME）：${rec.driftIds.join('、') || '无'}`, `孤儿文件（没人引用）：${orphans.slice(0, 5).join('、') || '无'}`,
-    ...(cold?.ok ? ['', ...split(cold.plainSummary).slice(0, 3)] : []), '', '## 3. 拓扑盲区',
-    `β1=${inv.betti1} 个未填补环洞（环里没有测试面兜底）｜世界模型 sorry 盲区 ${sorry} 个`, '', '## 4. 推荐验收命令', `    ${accept}`, '', '## 5. 第一步该填哪块空腔', first];
+    ...(cold?.ok ? ['', ...split(cold.plainSummary)] : []), '', '## 3. 拓扑盲区',
+    `β1=${inv.betti1} 个未填补环洞（环里没有测试面兜底）｜世界模型 sorry 盲区 ${sorry} 个`, ...warn];
+  const tail = ['', '## 4. 推荐验收命令', `    ${accept}`, '', '## 5. 第一步该填哪块空腔', first]; // 第 4/5 节永远完整保留，只裁中间明细
+  const room = 48 - head.length - tail.length - 1; const cut = mid.length > room;
+  const L = [...head, ...(cut ? [...mid.slice(0, room), '> （已裁剪明细，完整数据见 .newtype/graymodel.json）'] : mid), ...tail];
   const graymodelPath = nt(dir, 'graymodel.md');
-  writeAtomic(nt(dir, 'graymodel.json'), `${JSON.stringify(json, null, 2)}\n`); writeAtomic(graymodelPath, `${L.slice(0, 48).join('\n')}\n`);
-  return { ok: true, mode, graymodelPath, jsonPath: nt(dir, 'graymodel.json'), summary: `${mode}：D=${rec.D.toFixed(3)}，空腔 ${rec.counts.missing}，偏离 ${rec.counts.drift}。第一步：${first}` };
+  writeAtomic(nt(dir, 'graymodel.json'), `${JSON.stringify(json, null, 2)}\n`); writeAtomic(graymodelPath, `${L.join('\n')}\n`);
+  return { ok: true, mode, graymodelPath, jsonPath: nt(dir, 'graymodel.json'), unreadableFiles: cur.unreadableFiles, truncatedAt: cur.truncatedAt, slicedFiles: cur.slicedFiles, summary: `${mode}：D=${rec.D.toFixed(3)}，空腔 ${rec.counts.missing}，偏离 ${rec.counts.drift}。第一步：${first}` };
 }
 /** newtype guard：灰模 vs 当前磁盘重新对撞算 D，可选跑测试命令；回执带时间戳 + 灰模哈希 + SHA-256，改任何字段哈希都对不上 */
 export function runGuard({ targetDir = '.', expectedFiles = [], testCmd = '' } = {}) {
@@ -113,15 +120,18 @@ export function runGuard({ targetDir = '.', expectedFiles = [], testCmd = '' } =
   const gm = gmText ? readJson(nt(dir, 'graymodel.json')) : null;
   if (!gm?.blueprint) return { ok: false, error: 'NO_GRAYMODEL', nextStep: '先运行 newtype graymodel' };
   const desired = createDesiredBlueprint({ id: 'graymodel', goal: gm.goal, entities: gm.blueprint.entities });
-  const rec = reconcile(desired, inspectDir(dir));
+  const cur = inspectDir(dir); const rec = reconcile(desired, cur);
   const missingExpected = (Array.isArray(expectedFiles) ? expectedFiles : []).map(String).filter((f) => !fs.existsSync(path.join(dir, f)));
   let testStatus = 'NOT_RUN';
   if (testCmd) { const r = spawnSync(String(testCmd), { shell: true, cwd: dir, encoding: 'utf8', timeout: 120000, windowsHide: true }); testStatus = r.status === 0 ? 'PASS' : 'FAIL'; }
-  const ok = rec.D === 0 && missingExpected.length === 0 && testStatus !== 'FAIL';
-  const body = { ts: new Date().toISOString(), graymodelSha: sha(gmText), D: rec.D, counts: rec.counts, missingIds: rec.missingIds, driftIds: rec.driftIds, orphanIds: rec.orphanIds, missingExpected, testStatus, ok };
+  const { unreadableFiles, truncatedAt, slicedFiles } = cur; // 三态：FAIL > UNVERIFIED > PASS，没跑测试/没扫全绝不冒充 PASS
+  const verdict = testStatus === 'FAIL' || rec.D > 0 || missingExpected.length > 0 ? 'FAIL'
+    : testStatus === 'NOT_RUN' || unreadableFiles.length > 0 || truncatedAt != null ? 'UNVERIFIED' : 'PASS';
+  const ok = verdict !== 'FAIL';
+  const body = { ts: new Date().toISOString(), graymodelSha: sha(gmText), D: rec.D, counts: rec.counts, missingIds: rec.missingIds, driftIds: rec.driftIds, orphanIds: rec.orphanIds, missingExpected, testStatus, verdict, unreadableFiles, truncatedAt, slicedFiles, ok };
   const receiptHash = sha(JSON.stringify(body));
   writeAtomic(nt(dir, 'guard_receipt.json'), `${JSON.stringify({ ...body, receiptHash }, null, 2)}\n`);
-  return { ok, D: rec.D, baselineD: gm.baselineD, counts: rec.counts, nextWorkSlot: rec.nextWorkSlot, missingExpected, testStatus, timestamp: body.ts, receiptHash };
+  return { ok, verdict, D: rec.D, baselineD: gm.baselineD, counts: rec.counts, nextWorkSlot: rec.nextWorkSlot, missingExpected, testStatus, unreadableFiles, truncatedAt, slicedFiles, timestamp: body.ts, receiptHash };
 }
 
 /** newtype handoff：把灰模里没填好的槽位拆成步骤卡，强模型(planner)规划/升级，弱模型(executor)逐卡执行，parallel>1 按车道分批 */

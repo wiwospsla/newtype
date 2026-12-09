@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runDoctor, runGraymodel, runGuard, runHandoff } from '../tools/cli.mjs';
+import { runDoctor, runGraymodel, runGuard, runHandoff, inspectDir } from '../tools/cli.mjs';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 import { handleMcpMessage, MCP_TOOLS } from '../tools/mcp_server.mjs';
 
@@ -124,4 +124,69 @@ test('⑤ MCP：graymodel / guard / handoff 三把大白话工具已注册，且
   assert.equal(call(2, 'handoff', { targetDir: target, parallel: 2 }).cards.length, 4);
   assert.equal(call(3, 'guard', { targetDir: target }).ok, false);
   assert.ok(lines(path.join(root, 'tools', 'mcp_server.mjs')).length <= 245);
+});
+
+const converged = (n) => { // 四腔体齐全且无 TODO：D=0
+  const dir = tmp(n);
+  put(dir, 'src/index.mjs', "import { f } from './core.mjs';\nconsole.log(f());\n"); put(dir, 'src/core.mjs', 'export const f = () => 1;\n');
+  put(dir, 'data/seed.json', '{}\n'); put(dir, 'tests/smoke.test.mjs', "import test from 'node:test';\ntest('ok', () => {});\n");
+  runGraymodel({ targetDir: dir, goal: 'g' }); return dir;
+};
+
+test('⑦ runGuard 三态：没跑测试绝不是 PASS，真跑通且 D=0 才是 PASS，FAIL 优先', () => {
+  const dir = converged('tri');
+  const u = runGuard({ targetDir: dir });
+  assert.equal(u.D, 0); assert.equal(u.testStatus, 'NOT_RUN'); assert.equal(u.verdict, 'UNVERIFIED'); assert.notEqual(u.verdict, 'PASS'); assert.equal(u.ok, true);
+  const p = runGuard({ targetDir: dir, testCmd: `"${process.execPath}" --test tests/` });
+  assert.equal(p.D, 0); assert.equal(p.testStatus, 'PASS'); assert.equal(p.verdict, 'PASS'); assert.equal(p.ok, true);
+  const f = runGuard({ targetDir: dir, testCmd: `"${process.execPath}" -e "process.exit(1)"` });
+  assert.equal(f.testStatus, 'FAIL'); assert.equal(f.verdict, 'FAIL'); assert.equal(f.ok, false);
+  const m = runGuard({ targetDir: dir, expectedFiles: ['nope.json'], testCmd: `"${process.execPath}" --test tests/` });
+  assert.equal(m.verdict, 'FAIL'); assert.equal(m.ok, false, '缺期望文件即使测试绿也是 FAIL');
+  put(dir, 'src/core.mjs', 'export const f = () => 1; // TODO: later\n');
+  const d = runGuard({ targetDir: dir, testCmd: `"${process.execPath}" --test tests/` });
+  assert.ok(d.D > 0); assert.equal(d.verdict, 'FAIL'); assert.equal(d.ok, false);
+});
+
+test('⑧ graymodel.md 多文件场景也必完整保留第 4 节验收命令与第 5 节第一步', () => {
+  const dir = tmp('many');
+  for (let i = 0; i < 60; i++) put(dir, `src/mod${i}.mjs`, `export const v${i} = ${i}; // TODO: 第 ${i} 项\n`);
+  for (let i = 0; i < 20; i++) put(dir, `tests/t${i}.test.mjs`, "import test from 'node:test';\ntest('ok', () => {});\n");
+  const g = runGraymodel({ targetDir: dir, goal: '多文件' });
+  const md = fs.readFileSync(g.graymodelPath, 'utf8'); const L = lines(g.graymodelPath).filter((l) => l !== '' || true);
+  const gm = readJson(g.jsonPath);
+  assert.match(md, /## 4\. 推荐验收命令\r?\n\s+\S+/); assert.match(md, /## 5\. 第一步该填哪块空腔/);
+  assert.ok(md.includes(gm.acceptance[0]), '验收命令原文在 md 里'); assert.ok(md.includes(gm.firstStep), '第一步原文在 md 里');
+  assert.ok(L.length <= 60, `一页纸：${L.length} 行`);
+  assert.ok(md.indexOf('## 4.') < md.indexOf('## 5.') && md.trimEnd().endsWith(gm.firstStep), '第 5 节在最末且完整');
+  if (md.includes('已裁剪明细')) assert.match(md, /> （已裁剪明细，完整数据见 \.newtype\/graymodel\.json）/);
+});
+
+test('⑨ inspectDir 不静默：读失败/触顶/超长裁剪都透出，且 graymodel/guard 返回体与回执都带上', () => {
+  const dir = tmp('honest');
+  put(dir, 'src/a.mjs', 'export const a = 1;\n'); put(dir, 'src/b.mjs', 'export const b = 2;\n'); put(dir, 'src/big.mjs', `export const s = "${'x'.repeat(300)}";\n`);
+  const bad = inspectDir(dir, { read: (f, enc) => { if (f.endsWith('b.mjs')) throw new Error('EACCES'); return fs.readFileSync(f, enc); } });
+  assert.deepEqual(bad.unreadableFiles, ['src/b.mjs']); assert.equal(bad.truncatedAt, null); assert.deepEqual(bad.slicedFiles, []);
+  assert.equal(inspectDir(dir, { limit: 2 }).truncatedAt, 2); assert.equal(inspectDir(dir, { limit: 2 }).files.length, 2);
+  assert.deepEqual(inspectDir(dir, { maxBytes: 100 }).slicedFiles, ['src/big.mjs']);
+  assert.deepEqual(inspectDir(dir).slicedFiles, []); assert.equal(inspectDir(dir).truncatedAt, null);
+  const exact = tmp('exact'); put(exact, 'src/e.mjs', 'x'.repeat(100));
+  assert.deepEqual(inspectDir(exact, { maxBytes: 100 }).slicedFiles, [], '恰好等于上限不算裁剪'); assert.deepEqual(inspectDir(exact, { maxBytes: 99 }).slicedFiles, ['src/e.mjs']);
+  const noDir = inspectDir(path.join(exact, 'nope'));
+  assert.deepEqual(noDir.unreadableFiles, [], '不存在的目录不是读失败'); assert.deepEqual(noDir.files, []);
+  const badDir = inspectDir(dir, { readdir: (d, o) => { if (d.endsWith('src')) throw new Error('EACCES'); return fs.readdirSync(d, o); } });
+  assert.deepEqual(badDir.unreadableFiles, ['src/'], '目录读不了也要点名'); assert.deepEqual(badDir.files, []);
+  const big = converged('big'); put(big, 'src/huge.mjs', `export const h = "${'y'.repeat(210000)}";\n`);
+  const g = runGraymodel({ targetDir: big });
+  for (const k of ['unreadableFiles', 'truncatedAt', 'slicedFiles']) assert.ok(k in g, `runGraymodel 返回体含 ${k}`);
+  assert.deepEqual(g.slicedFiles, ['src/huge.mjs']); assert.match(fs.readFileSync(g.graymodelPath, 'utf8'), /扫描不完整/);
+  const r = runGuard({ targetDir: big, testCmd: `"${process.execPath}" --test tests/` });
+  for (const k of ['unreadableFiles', 'truncatedAt', 'slicedFiles', 'verdict']) assert.ok(k in r, `runGuard 返回体含 ${k}`);
+  assert.deepEqual(r.slicedFiles, ['src/huge.mjs']); assert.equal(r.truncatedAt, null); assert.deepEqual(r.unreadableFiles, []);
+  const rec = readJson(path.join(big, '.newtype', 'guard_receipt.json')); const { receiptHash, ...body } = rec;
+  for (const k of ['verdict', 'unreadableFiles', 'truncatedAt', 'slicedFiles']) assert.ok(k in body, `回执含 ${k}`);
+  assert.equal(crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex'), receiptHash);
+  assert.equal(receiptHash, r.receiptHash);
+  const tampered = crypto.createHash('sha256').update(JSON.stringify({ ...body, verdict: 'PASS', slicedFiles: [] })).digest('hex');
+  assert.notEqual(tampered, receiptHash, '改 slicedFiles 或 verdict 哈希就对不上');
 });

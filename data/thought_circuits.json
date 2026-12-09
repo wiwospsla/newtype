@@ -1,111 +1,5 @@
 [
   {
-    "id": "tc-dcef5550",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 5 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "dcef5550616a",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:19.064Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-e125e1ff",
-    "problemType": "同类问题：以下是我和之前那个破 AI 的聊天记录，代码就在当前目录里，我完全看不懂哪是哪，你全部自己查清楚并帮我把能改的都真正补完跑通，不许糊弄我： [用户]: 哥们我弄了个卖东西的网站，之前找个AI帮我写了一",
-    "triggerPattern": "以下是我和之|前那个破|的聊天记录|代码就在当前|目录里|我完全看不懂",
-    "steps": [
-      "按 lookup_experience → grep_code → grep_code 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 lookup_experience 的真实返回",
-      "查 grep_code 的真实返回",
-      "查 grep_code 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "a6822d118f9e",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "e125e1ff7838",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:48.905Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-def2c035",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 2 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "按 lookup_experience → grep_code → grep_code 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 lookup_experience 的真实返回",
-      "查 grep_code 的真实返回",
-      "查 grep_code 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "c9a2d3a3649a",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "def2c035092b",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:51.486Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-3fc0c2e0",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 3 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/src/routes/cart.routes.js\"}）踩雷：[Server/src/routes/cart.routes.js lines 1-192 of 192] 1: /** 2: * Buil"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "3fc0c2e0acb8",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:53.447Z",
-    "hits": 0
-  },
-  {
     "id": "tc-1e1b3c86",
     "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 4 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
     "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
@@ -1345,8 +1239,8 @@
     "contentHash": "4c6ca24eac93",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T13:43:31.632Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-09T04:23:30.306Z"
+    "hits": 5,
+    "lastHitAt": "2026-12-09T06:28:36.696Z"
   },
   {
     "id": "tc-d0f35992",
@@ -2704,8 +2598,8 @@
     "contentHash": "31129a547f09",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T15:50:28.038Z",
-    "hits": 15,
-    "lastHitAt": "2026-12-09T04:47:13.252Z"
+    "hits": 22,
+    "lastHitAt": "2026-12-09T06:29:29.512Z"
   },
   {
     "id": "tc-f5aee3d2",
@@ -3793,8 +3687,8 @@
     "contentHash": "eed7938481da",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T17:26:02.057Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-09T04:23:25.910Z"
+    "hits": 4,
+    "lastHitAt": "2026-12-09T06:26:48.472Z"
   },
   {
     "id": "tc-4de73536",
@@ -5695,6 +5589,111 @@
     "contentHash": "21dd5339f3e4",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-09T05:42:32.830Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-21093d80",
+    "problemType": "同类问题：你刚接手这个前任外包跑路留下的项目。目录里只有一份 chat_history.txt 聊天记录和一堆半成品代码。请读完 chat_history.txt 和仓库里的真实代码，把真正会影响线上业务、资金",
+    "triggerPattern": "你刚接手这个|前任外包跑路|留下的项目|目录里只有一|chat_history\\.txt|聊天记录和一",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "02af931b5f29",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "21093d80ba96",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T06:18:28.334Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T06:18:57.645Z"
+  },
+  {
+    "id": "tc-87fca7bd",
+    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
+    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "574ab16d9eda",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "87fca7bd2674",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T06:19:01.711Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-9c146b57",
+    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
+    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "5f407e12513f",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9c146b57171b",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T06:19:27.825Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T06:19:31.455Z"
+  },
+  {
+    "id": "tc-9d97f8e4",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.375 v=0 accel=0 τ=∞ 空腔=tests/newtype_cli_and_3verbs.",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":1200,\"rel_path\":\"tools/cli.mjs\"}）踩雷：[tools/cli.mjs lines 1-151 of 151] 1: #!/usr/bin/env node 2: // tools/"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "324bf04933d3",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9d97f8e4ee32",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T06:26:40.060Z",
     "hits": 0
   }
 ]
