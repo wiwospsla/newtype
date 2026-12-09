@@ -1,35 +1,5 @@
 [
   {
-    "id": "tc-2b971a16",
-    "problemType": "同类问题：面对这个已经把所有逻辑塞在一起的电商后端（当前工作区 Server/），不要继续往 index.js 里糊大段业务代码！ 请用干净的分层架构完成以下【新建子系统 + 重构接线】： 1. **新建独立「",
-    "triggerPattern": "面对这个已经|把所有逻辑塞|在一起的电商|后端|当前工作区|server",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"index.js\"}）踩雷：[index.js lines 1-416 of 416] 1: require('dotenv').config(); 2: 3: con"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "e73a07af8679",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1.5,
-    "reuseCount": 1,
-    "contentHash": "2b971a16f3f0",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:52:10.948Z",
-    "hits": 5,
-    "lastHitAt": "2026-12-08T13:14:08.928Z",
-    "lastReinforcedAt": "2026-12-08T13:14:30.017Z"
-  },
-  {
     "id": "tc-c0133b04",
     "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
     "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
@@ -5682,5 +5652,34 @@
     "ts": "2026-12-09T12:13:16.888Z",
     "hits": 7,
     "lastHitAt": "2026-12-09T12:15:57.040Z"
+  },
+  {
+    "id": "tc-d054710f",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式下令：“废话，修！而且统御官（`core/mediator_governo",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"wc -l core/mediator_governor.mjs cage-app/human_）踩雷：150 core/mediator_governor.mjs 206 cage-app/human_cockpit.mjs 1645 cag"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 - <<'EOF' p='cage-app/human_cockpit.mjs' s=open(p,encoding='utf8').read() s=s.replace(\"import { evaluatePolicy }",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d054710fd496",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T13:55:34.598Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-09T13:56:33.662Z"
   }
 ]

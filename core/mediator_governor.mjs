@@ -148,3 +148,21 @@ export function resonateUserWithExperiences(rawCommand, { experiences = [], user
   const circuitDirective = resonantCircuits.length ? `锁频 ${resonantCircuits.length} 条回路：${resonantCircuits.map((c) => c.id).join('、')}` : allocateNewCircuit ? '新建回路：现有经验失配，先问清再做' : '无共振回路：按原指令执行';
   return { ok: true, vigilance: vig, resonantCircuits, mismatchResets, allocateNewCircuit, circuitDirective, followUpQuestion };
 }
+
+// ---------- 模糊一句话 -> 唯一微窗口卡片（纯函数，0ms，不读盘；先匹配者胜出，所以“撤销/不对”优先于“进度/经验”） ----------
+const INTENTS = [
+  ['confirm_undo', /撤销|撤回|反悔|退回|回滚|undo/i, '听到“撤回/反悔”，指向可撤销的确认项'],
+  ['diff_check', /不对|错了|有问题|不行|乱了|假|垃圾|骗/, '听到抱怨，没有主语就绑定最近一次操作'],
+  ['experience', /经验|踩坑|谁做过|教训|案例|dossier/i, '听到“经验/踩坑”，指向经验卡'],
+  ['progress', /进度|到哪|完没完|卡在哪|状态|how far/i, '听到“进度/状态”，指向进度卡'],
+  ['compass', /罗盘|我在哪|方向|下一步|干啥|目的/, '听到“我在哪/下一步”，指向罗盘卡'],
+];
+const FALLBACK_ACTIONS = Object.freeze([{ label: '看进度', say: '给我看进度' }, { label: '看经验', say: '我要看经验' }, { label: '纠错撤回', say: '这个不对' }]);
+/** 普通人一句话 -> { card, confidence, ctx, reason, suggestedActions }。听不懂也不报错，退回 fallback 三选一。 */
+export function routeFuzzyIntent(text, { lastAction = null } = {}) {
+  const t = str(text); const hit = INTENTS.find(([, re]) => re.test(t));
+  if (!hit) return { card: 'fallback', confidence: 0, ctx: null, reason: t ? '没听懂这句话，给你 3 个常用入口' : '什么都没说，给你 3 个常用入口', suggestedActions: FALLBACK_ACTIONS };
+  const [card, re, reason] = hit; const strong = (t.match(re)?.[0] ?? '').length >= 2;
+  const ctx = card === 'diff_check' ? (isRec(lastAction) ? lastAction : { label: str(lastAction) || '最近一次操作' }) : null;
+  return { card, confidence: strong ? 0.9 : 0.6, ctx, reason, suggestedActions: card === 'diff_check' ? [{ label: '一键撤回', say: '我要撤回' }, { label: '查底层详情', say: '给我看进度' }] : [] };
+}

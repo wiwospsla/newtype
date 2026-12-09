@@ -27275,5 +27275,59 @@
     "contentHash": "756e5409c675",
     "schemaVersion": 1,
     "ts": "2026-12-09T12:11:58.861Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// ② 防漏核对：expectedCommitIds 逐条核销，没有实证闭环的进 omittedIds；risk/conflict/failed 一律进 unresolvedAlerts，不许吞，也不受 maxItems 截断。",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f99211ddab17",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T13:54:50.593Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!writeJsonAtomic(path.join(beforeDir, `${id}.json`), { id, before })) return { ok: false, error: 'WRITE_FAILED' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1e7928363d34",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T13:54:54.808Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：\"trap\": \"直接用系统自带 tar.exe 会静默丢文件并报错\",",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "dbd585e014e2",
+    "schemaVersion": 1,
+    "ts": "2026-12-09T13:55:08.083Z"
   }
 ]
