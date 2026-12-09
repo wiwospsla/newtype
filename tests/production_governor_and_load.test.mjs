@@ -205,3 +205,39 @@ test('⑤ 真压测：runGatewayLoadTest + /api/metrics 含 production + 0 崩�
   assert.ok(readLines('tools/load_test_gateway.mjs').length <= 121);
   assert.equal(JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).scripts['bench:load'], 'node tools/load_test_gateway.mjs');
 });
+
+test('⑥ 灰度端到端：candidate 连续 500 → 第 4 次后自动熔断回滚，第 5 次安全切回 base-v1 返回 200', async (t) => {
+  const seenModels = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      let model = '';
+      try { model = String(JSON.parse(Buffer.concat(chunks).toString('utf8')).model || ''); } catch (err) { model = `unparsable:${err.message}`; }
+      seenModels.push(model);
+      const fail = model === 'canary-v2';
+      res.writeHead(fail ? 500 : 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(fail ? { error: { message: 'canary boom' } } : { id: 'x', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  const app = createCageApp({ dataDir: freshDir(t), upstream: `http://127.0.0.1:${server.address().port}/v1`, port: 0, wardenToken: TOKEN });
+  const { port } = await app.start();
+  t.after(() => app.stop());
+  app.prodGov.configureCanary({ enabled: true, candidateModel: 'canary-v2', ratio: 1, minSamples: 4, maxErrorRate: 0.25 });
+  const send = () => request(port, 'POST', '/v1/chat/completions', { model: 'base-v1', messages: [{ role: 'user', content: 'canary e2e' }] });
+  for (let i = 0; i < 4; i++) {
+    const r = await send();
+    assert.equal(r.status, 500, `第 ${i + 1} 次走候选并拿到上游 500`);
+    assert.equal(r.headers['x-canary-lane'], 'candidate');
+  }
+  assert.deepEqual(seenModels, ['canary-v2', 'canary-v2', 'canary-v2', 'canary-v2'], '上游前 4 次收到的 model 已被替换为候选');
+  const c = app.prodGov.snapshot().canary;
+  assert.equal(c.enabled, false); assert.equal(c.ratio, 0); assert.equal(c.rolledBack, true);
+  assert.match(c.rollbackReason, /errorRate/);
+  const fifth = await send();
+  assert.equal(fifth.status, 200, '熔断后第 5 次安全回到基线');
+  assert.equal(seenModels[4], 'base-v1');
+  assert.equal(fifth.headers['x-canary-lane'], undefined, '回滚后灰度关闭，不再打 lane 头');
+});

@@ -1,4 +1,4 @@
-// tools/post_code_audit.mjs — 每次写完代码必跑的自动复盘（零 npm 依赖 · 只读不写 · <=135 行）
+// tools/post_code_audit.mjs — 每次写完代码必跑的自动复盘（零 npm 依赖 · 只读不写 · <=135 行；含 callGraphAudit 调用图告警）
 // 用法：node tools/post_code_audit.mjs [--root 仓库] [--data-dir 数据目录] [--task "任务原文"]；有 error 级发现则 exit 1
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,6 +75,28 @@ function scanWeld(root) {
   return { hits, swallowedCatches };
 }
 
+/** ⑤ 真函数调用图（只读透明告警，不进 findings、不影响 exit 码）：core/*.mjs 导出的函数，在 cage-app/ 与 tools/ 生产代码里到底有没有出现 `名字(` 真调用点
+ *  （剥注释 + 剥 `function 名字(` 定义头，只看调用形态，import 图看不出来的「导出了却没人调」的盲区由它补上） */
+const FN_EXPORT_RE = /^export (?:async )?function\*? (\w+)|^export const (\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/gm;
+function scanCallGraph(root) {
+  const called = new Set();
+  for (const d of ['cage-app', 'tools']) {
+    for (const f of listMjs(path.join(root, d))) {
+      const src = readText(f).split(/\r?\n/).filter((ln) => !/^\s*(?:\/\/|\*|\/\*)/.test(ln)).join('\n').replace(/\bfunction\*?\s+[\w$]+\s*\(/g, '(');
+      for (const m of src.matchAll(/(?<![\w$.])(?:[\w$]+\.)*([A-Za-z_$][\w$]*)\s*\(/g)) called.add(m[1]);
+    }
+  }
+  const uncalled = []; let total = 0;
+  for (const f of listMjs(path.join(root, 'core'))) {
+    const rel = slash(path.relative(root, f));
+    for (const m of readText(f).matchAll(FN_EXPORT_RE)) {
+      const name = m[1] || m[2]; total += 1;
+      if (!called.has(name)) uncalled.push(`${rel}#${name}`);
+    }
+  }
+  return { totalExports: total, calledInProdCount: total - uncalled.length, uncalledInProdCount: uncalled.length, uncalledInProdSample: uncalled.slice(0, 20) };
+}
+
 export function runPostCodeAudit({ rootDir = HERE, dataDir = '', expectedTask = '' } = {}) {
   const root = path.resolve(String(rootDir));
   const health = checkArchitectureHealth(root);
@@ -88,7 +110,8 @@ export function runPostCodeAudit({ rootDir = HERE, dataDir = '', expectedTask = 
   for (const w of wiring.filter((r) => r.status === 'api_only')) findings.push({ severity: 'warn', kind: 'API_ONLY_NOT_IN_LOOP', detail: w.file });
   for (const h of weld) findings.push({ severity: 'warn', kind: h.kind, detail: `${h.file}:${h.line}` });
   for (const s of swallowedCatches) findings.push({ severity: 'warn', kind: 'SWALLOWED_CATCH', detail: `${s.file}:${s.line}` });
-  return { ok: !findings.some((f) => f.severity === 'error'), health, wiring, locks, weld, swallowedCatches, expected, missing, findings };
+  const callGraphAudit = scanCallGraph(root);
+  return { ok: !findings.some((f) => f.severity === 'error'), health, wiring, locks, weld, swallowedCatches, expected, missing, findings, callGraphAudit };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

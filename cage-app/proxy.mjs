@@ -453,6 +453,18 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       return;
     }
     res.on('close', () => { slot.release(); });
+    // 灰度分流：canary 开启且请求体带 model 时，按 traceparent 确定性选 baseline/candidate；candidate 把发往上游的 model 换成候选模型
+    let lane = ''; let canaryModel = ''; let laneSettled = false;
+    if (payload && prodGov.snapshot().canary.enabled) {
+      let cBody = null;
+      try { cBody = JSON.parse(String(payload)); } catch (err) { void err; /* 非 JSON 体不参与灰度：按原样转发 */ cBody = null; }
+      if (cBody && typeof cBody.model === 'string' && cBody.model) {
+        const route = prodGov.selectCanaryRoute(cBody.model, tp);
+        lane = route.lane;
+        if (lane === 'candidate') { canaryModel = route.model; cBody.model = route.model; payload = JSON.stringify(cBody); }
+      }
+    }
+    const settleLane = (ok) => { if (!lane || laneSettled) return; laneSettled = true; prodGov.recordCanaryOutcome(lane, { ok, latencyMs: Date.now() - t0 }); }; // 每个请求只记一次；候选连续出错到阈值会在内部自动熔断回滚 ratio=0
     const headers = pick(req.headers, REQ_DROP);
     headers.traceparent = tp;
     // 客户端（如傻瓜用户端页面）没带鉴权头时，由代理服务端自动补上本机上游 Key，不让 0 经验用户撞 401
@@ -463,14 +475,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (payload) { delete headers['content-length']; headers['content-length'] = Buffer.byteLength(payload); }
     const upReq = (tls ? https : http).request({ host: target.hostname, port: target.port || (tls ? 443 : 80), method: req.method, path: `${target.pathname}${target.search}`, headers }, (upRes) => {
       // 上游模型名：请求上下文里已经解析过就直接用，否则只在响应失败时才去解 payload（绝不为了记模型重解大包）
-      const modelName = () => String(ctx?.body?.model || '') || (() => { try { return String(JSON.parse(String(payload || '')).model || ''); } catch (err) { void err; /* 仅用于告警里的模型名：解不出就留空 */ return ''; } })();
+      const modelName = () => canaryModel || String(ctx?.body?.model || '') || (() => { try { return String(JSON.parse(String(payload || '')).model || ''); } catch (err) { void err; /* 仅用于告警里的模型名：解不出就留空 */ return ''; } })();
       const upStatus = Number(upRes.statusCode) || 502;
       // ★ 上游一失败就立刻落告警（响应头到就算“已发生”，不等流结束）：账号欠费/越权/限流绝不许被静默吞成空
       let alertTs = '';
       if (upStatus >= 400) alertTs = recordUpstreamAlert(dataDir, { status: upStatus, model: modelName(), message: `HTTP ${upStatus} ${upRes.statusMessage || 'upstream_error'}`.trim() }).ts;
       try {
         ttftMs = Date.now() - t0; // 收到上游响应头 = TTFT
-        res.writeHead(upRes.statusCode || 502, upRes.statusMessage, { ...pick(upRes.headers, RES_DROP), 'x-accel-buffering': 'no', 'x-traceparent': tp });
+        res.writeHead(upRes.statusCode || 502, upRes.statusMessage, { ...pick(upRes.headers, RES_DROP), 'x-accel-buffering': 'no', 'x-traceparent': tp, ...(lane ? { 'x-canary-lane': lane } : {}) });
         res.flushHeaders();
         res.socket?.setNoDelay(true);
       } catch { try { res.destroy(); } catch { /* 客户端已走 */ } return; }
@@ -482,6 +494,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       upRes.on('end', () => { // 流结束：记总耗时进滑窗，并非阻塞上报 OTLP span（未配 otlpUrl 时是零开销 no-op）
         const endMs = Date.now(); const parts = tp.split('-');
         prodGov.recordLatency({ ttftMs, totalMs: endMs - t0 });
+        settleLane(upStatus < 500); // 先于 pipe 的 end：客户端拿到结束时熔断状态已更新
         void prodGov.exportOtlpSpan({ traceId: parts[1], parentSpanId: parts[2], spanId: prodGov.newSpanId(), name: 'gateway.forward', startMs: t0, endMs, ok: upStatus < 400, attributes: { 'http.status_code': upStatus, 'cage.ttft_ms': Math.max(0, ttftMs) } });
       });
       upRes.on('data', (c) => { rcptHash.update(c); rcptBytes += c.length; });
@@ -505,6 +518,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     });
     upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch { /* 忽略 */ } });
     upReq.on('error', (err) => {
+      settleLane(false);
       // 连不上上游 = 502：同样第一时间落告警，绝不只剩一句“连接失败”没人知道
       recordUpstreamAlert(dataDir, { status: 502, code: 'UPSTREAM_UNREACHABLE', message: `上游不可达：${String(err?.message || err)}` });
       try {

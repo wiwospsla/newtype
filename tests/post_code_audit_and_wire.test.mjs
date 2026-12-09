@@ -111,6 +111,26 @@ test('⑤ runPostCodeAudit 反例：孤儿/反向依赖/缺交付物/压力>=4 �
   assert.deepEqual(runPostCodeAudit({ rootDir: root }).weld.filter((h) => h.kind === 'EQUIVALENT_GUARD' && h.file === 'cage-app/builtin_locks.mjs' && h.line <= 25), [], 'isWardenReview（文件前 25 行内）的等价守卫已拆');
 });
 
+test('⑤b callGraphAudit：只数生产代码里的真调用点；注释/函数定义头/仅 import 不算；只读告警不影响 ok；真实仓库 SWALLOWED_CATCH === 0', () => {
+  const dir = mk(tmp('cg'), {
+    ...HEALTHY,
+    'core/lib.mjs': 'export function used(x) { return x; }\nexport async function viaMethod() { return 1; }\nexport function onlyImported() { return 2; }\nexport function inComment() { return 3; }\nexport const arrow = (a) => a;\nexport const notFn = 5;\n',
+    'cage-app/use.mjs': "import { used, onlyImported } from '../core/lib.mjs';\nimport * as L from '../core/lib.mjs';\n// inComment(1)\nexport const r = [used(1), L.viaMethod(), onlyImported];\n",
+  });
+  const r = runPostCodeAudit({ rootDir: dir });
+  const cg = r.callGraphAudit;
+  assert.equal(cg.totalExports, 5, '只统计函数导出：used/viaMethod/onlyImported/inComment/arrow；notFn=5 与 HEALTHY 里的非函数 const 不算');
+  assert.equal(cg.calledInProdCount, 2, 'used 与 L.viaMethod 是真调用');
+  assert.deepEqual(cg.uncalledInProdSample.filter((s) => s.startsWith('core/lib.mjs')).sort(), ['core/lib.mjs#arrow', 'core/lib.mjs#inComment', 'core/lib.mjs#onlyImported']);
+  assert.equal(cg.totalExports - cg.calledInProdCount, cg.uncalledInProdCount);
+  assert.ok(cg.calledInProdCount >= 2, 'used 与 L.viaMethod 都是真调用');
+  assert.ok(!r.findings.some((f) => /CALL_GRAPH/.test(f.kind)), '只做透明观测，不进 findings');
+  assert.equal(runPostCodeAudit({ rootDir: mk(tmp('cg0'), HEALTHY) }).callGraphAudit.totalExports, 0, '无函数导出时全 0');
+  const real = runPostCodeAudit({ rootDir: root });
+  assert.ok(real.callGraphAudit.totalExports > 0 && real.callGraphAudit.calledInProdCount > 0 && Array.isArray(real.callGraphAudit.uncalledInProdSample));
+  assert.deepEqual(real.swallowedCatches.filter((s) => s.file === 'cage-app/proxy.mjs'), [], 'proxy.mjs（含灰度新增代码）SWALLOWED_CATCH === 0');
+});
+
 test('⑥ CLI：--task 带缺失文件 exit 1，健康且文件齐全 exit 0；输出是 JSON', () => {
   const dir = mk(tmp('cli'), HEALTHY); const run = (...a) => spawnSync(process.execPath, [path.join(root, 'tools/post_code_audit.mjs'), '--root', dir, ...a], { encoding: 'utf8' });
   const bad = run('--task', '新建 core/absent_one.mjs'); const good = run('--task', '新建 core/a.mjs'); // 夹具名不能用 nope/none 等占位词：那类名字按规则不算交付物
