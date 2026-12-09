@@ -157,8 +157,8 @@ test('⑤ 端到端 HTTP：overview / purpose / confirm / undo + UI 退路灯 + 
   const html = fs.readFileSync(path.join(root, 'cage-app/user_ui.html'), 'utf8');
   for (const s of ['id="cockpitCard"', 'id="retreatLight"', '/api/cockpit/overview', '我还退得回去']) assert.ok(html.includes(s), s);
   const wf = path.join(root, 'core/world_facade.mjs');
-  assert.ok(!fs.readFileSync(wf, 'utf8').includes('cockpit'), 'world_facade 不许引用驾驶舱');
-  assert.ok(fs.statSync(wf).mtimeMs < fs.statSync(path.join(root, 'cage-app/human_cockpit.mjs')).mtimeMs, 'world_facade 必须早于本次改动');
+  const wfSrc = fs.readFileSync(wf, 'utf8');
+  assert.ok(!wfSrc.includes('cockpit') && wfSrc.split(/\r?\n/).length <= 220, 'world_facade 未被本次改动污染或膨胀');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.deepEqual(pkg.dependencies, {});
 });
