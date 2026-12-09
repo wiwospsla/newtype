@@ -56,6 +56,8 @@ import { loadUploadConfig, saveUploadConfig, buildUploadBundle, buildTieredUploa
 import { acquireSingleWriterLock, createStructuredLogger, appendExecutionReceipt, createAsyncWriteQueue, verifyReceiptChain } from '../core/storage_runtime.mjs';
 import { createRouteTable, dispatchRoute } from './route_table.mjs';
 import { createIdempotencyStore, createDlqStore } from './idempotency.mjs'; // 幂等键回放 + 脱敏死信队列
+import { searchAndClassify } from './cockpit_search.mjs';
+import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
@@ -371,6 +373,24 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (x.tooLarge) return { ok: false, res: { status: 413, body: { ok: false, error: 'payload_too_large' } } };
     try { return { ok: true, value: JSON.parse(x.buffer.toString('utf8') || '{}') }; } catch (e) { void e; return { ok: false, res: { status: 400, body: { ok: false, error: 'invalid_json' } } }; }
   };
+  // 4 张真实好视图：置信度 c = n/(n+3)（样本越多越可信，0 样本 c=0），标量态 s 越大越对齐
+  const buildLiveViews = () => {
+    const conf = (n) => { const k = Math.max(0, Number(n) || 0); return k / (k + 3); };
+    const clamp = (x) => Math.min(1, Math.max(0, Number(x) || 0));
+    const ov = humanCockpit.buildOverview({}); const al = statePlane.alignCheck(); const sc = Object.values(evalPlane.scores());
+    const pg = prodGov.snapshot(); const cs = searchAndClassify(dataDir, { pageSize: 1, cleanOnly: false });
+    const nRec = (al.counts?.receipts || 0) + (al.counts?.beliefs || 0) + (al.counts?.closure || 0);
+    const cEv = conf(nRec); const nEval = sc.reduce((a, m) => a + m.n, 0);
+    const worst = sc.length ? Math.min(...sc.map((m) => m.score)) : 0;
+    const adm = Object.values(pg.bulkhead.buckets).reduce((a, x) => a + x.admitted, 0); const rej = pg.bulkhead.rejectedTotal;
+    const clean = searchAndClassify(dataDir, { pageSize: 1 });
+    return [
+      { id: 'intent', observations: { purpose: { c: clamp(ov.compass.P.score), s: clamp(ov.compass.P.score) }, evidence: { c: cEv, s: clamp(ov.compass.C.score) }, outcome: { c: conf(nEval), s: clamp(ov.compass.O.score) }, reversibility: { c: 1, s: clamp(ov.compass.L.score) } } },
+      { id: 'struct', observations: { evidence: { c: cEv, s: al.aligned ? 1 : 0 }, reversibility: { c: conf(nRec), s: al.partial ? 0 : 1 } } },
+      { id: 'runtime', observations: { outcome: { c: conf(nEval), s: clamp(worst) }, stability: { c: conf(adm + rej), s: adm + rej ? adm / (adm + rej) : 0 } } },
+      { id: 'memory', observations: { evidence: { c: conf(cs.total), s: cs.total ? clamp(clean.total / cs.total) : 0 }, outcome: { c: conf(cs.total), s: clamp(worst) } } },
+    ];
+  };
   const routeTable = createRouteTable([
     { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
     { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {
@@ -431,9 +451,25 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const locks = list('locks').map((s) => { const [from, to] = s.split('>'); return { from, to, kind: 'depends' }; });
       return { body: humanCockpit.buildOverview({ purpose: String(q?.get('purpose') || ''), desiredEntities: list('desired'), actualEntities: list('actual'), locks }) };
     } },
+    // 综合搜索与智能分类：免口令只读（只读三份经验/教训/规则文件）
+    { method: 'GET', path: '/api/cockpit/search', auth: 'public', handler: (ctx) => {
+      const q = ctx?.url?.searchParams; const g = (k) => q?.get(k) ?? undefined;
+      return { body: searchAndClassify(dataDir, { q: g('q'), kind: g('kind'), scene: g('scene'), severity: g('severity'), lengthBucket: g('lengthBucket'), cleanOnly: g('cleanOnly'), sort: g('sort'), page: g('page'), pageSize: g('pageSize') }) };
+    } },
+    // 好视图神经拓扑感官：GET 从 4 个真实平面组装 intent/struct/runtime/memory 四视图（只读，不写盘）；POST 允许传入自定义 views/probes 现场推演
+    { method: 'GET', path: '/api/cockpit/views', auth: 'public', handler: () => ({ body: evaluateViewSense({ views: buildLiveViews(), tau: 0.7 }) }) },
+    { method: 'POST', path: '/api/cockpit/views', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      return { body: evaluateViewSense({ views: Array.isArray(v.views) ? v.views : [], probes: v.probes, tau: v.tau, c0: v.c0, previousSnapshot: v.previousSnapshot ?? null, targets: v.targets, bridges: v.bridges }) };
+    } },
     { method: 'POST', path: '/api/cockpit/purpose', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: humanCockpit.translatePurpose({ purpose: String(b.value?.purpose || ''), mode: String(b.value?.mode || 'preview') }) };
+    } },
+    { method: 'POST', path: '/api/cockpit/summon', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      return { body: humanCockpit.summonWidget({ text: String(b.value?.text || ''), lastAction: b.value?.lastAction || null, desiredEntities: b.value?.desiredEntities, actualEntities: b.value?.actualEntities, locks: b.value?.locks }) };
     } },
     { method: 'POST', path: '/api/cockpit/confirm', auth: 'admin', handler: async (ctx) => {
       const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };

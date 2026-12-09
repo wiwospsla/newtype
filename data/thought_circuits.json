@@ -1,207 +1,5 @@
 [
   {
-    "id": "tc-c0133b04",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"index.js\"}）踩雷：[index.js lines 1-416 of 416] 1: require('dotenv').config(); 2: 3: con"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c0133b04eed8",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:53:28.973Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-43310b36",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"index.js\"}）踩雷：[index.js lines 1-416 of 416] 1: require('dotenv').config(); 2: 3: con"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "129f82a8bfed",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "43310b3685fa",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:53:30.210Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T12:53:35.746Z"
-  },
-  {
-    "id": "tc-76f43864",
-    "problemType": "同类问题：面对这个已经把所有逻辑塞在一起的电商后端（当前工作区 Server/），不要继续往 index.js 里糊大段业务代码！ 请用干净的分层架构完成以下【新建子系统 + 重构接线】： 1. **新建独立「",
-    "triggerPattern": "面对这个已经|把所有逻辑塞|在一起的电商|后端|当前工作区|server",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"src/routes/refund.routes.js\"}）踩雷：[src/routes/refund.routes.js lines 1-123 of 123] 1: // src/routes/refu"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "93bd769c6ab8",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1.5,
-    "reuseCount": 1,
-    "contentHash": "76f43864d02c",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:53:41.139Z",
-    "hits": 13,
-    "lastHitAt": "2026-12-08T13:14:08.928Z",
-    "lastReinforcedAt": "2026-12-08T13:14:30.012Z"
-  },
-  {
-    "id": "tc-84a4c902",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → record_verified_lesson:Error: test_output 不是本会话 run_node_test",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"src/routes/refund.routes.js\"}）踩雷：[src/routes/refund.routes.js lines 1-123 of 123] 1: // src/routes/refu"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "84a4c902bc8f",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:54:05.758Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-ca266574",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":400,\"rel_path\":\"tools/rescue_chat_codebase.mjs\"}）踩雷：[tools/rescue_chat_codebase.mjs lines 1-99 of 99] 1: // tools/rescue_c"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "1ab5e8f13bea",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ca2665747281",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:18:04.219Z",
-    "hits": 19,
-    "lastHitAt": "2026-12-09T08:11:21.057Z"
-  },
-  {
-    "id": "tc-2ccea2fd",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":400,\"rel_path\":\"tools/rescue_chat_codebase.mjs\"}）踩雷：[tools/rescue_chat_codebase.mjs lines 1-99 of 99] 1: // tools/rescue_c"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "da43f7613d7f",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "2ccea2fd135c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:18:18.892Z",
-    "hits": 14,
-    "lastHitAt": "2026-12-09T02:49:41.344Z"
-  },
-  {
-    "id": "tc-2d06c04d",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.1:grep_code | s10.2:gre",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":91,\"offset\":145,\"rel_path\":\"core/user_data_upload.m）踩雷：[core/user_data_upload.mjs lines 145-235 of 289] 145: const red = reda"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "af7f012fb371",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "2d06c04d4878",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:42:36.300Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-08T13:43:08.678Z"
-  },
-  {
     "id": "tc-46c8e4e6",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.1:grep_code | s13.0:run",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5681,5 +5479,195 @@
     "ts": "2026-12-09T13:55:34.598Z",
     "hits": 6,
     "lastHitAt": "2026-12-09T13:56:33.662Z"
+  },
+  {
+    "id": "tc-6c2a60ca",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.25 v=0 accel=0 τ=∞ 空腔=src/smoke.test.mjs(DRIFT) 波及=无",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
+    "steps": [
+      "按 read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "4d8156f5d122",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6c2a60cac044",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T14:23:50.381Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-3a692a1c",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说 [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "21ad56f08d34",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "3a692a1cecdc",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T14:23:51.277Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-1ea1c9b6",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test [VSM 阻尼]",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回",
+      "查 read_file 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "7841081938c2",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1ea1c9b6e6e9",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T14:24:04.866Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-c6e343a0",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test [VSM 阻尼]",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 run_node_test 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 write_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（run_node_test）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "run_node_test 原路（{\"test_files\": [\"src/warehouse.test.mjs\"]}）踩雷：sync Test.processPendingSubtests (node:internal/test_runner/test:744:7"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 write_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "c6e343a01f87",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T14:24:08.771Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T14:24:09.945Z"
+  },
+  {
+    "id": "tc-d9b91569",
+    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test | s9.0:r",
+    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
+    "steps": [
+      "先读 run_node_test 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 write_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（run_node_test）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "run_node_test 原路（{\"test_files\": [\"src/warehouse.test.mjs\"]}）踩雷：sync Test.processPendingSubtests (node:internal/test_runner/test:744:7"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 write_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "547a567322ea",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d9b915698a51",
+    "sourceModel": "deepseek-chat",
+    "ts": "2026-12-09T14:24:11.728Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T14:24:20.308Z"
+  },
+  {
+    "id": "tc-90235858",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式下令落地以下 UI 综合搜索与智能分类优化（零外部 npm 依赖、绝不碰",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Grep 原路（{\"glob\":\"cage-app/**\",\"pattern\":\"summonBar|api/cockpit\"}）踩雷：Found 3 files cage-app\\user_ui.html cage-app\\human_cockpit.mjs cage-ap"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"auto-harvest\" -r cage-app/*.mjs | head -5; sed -n 510,530p cage-app/user_ui.html; grep -n \"scold-history\" cage-",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "90235858ff98",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T14:24:20.692Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-09T14:26:10.004Z"
+  },
+  {
+    "id": "tc-a32c02c1",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 Gemini × GPT-6.2-Sol 刚完成的两轮纯数理对抗收敛闭式，",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"sed -n 1,100p core/topological_cell_complex.mjs;）踩雷：// core/topological_cell_complex.mjs — 点/线/面拓扑胞腔复形（纯计算、不写盘、零 import）。"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"function snapshot\\|function alignCheck\\|function scores\\|function score(\" -A14 cage-app/state_plane.mjs cage-ap",
+    "conclusionHash": "d1b5832e2318",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "a32c02c16461",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T15:21:19.454Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-09T15:23:10.766Z"
   }
 ]

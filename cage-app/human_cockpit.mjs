@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { noteFault } from '../core/safe_io.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired, propagateLockRipple } from '../core/blueprint_reconciler.mjs';
+import { routeFuzzyIntent } from '../core/mediator_governor.mjs';
 import { evaluatePolicy } from './policy_plane.mjs';
 import { appendJsonl, writeJsonAtomic } from './plane_bus.mjs';
 
@@ -202,5 +203,49 @@ export function createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane
     return { ok: true, restoredHash: c.beforeHash, restored: saved.before ?? null, id: key };
   }
 
-  return { buildOverview, translatePurpose, confirmAction, undoConfirmation, retreatLight, ledgerFile: ledger };
+  function readRecentExperiences() {
+    for (const f of ['experiences_data.json', 'scold_lessons.json']) {
+      const p = path.join(dir, f);
+      if (!fs.existsSync(p)) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+        const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.experiences) ? raw.experiences : Array.isArray(raw?.lessons) ? raw.lessons : []);
+        const lines = arr.slice(-3).reverse().map((x) => {
+          const s = typeof x === 'string' ? x : (x?.lesson || x?.trap || x?.summary || x?.rule || x?.text || x?.title || '');
+          return String(s).replace(/\s+/g, ' ').trim().slice(0, 72);
+        }).filter(Boolean);
+        if (lines.length) return lines;
+      } catch (e) { noteFault('human_cockpit.read_exp', e, null); }
+    }
+    return ['还没有记录过经验，先正常使用即可自动积累。'];
+  }
+
+  function summonWidget({ text = '', lastAction = null, desiredEntities = [], actualEntities = [], locks = [] } = {}) {
+    const r = routeFuzzyIntent(text, { lastAction });
+    const card = r.card;
+    if (card === 'experience') {
+      return { ok: true, card, title: '最近避坑与经验', lines: readRecentExperiences().slice(0, 3), actions: [{ id: 'refresh', label: '换一批', text: '我要看经验' }, { id: 'expert', label: '打开经验库', openExpert: true }], detailTarget: 'expCard', confidence: r.confidence, ctx: r.ctx };
+    }
+    if (card === 'progress') {
+      const ov = buildOverview({ desiredEntities, actualEntities, locks });
+      const dPct = Math.round((1 - (ov.terrain?.distanceD ?? 0)) * 100);
+      return { ok: true, card, title: '当前进度一眼看清', lines: [`整体对齐度约 ${dPct}%（偏离距离 D=${ov.terrain?.distanceD ?? 0}）`, ov.narrative?.[0] || '当前状态平稳。'].slice(0, 2), actions: [{ id: 'next', label: '看下一步', text: '下一步干啥' }, { id: 'expert', label: '看详情', openExpert: true }], detailTarget: 'cockpitCard', confidence: r.confidence, ctx: r.ctx };
+    }
+    if (card === 'diff_check') {
+      const lbl = r.ctx?.label || '最近一次操作';
+      const rl = retreatLight();
+      return { ok: true, card, title: '觉得哪里不对？', lines: [`你觉得刚才的【${lbl}】不对？`, rl.count > 0 ? `当前有 ${rl.count} 项在可撤回窗口内，可一键退回。` : '可点下方展开底层详情排查原因。'].slice(0, 3), actions: [{ id: 'undo', label: '一键撤回', text: '撤回' }, { id: 'expert', label: '查底层详情', openExpert: true }], detailTarget: 'cockpitCard', confidence: r.confidence, ctx: r.ctx };
+    }
+    if (card === 'confirm_undo') {
+      const rl = retreatLight();
+      return { ok: true, card, title: '退路与一键撤回', lines: [rl.count > 0 ? `目前有 ${rl.count} 项可立即退回，最近一项：${rl.latest?.summary || rl.latest?.id || '已确认动作'}` : '目前没有待撤回的操作，可放心继续。'].slice(0, 2), actions: rl.count > 0 ? [{ id: 'do_undo', label: '立即退回', undoId: rl.latest?.id || '' }, { id: 'expert', label: '看账本', openExpert: true }] : [{ id: 'compass', label: '看我在哪', text: '我在哪' }], detailTarget: 'retreatLight', confidence: r.confidence, ctx: r.ctx };
+    }
+    if (card === 'compass') {
+      const ov = buildOverview({ purpose: String(text || ''), desiredEntities, actualEntities, locks });
+      return { ok: true, card, title: '我现在在哪 & 下一步', lines: (ov.narrative || []).slice(0, 2), actions: [{ id: 'progress', label: '看进度', text: '给我看进度' }, { id: 'expert', label: '展开完整罗盘', openExpert: true }], detailTarget: 'cockpitCard', confidence: r.confidence, ctx: r.ctx };
+    }
+    return { ok: true, card: 'fallback', title: '你想直接看哪一块？', lines: ['没完全听清，点下面任意一个立刻弹到你面前：'], actions: [{ id: 'p', label: '给我看进度', text: '给我看进度' }, { id: 'e', label: '我要看经验', text: '我要看经验' }, { id: 'd', label: '这个不对/撤回', text: '这个不对' }], detailTarget: 'summonBar', confidence: r.confidence, ctx: r.ctx };
+  }
+
+  return { buildOverview, translatePurpose, confirmAction, undoConfirmation, retreatLight, summonWidget, ledgerFile: ledger };
 }

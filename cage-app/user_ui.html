@@ -84,9 +84,54 @@
   #sysOverview summary { cursor:pointer; font-weight:600; }
   #organGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   @media (max-width:900px) { #govGrid, #organGrid { grid-template-columns:1fr; } }
+  /* L0 Spotlight 一句话唤起入口 + L1 微窗口卡片 + L2 默认折叠专家大盘 */
+  #globalSearchBox { margin-top:12px; }
+  #globalSearchInput { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; }
+  #globalSearchPanel { display:none; margin-top:10px; font-size:13px; }
+  #globalSearchPanel.open { display:block; }
+  .gs-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; }
+  .gs-pill { cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:999px; padding:2px 10px; font-size:12px; }
+  .gs-pill.on { background:#111827; color:#fff; border-color:#111827; }
+  .gs-item { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid #f3f4f6; }
+  .gs-dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .gs-dot.high { background:#dc2626; } .gs-dot.medium { background:#f59e0b; } .gs-dot.low { background:#10b981; }
+  .gs-sum { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gs-tag { font-size:11px; color:#6b7280; border:1px solid #e5e7eb; border-radius:6px; padding:0 5px; flex:none; }
+  .gs-btn { cursor:pointer; border:1px solid #ddd; background:#fff; border-radius:6px; padding:1px 6px; font-size:12px; flex:none; }
+  .gs-full { padding:4px 0 8px 17px; color:#374151; white-space:pre-wrap; word-break:break-all; }
+  .subSearch { width:100%; box-sizing:border-box; padding:6px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; margin:4px 0; }
+  #summonBar { max-width:680px; width:94%; margin:28px auto 12px; padding:18px; border:1px solid var(--line); border-radius:16px; background:#fff; box-shadow:0 4px 20px rgba(15,23,42,.06); }
+  #summonRow { display:flex; gap:8px; }
+  #summonInput { flex:1; padding:10px 14px; border:1px solid #cbd5e1; border-radius:11px; font-size:15px; outline:none; }
+  #summonInput:focus { border-color:var(--brand); }
+  #summonQuick { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  #summonCard { display:none; margin-top:14px; padding:13px 15px; border:1px solid #bfdbfe; border-left:4px solid var(--brand); border-radius:12px; background:#f8fafc; }
+  #summonCard.on { display:block; }
+  #summonCard h4 { margin:0 0 6px; font-size:15px; }
+  #summonCard ul { margin:0 0 10px; padding-left:18px; font-size:14px; }
+  #expertToggle { position:fixed; right:16px; bottom:16px; z-index:99; opacity:.75; background:#fff; border:1px solid var(--line); border-radius:99px; padding:6px 13px; font-size:12.5px; cursor:pointer; }
+  #expertToggle:hover { opacity:1; border-color:#64748b; }
+  body.spotlight-only #viewBar, body.spotlight-only header, body.spotlight-only .ctl, body.spotlight-only .split { display:none; }
 </style>
 </head>
 <body class="easy">
+<section id="summonBar" aria-label="一句话唤起窗口">
+  <div id="summonRow">
+    <input id="summonInput" type="text" placeholder="说一句你想看啥或哪里不对，如：我要看经验 / 这个不对 / 给我看进度" onkeydown="if(event.key==='Enter')runSummon()" />
+    <button id="summonBtn" class="send" onclick="runSummon()">唤起</button>
+  </div>
+  <div id="summonQuick">
+    <button class="pill" onclick="runSummon('我要看经验')">我要看经验</button>
+    <button class="pill" onclick="runSummon('给我看进度')">给我看进度</button>
+    <button class="pill" onclick="runSummon('这个不对')">这个不对</button>
+  </div>
+  <div id="globalSearchBox">
+    <input id="globalSearchInput" type="search" autocomplete="off" placeholder="综合搜索：经验 / 教训 / 规则（Ctrl+K 或 / 聚焦，Esc 清空）" />
+    <div id="globalSearchPanel" aria-live="polite"></div>
+  </div>
+  <div id="summonCard"></div>
+</section>
+<button id="expertToggle" onclick="toggleExpert()">展开专家大盘</button>
 <div id="viewBar">
   <button class="pill on" id="viewEasy" onclick="setView('easy')" title="大白话极简视图（默认）">Easy 简单</button>
   <button class="pill" id="viewHard" onclick="setView('hard')" title="一键展开全部白盒面板与抽屉">Hard 全白盒</button>
@@ -276,6 +321,8 @@
       <span class="pill" onclick="quickRule('别用表格，直接列重点')">别用表格</span>
       <span class="pill" onclick="quickRule('一次只解决我眼前这一个问题，别顺手乱加东西')">别顺手乱加东西</span>
     </div>
+    <input id="ruleSubSearch" class="subSearch" type="search" placeholder="在这些要求里搜…" style="display:none" oninput="subFilter('ruleItems','ruleSubSearch','ruleSubCount')" />
+    <div id="ruleSubCount" class="muted"></div>
     <div id="ruleItems" class="muted">还没有你的要求</div>
   </div>
 
@@ -295,6 +342,8 @@
       <button class="pill" onclick="doImport()">只学旧聊天里骂过的坑</button>
       <button class="pill" onclick="exportExp()">导出可分享经验包</button>
     </div>
+    <input id="scoldSubSearch" class="subSearch" type="search" placeholder="在这些教训里搜…" style="display:none" oninput="subFilter('scoldList','scoldSubSearch','scoldSubCount')" />
+    <div id="scoldSubCount" class="muted"></div>
     <div id="scoldList" class="muted"></div>
   </div>
 
@@ -494,6 +543,7 @@ async function syncStatus() {
         <span style="${r.enabled ? '' : 'text-decoration:line-through;color:#9ca3af'}">${esc(r.text)}</span>
         <button style="cursor:pointer;border:1px solid #ddd;background:#fff;border-radius:6px;padding:2px 8px;font-size:12px" onclick="toggleRule('${esc(r.id)}',${!r.enabled})">${r.enabled ? '停用' : '启用'}</button>
       </div>`).join('') || '还没有你的要求';
+    subFilter('ruleItems', 'ruleSubSearch', 'ruleSubCount');
   } catch { /* 拉不到状态就保持原样 */ }
 }
 
@@ -1260,10 +1310,70 @@ async function doImport() {
   };
   await post();
 }
+// ---- 子列表本地实时过滤：> 1 条才显示搜索框，输入即过滤并显示「命中 X / 共 Y 条」----
+function subFilter(listId, inputId, countId) {
+  const list = $(listId), input = $(inputId), cnt = $(countId);
+  if (!list || !input || !cnt) return;
+  const rows = [...list.children];
+  input.style.display = rows.length > 1 ? '' : 'none';
+  if (rows.length <= 1) { cnt.textContent = ''; rows.forEach((r) => { r.style.display = ''; }); return; }
+  const q = input.value.trim().toLowerCase(); let hit = 0;
+  rows.forEach((r) => { const ok = !q || r.textContent.toLowerCase().includes(q); r.style.display = ok ? '' : 'none'; if (ok) hit += 1; });
+  cnt.textContent = q ? `命中 ${hit} / 共 ${rows.length} 条` : '';
+}
+
+// ---- 综合搜索：GET /api/cockpit/search（免口令只读），置顶存 localStorage ----
+const GS = { kind: '', severity: '', lengthBucket: '', scene: '', sort: 'recent', cleanOnly: true, page: 1, timer: 0, items: [] };
+const GS_KIND = { '': '全部', experience: '经验', lesson: '教训', rule: '规则' };
+const GS_SEV = { high: '高', medium: '中', low: '低' }, GS_LEN = { short: '短', medium: '中', long: '长' };
+const gsPins = () => { try { return JSON.parse(localStorage.getItem('gsPins') || '[]'); } catch (e) { void e; return []; } };
+function gsPin(id) { const p = gsPins(); const i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else p.push(id); localStorage.setItem('gsPins', JSON.stringify(p)); renderGsItems(); }
+async function gsCopy(i) { const it = GS.items[i]; if (!it) return; try { await navigator.clipboard.writeText(it.text); } catch (e) { void e; } }
+function gsToggle(i) { const el = $('gsFull' + i); if (el) el.style.display = el.style.display === 'none' ? '' : 'none'; }
+function gsSet(k, v) { GS[k] = v; GS.page = 1; runGlobalSearch(); }
+function gsClear() { Object.assign(GS, { kind: '', severity: '', lengthBucket: '', scene: '', sort: 'recent', cleanOnly: true, page: 1 }); runGlobalSearch(); }
+function gsClose() { $('globalSearchInput').value = ''; $('globalSearchPanel').classList.remove('open'); $('globalSearchPanel').innerHTML = ''; }
+function renderGsItems() {
+  const box = $('gsItems'); if (!box) return;
+  const pins = gsPins();
+  const order = GS.items.map((it, i) => ({ it, i })).sort((a, b) => (pins.includes(b.it.id) ? 1 : 0) - (pins.includes(a.it.id) ? 1 : 0));
+  box.innerHTML = order.map(({ it, i }) => `<div class="gs-item" title="${esc(it.kind)}"><span class="gs-dot ${esc(it.severity)}"></span><span class="gs-sum">${pins.includes(it.id) ? '⭐ ' : ''}${esc(it.summary)}</span>${it.repeatCount > 1 ? `<span class="gs-tag">×${it.repeatCount}</span>` : ''}<span class="gs-tag">${esc(it.scene)}</span><span class="gs-tag">${GS_LEN[it.lengthBucket] || ''}</span><button class="gs-btn" onclick="gsPin('${esc(it.id)}')">⭐ 置顶</button><button class="gs-btn" onclick="gsCopy(${i})">📋 复制</button><button class="gs-btn" onclick="gsToggle(${i})">展开全文</button></div><div class="gs-full" id="gsFull${i}" style="display:none">${esc(it.text)}</div>`).join('');
+}
+async function runGlobalSearch() {
+  const q = $('globalSearchInput').value.trim(), panel = $('globalSearchPanel');
+  const filtered = q || GS.kind || GS.severity || GS.lengthBucket || GS.scene;
+  if (!filtered && GS.cleanOnly) { panel.classList.remove('open'); panel.innerHTML = ''; return; }
+  const qs = new URLSearchParams({ q, kind: GS.kind, scene: GS.scene, severity: GS.severity, lengthBucket: GS.lengthBucket, cleanOnly: String(GS.cleanOnly), sort: GS.sort, page: String(GS.page), pageSize: '20' });
+  let d;
+  try { d = await (await fetch('/api/cockpit/search?' + qs)).json(); } catch (e) { void e; panel.classList.add('open'); panel.textContent = '搜索暂时连不上'; return; }
+  if (!d || !d.ok) return;
+  GS.items = d.items; GS.page = d.page;
+  const pill = (label, n, on, fn) => `<span class="gs-pill${on ? ' on' : ''}" onclick="${fn}">${label} ${n}</span>`;
+  const f = d.facets, kt = f.kind.experience + f.kind.lesson + f.kind.rule;
+  const kinds = [pill('全部', kt, !GS.kind, "gsSet('kind','')"), ...['experience', 'lesson', 'rule'].map((k) => pill(GS_KIND[k], f.kind[k], GS.kind === k, `gsSet('kind','${k}')`))].join('');
+  const sevs = ['high', 'medium', 'low'].map((k) => pill('严重·' + GS_SEV[k], f.severity[k], GS.severity === k, `gsSet('severity',GS.severity==='${k}'?'':'${k}')`)).join('');
+  const lens = ['short', 'medium', 'long'].map((k) => pill('长度·' + GS_LEN[k], f.lengthBucket[k], GS.lengthBucket === k, `gsSet('lengthBucket',GS.lengthBucket==='${k}'?'':'${k}')`)).join('');
+  const sceneSel = `<select onchange="gsSet('scene',this.value)"><option value="">全部场景</option>${Object.keys(f.scene).map((k) => `<option value="${esc(k)}"${GS.scene === k ? ' selected' : ''}>${esc(k)} (${f.scene[k]})</option>`).join('')}</select>`;
+  const sortSel = `<select onchange="gsSet('sort',this.value)">${[['recent', '最近'], ['hits', '命中最多'], ['severity', '最严重'], ['shortest', '最短']].map(([k, n]) => `<option value="${k}"${GS.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+  const clean = `<label><input type="checkbox" ${GS.cleanOnly ? 'checked' : ''} onchange="gsSet('cleanOnly',this.checked)" /> ${GS.cleanOnly ? '清爽人话' : '含系统噪音'}</label>`;
+  const empty = d.items.length ? '' : `<div class="muted">没有匹配的内容。 <button class="gs-btn" onclick="$('globalSearchInput').value='';gsClear()">一键清空筛选</button></div>`;
+  const pager = d.pages > 1 ? `<div class="gs-bar"><button class="gs-btn" ${d.page <= 1 ? 'disabled' : ''} onclick="GS.page=${d.page - 1};runGlobalSearch()">上一页</button><span class="muted">第 ${d.page} / ${d.pages} 页</span><button class="gs-btn" ${d.page >= d.pages ? 'disabled' : ''} onclick="GS.page=${d.page + 1};runGlobalSearch()">下一页</button></div>` : '';
+  panel.innerHTML = `<div class="gs-bar">${kinds}</div><div class="gs-bar">${sevs}${lens}</div><div class="gs-bar">${sceneSel}${sortSel}${clean}<span class="muted">命中 ${d.matched} / 共 ${d.total} 条</span></div><div id="gsItems"></div>${empty}${pager}`;
+  panel.classList.add('open'); renderGsItems();
+}
+$('globalSearchInput').addEventListener('input', () => { clearTimeout(GS.timer); GS.page = 1; GS.timer = setTimeout(runGlobalSearch, 200); });
+document.addEventListener('keydown', (ev) => {
+  const inp = $('globalSearchInput'), tag = (document.activeElement && document.activeElement.tagName) || '';
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); inp.focus(); inp.select(); return; }
+  if (ev.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) { ev.preventDefault(); inp.focus(); return; }
+  if (ev.key === 'Escape' && document.activeElement === inp) { gsClose(); inp.blur(); }
+});
+
 async function loadScolds() {
   try {
     const d = await (await fetch('/api/scold-history')).json();
     $('scoldList').innerHTML = (d.lessons || []).slice(-10).reverse().map((l) => `<div>🔥 ${esc(l.userScold)}</div>`).join('') || '这里暂时空的';
+    subFilter('scoldList', 'scoldSubSearch', 'scoldSubCount');
   } catch { /* 拉不到就保持原样 */ }
 }
 async function exportExp() {
@@ -1494,6 +1604,36 @@ function setView(v) {
   if (easy) loadEasy();
 }
 let savedView = 'easy'; try { savedView = localStorage.getItem('cageView') === 'hard' ? 'hard' : 'easy'; } catch { /* 默认 easy */ }
+let lastSummonAction = null;
+function toggleExpert(forceOpen) {
+  const open = typeof forceOpen === 'boolean' ? forceOpen : Boolean(document.body?.classList?.contains('spotlight-only'));
+  document.body?.classList?.toggle('spotlight-only', !open);
+  if ($('expertToggle')) $('expertToggle').textContent = open ? '收起专家大盘' : '展开专家大盘';
+}
+async function runSummon(preset) {
+  const input = $('summonInput');
+  const text = (typeof preset === 'string' ? preset : (input ? input.value : '')).trim();
+  if (input && typeof preset === 'string') input.value = preset;
+  const cardEl = $('summonCard'); if (!cardEl) return;
+  try {
+    const r = await fetch('/api/cockpit/summon', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, lastAction: lastSummonAction }) });
+    const j = await r.json();
+    if (j.card && j.card !== 'fallback' && j.card !== 'diff_check') lastSummonAction = { card: j.card, label: j.title };
+    const linesHtml = (j.lines || []).slice(0, 3).map((l) => '<li>' + String(l).replace(/</g, '&lt;') + '</li>').join('');
+    const actsHtml = (j.actions || []).slice(0, 3).map((a) => {
+      if (a.openExpert) return '<button class="pill" onclick="toggleExpert(true)">' + String(a.label).replace(/</g, '&lt;') + '</button>';
+      if (a.text) return '<button class="pill" onclick="runSummon(' + JSON.stringify(a.text) + ')">' + String(a.label).replace(/</g, '&lt;') + '</button>';
+      return '<button class="pill" onclick="toggleExpert(true)">' + String(a.label).replace(/</g, '&lt;') + '</button>';
+    }).join(' ');
+    cardEl.innerHTML = '<h4>' + String(j.title || '提示').replace(/</g, '&lt;') + '</h4><ul>' + linesHtml + '</ul><div style="display:flex;gap:8px;flex-wrap:wrap">' + actsHtml + '</div>';
+    cardEl.classList.add('on');
+  } catch (e) {
+    cardEl.innerHTML = '<h4>暂时连不上网关</h4><ul><li>请确认 18910 / 18900 服务正在运行。</li></ul>';
+    cardEl.classList.add('on');
+  }
+}
+const _qExpert = typeof location !== 'undefined' && location?.search ? new URLSearchParams(location.search).get('expert') === '1' : false;
+toggleExpert(_qExpert);
 setView(savedView);
 loadCockpit();
 syncStatus(); checkAuth(); loadTraces(); loadAgents(); setInterval(syncStatus, 5000); setInterval(loadTraces, 2500);
