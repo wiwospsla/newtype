@@ -1,91 +1,5 @@
 [
   {
-    "id": "tc-1a59130e",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "7f1b0de69d0b",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "1a59130e4bb4",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:41:30.559Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T12:42:01.811Z"
-  },
-  {
-    "id": "tc-940aefd9",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s10.",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "53225e31c640",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "940aefd94baa",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:42:10.257Z",
-    "hits": 5,
-    "lastHitAt": "2026-12-08T12:43:33.496Z"
-  },
-  {
-    "id": "tc-79e2bbfe",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：MISSING_FILE:.test.mjs",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":56,\"offset\":70,\"rel_path\":\"tools/coder_brief_plugin）踩雷：[tools/coder_brief_plugins.mjs lines 70-125 of 128] 70: /** 声明式插件表：id（"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "79e2bbfeb5bb",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T12:43:45.242Z",
-    "hits": 0
-  },
-  {
     "id": "tc-c0e1ce4b",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：MISSING_FILE:.test.mjs [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
     "triggerPattern": "偏差|温度|0\\.4|仍差|missing_file|\\.test\\.mjs",
@@ -5680,5 +5594,92 @@
     "ts": "2026-12-09T10:50:18.960Z",
     "hits": 4,
     "lastHitAt": "2026-12-09T10:50:50.991Z"
+  },
+  {
+    "id": "tc-28a1e98d",
+    "problemType": "同类问题：你现在是加载了 `.claude/agents/aidlc-architect-agent.md` 与 `.claude/agents/aidlc-architecture-reviewer-agen",
+    "triggerPattern": "你现在是加载|\\.claude|agents|aidlc|architect|agent\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype_architect_studio\\\\TOP_DOWN_ARCHITE）踩雷：1 # NewType 全局大块架构空白诊断 2 3 先给结论：**76 个 core 是\"器官\"，cage-app 是\"神经末梢\"，但整个"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype/cage-app && wc -l proxy.mjs admin_api.mjs production_governor.mjs idempotency.mjs; echo ---PROXY; grep -nE",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "28a1e98d9720",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T11:49:39.218Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T11:49:44.094Z"
+  },
+  {
+    "id": "tc-87b59ceb",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格按你刚才设计的 `D:\\newtype_architect_studio\\F",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd /d/newtype; cat /d/newtype_architect_studio/F）踩雷：# FOUR_PLANES_DESIGN_SPEC 我读了蓝图、`proxy.mjs` 的挂载点(L374-382 命名路由表、L727-7"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; grep -n \"export function checkQuotaAllowed\" -A22 cage-app/quota_guard.mjs | cut -c1-220; sed -n 189,196p",
+    "conclusionHash": "691ec01640fa",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "87b59cebf877",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T11:52:16.048Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-09T11:53:24.869Z"
+  },
+  {
+    "id": "tc-ee3bb23d",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 Batch 1（`cage-app/plane_bus.mjs`、`cage-ap",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\plane_bus.mjs\"}）踩雷：1 // cage-app/plane_bus.mjs — 平面总线（零依赖）：同步进程内 emit/on + 追加落盘 data/plan"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Write 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "a750fa676fb2",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "ee3bb23d9bd2",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T12:02:22.982Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T12:03:01.822Z"
   }
 ]

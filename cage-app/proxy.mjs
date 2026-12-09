@@ -11,6 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { recordViolation, getCageSnapshot } from '../core/adaptive_cage.mjs';
 import { createOpenExpCard, exportExpPack, importExpPack } from '../core/open_experience.mjs';
 import { createBus } from './plugin_bus.mjs';
+import { createPlaneBus } from './plane_bus.mjs';
+import { createPolicyPlane, MODES as POLICY_MODES } from './policy_plane.mjs';
+import { createEvalPlane } from './eval_plane.mjs';
+import { createStatePlane } from './state_plane.mjs';
+import { createAgentPlane } from './agent_plane.mjs';
 import { builtinPlugins, readList, writeJson, cageCorrupt, addLesson } from './builtin_locks.mjs';
 import { applyLearningUnlock } from './behavioral_monitor.mjs';
 import { readModeState, writeMode, isValidMode, MODES, MODE_LABELS } from './cage_mode.mjs';
@@ -295,6 +300,12 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const prodGov = createProductionGovernor({ maxConcurrentPerUpstream, otlpUrl, onWarn: (code, detail) => logger.error('production_governor_alert', { code, detail }) });
   const idempotencyStore = createIdempotencyStore({ dataDir });
   const dlqStore = createDlqStore({ dataDir });
+  // 平面层（Batch 1/2）：总线 + 策略 + 评测。策略默认 dry-run（只记录不拦截），句柄随返回值导出
+  const planeBus = createPlaneBus({ dataDir, writeQueue });
+  const policyPlane = createPolicyPlane({ dataDir, bus: planeBus, writeQueue });
+  const evalPlane = createEvalPlane({ dataDir, bus: planeBus, writeQueue });
+  const statePlane = createStatePlane({ dataDir, bus: planeBus });
+  const agentPlane = createAgentPlane({ dataDir, bus: planeBus, dlqStore });
   const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
@@ -353,6 +364,11 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     } catch (err) { logger.error('physics_flow_sample_failed', { error: String(err?.message || err) }); } // 采样失败只记日志，绝不影响转发
   };
   // P1 声明式路由表：探针与指标走显式表（public 只读），其余历史路由仍由下面的 handle 分支处理
+  const readJsonBody = async (req) => {
+    const x = await readBody(req);
+    if (x.tooLarge) return { ok: false, res: { status: 413, body: { ok: false, error: 'payload_too_large' } } };
+    try { return { ok: true, value: JSON.parse(x.buffer.toString('utf8') || '{}') }; } catch (e) { void e; return { ok: false, res: { status: 400, body: { ok: false, error: 'invalid_json' } } }; }
+  };
   const routeTable = createRouteTable([
     { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
     { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {
@@ -379,6 +395,34 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     // 只读：外部随时核验执行收据哈希链有没有被篡改 / 观测异步写队列
     { method: 'GET', path: '/api/receipts/verify', auth: 'public', handler: () => ({ body: verifyReceiptChain(path.join(dataDir, 'execution_receipts.jsonl')) }) },
     { method: 'GET', path: '/api/write-queue', auth: 'public', handler: () => ({ body: { ok: true, ...writeQueue.stats() } }) },
+    // 平面层端点：读类 public；写类 auth:'admin'（= wardenTokenOk）并补 CSRF 校验
+    { method: 'GET', path: '/api/policy', auth: 'public', handler: () => ({ body: { ok: true, policy: policyPlane.loadPolicy(), recentEvents: planeBus.recent(20) } }) },
+    { method: 'POST', path: '/api/policy/mode', auth: 'admin', handler: async (ctx) => {
+      const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = policyPlane.setMode(String(b.value?.mode || ''));
+      return { status: r.ok ? 200 : (r.error === 'invalid_mode' ? 400 : 500), body: { ...r, modes: POLICY_MODES } };
+    } },
+    { method: 'POST', path: '/api/policy/simulate', auth: 'admin', handler: async (ctx) => {
+      const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      return { body: { ok: true, ...policyPlane.simulate(b.value?.policy, b.value?.samples) } };
+    } },
+    { method: 'GET', path: '/api/eval/scores', auth: 'public', handler: () => ({ body: { ok: true, scores: evalPlane.scores() } }) },
+    { method: 'GET', path: '/api/eval/cases', auth: 'public', handler: (ctx) => ({ body: { ok: true, cases: evalPlane.listCases({ tail: Number(ctx?.url?.searchParams?.get('tail')) || 50 }) } }) },
+    { method: 'GET', path: '/api/state/snapshot', auth: 'public', handler: () => ({ body: { ok: true, snapshot: statePlane.snapshot() } }) },
+    { method: 'GET', path: '/api/state/align', auth: 'public', handler: () => ({ body: { ok: true, ...statePlane.alignCheck() } }) },
+    { method: 'POST', path: '/api/agent/run', auth: 'admin', handler: async (ctx) => {
+      const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = await agentPlane.runDag(b.value || {});
+      return { status: r.error ? 400 : 200, body: r };
+    } },
+    { method: 'GET', path: '/api/agent/runs', auth: 'public', handler: (ctx) => {
+      const id = ctx?.url?.searchParams?.get('id');
+      if (id) { const r = agentPlane.getRun(id); return r ? { body: { ok: true, run: r } } : { status: 404, body: { ok: false, error: 'run_not_found' } }; }
+      return { body: { ok: true, runs: agentPlane.listRuns(50) } };
+    } },
   ]);
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
   let backupScheduler = null;
@@ -551,8 +595,12 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         void prodGov.exportOtlpSpan({ traceId: parts[1], parentSpanId: parts[2], spanId: prodGov.newSpanId(), name: 'gateway.forward', startMs: t0, endMs, ok: upStatus < 400, attributes: { 'http.status_code': upStatus, 'cage.ttft_ms': Math.max(0, ttftMs) } });
       });
       upRes.on('data', (c) => { rcptHash.update(c); rcptBytes += c.length; });
+      upRes.on('end', () => { // 评测平面：只存元数据（状态/耗时/哈希），绝不存原文
+        if (!ctx || ctx.skipAudit) return; // 只采集生成类推理请求
+        evalPlane.capture({ traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || req.cageTraceId || ''), model: modelName(), status: upStatus, ok: upStatus < 400, latencyMs: Date.now() - t0, bodySha12: rcptHash.copy().digest('hex').slice(0, 12), reason: upStatus >= 400 ? `upstream_${upStatus}` : '' });
+      });
       upRes.on('end', () => {
-        try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(opts.upstream || upstream), model: modelName(), status: upStatus, bytes: rcptBytes, bodySha12: rcptHash.digest('hex').slice(0, 12) }); }
+        try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || req.cageTraceId || crypto.randomUUID()), upstream: String(opts.upstream || upstream), model: modelName(), status: upStatus, bytes: rcptBytes, bodySha12: rcptHash.digest('hex').slice(0, 12) }); }
         catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
       });
       if (idem || upStatus >= 500) { // 幂等落盘 / 死信：5xx 不缓存（释放键让客户端可重试）并入 DLQ；其余完整响应落 idempotency.jsonl（超 MAX_RAW 不缓存）
@@ -584,6 +632,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     upReq.on('error', (err) => {
       settleLane(false);
       toDlq(502, `upstream_unreachable: ${String(err?.message || err)}`);
+      if (ctx && !ctx.skipAudit) evalPlane.capture({ traceId: String(ctx?.traceId || req.cageTraceId || ''), model: String(ctx?.body?.model || ''), status: 502, ok: false, latencyMs: Date.now() - t0, bodySha12: '', reason: 'upstream_unreachable' });
       if (idem) idem.fail(err);
       // 连不上上游 = 502：同样第一时间落告警，绝不只剩一句“连接失败”没人知道
       recordUpstreamAlert(dataDir, { status: 502, code: 'UPSTREAM_UNREACHABLE', message: `上游不可达：${String(err?.message || err)}` });
@@ -721,11 +770,15 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (!text.trim() || body === undefined) { // 非 JSON 请求体绝不透传：不让乱码绕过行为锁和牢房审计
       return sendJson(res, 400, { error: { message: 'cage_invalid_json: POST /v1/* 只接受 JSON 请求体，乱码/空包一律 400 拒收', type: 'invalid_request_error', code: 'payload_not_json' } });
     }
+    const planeTraceId = String(req.headers['x-cage-trace-id'] || crypto.randomUUID()); req.cageTraceId = planeTraceId; // 与执行收据同一个 traceId
+    const planeSha12 = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
+    const capDeny = (status, reason) => { if (gen) evalPlane.capture({ traceId: planeTraceId, model: body?.model, status, ok: false, latencyMs: 0, bodySha12: planeSha12, reason }); };
     /* ★ AI 侧模型/上游硬白名单锁（安全硬锁，物理排在 shadow 模式、插件链与任何转发之前）：
      * 未获用户授权的模型 / 命中了 blockedUpstreams 的付费上游，在这里直接 403 断流 —— 上游一个字节都收不到、一分钱不花。
      * 这道锁绝不看当前 cageMode：shadow 只是「观察模式」，它能放开执法话术，但绝不许把这道花钱的硬闸打开。 */
     const gate = checkModelAllowed(dataDir, { model: body?.model, upstream });
     if (!gate.allowed) {
+      capDeny(403, gate.reason);
       return sendJson(res, 403, { error: { code: gate.reason, type: 'permission_error', message: `模型/上游白名单硬拦截（${gate.reason}）：${gate.message}` } });
     }
     /* ★ 授权模型自动多上游路由（model_router.mjs）：claude-* → Anthropic 上游、deepseek-* → OpenAI 上游。
@@ -736,6 +789,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (route.routed) {
       const routedGate = checkModelAllowed(dataDir, { model: body?.model, upstream: route.upstream });
       if (!routedGate.allowed) {
+        capDeny(403, routedGate.reason);
         return sendJson(res, 403, { error: { code: routedGate.reason, type: 'permission_error', message: `路由目标上游白名单硬拦截（${routedGate.reason}）：${routedGate.message}｜目标=${route.upstream}` } });
       }
     }
@@ -745,6 +799,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
      * 配额只数次数与令牌量，通篇不含任何金额/单价；上限由用户自己在「📖 项目干过啥」里设，0 = 当日不限制。 */
     const quota = checkQuotaAllowed(dataDir);
     if (!quota.allowed) {
+      capDeny(403, DAILY_QUOTA_EXCEEDED);
       return sendJson(res, 403, {
         error: {
           code: DAILY_QUOTA_EXCEEDED, type: 'quota_exceeded',
@@ -752,6 +807,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         },
         quota: { day: quota.day, usage: quota.usage, config: quota.config }, // 只回次数与令牌量，绝不回任何金额
       });
+    }
+    /* ★ 策略平面：排在旧三闸之后（旧闸已放行才会走到这里，所以 enforce 只会单调加严）。dry-run 只记录不拦截；enforce 且 deny 返回 403 POLICY_DENY */
+    if (gen) {
+      const pd = policyPlane.decide({ traceId: planeTraceId, model: String(body?.model || ''), upstream: effectiveUpstream, quota: { requests: quota.usage?.requests, tokens: quota.usage?.totalTokens }, compass: body?.compass && typeof body.compass === 'object' ? body.compass : null, evalScore: evalPlane.score(String(body?.model || ''))?.score ?? null, legacyVerdict: 'allow' });
+      if (pd.mode === 'enforce' && pd.verdict === 'deny') {
+        capDeny(403, `POLICY_DENY:${pd.rule}`);
+        return sendJson(res, 403, { error: { code: 'POLICY_DENY', rule: pd.rule, type: 'permission_error', message: `策略平面拒绝：${pd.rule}` } });
+      }
     }
     let out = raw, ctx = null;
     if (body && typeof body === 'object' && !Array.isArray(body)) {
@@ -1517,7 +1580,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
-  return { server, bus, state, start, stop, logger, writeQueue, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**
