@@ -743,7 +743,8 @@ export const behaviorLockPlugin = {
       // 自由深度分析（x-warden-review / x-free-analysis）不套 JSON 壳：只保留上面的「原文引用」要求，别把聪明模型逼成只吐壳就停笔
       const hdr = ctx.req?.headers || {};
       const freeAnalysis = Boolean(String(hdr['x-warden-review'] || '').trim() || String(hdr['x-free-analysis'] || '').trim());
-      const fsm = freeAnalysis ? { locked: false } : applyFsmSchemaLock(body, protocol, cageMode);
+      const explicitFsm = String(hdr['x-fsm-slot-lock'] || '').trim() === '1' || process.env.CAGE_FSM_SLOT_LOCK === '1'; // 默认关闭：普通对话 / Promptfoo / OpenAI SDK 必须收到干净自然语言，只有显式要求才上四槽 JSON 锁
+      const fsm = (freeAnalysis || !explicitFsm) ? { locked: false } : applyFsmSchemaLock(body, protocol, cageMode);
       ctx.fsmLocked = fsm.locked; ctx.fsmSkippedFreeAnalysis = freeAnalysis;
       if (fsm.locked) {
         inject(body, protocol, `${FSM_SLOT_LOCK} 本轮是纯推理请求，已注入严格 response_format(json_schema, strict) 槽位锁：只准输出 JSON，四槽缺一不可——user_real_need（用户真需求一句话）/ hidden_assumption_x（你暗中默认、可能错的前提）/ disprove_first（先证伪什么、拿什么证据证伪）/ only_if_needed_action（确认必要才做的动作）。答不出某一槽就说明没想清，不准动手也不准下结论。`);

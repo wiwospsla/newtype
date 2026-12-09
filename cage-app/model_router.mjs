@@ -64,12 +64,14 @@ export function openaiToAnthropicBody(body = {}) {
   }
   // stream 原样跟随调用方；claude-sonnet-5-5 写代码需要足够 max_tokens（默认 4096 防截断）
   const out = { model: String(src.model || ''), max_tokens: Math.max(1, Number(src.max_tokens || src.max_completion_tokens || 4096) || 4096), messages, stream: src.stream === true };
+  const warnings = []; // 被网关剥离/降级的字段名；不可枚举挂在 out 上，JSON.stringify 永远看不到
+  Object.defineProperty(out, '__cageWarnings', { value: warnings, enumerable: false });
   if (system) out.system = system;
   // ★ 真机实测（api.lmuai.ai）：claude-sonnet-5-5 不吃非默认 temperature，带了直接 400
   //   `400: claude-sonnet-5-5 does not support non-default temperature`。转包时按 Anthropic 默认值 1 判：非默认一律剥离
   //   （等于默认值 1 的照常传，别的模型一个字节都不动），错误体绝不透传成网页上的「AI 不说话」。
   const noDefaultTemp = String(src.model || '').toLowerCase().includes('claude-sonnet-5-5');
-  if (src.temperature !== undefined && !(noDefaultTemp && Number(src.temperature) !== 1)) out.temperature = src.temperature;
+  if (src.temperature !== undefined) { if (noDefaultTemp && Number(src.temperature) !== 1) warnings.push('temperature_stripped'); else out.temperature = src.temperature; }
   if (src.top_p !== undefined) out.top_p = src.top_p;
   const stop = Array.isArray(src.stop) ? src.stop : src.stop ? [src.stop] : [];
   if (stop.length) out.stop_sequences = stop.map(String).filter(Boolean);
@@ -78,8 +80,10 @@ export function openaiToAnthropicBody(body = {}) {
   // ★ 真机实测（api.lmuai.ai）：claude-sonnet-5-5 不吃 forced tool_choice（type:'tool'/'any'），带了直接 400
   //   降级为 { type: 'auto' } 防止上游直接报错断流；其余模型原样透传。
   const tc = typeof src.tool_choice === 'string' ? CHOICE[src.tool_choice] : src.tool_choice;
+  if (!tools.length && tc && tc.type !== 'none' && tc.type !== 'auto') warnings.push('tool_choice_dropped');
   if (tools.length && tc) {
     if (noDefaultTemp) {
+      if (tc.type !== 'none' && tc.type !== 'auto') warnings.push('tool_choice_downgraded');
       out.tool_choice = tc.type === 'none' ? { type: 'none' } : { type: 'auto' };
     } else if (tc.function?.name) out.tool_choice = { type: 'tool', name: String(tc.function.name) };
     else if (typeof tc === 'object') out.tool_choice = tc; // 无工具时绝不发 tool_choice，免得上游报错
@@ -139,7 +143,10 @@ export function anthropicSseChunkToOpenaiLines(eventType, dataObj, model = '', i
   const t = String(eventType || dataObj?.type || '');
   const obj = dataObj && typeof dataObj === 'object' ? dataObj : {};
   const outId = String(id || obj?.message?.id || `chatcmpl-cage-${Date.now()}`);
-  if (t === 'message_start') return sseChunk(outId, model || obj?.message?.model, { role: 'assistant' });
+  if (t === 'message_start') {
+    if (state && typeof state === 'object') state.inputTokens = Number(obj?.message?.usage?.input_tokens) || 0; // 记下 prompt 用量，结尾 usage 才算得出 prompt_tokens
+    return sseChunk(outId, model || obj?.message?.model, { role: 'assistant' });
+  }
   if (t === 'content_block_start') {
     const blk = obj?.content_block || {};
     if (blk.type !== 'tool_use') return ''; // 文本块开场不推空 delta，等真正的 text_delta 再推
@@ -154,12 +161,17 @@ export function anthropicSseChunkToOpenaiLines(eventType, dataObj, model = '', i
       const slot = state && typeof state === 'object' ? Math.max(0, (Number(state.toolIndex) || 1) - 1) : Math.max(0, Number(obj?.index) || 0);
       return sseChunk(outId, model, { tool_calls: [{ index: slot, function: { arguments: String(d.partial_json || '') } }] });
     }
-    return ''; // thinking_delta / signature_delta 之类：网页 OpenAI 结构里没地方放，原样丢弃也不编造
+    if (d.type === 'thinking_delta') return sseChunk(outId, model, { reasoning_content: String(d.thinking || '') }); // 思考增量映射成 OpenAI 兼容的 reasoning_content
+    return ''; // signature_delta 之类：网页 OpenAI 结构里没地方放，原样丢弃也不编造
   }
   if (t === 'message_delta') {
     const reason = String(obj?.delta?.stop_reason || '');
-    if (!reason) return '';
-    return sseChunk(outId, model, {}, ({ end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls' })[reason] || 'stop');
+    const au = obj?.usage && typeof obj.usage === 'object' ? obj.usage : null;
+    if (!reason && !au) return '';
+    const fin = reason ? (({ end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls' })[reason] || 'stop') : null;
+    const inTok = Number(au?.input_tokens) || (state && typeof state === 'object' ? Number(state.inputTokens) || 0 : 0);
+    const outTok = Number(au?.output_tokens) || 0;
+    return sseChunk(outId, model, {}, fin, au ? { prompt_tokens: inTok, completion_tokens: outTok, total_tokens: inTok + outTok } : null); // usage 透传给 OpenAI SDK
   }
   if (t === 'message_stop') return 'data: [DONE]\n\n';
   return '';

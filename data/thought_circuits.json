@@ -1,93 +1,5 @@
 [
   {
-    "id": "tc-641d8a94",
-    "problemType": "同类问题：以下是我和之前那个破 AI 的聊天记录，代码就在当前目录里，我完全看不懂哪是哪，你全部自己查清楚并帮我把能改的都真正补完跑通，不许糊弄我： [用户]: 哥们我弄了个卖东西的网站，之前找个AI帮我写了一",
-    "triggerPattern": "以下是我和之|前那个破|的聊天记录|代码就在当前|目录里|我完全看不懂",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\", \"limit\": 1200}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "641d8a947f85",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:26:57.137Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T12:27:00.216Z"
-  },
-  {
-    "id": "tc-ce2d470d",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → read_file:Error: [BLOCK_TOOL:READ_PARALYSIS] 连续 # 步只读零编辑，已有可读内",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\", \"limit\": 1200}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "b95dc6a7d660",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ce2d470d7a1b",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:27:07.412Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T12:27:20.717Z"
-  },
-  {
-    "id": "tc-1f315ea3",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\", \"limit\": 1200}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 10,
-    "reuseCount": 32,
-    "contentHash": "1f315ea32229",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:27:25.197Z",
-    "hits": 36,
-    "lastHitAt": "2026-12-08T17:21:03.842Z",
-    "lastReinforcedAt": "2026-12-08T17:19:56.866Z"
-  },
-  {
     "id": "tc-bf1b580b",
     "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
     "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
@@ -717,8 +629,8 @@
     "contentHash": "ca2665747281",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T13:18:04.219Z",
-    "hits": 15,
-    "lastHitAt": "2026-12-09T04:47:00.295Z"
+    "hits": 18,
+    "lastHitAt": "2026-12-09T08:01:48.633Z"
   },
   {
     "id": "tc-2ccea2fd",
@@ -5688,5 +5600,87 @@
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-09T07:23:00.260Z",
     "hits": 0
+  },
+  {
+    "id": "tc-c78bba83",
+    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/sdk_compat_and_openapi.test.mjs、TEST_NOT_GREEN [4D流动仪表盘] D=0.5",
+    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
+    "steps": [
+      "按 lookup_experience → grep_code → grep_code 递进查证，命中后回读原文",
+      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
+    ],
+    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
+    "failedBranch": [],
+    "causalNodes": [
+      "查 lookup_experience 的真实返回",
+      "查 grep_code 的真实返回",
+      "查 grep_code 的真实返回"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "7f63a2287a89",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "c78bba83f23d",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:58:53.838Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-70f1cdfa",
+    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/sdk_compat_and_openapi.test.mjs、TEST_NOT_GREEN",
+    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":45,\"offset\":725,\"rel_path\":\"cage-app/builtin_locks.）踩雷：[cage-app/builtin_locks.mjs lines 725-769 of 930] 725: inject(body, pr"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "70f1cdfa1397",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:58:58.730Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-4fa9e1d4",
+    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/sdk_compat_and_openapi.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重",
+    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":45,\"offset\":725,\"rel_path\":\"cage-app/builtin_locks.）踩雷：[cage-app/builtin_locks.mjs lines 725-769 of 930] 725: inject(body, pr"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "71c19408f116",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4fa9e1d49818",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T07:59:16.259Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-09T08:01:24.008Z"
   }
 ]

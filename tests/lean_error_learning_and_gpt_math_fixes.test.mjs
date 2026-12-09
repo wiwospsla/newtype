@@ -109,8 +109,8 @@ test('⑤ audit 自由分析：带 x-free-analysis / x-warden-review 不锁 JSON
     assert.equal(sent.response_format, undefined, `${h}：不许再被锁成 JSON-only`);
     assert.ok(sys.includes('原文引用'), `${h}：仍保留事实引用要求`);
   }
-  assert.equal((await post(port, {}, ask)).status, 200);
-  assert.equal(received.at(-1).response_format?.type, 'json_schema', '不带头：旧行为不变，仍上槽位锁');
+  assert.equal((await post(port, { 'x-fsm-slot-lock': '1' }, ask)).status, 200);
+  assert.equal(received.at(-1).response_format?.type, 'json_schema', '显式带 x-fsm-slot-lock:1：仍上槽位锁（默认已关闭）');
 });
 
 test('⑥ 体检全空；world_facade.mjs 未动；核心零 import、行数不超限', () => {

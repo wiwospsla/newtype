@@ -543,6 +543,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (!anthBody) return sendJson(res, 400, { error: { code: 'cage_convert_failed', message: 'OpenAI 请求体转 Anthropic 失败：不给上游发半截包' } });
     const wantStream = openaiBody?.stream === true; // 网页要流式，上游就必须流式：否则会先憋成一整包再吐，等于假流式
     anthBody.stream = wantStream;
+    const cageWarnings = Array.isArray(anthBody.__cageWarnings) ? anthBody.__cageWarnings : []; // 被兼容改写的参数：回写 x-cage-warnings 让 SDK / Promptfoo 看得见
+    const warnHdr = cageWarnings.length ? { 'x-cage-warnings': cageWarnings.join(',') } : {};
     const modelName = String(openaiBody?.model || '');
     let target;
     try { target = resolveTarget(route.upstream, new URL('/v1/messages', 'http://cage.local')); } catch { return sendJson(res, 502, { error: { code: 'bad_upstream_url', message: `路由目标上游不合法：${route.upstream}` } }); }
@@ -555,7 +557,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     const finish = (status, text) => {
       let body = text; let converted = null;
       if (status < 400) { try { converted = anthropicToOpenaiJson(JSON.parse(text), modelName); body = JSON.stringify(converted); } catch { body = text; } }
-      try { res.writeHead(status, { ...JSON_H, 'content-length': Buffer.byteLength(body), 'x-cage-route': route.upstreamProtocol }); res.end(body); } catch { /* 客户端已走 */ }
+      try { res.writeHead(status, { ...JSON_H, 'content-length': Buffer.byteLength(body), 'x-cage-route': route.upstreamProtocol, ...warnHdr }); res.end(body); } catch { /* 客户端已走 */ }
       try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(route.upstream), model: modelName, status, bytes: Buffer.byteLength(body), bodySha12: crypto.createHash('sha256').update(body).digest('hex').slice(0, 12), kind: 'protocol_convert' }); }
       catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
       if (converted) noteQuotaUsage(dataDir, modelName, pickUsage(converted.usage) || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
@@ -579,7 +581,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       }
       // ---- 真·实时流式互转：上游一有字节就立刻转成 OpenAI SSE 行推给网页，绝不缓冲卡死 ----
       try {
-        res.writeHead(status, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', 'x-cage-route': route.upstreamProtocol });
+        res.writeHead(status, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', 'x-cage-route': route.upstreamProtocol, ...warnHdr });
         res.flushHeaders();
         res.socket?.setNoDelay?.(true);
       } catch { try { upRes.destroy(); } catch { /* 忽略 */ } try { res.destroy(); } catch { /* 忽略 */ } return; }

@@ -101,7 +101,7 @@ test('槽位锁接进流水线：audit 模式下无 tools 的纯推理请求，�
   t.after(async () => { await app.stop(); up.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
   await reqJson(port, 'POST', '/api/mode', { mode: 'audit', reason: '全量审查' }, { 'x-warden-token': app.wardenToken });
-  const r = await reqJson(port, 'POST', '/v1/chat/completions', { model: 'ds-v4', stream: true, messages: [{ role: 'user', content: '分析一下为什么测试挂了' }] });
+  const r = await reqJson(port, 'POST', '/v1/chat/completions', { model: 'ds-v4', stream: true, messages: [{ role: 'user', content: '分析一下为什么测试挂了' }] }, { 'x-fsm-slot-lock': '1' });
   assert.equal(r.status, 200);
   assert.match(r.text, /data: \[DONE\]/, 'SSE 必须零断流');
 

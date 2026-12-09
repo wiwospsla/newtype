@@ -97,7 +97,25 @@ function buildUnifiedPhysicsDemo() {
 }
 const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const send = (res, code, obj) => { const s = JSON.stringify(obj); res.writeHead(code, { ...JSON_H, 'content-length': Buffer.byteLength(s) }); res.end(s); };
-const ROUTES = new Set(['/api/user-links', '/api/handoff', '/api/seal/audit', '/api/sheaf/glue']);
+const ROUTES = new Set(['/api/user-links', '/api/handoff', '/api/seal/audit', '/api/sheaf/glue', '/api/openapi.json']);
+/** OpenAPI 3.0.3 文档：纯内存常量，列出核心公开接口，供 Promptfoo / SDK / 评测工具自动发现 */
+function buildOpenApiDoc() {
+  const op = (summary, extra = {}) => ({ summary, responses: { 200: { description: 'OK' } }, ...extra });
+  const post = (summary) => ({ post: op(summary, { requestBody: { required: true, content: { 'application/json': { schema: { type: 'object' } } } } }) });
+  return {
+    openapi: '3.0.3',
+    info: { title: 'NewType Cage Gateway', version: '1.0.0', description: '无笼网关：OpenAI / Anthropic 协议兼容。被兼容改写的参数通过响应头 x-cage-warnings 告知；四槽 JSON 锁默认关闭，仅 x-fsm-slot-lock: 1 或 CAGE_FSM_SLOT_LOCK=1 时启用。' },
+    paths: {
+      '/v1/chat/completions': post('OpenAI 兼容聊天补全（支持 stream）'),
+      '/v1/messages': post('Anthropic 兼容消息接口'),
+      '/api/healthz': { get: op('存活探针') },
+      '/api/readyz': { get: op('就绪探针') },
+      '/api/metrics': { get: op('运行指标') },
+      '/api/openapi.json': { get: op('本 OpenAPI 文档（免口令只读）') },
+      '/api/world/field-bridge': { get: op('场态→链态桥只读快照（纯内存）') },
+    },
+  };
+}
 /** 这个路径归本模块处理吗（proxy 用它决定要不要把 GET 交过来） */
 export const ownsPath = (pathname) => String(pathname).startsWith('/api/world/') || ROUTES.has(String(pathname));
 
@@ -122,7 +140,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
   async function handle(req, res, u) {
     if (req.method !== 'GET' || !ownsPath(u.pathname)) return false;
     try {
-      switch (u.pathname) {
+      switch (u.pathname) { case '/api/openapi.json': send(res, 200, buildOpenApiDoc()); break;
         case '/api/world/health':
           send(res, 200, getFacade().checkArchitectureHealth(rootDir));
           break;

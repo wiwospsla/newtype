@@ -1,0 +1,27 @@
+# CodeRabbit 审查配置：中文、高信噪比。只报真 Bug / 安全 / 竞态 / 架构漏洞，不报纯风格。
+language: "zh-CN"
+tone_instructions: "只用中文。一条评论只讲一个问题：位置、触发条件、后果、修法。没有真问题就不评论。禁止夸奖、禁止复述代码、禁止纯风格建议。"
+early_access: false
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: false
+  poem: false
+  review_status: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  path_filters:
+    - "!data/**"
+    - "!tests/_probe*"
+  path_instructions:
+    - path: "cage-app/**"
+      instructions: "只查：鉴权绕过、路径穿越、命令注入、竞态与重复写盘、吞异常（空 catch）、流式响应泄漏连接、明文口令。风格问题一律忽略。"
+    - path: "core/**"
+      instructions: "core 必须零相对 import、零外部 npm 依赖，且不得反向依赖 cage-app/tools。违反就报；其余风格问题忽略。"
+    - path: "tests/**"
+      instructions: "只查假绿（断言永真、没真正执行被测代码）和写到 os.tmpdir() 之外的副作用。"
+  auto_review:
+    enabled: true
+    drafts: false
+chat:
+  auto_reply: true
