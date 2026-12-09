@@ -1,6 +1,6 @@
 ================================================================================
-《NewType 全量思想、理论出处、架构全景与工程演进总纲（v3 完整版）》
-整理日期：2026-12-07 | 工程基线：D:\newtype（33 份核心测试套件 228/228 全绿，0 孤儿 / 0 假接入）
+《NewType 全量思想、理论出处、架构全景与工程演进总纲（v3 完整版 · 2026-12-09 同步）》
+整理日期：2026-12-09 | 工程基线：D:\newtype（75 个 core/ 轻核，独立干净目录 npm test 806/806 全绿，0 fail / 0 skip，0 孤儿 / 0 假接入）
 适用对象：项目本人、后续任意接手工程师、合作者及外部 AI（一文读透，绝不缩水）
 ================================================================================
 
@@ -217,4 +217,25 @@
    - 落地 1 负责「链 → 显性逻辑（不变量/可变槽/适用域/反例边界）」+「用显性逻辑反查定位当前态」；
    - 落地 2 负责「C-K 破固着（约束松弛 + 块分解）→ 功能借用 Exaptation + MAP-Elites 踏脚石双联造桥 → 外部硬验真 + 压缩进展核验 → 升格新轴写入态」；
    - 落地 3 负责「通用多主体动态认知逻辑 DEL（知识隔离/私密事件/信息差演化）」，换视角包即可同时驱动工程/医院/商家/小说/科研。
+
+================================================================================
+【十、2026-12-09 重大演进补录：三元嵌合（人工智能元 × 模型元 × Lean 元）+ 全外化物理立体世界 + 流动传感与接势（#747–#803）】
+--------------------------------------------------------------------------------
+1. 三元绝对定位与嵌合关系（绝不互抢、绝不把冻结 LLM 当总师！）：
+   - **人工智能元 = 主体（OaK / FC-STOMP 永动自举引擎：`core/oak_triad_subject.mjs`）**：
+     * 负责 F（Generate-and-Test 特征效用评估与单删剪枝，防重复特征同删失效）→ S（自己把 `sorry` 盲区洞与高残差实体立成奖励尊重子任务）→ O（精确二项单侧检验 + 马尔可夫乘积误差门晋升快本能技能 `Option`，消除小样本 Hoeffding 死锁）→ P（接势顺流 + 侧漂抑制 + 物理单界面阻抗匹配）；
+   - **模型元 = 世界（5 层多膜立体物理场：`core/unified_physics_world.mjs` + `core/blueprint_reconciler.mjs` + `core/morphable_conduit_net.mjs`）**：
+     * 5 步建世界方法论：视界主体边界 → 事件流与快慢分层 → 立体白模（OpenUSD Prim / BIM LOD 100→400 / 应然 vs 实然一键对撞定位 `Actual ⊖ Desired`）→ 存量-流量与因果锁链（4D 光流/接触时间传感 `D / v / accel / τ` + 锁链波及 `propagateLockRipple`）→ 盲区洞（`sorry` / F2 环洞 `β1`）与主动探针；
+     * 全外化无显卡白盒学习：CPU 256-bit 超维二进制向量 HDC（`XOR` 可逆解绑 + 多维索引无偏破平局）+ 跨膜闭环状态观测器（双向透镜 `get` 浓缩 ↔ `put` 见微知著，含正交零污染精确 `PutGet`）+ 结合能惯性质量 `M ∈ [1, 2.5)` + 防饱和无振荡累计平衡传播（Free vs Nudged）；
+   - **Lean 元 = 工具（硬不变量、守恒与曲率雕刻器：`core/field_to_chain_bridge.mjs` + `core/topological_cell_complex.mjs` + `core/belief_digest.mjs` + `core/storage_runtime.mjs`）**：
+     * 负责 Chebyshev 最大偏离交点距离与全域排斥证书、F2 高斯消元独立秩算 `β1` 与内部弦拦截无损浓缩、`(A∧B)∨(C∧D)` 精确级联撤销、不可伪造 XAIP 哈希回执链与原子写盘；
+     * 验过则降曲率增质量挖引力滑梯，验崩则种排斥曲率绝壁（Episodic Kernel Repulsion）并用真实世界曲率塑形冻结权重 LLM！
+   - **三元嵌合方程**：3×3 反对称凯莱隐式步进 `z^+ = (I - hM/2)^{-1}((I + hM/2)z + hb)`（无阻尼无外力 50 步能量精确守恒误差 < 1e-10，有阻尼一致有界永不发散）。
+
+2. 顶层运行角色与热路径真通电（总设计师 + 灵活调配监控员 + 现场工程师）：
+   - **总设计师（统御官）**先勾勒应然立体白模（Desired）→ **现场工程师**进场一键 `Actual ⊖ Desired` 对撞定位（`CONVERGED / MISSING / DRIFT / ORPHAN`，严格单调不饱和距离 `D = (m + 0.5d + o)/(N + 1 + o) ∈ [0,1)`）→ **灵活监控员**按实时 4D 流动（`D/v/accel/τ` + `REGRESSING / STALL_LOW_PROGRESS / OSCILLATION_CYCLE / FIXED_POINT`）动态调配整数配额 `Q ∈ [max(1,qMin), qMax]` 并触发跨刻度跃迁；
+   - 已真接进 `tools/coder_microkernel_sources.mjs`（`blueprint_flow_sensor` 经 `INJECT_STEP` 实时喂给 AI）、`tools/caged_coder.mjs`（<= 755 行）、`tools/cold_start_repo.mjs`（<= 125 行多模态冷启动）、`cage-app/proxy.mjs`（18900 主网关）与 `cage-app/admin_api.mjs`（`GET /api/world/field-bridge`）；外部重型边车经 `tools/multimodal_runtime_adapter.mjs` 热插拔（Ollama 向量 / ComfyUI+LoRA 扩散 / 便宜 LLM）。
+
+3. 固定研发协同红线（五角色绝对隔离 + 双轮数理交锋）：
+   - 凡涉及上层公式/不变量，必须执行「Gemini × GPT-6.2-Sol 纯数理双轮针锋相对」（严禁吹捧、严禁向 GPT 问工程架构），打透全部奇点再由无笼 Claude 落盘，随后由无紧箍咒 DeepSeek 定向单部件搜真 Bug + 独立干净临时目录全量验真（`806/806` pass、`0 fail`、`0 skip`、`bench:ab` & `audit:arch` exit 0），再同步 `D:\newtype_github_pub` `v1.0.0`。
 ================================================================================
