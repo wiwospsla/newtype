@@ -10,6 +10,7 @@ import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
 import { synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
 import { propagateLockRipple, formatFlowDashboard } from '../core/blueprint_reconciler.mjs';
 import { createPhysicsWorld, upsertWorldEntity, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
+import { computeMomentumRide, spawnRewardRespectingSubtasks, stepTriadCayley, createOakSubject } from '../core/oak_triad_subject.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
 
@@ -31,6 +32,16 @@ export function registerCoderMicrokernelSources(board, deps) {
     const o = observeMembranePut(physWorld, { entityId: 'blueprint', membrane: 'spatial', observed: b.rec.D, indepEvidenceCount: b.rec.counts?.converged ?? 0, verifiedLockCount: b.desired?.locks?.length ?? 0 });
     const { spatial, mass, lod } = o.linkedPredictions;
     return { mass: o.mass, linked: { spatial, mass, lod }, seed: compressWorldSeed(physWorld, { focusEntityId: 'blueprint' }) };
+  };
+  // OaK 元主体 × 三元凯莱嵌合：状态 z=[主体A=已收敛占比, 世界W=白模距离D, 工具L=缺口占比] 跨步保留；纯内存
+  const oak = createOakSubject({ id: 'microkernel_oak' }); let triadZ = [0, 0, 0];
+  const stepOakTriad = (b, task0) => {
+    const N = Math.max(1, Number(b.rec.N) || 1); const c = b.rec.counts ?? {};
+    const tri = stepTriadCayley({ z: triadZ, jAW: 0.6, jLA: 0.3, jWL: 0.5, rA: 0.1, rW: 0.1, rL: 0.1, r: 0.05, b: [(c.converged ?? 0) / N, Number(b.rec.D) || 0, (c.missing ?? 0) / N], h: 0.2 });
+    triadZ = tri.zNext;
+    const ride = computeMomentumRide({ envSlope: [-(Number(b.sup.v) || 0), Number(b.sup.accel) || 0], targetDir: [1, 0], uMax: 1 }); // 目标=收敛方向；v<0（D 在降）即顺势
+    const sp = spawnRewardRespectingSubtasks(oak, { blindHoles: (b.rec.missingIds ?? []).map((id) => ({ id, kind: 'sorry' })), highResidualEntities: (b.rec.driftIds ?? []).map((id) => ({ id, residual: 0.6 })), humanGoal: String(task0 ?? '').slice(0, 80) });
+    return { energy: tri.energyAfter, mode: tri.mode, a: ride.a, uNorm: ride.uNorm, subtasks: oak.subtasks.length, spawned: sp.spawned };
   };
   const algedonic = () => { const s = st(); return evaluateAlgedonic({ redlineHit: s.vsmRedline, auditFailed: s.lastProbe ? !s.lastProbe.ok : false }); };
   reg({ id: 'vigil', circle: 'risk', canTrigger: (b) => b.cognition.risk.failed === true, urgency: () => 0.9, run: () => ({ thornCount: diagnoseThorns(events).thornCount }) });
@@ -77,8 +88,9 @@ export function registerCoderMicrokernelSources(board, deps) {
   reg({ id: 'blueprint_flow_sensor', circle: 'env', canTrigger: () => { const b = bpNow?.(); return Boolean(b) && b.sup.status !== 'CONVERGED' && (flowBad.has(b.sup.status) || b.rec.nextWorkSlot != null); }, urgency: () => (flowBad.has(bpNow().sup.status) ? 0.85 : 0.5), run: () => {
     const b = bpNow(); const slot = b.rec.nextWorkSlot; const ripple = slot && b.desired ? propagateLockRipple(b.desired, [slot.id]) : null;
     const phys = observeBlueprintPhysics(b); // 白模距离 D 作为物理膜观测喂进观测器：透出结合能质量 M 与跨膜联动预测
-    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')}` }]);
-    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount } };
+    const tri = stepOakTriad(b, task); // 同频跑 1 步三元凯莱 + 接势顺流 + 主体自生子任务
+    emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')} OaK三元E=${tri.energy.toFixed(3)} 接势a=${tri.a.toFixed(2)}|u|=${tri.uNorm.toFixed(2)} 自生子任务=${tri.subtasks}` }]);
+    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned } };
   } });
   reg({ id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
     const { greenAfterEdit, sawFail } = st();

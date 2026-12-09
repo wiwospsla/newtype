@@ -65,6 +65,7 @@ import { selfLoopStatus } from '../tools/self_evolving_loop.mjs';
 import { loadEvolutionArchive, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
 import { locateFeatureSubgraph } from '../core/repo_map.mjs';
+import { computeMomentumRide, evaluateOptionPromotion, stepTriadCayley, createOakSubject, spawnRewardRespectingSubtasks } from '../core/oak_triad_subject.mjs';
 import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
 import { projectPurposePotential, proposeCoordinateJump, simulatePathsCounterfactual, compileWinnerToBehaviorTree, derivePathsFromWorld } from '../core/mental_simulator.mjs';
 import { EFFECT_KINDS, createEffectBus, emitEffects, drainStepEffects, busAuditReport } from '../core/effect_bus.mjs';
@@ -388,7 +389,10 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const topology = { readOnly: true, openHole, filled, condensed: { ok: cond.ok, repId: cond.repId, distortion: cond.distortion, after: cond.after } };
           const bpRec = reconcileActualToDesired(createDesiredBlueprint({ id: 'api-demo', goal: 'field-bridge', entities: [{ id: 'core' }, { id: 'api' }, { id: 'tests' }] }), { selfLocation: 'api-demo', actualEntities: [{ id: 'core', lod: 300 }, { id: 'api', lod: 100 }, { id: 'extra' }] }); // 白模对撞只读样例：纯内存，不写盘
           const blueprintReconcile = { ...bpRec, supervisor: evaluateSupervisorQuota({ history: [{ D: 0.9, stateSig: 's0' }, { D: bpRec.D, stateSig: 's1' }] }) };
-          send(res, 200, { ok: true, readOnly: true, blueprintReconcile, unifiedPhysics: buildUnifiedPhysicsDemo(), stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
+          const oakSub = createOakSubject({ id: 'api-demo' }); // OaK×接势×三元凯莱只读快照：纯内存，不写盘
+          const oakSpawn = spawnRewardRespectingSubtasks(oakSub, { blindHoles: [{ id: 'sorry:hB_nonneg', kind: 'sorry' }, ...(dual.sorryHoles ?? []).map((id) => ({ id: String(id?.id ?? id), kind: 'sorry' }))], highResidualEntities: (bpRec.driftIds ?? []).map((id) => ({ id, residual: 0.6 })), humanGoal: 'field-bridge' });
+          const oakTriad = { readOnly: true, ride: computeMomentumRide({ envSlope: [0.4, 0.3], targetDir: [1, 0], uMax: 1 }), promotion: evaluateOptionPromotion({ trials: 30, wins: 30, errors: Array(30).fill(0) }), triad: stepTriadCayley({ z: [1, 0.5, -0.5], jAW: 0.6, jLA: 0.3, jWL: 0.5, h: 0.2 }), subtasks: { count: oakSub.subtasks.length, spawned: oakSpawn.spawned, top: oakSub.subtasks.slice(0, 3).map((s) => ({ id: s.id, priority: s.priority })) } };
+          send(res, 200, { ok: true, readOnly: true, oakTriad, blueprintReconcile, unifiedPhysics: buildUnifiedPhysicsDemo(), stereo, proximity, topology, relax: { converged: relax.converged, iterations: relax.iterations, residual: relax.residual, rho: relax.rho }, orthogonal: projectOrthogonalEnergy([3, 1, 2, 0]), bridge: { ...bridge.snapshot(), demo: { before: before.sketch?.routeId, applied: applied.status, after: bridge.propose({ candidateRoutes: routes }).sketch?.routeId, dualMeta: { action: dual.action, sorryHoles: dual.sorryHoles } } } });
           break;
         }
         case '/api/world/cognitive-flywheel': { // 认知升维飞轮只读摘要：读 abstraction_flywheel.json（缺文件/坏盘=空库），绝不写盘
