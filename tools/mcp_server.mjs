@@ -26,6 +26,7 @@ import { loadRefineryStore, refinerySnapshot } from '../core/epistemic_refinery.
 import { loadExtractorStore, extractorSnapshot, localizeSubject } from '../core/lossless_extractor.mjs'; import { loadConduitNet, conduitNetSnapshot } from '../core/morphable_conduit_net.mjs';
 import { planFromAtlas } from '../core/umwelt_planner.mjs';
 import { COGNITIVE_FIBERS, createManifoldState, recordFiberEvaluation, registerStandardBridges, evaluateHolonomy, manifoldSelfCheck } from '../core/cognitive_manifold.mjs';
+import { runGraymodel, runGuard, runHandoff } from './cli.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(HERE), '..');
@@ -58,6 +59,9 @@ export const MCP_TOOLS = Object.freeze([
   { name: 'epistemic_refinery_status', description: '外部数据炼油厂只读状态：读盘上 refinery.json，返回已提炼条目（UNREPRODUCED/TRIANGULATED_VERIFIED/DISPUTED）、隔离区、AI 二次转述拦截计数与各外部源信誉；纯只读不写盘，缺文件返回空仓。', inputSchema: obj() },
   { name: 'lossless_localize', description: '无损经验结构·主体双向自定位：读盘上 lossless_lessons.json（真实失败原文 0 字节封存 + 6 槽位教训 + 显式剩余 r），按 cues/currentFacts/goal 用英文词+中文 2-gram 重合度定位教训，返回 zone（KNOWN_TRAP/REUSABLE_PATTERN/RESIDUAL_FRONTIER）、命中教训、视界 h、剩余 r、下一步该展开的原文 spanId；纯只读不写盘，缺文件返回空仓。', inputSchema: obj({ cues: { type: 'array', items: { type: 'string' } }, currentFacts: { type: 'array', items: { type: 'string' } }, goal: { type: 'string' }, domain: { type: 'string' }, maxMatches: { type: 'integer' } }) },
   { name: 'closure_ledger_status', description: '防转移注意力·未闭环权重账本状态：读盘上 closure_ledger.json，返回未闭环项、已收口数与 closureGate（canSwitchTopic/tension/blockingLoops/directive）；minBlockingWeight 可选 MUST_CLOSE/HIGH/NORMAL；纯只读不写盘，缺文件返回空账本。', inputSchema: obj({ minBlockingWeight: { type: 'string' } }) }, { name: 'conduit_net_status', description: '立体神经传导网只读状态：读盘上 conduit_net.json，返回节点/管道数、抑制管数、高曲率卷曲管数、已收缩泡与塑性 ticks；纯只读不写盘，缺文件/坏盘返回空网。', inputSchema: obj() },
+  { name: 'graymodel', description: '一键灰模：空目录生成 4 腔体(entry/core/data/tests) LOD 100 初始骨架；已有仓库生成一页纸 .newtype/graymodel.md（模块分布/空腔/孤儿/β1 盲区/验收命令/第一步）并写 graymodel.json。', inputSchema: obj({ targetDir: { type: 'string' }, goal: { type: 'string' } }, ['targetDir']) },
+  { name: 'guard', description: '一键校验：对撞 .newtype/graymodel.json 与磁盘现状，返回距离 D、空腔/孤儿清单与带 SHA-256 的校验回执；可选 expectedFiles / testCmd。', inputSchema: obj({ targetDir: { type: 'string' }, expectedFiles: { type: 'array', items: { type: 'string' } }, testCmd: { type: 'string' } }, ['targetDir']) },
+  { name: 'handoff', description: '一键交接：把灰模空腔/偏离槽位拆成强弱协作步骤卡（executor 执行、planner 兜底），写 handoff_cards.json 与 roles.json；parallel>1 分车道并行。', inputSchema: obj({ targetDir: { type: 'string' }, goal: { type: 'string' }, plannerModel: { type: 'string' }, executorModel: { type: 'string' }, parallel: { type: 'integer', minimum: 1 } }, ['targetDir']) },
 ]);
 
 const rpcError = (id, code, message, data) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data === undefined ? {} : { data }) } });
@@ -77,6 +81,9 @@ const IMPL = {
     const route = routeCapability(isRec(a.frame) ? a.frame : {}, isRec(a.stats) ? a.stats : {});
     return { ok: true, ...route, firstOp: route.ops[0], prompt: buildOperatorPrompt(route.ops[0], isRec(a.payload) ? a.payload : {}) };
   },
+  graymodel: (_f, a) => runGraymodel({ targetDir: a.targetDir, goal: a.goal ?? '' }),
+  guard: (_f, a) => runGuard({ targetDir: a.targetDir, expectedFiles: a.expectedFiles ?? [], testCmd: a.testCmd ?? '' }),
+  handoff: (_f, a) => runHandoff({ targetDir: a.targetDir, goal: a.goal ?? '', plannerModel: a.plannerModel ?? 'strong', executorModel: a.executorModel ?? 'cheap', parallel: a.parallel ?? 1 }),
   compose_modes: (f, a) => ({ ...f.modeStack.composeModes(a.ids ?? '', { touchedUi: a.touchedUi === true }), available: f.modeStack.MODE_IDS }),
   compile_state_view: (f, a) => f.stateCompiler.compileView({ purpose: a.purpose ?? '', perspective: a.perspective ?? 'experience', scale: a.scale ?? 'L2', budgetI: a.budgetI ?? 0.6, attentionBudget: a.attentionBudget ?? 5 }),
   epistemic_translate: (f, a, { rootDir }) => {
@@ -166,19 +173,15 @@ export function handleMcpMessage(msg, { dataDir, rootDir = REPO_ROOT } = {}) {
   const { id, method } = msg;
   const ctx = { dataDir: path.resolve(String(dataDir ?? path.join(rootDir, 'data'))), rootDir: path.resolve(String(rootDir)) };
   switch (method) {
-    case 'initialize':
-      return rpcOk(id, { protocolVersion: PROTOCOL_VERSION, serverInfo: SERVER_INFO, capabilities: { tools: {} } });
-    case 'ping':
-      return rpcOk(id, {});
-    case 'tools/list':
-      return rpcOk(id, { tools: MCP_TOOLS });
+    case 'initialize': return rpcOk(id, { protocolVersion: PROTOCOL_VERSION, serverInfo: SERVER_INFO, capabilities: { tools: {} } });
+    case 'ping': return rpcOk(id, {});
+    case 'tools/list': return rpcOk(id, { tools: MCP_TOOLS });
     case 'tools/call': {
       const name = msg.params?.name;
       if (typeof name !== 'string' || !Object.hasOwn(IMPL, name)) return rpcError(id, -32601, `Unknown tool: ${String(name)}`);
       return rpcOk(id, callTool(name, msg.params?.arguments, ctx));
     }
-    default:
-      return rpcError(id, -32601, `Method not found: ${method}`);
+    default: return rpcError(id, -32601, `Method not found: ${method}`);
   }
 }
 
@@ -196,6 +199,4 @@ export function serveStdio({ dataDir, rootDir = REPO_ROOT, input = process.stdin
   return rl;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
-  serveStdio({ dataDir: process.argv[2] ? path.resolve(process.argv[2]) : path.join(REPO_ROOT, 'data') });
-}
+if (process.argv[1] && path.resolve(process.argv[1]) === HERE) serveStdio({ dataDir: process.argv[2] ? path.resolve(process.argv[2]) : path.join(REPO_ROOT, 'data') });

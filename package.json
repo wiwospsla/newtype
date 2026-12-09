@@ -5,6 +5,9 @@
   "description": "Zero-dependency cognitive harness: cage proxy, experience store and verification tooling for LLM agents",
   "license": "UNLICENSED",
   "private": true,
+  "bin": {
+    "newtype": "./tools/cli.mjs"
+  },
   "engines": {
     "node": ">=23.4.0"
   },

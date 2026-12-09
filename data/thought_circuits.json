@@ -1,204 +1,5 @@
 [
   {
-    "id": "tc-60250c83",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 4 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "26ee357d6f40",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "60250c835f82",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T11:59:43.445Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-11bd8520",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → read_file:Error: [BLOCK_TOOL:READ_PARALYSIS] 连续 # 步只读零编辑，已有可读内",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 2,
-    "reuseCount": 2,
-    "contentHash": "11bd85206156",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T11:59:44.309Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T12:54:04.774Z",
-    "lastReinforcedAt": "2026-12-08T12:54:05.749Z"
-  },
-  {
-    "id": "tc-8668ef5b",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 6 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "19dbac26621a",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "8668ef5baaf8",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T11:59:45.746Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-37971dd5",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 7 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "37971dd5a6c4",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T11:59:46.749Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-e8c60161",
-    "problemType": "同类问题：[认知纠偏·停止空读] 你已连续 8 步只读未改动，当前信息已足够，请立刻调用 edit_file/write_file 动手修改并跑测验证！",
-    "triggerPattern": "认知纠偏|停止空读|你已连续|步只读未改动|当前信息已足|请立刻调用",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "78a1ff7e3bb4",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "e8c60161333b",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T11:59:47.995Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-08T12:00:02.467Z"
-  },
-  {
-    "id": "tc-cb3fa914",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "cb3fa9145618",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:09.298Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-06f98a89",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 inspect_exports 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\": \"Server/index.js\"}）踩雷：[Server/index.js lines 1-335 of 335] 1: require('dotenv').config(); 2:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 inspect_exports 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "06f98a8947c9",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-08T12:00:13.469Z",
-    "hits": 0
-  },
-  {
     "id": "tc-dcef5550",
     "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 5 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
     "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
@@ -3162,8 +2963,8 @@
     "contentHash": "863f5d2c5bb6",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-08T16:12:33.894Z",
-    "hits": 20,
-    "lastHitAt": "2026-12-09T04:57:17.927Z"
+    "hits": 22,
+    "lastHitAt": "2026-12-09T05:48:21.676Z"
   },
   {
     "id": "tc-7a1f984a",
@@ -5694,6 +5495,206 @@
     "contentHash": "7dc805403bff",
     "sourceModel": "claude-sonnet-5-5",
     "ts": "2026-12-09T04:52:25.757Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T05:48:09.435Z"
+  },
+  {
+    "id": "tc-78d81118",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 6 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:tools/cli.mjs、MISSING_FILE:.newtype",
+    "triggerPattern": "偏差|温度|仍差|missing_file|\\.newtype|graymodel\\.md",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":85,\"offset\":1,\"rel_path\":\"tools/mcp_server.mjs\"}）踩雷：[tools/mcp_server.mjs lines 1-85 of 202] 1: // tools/mcp_server.mjs —"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "5a2755439482",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "78d81118d988",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:35:21.399Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-09T05:35:28.274Z"
+  },
+  {
+    "id": "tc-e669404d",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel.json、MISSING_FIL",
+    "triggerPattern": "偏差|温度|仍差|missing_file|\\.newtype|graymodel\\.md",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 write_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 write_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "157f2ca7751d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e669404dc884",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:39:31.087Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-9443f615",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel.json、MISSING_FIL",
+    "triggerPattern": "偏差|温度|仍差|missing_file|\\.newtype|graymodel\\.md",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "00a8d3e54976",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9443f6151340",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:40:02.843Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T05:41:10.821Z"
+  },
+  {
+    "id": "tc-a2648a1a",
+    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel.json、MISSING_FIL",
+    "triggerPattern": "偏差|温度|仍差|missing_file|\\.newtype|graymodel\\.md",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "579e9e1de1b9",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "a2648a1aa034",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:41:20.982Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-09T05:42:35.879Z"
+  },
+  {
+    "id": "tc-04b859be",
+    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → run_node_test:Error [exit code: #]: TAP version #（Mode=probe_d",
+    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "04b859becea2",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:41:47.455Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-f5e53a3e",
+    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel.json、MISSING_F",
+    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|\\.newtype",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "afe2bef085e6",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "f5e53a3ef729",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:42:17.163Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-21dd5339",
+    "problemType": "同类问题：[交卷被偏差向量 Δ 拦下] [偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel",
+    "triggerPattern": "交卷被偏差向|拦下|偏差|温度|0\\.8|仍差",
+    "steps": [
+      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 read_file 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "ff63f028214d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "21dd5339f3e4",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-09T05:42:32.830Z",
     "hits": 0
   }
 ]
