@@ -1,149 +1,5 @@
 [
   {
-    "id": "tc-8f93f491",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/t1_t4_chat_injection_adversarial.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":101,\"offset\":460,\"rel_path\":\"cage-app/builtin_locks）踩雷：[cage-app/builtin_locks.mjs lines 460-560 of 800] 460: ...(needBrake ?"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "0b9f38624b1e",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "8f93f4919cff",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:13:41.650Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T15:13:46.733Z"
-  },
-  {
-    "id": "tc-b1e1b344",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/t1_t4_chat_injection_adversarial.test.mjs、TEST_NOT_GREEN。连续 2",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":101,\"offset\":460,\"rel_path\":\"cage-app/builtin_locks）踩雷：[cage-app/builtin_locks.mjs lines 460-560 of 800] 460: ...(needBrake ?"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "bae98d447af6",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "b1e1b3446afa",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:14:45.646Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T15:15:29.644Z"
-  },
-  {
-    "id": "tc-51d63bc3",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/t1_t4_chat_injection_adversarial.test.mjs、TEST_NOT_GREEN。连续 2",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":51,\"offset\":855,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 855-905 of 1382] 855: if (u.pathname === '/a"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "5389bc2fa456",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "51d63bc3c3cb",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:15:45.157Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-7681c686",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s14.0:run_node_test [VSM 阻尼",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":51,\"offset\":855,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 855-905 of 1382] 855: if (u.pathname === '/a"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "002f63f776d7",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "7681c686af03",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:17:45.583Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T15:18:09.690Z"
-  },
-  {
-    "id": "tc-fca2d439",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s14.0:run_node_test | s17.1",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":51,\"offset\":855,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 855-905 of 1382] 855: if (u.pathname === '/a"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "62a4bd000238",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "fca2d439d7c8",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:18:22.359Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T15:18:50.390Z"
-  },
-  {
     "id": "tc-c5d73734",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/examiner_round2_receipts_and_atlas_hotpath.test.mjs、TEST_NOT_G",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5696,5 +5552,150 @@
     "ts": "2026-12-10T15:07:54.584Z",
     "hits": 12,
     "lastHitAt": "2026-12-10T15:09:25.706Z"
+  },
+  {
+    "id": "tc-ef78424b",
+    "problemType": "同类问题：请直接读取 data/claude_task_automation_pipeline.md，严格按全部 4 项要求完成实现、编写测试并跑通指定的 5 个测试文件确认 0 fail，改完简要汇报。",
+    "triggerPattern": "请直接读取|data|claude_task_automation_pipeline\\.md|严格按全部|项要求完成实|编写测试并跑",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_automation_pipeline）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_automation_pipeline.md，严格"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; grep -n \"recordDecisionA\" cage-app/proxy.mjs | cut -c1-600; sed -n 75,97p core/ab_loop.mjs; grep -n \"inHo",
+    "conclusionHash": "4f86948c4fdc",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "ef78424b66ff",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:10:45.191Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-10T15:12:29.888Z"
+  },
+  {
+    "id": "tc-870d6887",
+    "problemType": "同类问题：请直接读取 data/claude_task_batch11_12.md，严格按其中 5 项要求完成修复、在 tests/charter_v1_bug_regressions.test.mjs 追加回",
+    "triggerPattern": "请直接读取|data|claude_task_batch11_12\\.md|严格按其中|项要求完成修|tests",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 交接.mjs 2>&1 | head -60; wc -l core/guard.mj）踩雷：【DSH 交接包 —— 换人/换模型不用再问用户任何一句话】 ▶ 绝对禁忌（50 条，踩了直接算错） - 不准：一句话不准和多个agent说"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 - <<'EOF' 2>/dev/null || node -e \" const fs=require('fs');let s=fs.readFileSync('core/three_flows.mjs','utf8');",
+    "conclusionHash": "c1ae72828bf2",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "870d68873c7e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:14:12.391Z",
+    "hits": 16,
+    "lastHitAt": "2026-12-10T15:17:37.167Z"
+  },
+  {
+    "id": "tc-45d22e84",
+    "problemType": "同类问题：请直接读取 data/claude_task_ds_cycle_fixes.md，严格按全部 4 项要求完成修复、补测试并跑通指定的 4 个测试文件确认 0 fail，改完简要汇报。",
+    "triggerPattern": "请直接读取|data|claude_task_ds_cycle_fixes\\.md|严格按全部|项要求完成修|补测试并跑通",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat tools/release_gate.mjs && wc -l core/ab_loop）踩雷：// tools/release_gate.mjs — 打包 → 干净目录解压 → 世界状态强检 → 全量门禁 → 双仓同步（零外部依赖）"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 --version; git -C . status 2>&1 | head -1; grep -c package.json tools/release_gate.mjs",
+    "conclusionHash": "bc82595b26a0",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "45d22e84d2a2",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:14:35.549Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-10T15:15:29.681Z"
+  },
+  {
+    "id": "tc-3325b0ed",
+    "problemType": "同类问题：读取 tests/charter_v1_bug_regressions.test.mjs 第 27 项失败用例（因 core/ab_loop.mjs 已把 pre 缺省前缀改为 entry:），将其期",
+    "triggerPattern": "读取|tests|charter_v1_bug_regressions\\.test\\.mjs|项失败用例|core|ab_loop\\.mjs",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Grep 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '读取 tests/charter_v1_bug_regressions.test.m）踩雷：✅ 已落黑板 (taboo=false): 读取 tests/charter_v1_bug_regressions.test.mjs 第 2"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Grep 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "45751a387a2d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "3325b0edc9e5",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:16:05.853Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-10T15:16:11.469Z"
+  },
+  {
+    "id": "tc-7cdd8629",
+    "problemType": "同类问题：请直接读取 tests/metamorphic_invariants.test.mjs 第 1 条测试（性质① CRLF ≡ LF：decisions.jsonl 经 ab_loop 复盘）与 cor",
+    "triggerPattern": "请直接读取|tests|metamorphic_invariants\\.test\\.mjs|条测试|性质|crlf",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Read 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 tests/metamorphic_invariants.test.mj）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 tests/metamorphic_invariants.test.mjs 第 1"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Read 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "1072ca0c95c0",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "7cdd86291e96",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:19:22.590Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-10T15:19:31.471Z"
   }
 ]

@@ -18,7 +18,7 @@ export const AB_DEFAULTS = Object.freeze({ ttlMs: 10 * 60 * 1000, window: 10, sp
 const readJson = (file, fb) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fb; } };
 function writeJsonAtomic(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  const tmp = `${file}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmp, file);
 }
@@ -50,22 +50,24 @@ const readDecisions = (dataDir, { maxBytes = MAX_DECISIONS_BYTES } = {}) => {
   try {
     fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
-    if (size <= 0) return [];
+    if (size <= 0) return { rows: [], fileSize: 0 };
     const len = Math.min(size, Math.max(4096, Number(maxBytes) || MAX_DECISIONS_BYTES));
     const start = size - len;
     const buf = Buffer.alloc(len);
     fs.readSync(fd, buf, 0, len, start);
     let raw = buf.toString('utf8');
+    const crCount = (raw.match(/\r\n/g) || []).length; // CRLF 每行多 1 字节：折算成 LF 口径，使快照与换行风格无关
     if (start > 0) { const nl = raw.indexOf('\n'); raw = nl >= 0 ? raw.slice(nl + 1) : ''; } // 丢弃窗口左端残行
-    return raw.split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-  } catch { return []; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch { /* closed */ } } }
+    return { rows: raw.split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean), fileSize: size - crCount };
+  } catch { return { rows: [], fileSize: 0 }; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch { /* closed */ } } }
 };
 
 /** 判断是否该复盘：返回触发信号数组（空 = 不用跑） */
-function reviewSignals(rows, snap, now, cfg) {
+function reviewSignals(rows, snap, now, cfg, fileSize = 0) {
   const signals = [];
   if (!snap) return rows.length ? ['STALE_SNAPSHOT'] : [];
-  if (now - Date.parse(snap.generatedAt || 0) > cfg.ttlMs && rows.length > (snap.rowCount ?? 0)) signals.push('STALE_SNAPSHOT');
+  const hasNew = fileSize > (snap.decisionsBytes ?? 0) || rows.length > (snap.rowCount ?? 0);
+  if (now - Date.parse(snap.generatedAt || 0) > cfg.ttlMs && hasNew) signals.push('STALE_SNAPSHOT');
   const known = new Set(Object.values(snap.buckets ?? {}).flat().map((r) => r.id));
   if (rows.some((r) => r.chainId && !known.has(r.chainId))) signals.push('NEW_CANDIDATE');
   const recent = rows.slice(-cfg.window);
@@ -78,9 +80,9 @@ function reviewSignals(rows, snap, now, cfg) {
 export function runReviewB(dataDir, { now = Date.now(), force = false, ...over } = {}) {
   const cfg = { ...AB_DEFAULTS, ...over };
   const dir = String(dataDir);
-  const rows = readDecisions(dir);
+  const { rows, fileSize } = readDecisions(dir);
   const snapOld = readJson(path.join(dir, SNAPSHOT_FILE), null);
-  const signals = force ? ['FORCED'] : reviewSignals(rows, snapOld, now, cfg);
+  const signals = force ? ['FORCED'] : reviewSignals(rows, snapOld, now, cfg, fileSize);
   if (!signals.length) return { ran: false, signals };
 
   const stats = {}; // bucket -> id -> { n, sum }
@@ -113,8 +115,8 @@ export function runReviewB(dataDir, { now = Date.now(), force = false, ...over }
     const contentHash = crypto.createHash('sha256').update(JSON.stringify({ combo: s.combo })).digest('hex').slice(0, 12);
     if (s.streak >= PROMOTE_STREAK && !shortChains.some((c) => c.key === key || c.contentHash === contentHash)) {
       const entry = {
-        id: `sc-ab-${contentHash.slice(0, 10)}`, name: key.slice(0, 60), pre: s.pre ?? [`step:${s.combo[0]}`], steps: s.combo,
-        post: s.post ?? [`done:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],
+        id: `sc-ab-${contentHash.slice(0, 10)}`, name: key.slice(0, 60), pre: s.pre ?? [`entry:${s.combo[0]}`], steps: s.combo,
+        post: s.post ?? [`exit:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],
         source: 'ab_loop:promote', contentHash, key, chain: s.combo, streak: s.streak, promotedAt: new Date(now).toISOString(),
       };
       shortChains.push(entry); promoted.push(entry);
@@ -123,7 +125,7 @@ export function runReviewB(dataDir, { now = Date.now(), force = false, ...over }
   if (promoted.length) writeJsonAtomic(shortFile, shortChains);
 
   const failRate = rows.length ? rows.filter((r) => !r.success).length / rows.length : 0;
-  const snapshot = { generatedAt: new Date(now).toISOString(), rowCount: rows.length, failRate, buckets, shortChains: shortChains.map((c) => c.chain ?? c.steps).filter(Array.isArray) };
+  const snapshot = { generatedAt: new Date(now).toISOString(), rowCount: rows.length, decisionsBytes: fileSize, failRate, buckets, shortChains: shortChains.map((c) => c.chain ?? c.steps).filter(Array.isArray) };
   writeJsonAtomic(path.join(dir, SNAPSHOT_FILE), snapshot);
   return { ran: true, signals, promoted, snapshot };
 }

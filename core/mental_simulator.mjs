@@ -34,7 +34,7 @@ export function projectPurposePotential({ worldNodes = [], goalPosts = [], known
   for (let again = true; again;) { again = false; for (const n of ns) if (!fired.has(n.id) && !n.isSorry && n.pre.every((p) => have.has(p))) { fired.add(n.id); n.post.forEach((p) => have.add(p)); again = true; } }
   const nodes = ns.map((n) => {
     const missing = n.pre.filter((p) => !facts.has(p)); const closureMissing = n.pre.filter((p) => !have.has(p)); const d = depth.get(n.id);
-    return { id: n.id, potential: d ? r6(1 / d) : 0, inHorizon: missing.length === 0 && !n.isSorry, directMissing: missing, closureMissing, closureReachable: closureMissing.length === 0 && !n.isSorry, residualR: [...missing.map((p) => `missing:${p}`), ...(n.isSorry ? [`sorry:${n.id}`] : [])] };
+    return { id: n.id, potential: d ? r6(1 / d) : 0, inHorizon: missing.length === 0 && !n.isSorry, inClosureHorizon: fired.has(n.id), directMissing: missing, closureMissing, closureReachable: closureMissing.length === 0 && !n.isSorry, residualR: [...missing.map((p) => `missing:${p}`), ...(n.isSorry ? [`sorry:${n.id}`] : [])] };
   });
   const graphConnected = nodes.some((x) => x.potential > 0);
   const reachableGoal = ns.some((n) => fired.has(n.id) && n.post.some((p) => goals.has(p)));
@@ -126,11 +126,14 @@ export function derivePathsFromWorld({ worldNodes = [], goalPosts = [], knownFac
   const paths = [];
   for (const g of ns.filter((n) => n.post.some((p) => goals.has(p)))) {
     const used = new Set([g.id]); const chain = [g]; const have = new Set(strs(knownFacts)); const unresolved = [];
-    for (let i = 0; i < chain.length && chain.length < 8; i++) for (const p of chain[i].pre) {
+    let i = 0;
+    for (; i < chain.length && chain.length < 8; i++) for (const p of chain[i].pre) {
       if (have.has(p)) continue;
       const b = best(p, used);
       if (b) { used.add(b.id); chain.push(b); b.post.forEach((x) => have.add(x)); } else if (!unresolved.includes(p)) unresolved.push(p);
     }
+    // 链长到 8 提前截断时，剩余未展开节点的前置不能静默丢：不在 have 里的一律记入 unresolved
+    for (; i < chain.length; i++) for (const p of chain[i].pre) if (!have.has(p) && !unresolved.includes(p)) unresolved.push(p);
     paths.push({ id: `via:${g.id}`, unresolved, steps: chain.reverse().map((n) => ({ nodeId: n.id, action: n.action, pre: n.pre, post: n.post, reliability: n.reliability })) });
   }
   return { ok: true, paths: paths.slice(0, Math.max(0, num(maxPaths, 6))) };

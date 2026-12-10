@@ -42,7 +42,7 @@ test('③ 账本改成 Windows CRLF 行尾后，复盘结果与 LF 逐字段相�
   const a = runReviewB(lf, { now: NOW, force: true }).snapshot;
   const b = runReviewB(crlf, { now: NOW, force: true }).snapshot;
   assert.equal(b.rowCount, ROWS.length, 'CRLF 账本一行都不能丢');
-  assert.deepEqual(b, a);
+  assert.deepEqual({ ...b, decisionsBytes: 0 }, { ...a, decisionsBytes: 0 }); // 字节数随行尾合法不同
 });
 
 test('④ 账本含坏行与空行：坏行被跳过，好行照常统计', () => {

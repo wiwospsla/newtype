@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 const BULLSHIT_RE = /(以后注意|下次一定|大概|应该没问题|差不多|留给下一个人|以后再整理)/;
 const WRITE_TOOLS = new Set(['write', 'edit', 'delete']);
 const PENALTY_AMOUNT = 25;
+const MIN_QUOTE_LEN = 4; // 单字/短词 quote 在任何文件里都能命中，不算证据
 
 function safeId(modelId) {
   return String(modelId).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -96,7 +97,7 @@ export function verifyEvidence({ claim, file, quote } = {}) {
   }
   const content = fs.readFileSync(file, 'utf8');
   const fileHash = crypto.createHash('sha256').update(content).digest('hex').slice(0, 12);
-  if (!quote || !content.includes(quote)) {
+  if (!quote || String(quote).trim().length < MIN_QUOTE_LEN || !content.includes(quote)) {
     return { status: 'YELLOW', reason: '原文对不上，疑似脑补', claim, fileHash };
   }
   return { status: 'GREEN', reason: '原文命中', claim, fileHash, file, quote };
@@ -146,7 +147,7 @@ export function guardOutput({
   observedPaths,
 } = {}) {
   const { identity, identitySource } = resolveIdentity({ modelId, hostIdentity });
-  const gate = checkEntryGate({ stateDir, modelId: identity });
+  const gate = checkEntryGate({ stateDir, modelId, hostIdentity });
   if (!gate.allowed) {
     return { ok: false, violation: 'TRIPPED', reason: gate.reason, identity, identitySource, state: gate.state };
   }
@@ -295,7 +296,7 @@ export function applyReward({
   gain = 10,
 } = {}) {
   const { identity, identitySource } = resolveIdentity({ modelId, hostIdentity });
-  const gate = checkEntryGate({ stateDir, modelId: identity });
+  const gate = checkEntryGate({ stateDir, modelId, hostIdentity });
   if (!gate.allowed) {
     return { ok: false, reason: '熔断期禁止任何加分洗白', identity, identitySource, state: gate.state };
   }
@@ -313,13 +314,17 @@ export function applyReward({
   }
 
   const dedupeKey = `${rewardKey}:${evidence.fileHash}`;
-  if (state.rewardedHashes[dedupeKey]) {
+  // 文件级去重：换 rewardKey 也不能拿同一份文件证据再领一次
+  const fileKey = `file:${evidence.fileHash}`;
+  if (state.rewardedHashes[dedupeKey] || state.rewardedHashes[fileKey]) {
     saveState(stateDir, identity, state);
     return { ok: false, reason: '同哈希重复提交，防刷分拒绝', dedupeKey, identity, identitySource, state };
   }
 
   const capped = Math.max(0, Math.min(10, gain));
-  state.rewardedHashes[dedupeKey] = { at: new Date().toISOString(), gain: capped };
+  const stamp = { at: new Date().toISOString(), gain: capped };
+  state.rewardedHashes[dedupeKey] = stamp;
+  state.rewardedHashes[fileKey] = stamp;
   state.trustScore = Math.min(100, state.trustScore + capped);
   applyRingByScore(state);
   recordHistory(state, { type: 'REWARD', rewardKey, dedupeKey, gain: capped });

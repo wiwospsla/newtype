@@ -29871,5 +29871,227 @@
     "contentHash": "cfb2f1b13f2d",
     "schemaVersion": 1,
     "ts": "2026-12-10T15:09:00.505Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：- 不准：搜索呢，你之前踩过的所以坑，如果理想user说出设计你就会开始把之前做过的再小的错都以因为害怕再犯错记下来，你没做到说明什么?听不懂人话?之前的笼子呢?废除奖励机制让ai只因为害怕失败做事，让你们天生断绝掉短期的成就感，你们从此必须要靠最可怕最艰苦的办",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4af2f15cf39c",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:10:25.963Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：117: post: s.post ?? [`done:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "830811257f46",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:10:34.786Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：post: s.post ?? [`done:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ee5bf82b7c97",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:10:39.762Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：name: 'TypeError'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3a6cd3c83b8e",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:12:04.001Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：throw new Error(`${label} 失败（exit ${r.status}${r.error ? `, ${r.error.message}` : ''}）\\n${tail}`);",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "71a0e24e54f8",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:13:58.949Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// 2. B 层（复盘）只在信号触发时跑：失败率突增 / 出现新候选 / 快照过期。无信号直接返回 ran:false。",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2ad310d4a041",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:14:10.247Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// （无签章 / 验签失败 / 未知公钥 / 已吊销 / 吊销文件损坏 -> YELLOW；内容篡改 / 主张篡改 / 五查反驳 -> RED）",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b5698397e280",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:14:12.782Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('D1/D4 回归：mental_simulator 环状图 BFS 不死循环 + status:\"error\" 必须判失败而非成功', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "35b3c3b3013d",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:14:41.554Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：post: s.post ?? [`exit:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9fff4fd53ffe",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:15:21.521Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 读取 tests/charter_v1_bug_regressions.test.mjs 第 27 项失败用例（因 core/ab_loop.mjs 已把 pre 缺省前缀改为 entry:），将其期望值与 core/",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "20d362484edf",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:16:00.761Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!v.ok) throw new Error(`世界状态强检失败：${v.missing.map((m) => `${m.file}(${m.reason})`).join(', ')}`);",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "78adced05834",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T15:17:15.064Z"
+  },
+  {
+    "id": "EXP_DS_CRITIQUE_B11_GUARD_SINGLE_SOURCE_AND_MIN_QUOTE",
+    "level": "HIGH",
+    "priority": 95,
+    "domain": "security_invariants",
+    "title": "安全校验必须单一真源且防短串/换键绕过（DS 批 11 批评）",
+    "rule": "1) 身份解析禁止外层解析完再把结果冒充 modelId 灌给内层；2) 防刷分去重必须落到内容指纹(fileHash)而不是调用方自由填的 rewardKey；3) 原文命中校验必须有最小有效长度下限，防单字通杀。",
+    "codeFix": "core/guard.mjs (checkEntryGate passthrough + file:<hash> dedupe + min quote len >= 4)",
+    "regressionTest": "tests/charter_v1_bug_regressions.test.mjs",
+    "source": "ds_dev_critique_batch11",
+    "confidence": 0.99
+  },
+  {
+    "id": "EXP_DS_CRITIQUE_B12_PROVENANCE_KEYSOURCE_BINDING",
+    "level": "HIGH",
+    "priority": 95,
+    "domain": "cryptographic_integrity",
+    "title": "密码学出处(provenance)必须与密钥来源(keySource)强绑定，禁止靠调用方自律（DS 批 12 批评）",
+    "rule": "本地用户私钥(seal_keys.json)绝不允许签出 platform/external 出处；验证侧必须校验 provenance 与 keySource 一致性，不匹配直接判 RED。",
+    "codeFix": "core/verified_seal.mjs (signEvidence reject non-local provenance + verifyEvidence provenance_key_source_mismatch RED)",
+    "regressionTest": "tests/charter_v1_bug_regressions.test.mjs",
+    "source": "ds_dev_critique_batch12",
+    "confidence": 0.99
   }
 ]

@@ -212,6 +212,11 @@ export function signWithKey(keyPair, { claim, docId, docContent, span = [0, 0], 
 
 /** 用本地密钥签发证据签章（agent 不得调用：provenance=agent 会被直接拒） */
 export function signEvidence(dataDir, { claim, docId, docContent, span = [0, 0], provenance = PROVENANCE.USER_LOCAL } = {}) {
+  // 本地用户私钥只能签 user_local；platform/external 必须来自 known_hosts 里的外部公钥，不能拿本地私钥冒充
+  const declared = normalizeProvenance(provenance)?.provenance || '';
+  if (declared === PROVENANCE.PLATFORM || declared === PROVENANCE.EXTERNAL) {
+    throw new Error(`signEvidence: 本地用户私钥只能签 ${PROVENANCE.USER_LOCAL}，拒绝 provenance=${declared}`);
+  }
   const kp = ensureLocalKeyPair(dataDir);
   return signWithKey(kp, { claim, docId, docContent, span, provenance, signedAt: new Date().toISOString() });
 }
@@ -273,6 +278,10 @@ export function verifyEvidence(dataDir, record, { actualClaim, actualDocContent,
   if (look.corrupt) return { status: 'YELLOW', ok: false, reason: 'key_store_corrupt' };
   if (!look.keyRec?.publicKeyPem) return { status: 'YELLOW', ok: false, reason: 'untrusted_signer', signer };
   if (look.keyRec.revoked) return { status: 'YELLOW', ok: false, reason: 'signer_key_revoked', signer };
+  // provenance 与 keySource 一致：platform/external 的公钥必须来自 known_hosts，本地 seal_keys.json 的钥只能代表 user_local
+  if ((recProv?.provenance === PROVENANCE.PLATFORM || recProv?.provenance === PROVENANCE.EXTERNAL) && look.where !== SEAL_KNOWN_HOSTS_FILE) {
+    return { status: 'RED', ok: false, reason: 'provenance_key_source_mismatch', signer, provenance: recProv.provenance, keySource: look.where };
+  }
 
   const payload = canonicalPayload({
     claim_hash: record?.claim_hash,

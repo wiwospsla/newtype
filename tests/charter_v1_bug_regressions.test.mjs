@@ -376,7 +376,94 @@ test('P1-2/D3：晋升短链用真实 pre/post；缺省时由 combo 首尾派生
     const { promoted } = _rb(d, { force: true });
     const real = promoted.find((e) => e.steps[0] === 's1'); const derived = promoted.find((e) => e.steps[0] === 't1');
     assert.deepEqual(real.pre, ['has_messages']); assert.deepEqual(real.post, ['http_2xx']);
-    assert.deepEqual(derived.pre, ['step:t1']); assert.deepEqual(derived.post, ['done:t2']);
+    assert.deepEqual(derived.pre, ['entry:t1']); assert.deepEqual(derived.post, ['exit:t2']);
     assert.ok(!JSON.stringify(promoted).includes('domain:ab_loop'));
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+// ───────── 批 11 / 批 12 DS 审计实锤回归 ─────────
+import { guardOutput as _guardOut, applyReward as _applyRw, verifyEvidence as _guardVerify } from '../core/guard.mjs';
+import { runThreeFlowsCycle as _runFlows } from '../core/three_flows.mjs';
+import { signEvidence as _sealSign, verifyEvidence as _sealVerify, signWithKey as _sealSignWith, ensureLocalKeyPair as _sealKeys } from '../core/verified_seal.mjs';
+
+const tmpDir = (tag) => fsX.mkdtempSync(pathX.join(osX.tmpdir(), `${tag}-`));
+
+test('批11 D1：guardOutput / applyReward 的 identitySource 与内层 checkEntryGate 一致，host 身份被标 host', () => {
+  const d = tmpDir('b11d1');
+  try {
+    const g = _guardOut({ stateDir: d, modelId: 'self-claimed', hostIdentity: 'host-fixed', replyText: '已完成，附原文', claims: [] });
+    assert.equal(g.identitySource, 'host');
+    assert.equal(g.identity, 'host-fixed');
+    // 熔断分支会原样带出内层 gate.reason，里面的“来源=”必须是 host 而不是 model
+    for (let i = 0; i < 4; i++) _guardOut({ stateDir: d, modelId: 'self-claimed', hostIdentity: 'host-fixed', replyText: '' });
+    const tripped = _guardOut({ stateDir: d, modelId: 'self-claimed', hostIdentity: 'host-fixed', replyText: '再来' });
+    assert.equal(tripped.violation, 'TRIPPED');
+    assert.match(tripped.reason, /来源=host/);
+    const rw = _applyRw({ stateDir: d, modelId: 'self-claimed', hostIdentity: 'host-fixed', rewardKey: 'k', testsPassed: true });
+    assert.equal(rw.ok, false);
+    assert.match(rw.reason, /熔断/);
+    assert.equal(rw.identitySource, 'host');
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批11 D3：换 rewardKey 不能拿同一份文件证据重复刷分', () => {
+  const d = tmpDir('b11d3');
+  try {
+    const file = pathX.join(d, 'ev.md'); fsX.writeFileSync(file, '修复完成，单测全部通过。', 'utf8');
+    const base = { stateDir: d, modelId: 'farm', claim: '修复完成', file, quote: '修复完成，单测全部通过', testsPassed: true, gain: 10 };
+    _guardOut({ stateDir: d, modelId: 'farm', replyText: '大概' }); // -25
+    const first = _applyRw({ ...base, rewardKey: 'k1' });
+    assert.equal(first.ok, true);
+    const before = first.state.trustScore;
+    const again = _applyRw({ ...base, rewardKey: 'k2' });
+    assert.equal(again.ok, false, '换 rewardKey 必须仍被文件级去重拦下');
+    assert.match(again.reason, /重复/);
+    assert.equal(again.state.trustScore, before);
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批11 D4：1–3 字符短 quote 不得 GREEN，4 字符以上真实命中仍 GREEN', () => {
+  const d = tmpDir('b11d4');
+  try {
+    const file = pathX.join(d, 'ev.md'); fsX.writeFileSync(file, 'a 的 测试通过了', 'utf8');
+    for (const q of ['a', '的', 'a 的', '  的  ']) {
+      assert.notEqual(_guardVerify({ claim: 'c', file, quote: q }).status, 'GREEN', `quote=${JSON.stringify(q)} 不应 GREEN`);
+    }
+    assert.equal(_guardVerify({ claim: 'c', file, quote: '测试通过' }).status, 'GREEN');
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批11 D5：applyOverlayLayer 返回 ok:false 时临时层仍被摘除；removeOverlayLayer 抛错也不外泄', async () => {
+  const calls = [];
+  const scene = {
+    world: {},
+    applyOverlayLayer: (_w, id) => { calls.push(['apply', id]); return { ok: false, error: 'PARTIAL' }; },
+    removeOverlayLayer: (_w, id) => { calls.push(['remove', id]); },
+    resolveSceneNode: () => ({ ok: true }),
+  };
+  const r = await _runFlows({ task: 't', seedIds: ['a'], ports: { scene, runThought: async ({ layer }) => { layer.apply({}); return { passed: false, trace: [] }; } } });
+  assert.deepEqual(calls.map((c) => c[0]), ['apply', 'remove']);
+  assert.equal(calls[0][1], calls[1][1]);
+  assert.equal(r.layerRemoved, true);
+
+  const throwing = { ...scene, removeOverlayLayer: () => { throw new Error('no layer'); } };
+  const r2 = await _runFlows({ task: 't', seedIds: ['a'], ports: { scene: throwing, runThought: async ({ layer }) => { layer.apply({}); return { passed: false, trace: [] }; } } });
+  assert.equal(r2.ok, false);
+});
+
+test('批12 Q3：本地私钥不能签 platform/external 证据；伪标 platform 的本地钥签章验签判 RED', () => {
+  const d = tmpDir('b12q3');
+  try {
+    const claim = '主张'; const doc = '文档内容';
+    assert.throws(() => _sealSign(d, { claim, docId: 'x', docContent: doc, provenance: 'platform' }), /user_local/);
+    assert.throws(() => _sealSign(d, { claim, docId: 'x', docContent: doc, provenance: 'external' }), /user_local/);
+    // 绕过 signEvidence 直接用本地私钥 signWithKey 伪造 platform 章
+    const forged = _sealSignWith(_sealKeys(d), { claim, docId: 'x', docContent: doc, provenance: 'platform' });
+    const v = _sealVerify(d, forged, { actualClaim: claim, actualDocContent: doc });
+    assert.equal(v.status, 'RED');
+    assert.equal(v.reason, 'provenance_key_source_mismatch');
+    // 正常 user_local 仍 GREEN
+    const ok = _sealSign(d, { claim, docId: 'x', docContent: doc });
+    assert.equal(_sealVerify(d, ok, { actualClaim: claim, actualDocContent: doc }).status, 'GREEN');
   } finally { fsX.rmSync(d, { recursive: true, force: true }); }
 });

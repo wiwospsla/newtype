@@ -105,16 +105,16 @@ export async function runThreeFlowsCycle({ task = '', seedIds = [], edges = [], 
   const energy = ports.energy ?? 10;
   const spread = stimulateAndSpread(bank, seedIds, edges, energy);
   if (!spread.ok) return { ok: false, error: spread.error, focus: [], thoughtResult: null, chunkedSkill: null, attentionStats: statsOf(bank) };
-  const focus = spread.attentionalFocus; const sc = ports.scene; const layerId = `tmp_thought_${++seq}`; let layered = false;
+  const focus = spread.attentionalFocus; const sc = ports.scene; const layerId = `tmp_thought_${++seq}`; let layered = false; let applied = false;
   const layer = {
     id: layerId,
-    apply: (ov) => { if (!sc) return fail('NO_SCENE'); const r = sc.applyOverlayLayer(sc.world, layerId, ov); layered ||= r.ok === true; return r; },
+    apply: (ov) => { if (!sc) return fail('NO_SCENE'); applied = true; const r = sc.applyOverlayLayer(sc.world, layerId, ov); layered ||= r?.ok === true; return r; },
     resolve: (nid) => (sc ? sc.resolveSceneNode(sc.world, nid) : fail('NO_SCENE')),
   };
   let thoughtResult;
   try { thoughtResult = await (ports.runThought ?? fallbackThought)({ task: str(task), focus, bubbled: spread.bubbled, layer }); }
   catch (e) { thoughtResult = { passed: false, error: String(e?.message ?? e), trace: [] }; }
-  finally { if (layered) sc.removeOverlayLayer(sc.world, layerId); }
+  finally { if (applied) { try { sc.removeOverlayLayer(sc.world, layerId); } catch { /* 无层可摘也不抛 */ } } }
   if (!thoughtResult || typeof thoughtResult !== 'object') thoughtResult = { passed: false, error: 'BAD_THOUGHT_RESULT', trace: [] };
   const passed = thoughtResult.passed === true;
   let chunkedSkill = null; let learn = null;
@@ -125,5 +125,5 @@ export async function runThreeFlowsCycle({ task = '', seedIds = [], edges = [], 
     demote(bank, focus.map((f) => f.id), Number(energy) / 2);
     await ports.recordDeadEnd?.({ task: str(task), reason: str(thoughtResult.error) || 'thought_failed', trace: thoughtResult.trace ?? [], focusIds: focus.map((f) => f.id) });
   }
-  return { ok: passed, focus, thoughtResult, chunkedSkill, learn, layerRemoved: layered, attentionStats: statsOf(bank) };
+  return { ok: passed, focus, thoughtResult, chunkedSkill, learn, layerRemoved: applied, attentionStats: statsOf(bank) };
 }

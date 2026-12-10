@@ -249,13 +249,14 @@ test('applyReward: 同哈希重复提交不加分，正常真改真测 +10', () 
   assert.match(dup.reason, /重复/);
   assert.equal(checkEntryGate({ stateDir, modelId }).state.trustScore, 75); // 未变
 
+  const file2 = writeEvidence(evidenceDir, 'change2.md', '已修复 bug #43，回归用例新增 2 条全部通过。');
   const second = applyReward({
     stateDir,
     modelId,
     rewardKey: 'bug-43',
-    claim: '修复 bug #42',
-    file,
-    quote: '已修复 bug #42，单测新增 3 条全部通过',
+    claim: '修复 bug #43',
+    file: file2,
+    quote: '已修复 bug #43，回归用例新增 2 条全部通过',
     testsPassed: true,
     gain: 999, // 单次封顶 +10
   });
