@@ -71,6 +71,7 @@ import { createArtifactStore, ARTIFACT_KINDS } from './artifact_store.mjs'; // �
 import { createGoodViewOperatorsHub } from './goodview_operators_hub.mjs'; // 8 大好视图算子 + 边界定位枢纽
 import { createUserPersonaStore } from './user_persona_store.mjs'; // 本地用户画像（永久禁打包）
 import { createCartridgeCrystallizer } from './cartridge_crystallizer.mjs'; // 产出结晶卡带
+import { createNeuralConduitRouter } from './neural_conduit_router.mjs'; // 内部神经电流路由
 import { createExperienceSkeptic } from './experience_skeptic.mjs'; // 经验 3 刀质疑器
 import { createHierarchicalGovernor } from './hierarchical_governor.mjs'; // 递归分层统御官
 import { createCapabilityRadar, PROBES as RADAR_PROBES } from './capability_radar.mjs'; // 5 维能力雷达
@@ -332,6 +333,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const goodViewHub = createGoodViewOperatorsHub();
   const userPersonaStore = createUserPersonaStore(dataDir);
   const cartridgeCrystallizer = createCartridgeCrystallizer({ artifactStore });
+  const conduitRouter = createNeuralConduitRouter({ dataDir, artifactStore });
   const experienceSkeptic = createExperienceSkeptic({ dataDir });
   const capabilityRadar = createCapabilityRadar({ artifactStore });
   const behaviorComposer = createUniversalBehaviorComposer({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, artifactStore });
@@ -557,6 +559,17 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     } },
     { method: 'GET', path: '/api/cartridge/list', auth: 'public', handler: (ctx) => ({ body: cartridgeCrystallizer.listCartridges({ q: String(ctx?.url?.searchParams?.get('q') || '') }) }) },
     { method: 'GET', path: '/api/cartridge/boost-prompt', auth: 'public', handler: (ctx) => { const q = ctx?.url?.searchParams; return { body: cartridgeCrystallizer.buildWeakAiBoostPrompt({ goal: String(q?.get('goal') || ''), ids: String(q?.get('ids') || '').split(',').filter(Boolean) }) }; } },
+    // 内部神经电流路由（免口令）
+    { method: 'POST', path: '/api/conduit/route', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; return { body: conduitRouter.routeAction({ situation: v.situation, tags: v.tags, candidates: v.candidates }) };
+    } },
+    { method: 'POST', path: '/api/conduit/feedback', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const r = conduitRouter.recordFeedback({ situation: v.situation, actionId: v.actionId, success: v.success !== false, latencyMs: v.latencyMs, note: v.note });
+      return { status: r.ok ? 200 : 400, body: r };
+    } },
+    { method: 'GET', path: '/api/conduit/status', auth: 'public', handler: () => ({ body: conduitRouter.getStatus() }) },
     // 经验 3 刀质疑（免口令）
     { method: 'POST', path: '/api/experience/challenge', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;

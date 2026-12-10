@@ -25,6 +25,8 @@ const G1 = [
   f('goodview-ops', 'g1', 'hard', '🧮 8 大好视图算子 + 边界定位 (/api/world/goodview-ops)', '拉普拉斯升维/周期震荡/AGM 世界耦合等 8 算子与四区边界定位，机会主义按需唤醒，产出可直接注入 AI 的动作信号。', 'POST', '/api/world/goodview-ops', { sampleBody: { boundary: { id: 'demo', validRanges: { D: [0, 1] } }, state: { D: 0.5 }, situation: { series: [0.01, 0.99, 0.02, 1.01, 0, 0.98] } } }),
   f('user-persona', 'g1', 'normal', '🧑 本地用户画像 (/api/user/persona)', '从你的原话抽口癖/爱好/沟通风格，双层熟悉度与时间衰减回忆，只存本机，可一键清空。', 'GET', '/api/user/persona'),
   f('cartridge-crystallize', 'g2', 'normal', '💎 产出结晶卡带 (/api/cartridge/crystallize)', '把任意产出结晶成可迁移的专家好视图卡带，带向上抽象链接。', 'POST', '/api/cartridge/crystallize', { sampleBody: { title: '修复前先复现', output: '1. 先读日志取证\n2. 必须先写失败测试再改代码，否则无法验证\n3. 跑测试看真实输出' } }),
+  f('conduit-route', 'g2', 'normal', '⚡ 内部神经电流路由（最小动作传导记忆）(/api/conduit/route)', '按态势与历史成败，算出该先导通哪个项目部件/最小动作；执行后用 /api/conduit/feedback 回写成败。', 'POST', '/api/conduit/route', { sampleBody: { situation: '测试失败', candidates: ['read_log', 'rerun_test'] } }),
+  f('conduit-status', 'g2', 'normal', '🔌 神经传导网状态 (/api/conduit/status)', '活跃突触数、最强兴奋通路 Top5、抑制通路与已存 routing_conduit 数。', 'GET', '/api/conduit/status'),
   f('cartridge-list', 'g2', 'normal', '💎 卡带库 /api/cartridge/list', '已结晶的专家好视图卡带清单。', 'GET', '/api/cartridge/list'),
   f('cartridge-boost', 'g2', 'normal', '🚀 低智 AI 开智挂载包 /api/cartridge/boost-prompt', '按任务挑卡带，拼成弱模型可直接照做的提示。', 'GET', '/api/cartridge/boost-prompt?goal=修复'),
   f('experience-challenge', 'g2', 'normal', '🔪 经验 3 刀质疑 (/api/experience/challenge)', '语境刀/反例刀/证据刀质疑一条经验，判 VALID/STALE_CONTEXT_SUSPECT/DISPUTED/DEPRECATED。', 'POST', '/api/experience/challenge', { sampleBody: { experience: { id: 'exp1', claim: '先备份再部署', context: { env: 'prod' }, confirmations: 3, failures: 0 }, currentContext: { env: 'prod' } } }),

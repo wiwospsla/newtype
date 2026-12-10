@@ -1,6 +1,6 @@
 // cage-app/cartridge_crystallizer.mjs — 产出结晶卡带（零外部依赖）
 // 任意产出（报告/方案/修复记录/对话结论）→ 可迁移的「专家好视图卡带」：规则 + 步骤 + 好视图轴 + 向上抽象的 elevationLinks。
-// 落盘复用 artifactStore（kind=experience_card, tag=cartridge）；buildWeakAiBoostPrompt 把卡带拼成低智 AI 一键开智挂载包。
+// 落盘复用 artifactStore（kind=knowledge_cartridge；兼容读取旧 experience_card+cartridge tag）；buildWeakAiBoostPrompt 把卡带拼成低智 AI 一键开智挂载包。
 import { createHash } from 'node:crypto';
 import { noteFault } from '../core/safe_io.mjs';
 
@@ -37,16 +37,19 @@ export function createCartridgeCrystallizer({ artifactStore } = {}) {
     const name = str(title).slice(0, 60) || sentences(text)[0]?.slice(0, 40) || '未命名卡带';
     const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
     const payload = { schema: 'cartridge/v1', title: name, goodViews: [{ axes, invariants: rules.slice(0, 3) }], rules, steps, elevationLinks: links, source: str(source).slice(0, 120), digest, portable: true };
-    const saved = artifactStore.saveArtifact({ kind: 'experience_card', name: `cartridge:${name}`, payload, tags: [TAG, ...(Array.isArray(tags) ? tags : [])] });
+    const saved = artifactStore.saveArtifact({ kind: 'knowledge_cartridge', name: `cartridge:${name}`, payload, tags: [TAG, ...(Array.isArray(tags) ? tags : [])] });
     if (!saved.ok) return { ok: false, error: saved.error, detail: saved };
     return { ok: true, id: saved.id, cartridge: payload, actionSignal: { whatToDo: `把「${name}」当可迁移卡带复用：遇到同类任务先套它的规则与步骤`, whichTool: 'buildWeakAiBoostPrompt', expectedBehavior: '下次同类任务先挂载该卡带再动手，而不是从零摸索', injectPrompt: `[产出卡带·${name}] 已结晶 ${rules.length} 条规则、${steps.length} 步流程、${links.length} 条向上抽象，同类任务先挂载此卡带。` } };
   }
 
   function listCartridges({ q = '' } = {}) {
-    const listed = artifactStore.listArtifacts({ kind: 'experience_card', q: String(q || '') });
     const items = [];
-    for (const it of listed.items ?? []) {
-      if (!it.tags?.includes(TAG)) continue;
+    const seen = new Set();
+    const pool = [...(artifactStore.listArtifacts({ kind: 'knowledge_cartridge', q: String(q || '') }).items ?? []), ...(artifactStore.listArtifacts({ kind: 'experience_card', q: String(q || '') }).items ?? [])];
+    for (const it of pool) {
+      if (seen.has(it.id)) continue;
+      if (it.kind === 'experience_card' && !it.tags?.includes(TAG)) continue;
+      seen.add(it.id);
       const a = artifactStore.getArtifact(it.id);
       if (a.ok) items.push({ id: it.id, name: a.artifact.payload?.title ?? it.name, savedAt: it.savedAt, rules: a.artifact.payload?.rules?.length ?? 0, steps: a.artifact.payload?.steps?.length ?? 0, payload: a.artifact.payload });
     }

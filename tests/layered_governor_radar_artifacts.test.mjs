@@ -27,7 +27,7 @@ const makeRunner = (strong) => (prompt) => {
   return strong.includes(p.dim) ? answerKey[p.id] : 'C';
 };
 
-test('① 统一保存中心：6 类白名单 / POST-GET-DELETE 全流程 / 路径穿越拦截', async (t) => {
+test('① 统一保存中心：10 类白名单 / POST-GET-DELETE 全流程 / 路径穿越拦截', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifacts-'));
   const facadePath = path.join(root, 'core', 'world_facade.mjs');
   const facadeHash = () => crypto.createHash('sha256').update(fs.readFileSync(facadePath)).digest('hex');
@@ -37,7 +37,7 @@ test('① 统一保存中心：6 类白名单 / POST-GET-DELETE 全流程 / 路�
   const { port } = await app.start(); console.log = log;
   t.after(async () => { await app.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-  assert.deepEqual([...ARTIFACT_KINDS], ['workspace_spec', 'workflow_preset', 'project_audit_report', 'model_capability_radar', 'experience_card', 'handoff_bundle']);
+  assert.deepEqual([...ARTIFACT_KINDS], ['routing_conduit', 'knowledge_cartridge', 'emergent_dimension', 'autogrown_skill', 'project_audit_report', 'handoff_bundle', 'experience_card', 'model_capability_radar', 'workspace_spec', 'workflow_preset']);
   const ids = [];
   for (const kind of ARTIFACT_KINDS) {
     const r = await call(port, 'POST', '/api/artifacts', { kind, name: `n-${kind}`, payload: { k: kind }, tags: ['t'] });
@@ -48,7 +48,7 @@ test('① 统一保存中心：6 类白名单 / POST-GET-DELETE 全流程 / 路�
   assert.equal((await call(port, 'POST', '/api/artifacts', { kind: '../../x', name: 'x', payload: 1 })).json.error, 'INVALID_KIND');
 
   const list = await call(port, 'GET', '/api/artifacts');
-  assert.equal(list.json.total, 6);
+  assert.equal(list.json.total, 10);
   for (const it of list.json.items) assert.ok(!('payload' in it), '列表不返回 payload');
   assert.equal((await call(port, 'GET', '/api/artifacts?kind=handoff_bundle')).json.total, 1);
   assert.equal((await call(port, 'GET', '/api/artifacts?q=n-workspace')).json.total, 1);

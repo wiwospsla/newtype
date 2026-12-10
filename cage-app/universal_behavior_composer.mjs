@@ -181,8 +181,8 @@ export function createUniversalBehaviorComposer({ rootDir, dataDir, artifactStor
   function loadGrown() {
     const out = new Map(memGrown);
     if (!artifactStore) return out;
-    const list = artifactStore.listArtifacts({ kind: 'workflow_preset', q: 'autogrown_skill' });
-    for (const it of arr(list.items)) {
+    const pool = [...arr(artifactStore.listArtifacts({ kind: 'autogrown_skill' }).items), ...arr(artifactStore.listArtifacts({ kind: 'workflow_preset', q: 'autogrown_skill' }).items)]; // 兼容旧桶
+    for (const it of pool) {
       if (!arr(it.tags).includes('autogrown_skill')) continue;
       const got = artifactStore.getArtifact(it.id);
       if (got.ok && validBlueprint(got.artifact.payload)) out.set(got.artifact.payload.skillId, { ...got.artifact.payload, artifactId: it.id });
@@ -198,7 +198,7 @@ export function createUniversalBehaviorComposer({ rootDir, dataDir, artifactStor
     const entry = { ...blueprint, promotion, verification: { ok: verification.ok, summary: verification.summary }, persisted: false, artifactId: null };
     if (promotion.verdict === 'REJECTED' || !verification.ok) return entry;
     if (artifactStore) {
-      const saved = artifactStore.saveArtifact({ kind: 'workflow_preset', name: `autogrown_skill:${gap}`, payload: { ...blueprint, promotion }, tags: ['autogrown_skill', `cap:${gap}`] });
+      const saved = artifactStore.saveArtifact({ kind: 'autogrown_skill', name: `autogrown_skill:${gap}`, payload: { ...blueprint, promotion }, tags: ['autogrown_skill', `cap:${gap}`] });
       entry.persisted = saved.ok === true; entry.artifactId = saved.ok ? saved.id : null;
       if (!saved.ok) entry.persistError = saved.error;
     } else {
@@ -207,15 +207,15 @@ export function createUniversalBehaviorComposer({ rootDir, dataDir, artifactStor
     return entry;
   }
 
-  /** 检测障碍 → 达临界则涌现新轴 → 持久化为 project_audit_report（tags: emergent_dimension），同一对轴不重复落盘 */
+  /** 检测障碍 → 达临界则涌现新轴 → 持久化为 emergent_dimension kind，同一对轴不重复落盘 */
   function emergeAndPersist(spec = {}) {
     const r = emergeNewDimension(spec);
     if (!r.emerged) return { ...r, persisted: false, artifactId: null };
     if (!artifactStore) return { ...r, persisted: false, artifactId: null };
-    const list = artifactStore.listArtifacts({ kind: 'project_audit_report', q: r.newAxis.id });
-    const dup = arr(list.items).find((it) => arr(it.tags).includes('emergent_dimension') && arr(it.tags).includes(`axis:${r.newAxis.id}`));
+    const list = [...arr(artifactStore.listArtifacts({ kind: 'emergent_dimension', q: r.newAxis.id }).items), ...arr(artifactStore.listArtifacts({ kind: 'project_audit_report', q: r.newAxis.id }).items)]; // 兼容旧桶
+    const dup = list.find((it) => arr(it.tags).includes('emergent_dimension') && arr(it.tags).includes(`axis:${r.newAxis.id}`));
     if (dup) return { ...r, persisted: true, artifactId: dup.id, alreadyRegistered: true };
-    const saved = artifactStore.saveArtifact({ kind: 'project_audit_report', name: `emergent_dimension:${r.newAxis.id}`, payload: { ...r.newAxis, detection: r.detection }, tags: ['emergent_dimension', `axis:${r.newAxis.id}`] });
+    const saved = artifactStore.saveArtifact({ kind: 'emergent_dimension', name: `emergent_dimension:${r.newAxis.id}`, payload: { ...r.newAxis, detection: r.detection }, tags: ['emergent_dimension', `axis:${r.newAxis.id}`] });
     return { ...r, persisted: saved.ok === true, artifactId: saved.ok ? saved.id : null, ...(saved.ok ? {} : { persistError: saved.error }) };
   }
 

@@ -76,7 +76,7 @@ test('④ 未知新行为：空缺自生长并持久化，二次命中复用不�
   assert.equal(s.persisted, true); assert.ok(['PROVISIONAL_PROBATION', 'PROMOTED'].includes(s.promotion.verdict));
   assert.deepEqual(s.covers, ['solar_sail_trim']); assert.equal(s.verification.ok, true);
   assert.deepEqual(a.remainingGaps, []); assert.equal(a.ok, true);
-  const saved = artifactStore.listArtifacts({ kind: 'workflow_preset', q: 'autogrown_skill' });
+  const saved = artifactStore.listArtifacts({ kind: 'autogrown_skill' });
   assert.equal(saved.total, 1); assert.ok(saved.items[0].tags.includes('autogrown_skill'));
 
   // 全新实例（模拟重启）从 artifactStore 恢复
@@ -84,7 +84,7 @@ test('④ 未知新行为：空缺自生长并持久化，二次命中复用不�
   const b = again.composeAndRun({ behavior: '再次调整太阳帆', requiredCapabilities: ['solar_sail_trim'] });
   assert.deepEqual(b.reusedGrownSkills, [s.skillId]);
   assert.equal(b.autogrownSkills.length, 0); assert.deepEqual(b.gaps, []); assert.ok(allReal(b));
-  assert.equal(artifactStore.listArtifacts({ kind: 'workflow_preset', q: 'autogrown_skill' }).total, 1);
+  assert.equal(artifactStore.listArtifacts({ kind: 'autogrown_skill' }).total, 1);
   assert.equal(again.listSkills().grown.length, 1);
 
   const off = again.composeAndRun({ behavior: 'x', requiredCapabilities: ['never_seen_cap'], allowAutogrow: false });

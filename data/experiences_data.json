@@ -28547,5 +28547,59 @@
     "contentHash": "1ee04e1dbbef",
     "schemaVersion": 1,
     "ts": "2026-12-10T07:03:13.659Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：140: try { writeUpstreamAlerts(dataDir, [...readUpstreamAlerts(dataDir), entry]); } catch { /* 告警落盘失败绝不拖垮转发 */ }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "26ec85718916",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:23:08.447Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (x.tooLarge) return { ok: false, res: { status: 413, body: { ok: false, error: 'payload_too_large' } } };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3c60798bf3cd",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:23:18.267Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：ok 2 - ② 神经电流路由：B 两次成功、A 两次失败后 B 第一、A 被抑制，并持久化 routing_conduit",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "92312c856def",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:25:04.648Z"
   }
 ]

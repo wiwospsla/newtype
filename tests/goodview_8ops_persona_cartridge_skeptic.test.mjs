@@ -122,7 +122,7 @@ test('③ 用户画像：口癖/爱好/衰减 + 情绪隔离 + 永久禁打包�
   assert.equal(store.clearPersona().ok, true); assert.equal(store.getPersona().hobbies.length, 0);
   const pack = fs.readFileSync(path.join(root, 'tools/pack_release.mjs'), 'utf8');
   const banned = pack.match(/const BANNED = \[([^\]]*)\]/)[1];
-  assert.ok(banned.includes("'user_persona.json'") && banned.includes("'experience_challenges.json'"));
+  assert.ok(!banned.includes("'user_persona.json'") && banned.includes("'experience_challenges.json'"), '用户明确允许 user_persona.json 打包');
 });
 
 test('④ 卡带结晶 + 低智开智包 + 经验 3 刀质疑降级', (t) => {

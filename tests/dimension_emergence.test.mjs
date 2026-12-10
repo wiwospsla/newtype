@@ -75,12 +75,12 @@ test('③ composeAndRun：门禁拦截 / 放行并把新维度写入 artifactSto
   assert.equal(r.thinkingGate.verdict, 'THINKING_VERIFIED'); assert.equal(r.ok, true);
   assert.equal(r.emergedDimensions[0].emerged, true); assert.equal(r.emergedDimensions[0].persisted, true);
   assert.equal(r.emergedDimensions[1].emerged, false);
-  const list = artifactStore.listArtifacts({ kind: 'project_audit_report' });
+  const list = artifactStore.listArtifacts({ kind: 'emergent_dimension' });
   const items = list.items.filter((it) => it.tags.includes('emergent_dimension'));
   assert.equal(items.length, 1);
   const again = composer.composeAndRun({ behavior: '我要吃饭喝水', axisCollisions: [col] });
   assert.equal(again.emergedDimensions[0].alreadyRegistered, true);
-  assert.equal(artifactStore.listArtifacts({ kind: 'project_audit_report' }).items.filter((it) => it.tags.includes('emergent_dimension')).length, 1);
+  assert.equal(artifactStore.listArtifacts({ kind: 'emergent_dimension' }).items.filter((it) => it.tags.includes('emergent_dimension')).length, 1);
 });
 
 test('④ HTTP /api/world/emerge-dimension 200 并持久化；门禁缺项 422；红线', async (t) => {
@@ -96,7 +96,7 @@ test('④ HTTP /api/world/emerge-dimension 200 并持久化；门禁缺项 422�
   const j = JSON.parse(ok.text);
   assert.equal(j.thinkingGate.verdict, 'THINKING_VERIFIED'); assert.equal(j.obstruction.obstructed, true);
   assert.equal(j.emergence.emerged, true); assert.equal(j.emergence.persisted, true);
-  const saved = JSON.parse((await call(port, 'GET', '/api/artifacts?kind=project_audit_report')).text);
+  const saved = JSON.parse((await call(port, 'GET', '/api/artifacts?kind=emergent_dimension')).text);
   assert.ok(saved.items.some((it) => it.tags.includes('emergent_dimension')));
 
   const det = JSON.parse((await call(port, 'POST', '/api/world/emerge-dimension', { axisA: 'p', axisB: 'q', observations: resid(1), detectOnly: true })).text);

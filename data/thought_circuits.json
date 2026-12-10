@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-ee6b3d07",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:.test.mjs、MISSING_FILE:rootDir/CORE_MODULES_MAP.md [VSM 阻尼] SWITCH_P",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|\\.test\\.mjs",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\":\".*\",\"rel_dir\":\"README.md\"}）踩雷：README.md:1: # NewType — 反黑箱外置认知骨架 × 自进化 Agent 底盘 README.md:2: README."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ee6b3d07f16d",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:08:36.724Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T14:09:06.233Z"
-  },
-  {
     "id": "tc-6c7cdc14",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:.test.mjs、MISSING_FILE:rootDir/CORE_MODULES_MAP.md、TEST_NOT_GREEN。连续",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|\\.test\\.mjs",
@@ -5685,5 +5656,34 @@
     "ts": "2026-12-10T06:58:25.812Z",
     "hits": 19,
     "lastHitAt": "2026-12-10T07:03:49.647Z"
+  },
+  {
+    "id": "tc-0593c1bb",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格遵守 5 条红线（绝不修改 `core/world_facade.mjs`、零",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\artifact_store.mjs\"}）踩雷：1 // cage-app/artifact_store.mjs — 全仓统一持久化保存中心（零依赖）：6 类有用产出原子落盘到 ${dat"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 - <<'EOF' import re def sub(f,a,b,cnt=1): s=open(f,encoding='utf8').read() assert a in s,(f,a) s=s.replace(a,b,c",
+    "conclusionHash": "810811a4d80e",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "0593c1bb762d",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T07:23:34.736Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-10T07:25:19.981Z"
   }
 ]

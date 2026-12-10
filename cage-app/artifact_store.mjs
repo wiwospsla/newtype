@@ -1,11 +1,11 @@
-// cage-app/artifact_store.mjs — 全仓统一持久化保存中心（零依赖）：6 类有用产出原子落盘到 ${dataDir}/saved_artifacts/<id>.json
+// cage-app/artifact_store.mjs — 全仓统一持久化保存中心（零依赖）：10 类独立 kind 有用产出原子落盘到 ${dataDir}/saved_artifacts/<id>.json
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 
-export const ARTIFACT_KINDS = Object.freeze(['workspace_spec', 'workflow_preset', 'project_audit_report', 'model_capability_radar', 'experience_card', 'handoff_bundle']);
-const SAFE_ID = /^[a-z0-9_]{1,24}-[a-z0-9]{6,40}$/;
+export const ARTIFACT_KINDS = Object.freeze(['routing_conduit', 'knowledge_cartridge', 'emergent_dimension', 'autogrown_skill', 'project_audit_report', 'handoff_bundle', 'experience_card', 'model_capability_radar', 'workspace_spec', 'workflow_preset']);
+const SAFE_ID = /^[a-z0-9_]{1,28}-[a-z0-9]{6,40}$/; // 最长 kind model_capability_radar = 22 字符
 const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
 
 export const isSafeArtifactId = (id) => typeof id === 'string' && SAFE_ID.test(id);
@@ -46,7 +46,7 @@ export function createArtifactStore(dataDir) {
       const a = readOne(path.join(dir, f));
       if (!a || !isSafeArtifactId(a.id) || `${a.id}.json` !== f) continue;
       if (kind && a.kind !== kind) continue;
-      if (needle && !`${a.name} ${a.kind} ${(a.tags || []).join(' ')}`.toLowerCase().includes(needle)) continue;
+      if (needle && !`${a.name} ${a.kind} ${(Array.isArray(a.tags) ? a.tags : []).join(' ')}`.toLowerCase().includes(needle)) continue;
       items.push(summary(a));
     }
     items.sort((x, y) => (y.savedAt < x.savedAt ? -1 : y.savedAt > x.savedAt ? 1 : 0));
