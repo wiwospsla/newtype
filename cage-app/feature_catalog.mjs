@@ -65,6 +65,7 @@ const G4 = [
   f('eval-cases', 'g4', 'hard', '评测样本与打分 /api/eval/cases', '评测平面的样本与得分。', 'GET', '/api/eval/cases'),
   f('state-snapshot', 'g4', 'hard', '状态三本账快照 /api/state/snapshot', '状态平面三本账的当前快照。', 'GET', '/api/state/snapshot'),
   f('state-align', 'g4', 'hard', '三本账对齐检查 /api/state/align', '检查三本账彼此是否一致。', 'GET', '/api/state/align'),
+  f('self-manifest', 'g4', 'normal', '🧬 全仓自描述部件清单 (/api/self/manifest)', '扫描 core/cage-app/tools 的部件、导出与可独立复用性。', 'GET', '/api/self/manifest'),
   f('agent-runs', 'g4', 'hard', '多步编排记录 /api/agent/runs', '智能体平面的历史编排运行记录。', 'GET', '/api/agent/runs'),
 ];
 

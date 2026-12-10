@@ -265,7 +265,12 @@
      * `/studio`（`studio_ui.html` + `studio_catalog.mjs` + `DESIGN.md`）：`n8n × ComfyUI` 反黑箱三栏透明工作台（左输入 / 中可调开关与滑块 / 右实时结果，全人话界面）；
      * `/metrics`（`metrics_ui.html`）：零黑话实时运行监控页 + `/api/metrics?format=prometheus` 原始运维文本。
 
-4. 永久固化流程与最新验真基线：
-   - 流程固化文档：`NEWTYPE_4ROLE_WORKFLOW.md`（SOP v2：宽搜理论 → 搜架构与双轮纯数理对抗 → 全项目与大包对账 → 4 角色落地与谦卑试探 → 架构师与 `strict-bug-hunter` 排 Bug → 混沌压测/多模态大工程验收与干净目录 CI）；
-   - 最新干净目录基线：76 个 `core/` 轻核，`npm test` **915/915 全绿（0 fail, 0 skip）** + `audit:arch` + `bench:load` + `bench:ab` 全 exit 0，含 6 关全仓混沌压测（`tests/full_repo_chaos_stress.test.mjs`）与多模态大工程施工前全链路实测（`tests/multimodal_mega_project_e2e.test.mjs`）。
+4. 永久固化流程与最新验真基线（2026-12-10 终极收口）：
+   - **好视图完整体系（82 个 `core/` 零依赖轻核）**：
+     * 边界定位与 8 大完整数学算子：`core/view_boundary.mjs`（四区定位）+ `core/goodview_ops_geometry.mjs`（拉普拉斯重整化凝聚升维 / 非阿贝尔交换子 / 反事实商空间 / 联合线性+模 p 相位残差周期检测）+ `core/goodview_ops_algebra.mjs`（函子桥接迁移 / 负空间前沿反演 / 双联融合 / AGM 全域预序修正）+ `cage-app/goodview_operators_hub.mjs`（全部产出标准 `actionSignal` 并经 `tools/coder_microkernel_sources.mjs` 注入 AI 热路径）；
+     * 常识框、探索基因与维度涌现：`core/commonsense_frame.mjs`（带符号重叠提炼话外之意 + 强制上升思维门禁）、`core/exploration_gene.mjs`（`REPAIR/EXPLORE/COMPLETE` 三态良基切换 + 精确二项晋升门禁）、`core/dimension_emergence.mjs`（Yoneda 障碍临界涌现新桥接轴 + 思维先于工具门禁）；
+     * 通用行为编排、内部神经电流与 10 类分仓：`cage-app/universal_behavior_composer.mjs`（全仓轻核动态招募 + 空缺自生长）、`cage-app/neural_conduit_router.mjs`（`morphable_conduit_net` 赫布强化/反赫布抑制路由）、`cage-app/artifact_store.mjs`（10 类独立分仓）、`cage-app/cartridge_crystallizer.mjs`（产出自动结晶专家卡带与弱 AI 开智包）、`cage-app/experience_skeptic.mjs`（好视图 3 刀主动质疑证伪）、`cage-app/user_persona_store.mjs`（口癖/爱好/风格增量画像与衰减）、`cage-app/dynamic_storage.mjs`（SQLite WAL + FTS5 BM25 + `tailJsonl` + 热温冷代谢）、`tools/self_repurpose.mjs`（全仓自描述部件清单 `GET /api/self/manifest` 与一键套卡带派生新软件）；
+     * 单入口 App Shell 终极工作台：`cage-app/workspace_ui.html`（暖/亮/暗 3 套高对比度 Token、`#/chat #/vault #/tune #/more` 路由栈、`Ctrl+K` 全局速搜、DSH 流程对话流、`Easy/Normal/Hard` 三档、10 类仓库搜索篮、多窗口分工与 Mode 保存、5 种必关浮层）；
+   - **流程固化文档**：`NEWTYPE_4ROLE_WORKFLOW.md`（SOP v4：6 位高压审计官联合过堂 + 可执行动作信号硬核验 + 4 角色分工红线）；
+   - **最新干净目录基线**：82 个 `core/` 轻核，`npm test` **961+ 项全绿（0 fail, 0 skip）** + `audit:arch` + `bench:load` + `bench:ab` 全 exit 0，同步维护无骂句纯净目录 `D:\newtype_clean_release`。
 ================================================================================

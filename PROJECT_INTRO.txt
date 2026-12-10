@@ -26,19 +26,27 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
    - 状态平面（state_plane.mjs）：纯只读不持写锁的三本账快照、差异比对与损坏行检出；
    - 编排平面（agent_plane.mjs）：多步 DAG 运行时、Kahn 环检测与失败逆序 Saga 补偿。
 
-3. 多视图拓扑感知、开放自定位与分层统御官
-   - 多视图拓扑（view_sense_engine.mjs）：把意图、结构、运行回波、经验多角度交叉比对，
-     自动揪出高置信冲突与未覆盖盲区（β1 环洞），并按 VoI 推荐下一步最小探针；
-   - 谦卑试探与开放自定位（active_view_loop.mjs + core/self_calibration.mjs）：
-     不默认盲目自信，按预期与实测距离变化更新状态，连停或退化自动换工具；
-     发现任务超出本机单模型边界时，可按算力/模态/生态给出破界建议（摇更强模型扩大视野、
-     调多模态适配器、只读查白名单工具 --help、或手搓脚本补齐能力）；
-   - 分层统御官与能力雷达（hierarchical_governor.mjs + capability_radar.mjs + artifact_store.mjs）：
-     按项目 5 大层逐层汇报并支持子层钻取定位；提供 5 维（数理/代码/语言/人文/工具）简略自测雷达；
-     工作台配置、节点配方、诊断报告、能力档案等产出均支持服务端原子保存与复用。
+3. 多视图拓扑感知、开放自定位、8 大好视图算子与内部神经电流
+   - 多视图拓扑与形状查找（view_sense_engine.mjs + shape_search_engine.mjs + dynamic_storage.mjs）：
+     交叉比对多角度视图揪出高置信冲突与 β1 环洞；按子形状包含/等价相似度扫遍全仓定位同类坑；
+     支持 SQLite WAL + FTS5 BM25 索引、JSONL 尾部字节窗（tailJsonl）与热温冷记忆代谢；
+   - 边界定位、8 大好视图算子与维度涌现（core/view_boundary.mjs + goodview_ops_geometry/algebra.mjs +
+     core/dimension_emergence.mjs + core/commonsense_frame.mjs + core/exploration_gene.mjs）：
+     四区边界定位（CORE_INSIDE/NEAR_BOUNDARY/OUT_OF_DOMAIN/STALE_EXPIRED）、8 大数学算子按需唤醒
+     并输出可执行动作信号（actionSignal）注入 AI 热路径；常识框重叠提炼话外之意；三态行为人格
+     （REPAIR/EXPLORE/COMPLETE）与 Yoneda 障碍临界涌现新维度轴；
+   - 通用行为编排、内部神经电流与 10 类精准分仓（universal_behavior_composer.mjs +
+     neural_conduit_router.mjs + artifact_store.mjs + cartridge_crystallizer.mjs + experience_skeptic.mjs）：
+     任意现实行为动态招募全仓轻核并自生长新技能；最小动作内部神经电流赫布强化/抑制路由；
+     10 类独立分仓存储（绝不混塞）；产出自动结晶可迁移专家卡带；好视图 3 刀主动质疑证伪过时经验；
+   - 分层统御官、能力雷达与本地画像（hierarchical_governor.mjs + capability_radar.mjs + user_persona_store.mjs）：
+     按项目 5 大层逐层汇报并支持子层钻取；5 维能力自测雷达；透明可编辑本地用户画像（口癖/爱好/风格）；
+   - 自我部件自知与派生（tools/self_repurpose.mjs）：通过 GET /api/self/manifest 输出全仓自描述部件清单，
+     并支持结合专家卡带一键派生独立新软件骨架。
 
 4. 零外链网页工作台（开箱即用，无前端构建步骤）
-   - /workspace ：人感可定制工作台（一句话换主题/布局 + 统御官 L0-L3 四档展开 + 技术瀑布流 + 分层钻取）
+   - /workspace ：单入口 App Shell 终极工作台（暖/亮/暗三套主题 + #/chat #/vault #/tune #/more + Ctrl+K 速搜 +
+                  DSH 流程对话流 + Easy/Normal/Hard 三档 + 10 类仓库搜索篮 + 多窗口分工与 Mode 保存 + 5 种必关浮层）
    - /studio    ：三栏透明工作台（左改输入 INPUT | 中调开关 PARAMS | 右看结果 OUTPUT）
    - /          ：一句话模糊唤起 + Ctrl+K 四维分类经验搜索 + 常驻可撤销退路灯
    - /metrics   ：人话版实时运行监控页（每 3 秒刷新）
@@ -47,7 +55,7 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
 5. 命令行、MCP 与底层核心库
    - CLI（tools/cli.mjs）：doctor / graymodel / guard / probe / handoff / dlq / batch；
    - MCP（tools/mcp_server.mjs）：通过标准 stdio JSON-RPC 暴露灰模、校验、交接与世界查询工具；
-   - core/ 目录：76 个零相对 import 的纯计算轻核（完整目录见 CORE_MODULES_MAP.md）。
+   - core/ 目录：82 个零相对 import 的纯计算轻核（完整目录见 CORE_MODULES_MAP.md）。
 
 三、30 秒上手命令
 -----------------

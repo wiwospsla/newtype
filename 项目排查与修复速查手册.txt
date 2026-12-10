@@ -1,6 +1,6 @@
 ================================================================================
 《NewType 项目排查、维护与修 Bug 速查手册》（方便任意 AI / 工程师直接上手修）
-更新时间：2026-12-10 | 基线：76 个 core/ 轻核，独立干净临时目录 `npm test` 915/915 全绿（0 fail, 0 skip）+ `audit:arch` / `bench:load` / `bench:ab` 全 exit 0 | 零外部 npm 依赖 | MIT License
+更新时间：2026-12-10 | 基线：82 个 core/ 轻核，独立干净临时目录 `npm test` 961+ 项全绿（0 fail, 0 skip）+ `audit:arch` / `bench:load` / `bench:ab` 全 exit 0 | 零外部 npm 依赖 | MIT License
 ================================================================================
 
 【一、不可触碰的 6 条硬红线（动手前先读）】
@@ -115,14 +115,16 @@
 【四·附、最新全仓生产与工作台入口速查（2026-12-10）】
 --------------------------------------------------------------------------------
 - 网页端入口（启动网关后默认 18900 或体验端口 18910）：
-  * `/`               Spotlight 一句话唤起 + Ctrl+K 四维分类综合搜索 + 常驻退路灯（`cage-app/user_ui.html`）
+  * `/workspace`      单入口 App Shell 终极工作台（`#/chat #/vault #/tune #/more`、暖/亮/暗主题、Ctrl+K 速搜、DSH 流程对话流、Easy/Normal/Hard、10 类仓库搜索篮与经验质疑、多窗口分工与 Mode 保存）
   * `/studio`         三栏反黑箱透明工作台（左输入 | 中可调开关与数值 | 右实时结果，`cage-app/studio_ui.html` + `studio_catalog.mjs`）
+  * `/`               Spotlight 一句话唤起 + Ctrl+K 四维分类综合搜索 + 常驻退路灯（`cage-app/user_ui.html`）
   * `/metrics`        人话版实时运行监控页（每 3 秒自动刷新，`cage-app/metrics_ui.html`），原始文本在 `/api/metrics?format=prometheus`
   * `/warden`         管理与实时 Diff 面板（`cage-app/panel.html`）
+  * `/api/self/manifest` 全仓自描述部件清单（`tools/self_repurpose.mjs`）
   * `/api/openapi.json` 标准 OpenAPI 3.0.3 接口描述
 - 命令行入口：`node tools/cli.mjs doctor | graymodel | guard | probe | handoff | dlq | batch`
-- 压测与验收：`npm test`（915+ 项） / `npm run audit:arch`（含 `callGraphAudit`） / `npm run bench:load` / `npm run bench:ab`
-- 关键新测试：`tests/full_repo_chaos_stress.test.mjs`（6 关全仓混沌压测）、`tests/multimodal_mega_project_e2e.test.mjs`（多模态大工程施工前全链路）、`tests/studio_glassbox_ui.test.mjs`、`tests/active_view_humble_loop.test.mjs`、`tests/view_sense_topology.test.mjs`。
+- 压测与验收：`npm test`（961+ 项） / `npm run audit:arch`（含 `callGraphAudit`） / `npm run bench:load` / `npm run bench:ab`
+- 关键新测试：`tests/conduit_router_and_10kinds.test.mjs`、`tests/full_workflow_client_mode.test.mjs`、`tests/goodview_8ops_persona_cartridge_skeptic.test.mjs`、`tests/universal_behavior_autogrowth.test.mjs`、`tests/dimension_emergence.test.mjs`、`tests/exploration_gene_autogrowth.test.mjs`、`tests/goodview_synthesis_upgrade.test.mjs`、`tests/full_repo_chaos_stress.test.mjs`、`tests/multimodal_mega_project_e2e.test.mjs`。
 
 ================================================================================
 【五、当前遗留微调项（诚实标注，方便后续一刀切）】

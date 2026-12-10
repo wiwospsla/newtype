@@ -79,6 +79,7 @@ import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：�
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { runExplorationStep, evaluateOrganPromotion } from '../core/exploration_gene.mjs';
+import { buildSelfManifest } from '../tools/self_repurpose.mjs';
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
@@ -635,6 +636,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const r = artifactStore.deleteArtifact(String(ctx?.url?.searchParams?.get('id') || ''));
       return { status: r.ok ? 200 : (r.error === 'NOT_FOUND' ? 404 : (r.error === 'INVALID_ID' ? 400 : 500)), body: r };
     } },
+    { method: 'GET', path: '/api/self/manifest', auth: 'public', handler: () => ({ body: buildSelfManifest({ dataDir }) }) },
     // 递归分层统御官
     { method: 'GET', path: '/api/governor/tree', auth: 'public', handler: () => ({ body: hierGovernor.buildProjectTree() }) },
     { method: 'GET', path: '/api/governor/layer', auth: 'public', handler: (ctx) => {
