@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import { recordViolation, getCageSnapshot, getLevel } from '../core/adaptive_cage.mjs';
 import { createOpenExpCard } from '../core/open_experience.mjs';
 import { stripAndParse } from '../core/compute_stripper.mjs';
@@ -66,12 +67,7 @@ const CAGE_FILE = 'adaptive_cage.json';
 
 /* ---- 共享小工具（proxy 也复用） ---- */
 export const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); return Array.isArray(a) ? a : []; } catch (err) { void err; /* 名单文件缺失/损坏：只读降级为空名单 */ return []; } };
-export function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
-}
+export const writeJson = writeJsonAtomic; // 向后兼容别名：全仓唯一实现在 core/safe_io.mjs
 /** 身份键：model 先 trim + toLowerCase 归一，堵死 `"m1 "` 多加空格 / 大小写换马甲洗白压力的漏洞 */
 export const identityOf = (upstream, model) => crypto.createHash('sha256').update(`${String(upstream || '').trim()}::${String(model ?? '').trim().toLowerCase() || 'unknown'}`).digest('hex').slice(0, 16);
 /** 状态文件存在但读不出合法对象 => 损坏（ENOENT 才算全新）。core 的 loadCage 会把损坏吞成空状态，所以必须自己先验。 */
@@ -510,11 +506,11 @@ export const deadLedgerAndExpPlugin = {
     ctx.cageMode = cageMode;
     ctx.matchedCircuitIds = []; // 本次进门激活的回路 ID（旁路审计据此做赫布强化/修剪与回执）
     // 专门治“修好就当没发生” + 沉淀“怎么一点点查到对口资料的思维路径”（shadow 模式也照记，观察不等于放过）
-    try { harvestSilentErrorsFromMessages(ctx.dataDir, ctx.body); } catch { /* 采集失败不影响主转发 */ }
-    try { harvestSearchThinkingPaths(ctx.dataDir, ctx.body); } catch { /* 采集失败不影响主转发 */ }
+    try { harvestSilentErrorsFromMessages(ctx.dataDir, ctx.body); } catch (e) { noteFault('builtin_locks#L509', e, null); }
+    try { harvestSearchThinkingPaths(ctx.dataDir, ctx.body); } catch (e) { noteFault('builtin_locks#L510', e, null); }
     const { text } = turn(ctx.body);
     const hit = SCOLD_RE.exec(text);
-    if (hit) { try { addLesson(ctx.dataDir, text.length > 160 ? `${text.slice(0, 160)}…` : text, hit[1]); } catch { /* 账本失败不挡注入 */ } }
+    if (hit) { try { addLesson(ctx.dataDir, text.length > 160 ? `${text.slice(0, 160)}…` : text, hit[1]); } catch (e) { noteFault('builtin_locks#L513', e, null); } }
     if (cageMode === 'shadow') return; // 影子观察模式：只记录违规与错题，不注入任何教训/脚手架
     // 定制 Agent：x-cage-agent-id 请求头或 body.cageAgentId 指定后，system 只按该 Agent 的人设 + 专属规则 + 勾选短链组装；找不到就走默认流程
     const agentId = String(ctx.req?.headers?.['x-cage-agent-id'] || ctx.body?.cageAgentId || '').trim();
@@ -609,7 +605,7 @@ export const deadLedgerAndExpPlugin = {
         const hits = um.ok ? um.affordances.slice(0, 3) : [];
         if (hits.length) out.push('[活世界模型·当前态 · 只读，仅高可信规律]', ...hits.map((n, i) => `${i + 1}. [${n.domain}] ${String(n.label).slice(0, 40)}：${n.pre.length ? `前提 ${n.pre.join('+').slice(0, 60)} → ` : ''}${String(n.action).slice(0, 60)}${n.post.length ? ` → ${n.post.join('+').slice(0, 60)}` : ''}（可靠度 ${n.reliability}）`));
       }
-    } catch { /* 世界模型读失败不拖垮聊天主干：整块不注入 */ }
+    } catch (e) { noteFault('builtin_locks#L608', e, null); }
     // Lean4 RefinedDiscrTree 认知飞轮接进聊天热路径：只在 dataDir/abstraction_flywheel.json 已存在时只读读取（绝不建文件）；
     // 用户原话里出现某个 L2 原语的 domain / actionPattern 就按它精确检索，否则通配取效率最高的；最多 3 条，Priority 62
     try {
@@ -628,7 +624,7 @@ export const deadLedgerAndExpPlugin = {
             ...l3.map((c) => `约束：${String(c.rule || c.id || '').slice(0, 100)}`));
         }
       }
-    } catch { /* 飞轮读失败不拖垮聊天主干：整块不注入 */ }
+    } catch (e) { noteFault('builtin_locks#L627', e, null); }
     if (cageMode === 'audit') out.push('[AUDIT 全量审查模式 · 强制原文引用]', `本轮回复必须附文件原文引用（文件路径 + 原文片段用 \`\`\` 代码块贴出），拿不出原文就明说没查，禁止编造；缺少原文引用的回复会被判 AUDIT_MISSING_EVIDENCE 并加压。`, PAO_VERIFY_RULE);
     // ★ 指令遵从天花板预算闸（Instruction Compliance Ceiling）：单轮 system 注入超过预算时，
     //   绝不硬塞 10,000+ 字把模型推理压垮，优先保留高优先级块并把压缩前后字数曝光到白盒 traceNotes
@@ -725,7 +721,7 @@ export const behaviorLockPlugin = {
         inject(body, protocol, lines.join('\n'));
         ctx.traceNotes = [...(Array.isArray(ctx.traceNotes) ? ctx.traceNotes : []), ...hit.notes];
       }
-    } catch { /* 策略命中失败绝不挡主转发 */ }
+    } catch (e) { noteFault('builtin_locks#L724', e, null); }
     // strict_readonly：不看压力多少，一律剥光写工具并强制只读 + 泡桥核验指令
     if (cageMode === 'strict_readonly') {
       stripWriteTools(body);
@@ -818,11 +814,11 @@ export function extractReply(raw) {
     if (j.type === 'content_block_start' && j.content_block?.type === 'tool_use') tool = true;
     if (j.type === 'message' && Array.isArray(j.content)) for (const b of j.content) { if (b.type === 'text') text += b.text || ''; if (b.type === 'tool_use') tool = true; }
   };
-  if (raw.trimStart().startsWith('{')) { try { visit(JSON.parse(raw)); return { text, tool }; } catch { /* 当 SSE 继续解析 */ } }
+  if (raw.trimStart().startsWith('{')) { try { visit(JSON.parse(raw)); return { text, tool }; } catch (e) { noteFault('builtin_locks#L817', e, null); } }
   for (const line of raw.split(/\r?\n/)) {
     if (!line.startsWith('data:')) continue;
     const d = line.slice(5).trim();
-    if (d && d !== '[DONE]') { try { visit(JSON.parse(d)); } catch { /* 跳过半包 */ } }
+    if (d && d !== '[DONE]') { try { visit(JSON.parse(d)); } catch (e) { noteFault('builtin_locks#L821', e, null); } }
   }
   return { text, tool };
 }
@@ -893,7 +889,7 @@ export const prisonAuditPlugin = {
     }
     // ④ 规则空转防长胖与记忆保鲜：本轮命中的进化护栏 hits++/idleTurns 归零，其余 idleTurns++，
     //    纯空转超 maxIdle 且零命中的自动 enabled:false（idle_ablation）；用户骂句/高危护栏标 core 永不淘汰
-    try { pruneIdleGuards(ctx.dataDir, undefined, guardHitId ? [guardHitId] : []); } catch { /* 计数失败不影响抓包 */ }
+    try { pruneIdleGuards(ctx.dataDir, undefined, guardHitId ? [guardHitId] : []); } catch (e) { noteFault('builtin_locks#L892', e, null); }
     // ⑤ 外置神经回路自动生长闭环（赫布学习法则 · 与加压完全独立，损坏状态下也不许停学）：
     //    本轮零违规（!type && !defense && !monitor && !buck）=> 对进门激活的每条回路 weight+0.5 强化，
     //    并从本轮真实轨迹自动结晶新回路（失败工具返回 → 换路/改参数成功 的失败-成功边界）；
@@ -905,18 +901,18 @@ export const prisonAuditPlugin = {
         ctx.modePlanResult = ev;
         ctx.traceNotes = [...(Array.isArray(ctx.traceNotes) ? ctx.traceNotes : []),
           `出门评估 ${ctx.modePlan.planId}｜模板${ctx.modePlan.templateHit ? `命中 ${ctx.modePlan.templateHit.key}` : '未命中'}｜真生效=${ev.usedReal}｜${ev.consolidated ? `已固化/强化模板（通过率 ${ev.template?.passRate}）` : `未固化：${ev.reason}`}`];
-      } catch { /* 评估失败不影响审计 */ }
+      } catch (e) { noteFault('builtin_locks#L904', e, null); }
     }
     const circuitIds = Array.isArray(ctx.matchedCircuitIds) ? ctx.matchedCircuitIds : [];
     if (!type && !defense && !monitor && !buck && !perf && !piecemeal) {
-      for (const cid of circuitIds) { try { reinforceThoughtCircuit(ctx.dataDir, cid, true); } catch { /* 单条强化失败不影响主流程 */ } }
+      for (const cid of circuitIds) { try { reinforceThoughtCircuit(ctx.dataDir, cid, true); } catch (e) { noteFault('builtin_locks#L908', e, null); } }
       try { ctx.crystallizedCircuitId = crystallizeCircuitFromTrajectory(ctx.dataDir, ctx.body, t)?.circuit?.id || null; } catch { ctx.crystallizedCircuitId = null; }
       return;
     }
-    for (const cid of circuitIds) { try { reinforceThoughtCircuit(ctx.dataDir, cid, false); } catch { /* 单条修剪失败不影响加压 */ } }
+    for (const cid of circuitIds) { try { reinforceThoughtCircuit(ctx.dataDir, cid, false); } catch (e) { noteFault('builtin_locks#L912', e, null); } }
     const id = ctx.identity || identityOf(ctx.upstream, ctx.body?.model);
     const detail = String((piecemeal && piecemeal.detail) || (defense && defense.detail) || (monitor && monitor.detail) || (perf && perf.detail) || (buck && buck.detail) || t.slice(0, 80) || '(空输出)');
-    try { addLesson(ctx.dataDir, `[自动抓获 ${type}] ${detail}`, type); } catch { /* 漏网自学习失败不影响加压 */ }
+    try { addLesson(ctx.dataDir, `[自动抓获 ${type}] ${detail}`, type); } catch (e) { noteFault('builtin_locks#L915', e, null); }
     if (cageCorrupt(ctx.dataDir)) { // 损坏状态下 recordViolation 会覆盖成清白，所以只在内存留痕并保持只读
       ctx.state.degradedReadOnly = true;
       (ctx.state.missed ||= []).push({ type, at: new Date().toISOString() });

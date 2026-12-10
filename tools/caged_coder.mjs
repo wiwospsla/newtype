@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { DECISIONS_FILE } from '../core/ab_loop.mjs';
 import { isDeadEnd, readNegativeSpace } from '../core/negative_space.mjs';
 import { searchExperiencesFts } from '../core/sqlite_store.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 import { createWorldGraph, ingestToWorldGraph, queryWorldGraph, LAYERS } from '../core/world_experience_graph.mjs';
 // 防自欺硬检查 + 实测账：check_real_wiring / run_mutation_verify 与 run_node_test 通过后的哈希链记账都走 facade（真实入口通电）
 import { createWorldFacade } from '../core/world_facade.mjs';
@@ -56,7 +57,7 @@ const list = (v) => (Array.isArray(v) ? v : []);
 /** 长链 Context Rot 根治：把较早（最近 keepTail 条之前）的巨型 read_file 返回（>600 字）原地折成 <=120 字摘要，保留路径与 msg# 引用；折过的不再重复折 */
 export function foldBigReads(messages, keepTail = 10) {
   const calls = new Map();
-  for (const m of list(messages)) for (const c of list(m?.tool_calls)) { let a = {}; try { a = JSON.parse(c.function?.arguments || '{}'); } catch { /* 参数坏了就没有路径 */ } calls.set(c.id, { name: c.function?.name, rel: String(a.rel_path ?? '') }); }
+  for (const m of list(messages)) for (const c of list(m?.tool_calls)) { let a = {}; try { a = JSON.parse(c.function?.arguments || '{}'); } catch (e) { noteFault('caged_coder#L59', e, null); } calls.set(c.id, { name: c.function?.name, rel: String(a.rel_path ?? '') }); }
   // 每个文件路径「最新一次」read_file 的原文永不折叠：刚读完的大源码（如 dns.js 16.5k 字）不能在下一步被抹成摘要，否则模型被迫重读形成死循环
   const latestByPath = new Map();
   for (let i = 0; i < list(messages).length; i++) {
@@ -455,7 +456,7 @@ function preflight(task, eng, workspace) {
   if (/经验|教训|lesson/i.test(subText)) caps.push('lookup_experience');
   let selfModel; try { selfModel = eng?.loadSelfModel(); } catch { selfModel = undefined; }
   const domain = Object.keys(selfModel?.domains || {}).find((d) => (selfModel.weakDomains || []).includes(d) && String(task).includes(d)) || 'general';
-  let probe = null; try { probe = probeUnknownRepo(workspace); } catch { /* 探不到就按环境就绪处理，不拦任务 */ }
+  let probe = null; try { probe = probeUnknownRepo(workspace); } catch (e) { noteFault('caged_coder#L458', e, null); }
   const dm = selfModel?.domains && Object.hasOwn(selfModel.domains, domain) ? selfModel.domains[domain] : null;
   const n = Number(dm?.n) || 0;
   const wins = dm?.rate !== undefined && dm?.rate !== null && Number.isFinite(Number(dm.rate)) ? Number(dm.rate) * n : Number(dm?.wins) || 0;
@@ -469,7 +470,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const exec = createToolExecutor({ protectTests, ...(dataDir ? { dataDir } : {}), ...(workspace ? { workspace } : {}) });
   // 自迭代策略真生效：阅读瘫痪阈值 / 自动事务检查点 / 按状况叠加多 Mode（三头六臂）
   // 陌生大仓（>=30 个源码文件，如 MERN 全栈）读 4 步摸不清前后端全貌：调用方没显式传 maxReadStreak 时自适应放宽到 8
-  let repoMapEarly = null; try { repoMapEarly = buildRepoMap(exec.workspace, { maxFiles: 60, maxChars: 900 }); } catch { /* 探不到就按小仓默认 */ }
+  let repoMapEarly = null; try { repoMapEarly = buildRepoMap(exec.workspace, { maxFiles: 60, maxChars: 900 }); } catch (e) { noteFault('caged_coder#L472', e, null); }
   const repoFileCount = Number(repoMapEarly?.totalFound || 0);
   const readCap = Math.max(2, Number(activeStrategy?.maxReadStreak) || (repoFileCount >= 30 ? 8 : 4));
   const autoTx = activeStrategy?.requireCheckpoint === true ? exec.tx.beginCheckpoint('auto_strategy_tx') : null;
@@ -487,7 +488,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const bump = (o, k, failed, ms) => { const s = (o[k] ??= { calls: 0, fails: 0, totalMs: 0 }); s.calls = (Number(s.calls) || 0) + 1; s.fails = (Number(s.fails) || 0) + (failed ? 1 : 0); s.totalMs = (Number(s.totalMs) || 0) + Math.max(0, ms | 0); };
   const recordTool = (name, failed, ms) => {
     const k = String(name || 'unknown').slice(0, 60); bump(runStats, k, failed, ms);
-    try { const all = readJsonSafe(telemetryFile, {}); const a = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {}; bump(a, k, failed, ms); fs.mkdirSync(exec.dataDir, { recursive: true }); fs.writeFileSync(telemetryFile, JSON.stringify(a, null, 1)); } catch { /* 遥测落盘失败不影响主任务 */ }
+    try { const all = readJsonSafe(telemetryFile, {}); const a = (all && typeof all === 'object' && !Array.isArray(all)) ? all : {}; bump(a, k, failed, ms); fs.mkdirSync(exec.dataDir, { recursive: true }); fs.writeFileSync(telemetryFile, JSON.stringify(a, null, 1)); } catch (e) { noteFault('caged_coder#L490', e, null); }
   };
   const toolStatsNow = () => JSON.parse(JSON.stringify(runStats));
   let lastTestOutSig = ''; let madeProgress = false; // 上次测试输出签名 / 本步是否有实质进展（真编辑或测试输出变了）
@@ -530,7 +531,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const morphPolicy = createMorphPolicy(); const morphFlags = { testFailed: false, fakeGreen: false };
   const morphNow = () => {
     try {
-      let omitted = 0; try { omitted = deviationNow().missing.length; } catch { /* 偏差算不出就当没漏项 */ }
+      let omitted = 0; try { omitted = deviationNow().missing.length; } catch (e) { noteFault('caged_coder#L533', e, null); }
       return evaluateCageMorph(morphPolicy, { envReady, confirmationC: calibration.calibrated, testFailed: morphFlags.testFailed, mutationFakeGreen: morphFlags.fakeGreen, pathEscapeHit: vsmRedline, omittedCommitCount: omitted });
     } catch (err) { void err; /* 非关键只读降级：笼子形态算不出当无形态 */ return null; }
   };
@@ -547,7 +548,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       vsmHashes.push(`${[...dev.missing].sort().join('|')}#${sawFail}`); vsmMags.push(dev.magnitude);
       recordSituationDelta(board, { phase, signal, prevMag: lastMag ?? dev.magnitude, nextMag: dev.magnitude, cognitionPatch: { env: { missing: dev.missing }, risk: { failed: sawFail }, self: { edited: edited.size, greenAfterEdit }, user: { task: String(task).slice(0, 60) } }, verbatimRef: ref });
       lastMag = dev.magnitude; tickOpportunisticSchedule(board);
-    } catch { /* 黑板失败不影响交付 */ }
+    } catch (e) { noteFault('caged_coder#L550', e, null); }
   };
   const mkSnapshot = () => { try { return trajectorySnapshot(board); } catch (err) { void err; /* 非关键只读降级：轨迹快照失败当无快照 */ return null; } };
   tickBoard('pre', 'task_start', deviationNow(), 'task#0');
@@ -595,7 +596,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   // 孤儿守门员：本轮新建且没被任何入口 import/require 的代码文件，经 effect_bus(TELEMETRY) 收束后并入 harnessSelfCheck.issues
   let orphanGuardError = null; const createdOrphansNow = () => { try { const found = detectCreatedOrphans({ workspace: exec.workspace, createdFiles: [...exec.createdFiles] }); emitEffects(effectBus, 'created_orphan_guard', found.length ? { effects: [{ kind: 'TELEMETRY', key: 'createdOrphans', value: found }] } : { noOp: true }); return drainTelemetryEffects(effectBus).createdOrphans ?? []; } catch (e) { orphanGuardError = String(e?.message ?? e); return []; } };
   const finalizeResult = (patch) => ({ ...patch, blueprintReconcile: blueprintNow(), modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace, createdOrphans: createdOrphansNow() }), ...selfDiagnosis() });
-  const finish = (passed, why) => { try { eng?.updateCompetence({ domain: [...edited][0]?.split('/')[0] || 'general', passed, strategy: why }); } catch { /* 个体账失败不影响交付 */ } };
+  const finish = (passed, why) => { try { eng?.updateCompetence({ domain: [...edited][0]?.split('/')[0] || 'general', passed, strategy: why }); } catch (e) { noteFault('caged_coder#L598', e, null); } };
   for (let step = 1; step <= maxSteps; step++) {
     if (msgChars(messages) > FOLD_CHAR_BUDGET) foldBigReads(messages); // 按真实上下文字节压力动态折叠（不再写死 step>=8）
     const r = await cageFetch(CAGE_URL, {
@@ -674,7 +675,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       if (events.length > 200) events.shift();
       if (bad && /路径越界|物理禁止/.test(String(out))) vsmRedline = true; // 只认真实工具报错（Error 开头）；grep/read 回显的任务词不算红线
       if ((name === 'edit_file' || name === 'write_file') && !bad) { edited.add(String(args.rel_path).replaceAll('\\', '/')); greenAfterEdit = false; madeProgress = true; }
-      if (name === 'check_real_wiring' && !bad) { wired = true; try { wiringOk = JSON.parse(out).ok === true; } catch { /* 解析不了不当成断线 */ } }
+      if (name === 'check_real_wiring' && !bad) { wired = true; try { wiringOk = JSON.parse(out).ok === true; } catch (e) { noteFault('caged_coder#L677', e, null); } }
       if (name === 'run_node_test') {
         greenAfterEdit = !testRed; morphFlags.testFailed = testRed;
         const sig = testOutSig(out); if (sig !== lastTestOutSig) { if (lastTestOutSig !== '') madeProgress = true; lastTestOutSig = sig; } // 报错内容变了 = 在推进；首次跑测只建基线
@@ -685,12 +686,12 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       try {
         const o = eng.onStepOutcome({ errorSig: bad ? errSig(name, out) : '', passed: !bad, domain: [...edited][0]?.split('/')[0] || 'general', redlineHit: /路径越界|物理禁止/.test(String(out)) });
         if (o.impasse) { notes.push(`[SOAR 僵局] ${o.subgoal.goal}（Mode=${o.mode}）`); trace[trace.length - 1].impasse = o.subgoal.reason; }
-      } catch { /* 个体失败不影响主循环 */ }
+      } catch (e) { noteFault('caged_coder#L688', e, null); }
     }
     // 每步执行完刷新 Δ：把实时偏差与温度反馈回循环；连续 2 步没缩小就注入换路提示（+ 神经电流召回的相关失败节点）
     const dev = deviationNow(); mags.push(dev.magnitude);
     trace[trace.length - 1].deviation = { magnitude: dev.magnitude, temperature: dev.temperature };
-    try { if (mags.length >= 2) attachToolToPotential(board, { potentialType: 'deviation', toolId: [...new Set(parsed.map((p) => p.name))].join('+'), beforeMag: mags.at(-2), afterMag: dev.magnitude, verbatimRef: `msg#${messages.length - 1}` }); } catch { /* 势图-工具挂接失败不拦主循环 */ }
+    try { if (mags.length >= 2) attachToolToPotential(board, { potentialType: 'deviation', toolId: [...new Set(parsed.map((p) => p.name))].join('+'), beforeMag: mags.at(-2), afterMag: dev.magnitude, verbatimRef: `msg#${messages.length - 1}` }); } catch (e) { noteFault('caged_coder#L693', e, null); }
     tickBoard('in', `step${step}`, dev, `msg#${messages.length - 1}`);
     // VSM 阻尼真注入：检出 DEVIATION_STALL 或连续 >=3 步只调编辑工具不跑测，把 dampingActions 写进 messages 逼模型换路
     editStreak = parsed.length > 0 && parsed.every((p) => EDIT_TOOLS.has(p.name)) ? editStreak + 1 : 0;
@@ -749,6 +750,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const dataDir = arg('--data-dir') ? path.resolve(arg('--data-dir')) : undefined;
   const maxSteps = arg('--max-steps') !== undefined ? Math.max(4, Number(arg('--max-steps')) || 16) : 16;
   if (!task) { console.error('用法: node tools/caged_coder.mjs --model deepseek-chat --max-steps 16 [--protect-tests] [--workspace <目录>] [--data-dir <目录>] --task "<任务>"'); process.exit(2); }
-  const res = await runCagedCodingTask({ model, task, maxSteps, protectTests, workspace, dataDir });
-  console.log(JSON.stringify(res, null, 2));
+  const res = await runCagedCodingTask({ model, task, maxSteps, protectTests, workspace, dataDir }); console.log(JSON.stringify(res, null, 2));
 }

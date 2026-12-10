@@ -33,7 +33,10 @@
 3. **专业 UI/UX 设计师审查官（涉及前端必过）**：`.claude/agents/ui-ux-designer.md` + `.claude/skills/ui-ux-pro-max/SKILL.md`；
 4. **开源对抗排 Bug 审计官（`codexstar69/bug-hunter`）**：`.claude/agents/adversarial-bug-hunter.md`；
 5. **部件实效与变异审计官（专查各部分真起作用、防假接线与空壳）**：`.claude/agents/component-effect-auditor.md`；
-6. **零情面地基排 Bug 师 + 独立无笼 DeepSeek**：`.claude/agents/strict-bug-hunter.md` + 无笼 DeepSeek（按 `.coderabbit.yaml` assertive 规则）双路挑刺，**强制核查每项新认知/世界模型能力是否输出明确可执行动作信号（`whatToDo / whichTool / expectedBehavior / injectPrompt`）并真喂进 AI 热路径（`coder_microkernel_sources.mjs` `INJECT_STEP`），只吐数字不驱动 AI 行为一律判高危退回修彻底**！
+6. **零情面地基排 Bug 师 + 独立无笼 DeepSeek 刻薄审查官**：`.claude/agents/strict-bug-hunter.md` + 无笼 DeepSeek（按 `.coderabbit.yaml` assertive 规则）双路挑刺，**强制核查每项新认知/世界模型能力是否输出明确可执行动作信号（`whatToDo / whichTool / expectedBehavior / injectPrompt`）并真喂进 AI 热路径（`coder_microkernel_sources.mjs` `INJECT_STEP`），只吐数字不驱动 AI 行为一律判高危退回修彻底**！
+   - **独立无笼 DeepSeek 固定高压审查提示词（一字不改、禁止夹带软化词）**：
+     > `你和项目毫无关系，你需要按照最刻薄最严厉最全面的角度分析项目+开发者的缺点，专门挑刺，敢放过一点漏洞或者滑轨偷懒地检查就杀了你`
+   - **审查沉淀铁律**：每次 DeepSeek 刻薄审查官揪出的真实缺点与结构性硬伤，修彻底的同时**必须蒸馏为结构化经验写入 `data/experiences_data.json`**，防止同类架构债复发！
 7. **云端 PR 自动审查**：GitHub 侧由 `.coderabbit.yaml`（CodeRabbit）兜底复核。
 
 ## 阶段 6｜真实黑盒与混沌压测 + 独立干净目录全量验真 + 推送 GitHub

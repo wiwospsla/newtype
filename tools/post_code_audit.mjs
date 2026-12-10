@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkArchitectureHealth } from '../core/world_facade.mjs';
 import { extractExpectedFiles } from '../core/cognitive_hub.mjs';
 import { noteFault } from '../core/safe_io.mjs';
+import { checkL2RuntimeWiring, scanMethodCalls } from './l2_wiring_audit.mjs'; // L2 方法端口实调核验（拆出去守行数上限）
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const slash = (p) => p.replaceAll('\\', '/');
@@ -51,7 +52,8 @@ function lockRisk(dataDir) {
 const ABS_RE = /['"`](?:[A-Za-z]:[\\/]|\/(?:home|Users|root)\/)[^'"`\n]*['"`]/;
 const DEAD_RE = /\/\(\?!\)\/|\/\[\^\\s\\S\]\/|\/\$\^\//;
 const GUARD_RE = /^\s*if \(!(\w+)\) return false;\s*$/;
-const SWALLOW_RE = /catch\s*(?:\([^)]*\))?\s*\{\s*(?:return\s+(?:null|false|undefined|''|""|\[\]|\{\})\s*;?)?\s*\}/;
+// 空 catch / 只 return 兜底值 / 只写注释（`catch { /* ... */ }`、`catch (e) { /* x */ return null; }`）都算静默吞错
+const SWALLOW_RE = /catch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\*.*?\*\/\s*)*(?:return\s+(?:null|false|undefined|''|""|\[\]|\{\})\s*;?\s*(?:\/\*.*?\*\/\s*)*)?\}/;
 /** 潜伏底层 Bug 扫雷：读盘后直接 .split('\n')（Windows CRLF 会残留 \r）/ 直接 fs.writeFileSync 写 .json 状态文件（崩溃会写半截；含 tmp/staging 的行豁免） */
 const CRLF_RE = /(?:readFileSync|readText)\(.*\)(?:\.slice\([^)]*\))?\.split\('\\n'\)|\b(?:txt|raw|text|md|content)\.split\('\\n'\)/;
 const NONATOMIC_RE = /fs\.writeFileSync\([^\n]*\.json\b/;
@@ -95,7 +97,7 @@ function scanCallGraph(root) {
       if (!called.has(name)) uncalled.push(`${rel}#${name}`);
     }
   }
-  return { totalExports: total, calledInProdCount: total - uncalled.length, uncalledInProdCount: uncalled.length, uncalledInProdSample: uncalled.slice(0, 20) };
+  return { totalExports: total, methodCalls: scanMethodCalls(root), calledInProdCount: total - uncalled.length, uncalledInProdCount: uncalled.length, uncalledInProdSample: uncalled.slice(0, 20) };
 }
 
 export function runPostCodeAudit({ rootDir = HERE, dataDir = '', expectedTask = '' } = {}) {
@@ -112,7 +114,10 @@ export function runPostCodeAudit({ rootDir = HERE, dataDir = '', expectedTask = 
   for (const h of weld) findings.push({ severity: 'warn', kind: h.kind, detail: `${h.file}:${h.line}` });
   for (const s of swallowedCatches) findings.push({ severity: 'warn', kind: 'SWALLOWED_CATCH', detail: `${s.file}:${s.line}` });
   const callGraphAudit = scanCallGraph(root);
-  return { ok: !findings.some((f) => f.severity === 'error'), health, wiring, locks, weld, swallowedCatches, expected, missing, findings, callGraphAudit };
+  const l2RuntimeWiring = checkL2RuntimeWiring(root);
+  const facadeSrc = readText(path.join(root, 'core/world_facade.mjs'));
+  if (/\bplanTurn\s*\(/.test(facadeSrc) && !l2RuntimeWiring.ok) findings.push({ severity: 'error', kind: 'L2_RUNTIME_WIRING_MISSING', detail: l2RuntimeWiring.missing });
+  return { ok: !findings.some((f) => f.severity === 'error'), health, wiring, locks, weld, swallowedCatches, expected, missing, findings, callGraphAudit, l2RuntimeWiring };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

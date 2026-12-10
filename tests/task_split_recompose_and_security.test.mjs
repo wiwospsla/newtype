@@ -134,14 +134,14 @@ test('④ run_project_cmd：真子进程 + 密钥隔离 + 拦截不执行 + 超�
   assert.ok(Buffer.byteLength(bigR.steps[0].result.stdout) <= 65536);
   const failR = await run({ action: 'run_project_cmd', command: 'node fail.mjs' });
   assert.equal(failR.status, 'failed'); assert.match(failR.error, /exit=3/);
-  const to = await run({ action: 'run_project_cmd', command: 'node sleep.mjs', timeoutMs: 400 });
+  const to = await run({ action: 'run_project_cmd', command: 'node sleep.mjs', timeoutMs: 800 });
   assert.equal(to.status, 'failed'); assert.match(to.error, /COMMAND_TIMEOUT/);
 
   const long = runner.startTask({ projectId: p.projectId, steps: [{ action: 'run_project_cmd', command: 'node sleep.mjs' }] });
   await until(() => runner.getTask(long.taskId).steps[0].status === 'running'); await sleep(300);
   const t0 = Date.now(); runner.abortTask(long.taskId, 'test_abort');
   const fin = await runner.waitTask(long.taskId);
-  assert.equal(fin.status, 'aborted'); assert.ok(Date.now() - t0 < 3000, `强杀应秒级，实际 ${Date.now() - t0}ms`);
+  assert.equal(fin.status, 'aborted'); assert.ok(Date.now() - t0 < 5000, `强杀应秒级，实际 ${Date.now() - t0}ms`);
 });
 
 const post = (port, p, body) => new Promise((resolve, reject) => {

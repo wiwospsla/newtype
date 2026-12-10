@@ -128,7 +128,7 @@ test('④ 端点 / MCP / 网关真通电且只读不写盘；check_real_wiring �
   try {
     const t0 = Date.now();
     const r = await getJson(port, '/api/world/idle-status');
-    assert.deepEqual([r.status, r.json.live.taskCount, r.json.live.running], [200, 3, false]); // 3 = peek_upstream_alerts + atlas_tick + 新接入的 receipt_digest（执行收据 → 活世界模型）
+    assert.deepEqual([r.status, r.json.live.taskCount, r.json.live.running], [200, 4, false]); // 4 = peek_upstream_alerts + atlas_tick + receipt_digest + l2_sleep_consolidation(worldFacade.runSleep)
     assert.ok(r.json.live.lastHumanActivityAt >= t0, '网关收到请求时必须 markHumanActive');
     assert.equal((await getJson(port, '/api/world/del')).json.ok, true);
   } finally { await app.stop(); }

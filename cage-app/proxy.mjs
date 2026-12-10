@@ -63,6 +63,7 @@ import { searchAndClassify } from './cockpit_search.mjs';
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { createUniversalBehaviorComposer } from './universal_behavior_composer.mjs'; // 通用行为编排与自生长
 import { noteFault } from '../core/safe_io.mjs';
+import { createWorldFacade } from '../core/world_facade.mjs'; // L2 认知层：真实接进网关热路径（planTurn / verifyAndCommit / runSleep）
 import { createSecurityControlPlane, applySecurityHeaders } from './security_control_plane.mjs'; // 安全控制平面：急停 / 审计哈希链 / 审批 / 安全头
 import { createArtifactStore } from './artifact_store.mjs'; // 全仓统一持久化保存中心
 import { createGoodViewOperatorsHub } from './goodview_operators_hub.mjs'; // 8 大好视图算子 + 边界定位枢纽
@@ -134,7 +135,7 @@ function writeUpstreamAlerts(dataDir, list) {
 /** 落一条上游告警：{ ts, status, model, code, message }，返回落盘后的那条（供随后补全错误体细节） */
 function recordUpstreamAlert(dataDir, { status, model = '', code = '', message = '' } = {}) {
   const entry = { ts: new Date().toISOString(), status: Number(status) || 0, model: s300(model), code: s300(code), message: s300(message) };
-  try { writeUpstreamAlerts(dataDir, [...readUpstreamAlerts(dataDir), entry]); } catch { /* 告警落盘失败绝不拖垮转发 */ }
+  try { writeUpstreamAlerts(dataDir, [...readUpstreamAlerts(dataDir), entry]); } catch (e) { noteFault('proxy#L138', e, null); }
   return entry;
 }
 /** 用响应体里更准的 code/message 补全刚记的那条（按 ts 精确定位，不碰别的记录） */
@@ -148,7 +149,7 @@ function patchUpstreamAlert(dataDir, ts, patch) {
     if (patch.code) hit.code = s300(patch.code);
     if (patch.message) hit.message = s300(patch.message);
     writeUpstreamAlerts(dataDir, list);
-  } catch { /* 补全失败不影响已落盘那条 */ }
+  } catch (e) { noteFault('proxy#L152', e, null); }
 }
 /** 从上游错误体里抠出 code / message（OpenAI {error:{code,message}} 与 Anthropic {type,error:{type,message}} 都认） */
 function classifyUpstreamError(status, bodyText) {
@@ -159,7 +160,7 @@ function classifyUpstreamError(status, bodyText) {
     const e = j?.error && typeof j.error === 'object' ? j.error : j?.error ? { message: String(j.error) } : (j && typeof j === 'object' ? j : {});
     code = s300(e?.code || e?.type || e?.error_code || '');
     message = s300(e?.message || e?.msg || '');
-  } catch { /* 非 JSON 错误体：下面按文本抠 */ }
+  } catch (e) { noteFault('proxy#L163', e, null); }
   if (!code) { const m = UPSTREAM_ALERT_CODE_RE.exec(text); if (m) code = s300(m[1] || m[0]); }
   if (!message) message = s300(text) || `HTTP ${status} 上游返回错误`;
   return { code, message };
@@ -215,7 +216,7 @@ const readBody = (req) => new Promise((resolve) => {
     if (done) return;
     size += c.length;
     if (size > MAX_BODY) tooLarge = true; // 超限后只记大小，不累积
-    if (size > HARD_DROP_AFTER) { done = true; resolve({ buffer: Buffer.alloc(0), tooLarge: true, size }); try { req.destroy(); } catch { /* 已断开 */ } return; }
+    if (size > HARD_DROP_AFTER) { done = true; resolve({ buffer: Buffer.alloc(0), tooLarge: true, size }); try { req.destroy(); } catch (e) { noteFault('proxy#L219', e, null); } return; }
     if (!tooLarge) chunks.push(c);
   });
   req.on('end', finish);
@@ -232,9 +233,9 @@ function resolveWardenToken(dataDir, given = '') {
   const fromEnv = String(process.env.CAGE_WARDEN_TOKEN || '').trim();
   if (fromEnv) return { token: fromEnv, source: 'env' };
   const file = path.join(dataDir, 'warden_token.txt');
-  try { const t = fs.readFileSync(file, 'utf8').trim(); if (t) return { token: t, source: 'file' }; } catch { /* 首次启动尚无口令文件 */ }
+  try { const t = fs.readFileSync(file, 'utf8').trim(); if (t) return { token: t, source: 'file' }; } catch (e) { noteFault('proxy#L236', e, null); }
   const token = crypto.randomBytes(24).toString('hex');
-  try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(file, token, 'utf8'); } catch { /* 落盘失败也照用内存口令 */ }
+  try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(file, token, 'utf8'); } catch (e) { noteFault('proxy#L238', e, null); }
   return { token, source: 'generated' }; // 口令只留在服务端 + 控制台（运维终端）里，页面 HTML 一个字节都不含
 }
 
@@ -312,7 +313,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
   let writerLock = null;
   // 异步串行写队列：结构化日志走它，请求/SSE 路径只入队不等盘；stop() 先 flush 再释放锁
-  const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.message); } catch { /* 忽略 */ } } });
+  const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.message); } catch (e) { noteFault('proxy#L316', e, null); } } });
   const logger = createStructuredLogger({ file: singleWriter ? path.join(dataDir, 'structured_events.jsonl') : null, queue: singleWriter ? writeQueue : null });
   const prodGov = createProductionGovernor({ maxConcurrentPerUpstream, otlpUrl, onWarn: (code, detail) => logger.error('production_governor_alert', { code, detail }) });
   const idempotencyStore = createIdempotencyStore({ dataDir });
@@ -372,7 +373,36 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     tickAtlas(atlas, { now }); saveWorldAtlas(file, atlas); receiptCursor = d.lastSeq;
     return { digested: d.observations.length, corrected, lastSeq: d.lastSeq };
   } };
-  const idleWorker = createIdleWorker({ minIdleMs: Number(process.env.CAGE_IDLE_MIN_MS || 30000), maxStepsPerTick: 2, tasks: [{ id: 'peek_upstream_alerts', riskLevel: 'R0', run: () => { readList(dataDir, 'experiences_data.json'); } }, atlasIdleTask(dataDir), receiptDigestTask] });
+  // ★ L2 认知层真通电：facade 一份；三个热路径调用点都只走下面三个包装，失败登记 noteFault + lastError，绝不阻断转发
+  let worldFacade = null;
+  try { worldFacade = createWorldFacade(dataDir); } catch (e) { noteFault('proxy.worldFacade.create', e, null); }
+  const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, lastPlanAt: null, lastCommitAt: null, lastSleepAt: null, lastError: null };
+  const l2Fail = (site, e) => { l2RuntimeHits.lastError = `${site}: ${String(e?.message || e).slice(0, 200)}`; noteFault(`proxy.l2.${site}`, e, null); };
+  const l2LastUserText = (b) => { const ms = Array.isArray(b?.messages) ? b.messages : []; for (let i = ms.length - 1; i >= 0; i -= 1) { if (ms[i]?.role === 'user') { const c = ms[i].content; return (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('') : '').slice(0, 2000); } } return ''; };
+  /** 热路径 1：请求进入（onRequest 之后）；setImmediate 让出事件循环，转发不等它 */
+  const l2Plan = (body) => {
+    if (!worldFacade) return;
+    const userText = l2LastUserText(body);
+    setImmediate(() => { try { worldFacade.planTurn({ userText, bucket: 'gateway' }); l2RuntimeHits.planTurn += 1; l2RuntimeHits.lastPlanAt = new Date().toISOString(); } catch (e) { l2Fail('planTurn', e); } });
+  };
+  /** 热路径 2：响应完成回写；groundTruth 是上游真实状态码，绝不伪造通过 */
+  const l2Commit = (model, status) => {
+    if (!worldFacade) return;
+    setImmediate(() => {
+      try {
+        const passed = Number(status) < 400;
+        const r = worldFacade.verifyAndCommit({ hypothesis: `gateway forward ${String(model || 'unknown')} succeeds`, falsifier: 'upstream status >= 400', expectedOutcome: 'status < 400', groundTruth: { passed, actualOutcome: `HTTP ${status}`, newEvidence: true }, bucket: 'gateway', chainId: 'gateway:forward' });
+        if (!r?.ok) throw new Error(String(r?.message || r?.reason || 'verifyAndCommit rejected'));
+        l2RuntimeHits.verifyAndCommit += 1; l2RuntimeHits.lastCommitAt = new Date().toISOString();
+      } catch (e) { l2Fail('verifyAndCommit', e); }
+    });
+  };
+  /** 热路径 3：idleWorker 空闲代谢 + POST /api/world/sleep-now 共用；同步执行并返回结果 */
+  const l2Sleep = () => {
+    if (!worldFacade) throw new Error('WORLD_FACADE_UNAVAILABLE');
+    try { const r = worldFacade.runSleep({}); l2RuntimeHits.runSleep += 1; l2RuntimeHits.lastSleepAt = new Date().toISOString(); return r; } catch (e) { l2Fail('runSleep', e); throw e; }
+  };
+  const idleWorker = createIdleWorker({ minIdleMs: Number(process.env.CAGE_IDLE_MIN_MS || 30000), maxStepsPerTick: 2, tasks: [{ id: 'peek_upstream_alerts', riskLevel: 'R0', run: () => { readList(dataDir, 'experiences_data.json'); } }, atlasIdleTask(dataDir), receiptDigestTask, { id: 'l2_world_sleep', riskLevel: 'R1', run: () => { l2Sleep(); } }] });
   let idleTimer = null;
   const worldApi = createWorldAdminApi({ dataDir, idleStatus: () => idleWorker.status() }); // 只读体检端点；facade 首次请求才懒创建，启动期不碰磁盘
   const state = { degradedReadOnly: false, missed: [] };
@@ -479,7 +509,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     } },
   ]);
   // 工作台 / 治理 / 项目 / 任务 等控制平面路由已抽离到 workbench_routes.mjs
-  registerWorkbenchRoutes(routeTable, { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane });
+  registerWorkbenchRoutes(routeTable, { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane, l2Runtime: { hits: l2RuntimeHits, sleep: l2Sleep } });
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
   let backupScheduler = null;
   const backupStats = () => (backupScheduler ? backupScheduler.stats() : { backupsCount: 0, lastBackupAt: '', lastBackupDir: '', lastError: '', runs: 0, backupRoot: '', intervalMs: 0 });
@@ -638,7 +668,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         res.writeHead(upRes.statusCode || 502, upRes.statusMessage, { ...pick(upRes.headers, RES_DROP), 'x-accel-buffering': 'no', 'x-traceparent': tp, ...(lane ? { 'x-canary-lane': lane } : {}) });
         res.flushHeaders();
         res.socket?.setNoDelay(true);
-      } catch { try { res.destroy(); } catch { /* 客户端已走 */ } return; }
+      } catch { try { res.destroy(); } catch (e) { noteFault('proxy#L671', e, null); } return; }
       const audit = Boolean(ctx && !ctx.skipAudit); // 只有生成类接口才做应答审计
       const tee = audit || upStatus >= 400; // 失败响应不管什么接口都要读出来（至少读到 MAX_RAW）用于告警归类
       const chunks = []; let size = 0;
@@ -679,12 +709,13 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         //   上游没报用量时也要记一次「请求」（次数配额靠它，绝不因为没 token 就不计数）
         if (upStatus < 400) noteQuotaUsage(dataDir, modelName(), usageFromPayload(text) || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
         ctx.status = upRes.statusCode; ctx.rawResponse = text;
+        l2Commit(modelName(), upRes.statusCode);
         bus.run('onResponseComplete', ctx).catch(() => {}); // 流已结束，旁路执行行为锁检测 + 加压 + 自学习
       });
-      upRes.on('error', () => { try { res.destroy(); } catch { /* 忽略 */ } });
+      upRes.on('error', () => { try { res.destroy(); } catch (e) { noteFault('proxy#L715', e, null); } });
       upRes.pipe(res);
     });
-    upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch { /* 忽略 */ } });
+    upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch (e) { noteFault('proxy#L718', e, null); } });
     upReq.on('error', (err) => {
       settleLane(false);
       toDlq(502, `upstream_unreachable: ${String(err?.message || err)}`);
@@ -694,9 +725,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       recordUpstreamAlert(dataDir, { status: 502, code: 'UPSTREAM_UNREACHABLE', message: `上游不可达：${String(err?.message || err)}` });
       try {
         if (!res.headersSent) { res.writeHead(502, JSON_H); res.end(JSON.stringify({ error: 'upstream_unreachable', message: String(err?.message || err) })); } else res.destroy();
-      } catch { /* 忽略 */ }
+      } catch (e) { noteFault('proxy#L728', e, null); }
     });
-    res.on('close', () => { if (!res.writableFinished) { try { upReq.destroy(); } catch { /* 忽略 */ } } });
+    res.on('close', () => { if (!res.writableFinished) { try { upReq.destroy(); } catch (e) { noteFault('proxy#L730', e, null); } } });
     if (payload) upReq.end(payload); else req.pipe(upReq);
   }
 
@@ -724,11 +755,11 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     const key = resolveUpstreamAuth(route.upstream) || fallbackKey;
     const headers = { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), accept: wantStream ? 'text/event-stream' : 'application/json', 'anthropic-version': String(req.headers['anthropic-version'] || '2023-06-01') };
     if (key) headers['x-api-key'] = key;
-    const auditAs = (status, text) => { if (ctx) { ctx.status = status; ctx.rawResponse = text; bus.run('onResponseComplete', ctx).catch(() => {}); } }; // 旁路审计走 OpenAI 结构，行为锁照常生效
+    const auditAs = (status, text) => { if (ctx) { ctx.status = status; ctx.rawResponse = text; l2Commit(ctx?.body?.model, status); bus.run('onResponseComplete', ctx).catch(() => {}); } }; // 旁路审计走 OpenAI 结构，行为锁照常生效
     const finish = (status, text) => {
       let body = text; let converted = null;
       if (status < 400) { try { converted = anthropicToOpenaiJson(JSON.parse(text), modelName); body = JSON.stringify(converted); } catch { body = text; } }
-      try { res.writeHead(status, { ...JSON_H, 'content-length': Buffer.byteLength(body), 'x-cage-route': route.upstreamProtocol, ...warnHdr }); res.end(body); } catch { /* 客户端已走 */ }
+      try { res.writeHead(status, { ...JSON_H, 'content-length': Buffer.byteLength(body), 'x-cage-route': route.upstreamProtocol, ...warnHdr }); res.end(body); } catch (e) { noteFault('proxy#L762', e, null); }
       try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(route.upstream), model: modelName, status, bytes: Buffer.byteLength(body), bodySha12: crypto.createHash('sha256').update(body).digest('hex').slice(0, 12), kind: 'protocol_convert' }); }
       catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
       if (converted) noteQuotaUsage(dataDir, modelName, pickUsage(converted.usage) || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
@@ -755,9 +786,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         res.writeHead(status, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', 'x-cage-route': route.upstreamProtocol, ...warnHdr });
         res.flushHeaders();
         res.socket?.setNoDelay?.(true);
-      } catch { try { upRes.destroy(); } catch { /* 忽略 */ } try { res.destroy(); } catch { /* 忽略 */ } return; }
+      } catch { try { upRes.destroy(); } catch (e) { noteFault('proxy#L789', e, null); } try { res.destroy(); } catch (e) { noteFault('proxy#L789', e, null); } return; }
       const streamState = {}; let buf = ''; let streamed = ''; let usage = null; let auditSize = 0;
-      const push = (lines) => { if (lines) { try { res.write(lines); } catch { /* 客户端已走 */ } } };
+      const push = (lines) => { if (lines) { try { res.write(lines); } catch (e) { noteFault('proxy#L791', e, null); } } };
       const onBlock = (block) => {
         let evt = ''; const dataLines = [];
         for (const line of block.split(/\r?\n/)) {
@@ -789,20 +820,20 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       upRes.on('end', () => {
         if (buf.trim()) onBlock(buf);
         push('data: [DONE]\n\n'); // 兜底收尾：上游没发 message_stop 也绝不让网页永远等下去
-        try { res.end(); } catch { /* 客户端已走 */ }
+        try { res.end(); } catch (e) { noteFault('proxy#L823', e, null); }
         try { appendExecutionReceipt(dataDir, { traceId: String(ctx?.traceId || req.headers?.['x-cage-trace-id'] || crypto.randomUUID()), upstream: String(route.upstream), model: modelName, status, bytes: Buffer.byteLength(streamed), bodySha12: crypto.createHash('sha256').update(streamed).digest('hex').slice(0, 12), kind: 'protocol_convert' }); }
         catch (err) { logger.error('execution_receipt_failed', { error: String(err?.message || err) }); }
         noteQuotaUsage(dataDir, modelName, usage || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
         auditAs(status, streamed);
       });
-      upRes.on('error', () => { push(`data: ${JSON.stringify({ error: { message: '上游回包中断' } })}\n\n`); try { res.end(); } catch { /* 忽略 */ } auditAs(502, streamed); });
-      res.on('close', () => { if (!res.writableFinished) { try { upRes.destroy(); } catch { /* 忽略 */ } } });
+      upRes.on('error', () => { push(`data: ${JSON.stringify({ error: { message: '上游回包中断' } })}\n\n`); try { res.end(); } catch (e) { noteFault('proxy#L829', e, null); } auditAs(502, streamed); });
+      res.on('close', () => { if (!res.writableFinished) { try { upRes.destroy(); } catch (e) { noteFault('proxy#L830', e, null); } } });
     });
-    upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch { /* 忽略 */ } });
+    upReq.on('socket', (s) => { try { s.setNoDelay(true); } catch (e) { noteFault('proxy#L832', e, null); } });
     upReq.on('error', (err) => {
       recordUpstreamAlert(dataDir, { status: 502, code: 'UPSTREAM_UNREACHABLE', model: modelName, message: `上游不可达：${String(err?.message || err)}` });
       if (res.headersSent) { // 流已开：只能把真实原因摊到流里再收尾，绝不假装正常结束
-        try { res.write(`data: ${JSON.stringify({ error: { code: 'upstream_unreachable', message: String(err?.message || err) } })}\n\ndata: [DONE]\n\n`); res.end(); } catch { /* 忽略 */ }
+        try { res.write(`data: ${JSON.stringify({ error: { code: 'upstream_unreachable', message: String(err?.message || err) } })}\n\ndata: [DONE]\n\n`); res.end(); } catch (e) { noteFault('proxy#L836', e, null); }
         auditAs(502, '');
         return;
       }
@@ -885,7 +916,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
           return;
         }
         out = Buffer.from(JSON.stringify(ctx.body), 'utf8');
-      } catch { out = raw; } // Fail-Open 仅指代理自身崩溃时原样转发；状态损坏由行为锁插件切只读，不会走到这里
+        if (gen) l2Plan(ctx.body);
+      } catch (e) { noteFault('proxy.onRequest', e, null); out = raw; } // Fail-Open 仅指代理自身崩溃时原样转发；状态损坏由行为锁插件切只读，不会走到这里
     }
     // 前端发 OpenAI /v1/chat/completions、模型被路由到 Anthropic 上游：自动转 /v1/messages，回包再透明转回 OpenAI 给网页
     if (route.routed && route.upstreamProtocol === 'anthropic' && protocol !== 'anthropic') {
@@ -1048,7 +1080,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         },
       });
       if (!out.ok) return send(out.status === 400 ? 400 : 403, out);
-      try { addLesson(dataDir, `[赎身降级 ${out.lockId}] ${String(body.wrongAssumption || '').slice(0, 120)}`, 'UNLOCK_L4_NO_WRITE'); } catch { /* 记错题失败不影响已放行 */ }
+      try { addLesson(dataDir, `[赎身降级 ${out.lockId}] ${String(body.wrongAssumption || '').slice(0, 120)}`, 'UNLOCK_L4_NO_WRITE'); } catch (e) { noteFault('proxy#L1083', e, null); }
       return send(200, out);
     }
     if (u.pathname === '/api/rules') {
@@ -1577,19 +1609,19 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     return { ok: false, error: 'EMERGENCY_HALT', reason: securityPlane.getStatus().reason };
   };
   const server = http.createServer((req, res) => {
-    try { idleWorker.markHumanActive(Date.now()); } catch { /* 忽略 */ }
+    try { idleWorker.markHumanActive(Date.now()); } catch (e) { noteFault('proxy.idle.markHumanActive', e, null); }
     applySecurityHeaders(res);
     const reqDone = drainCtrl.trackRequest(); // 在途计数：响应关闭（含流式结束 / 客户端断开）才算完
     res.on('close', reqDone);
     const halt = haltGuard(req);
     if (halt) { req.resume(); res.writeHead(503, JSON_H); res.end(JSON.stringify(halt)); return; }
     handle(req, res).catch((err) => {
-      console.error('[cage-app] 处理异常（已兜底）:', err?.message);
-      try { if (!res.headersSent) { res.writeHead(500, JSON_H); res.end(JSON.stringify({ error: 'cage_internal', message: String(err?.message || err) })); } else res.destroy(); } catch { /* 忽略 */ }
+      noteFault('proxy.handle', err, null); try { logger.error('request_handler_failed', { message: String(err?.message || err) }); } catch (e2) { noteFault('proxy.handle.log', e2, null); }
+      try { if (!res.headersSent) { res.writeHead(500, JSON_H); res.end(JSON.stringify({ error: 'cage_internal', message: String(err?.message || err) })); } else res.destroy(); } catch (e) { noteFault('proxy#L1620', e, null); }
     });
   });
-  server.on('connection', (s) => { try { s.setNoDelay(true); } catch { /* 忽略 */ } });
-  server.on('clientError', (_e, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch { /* 忽略 */ } });
+  server.on('connection', (s) => { try { s.setNoDelay(true); } catch (e) { noteFault('proxy.socket.setNoDelay', e, null); } });
+  server.on('clientError', (_e, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) { noteFault('proxy.clientError', e, null); } });
   let patrolTimer = null;
   const start = () => new Promise((resolve, reject) => {
     if (singleWriter && !writerLock) {
@@ -1613,7 +1645,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       patrolTimer = setInterval(() => writeBackgroundAutoReport(dataDir), Number(process.env.CAGE_REPORT_INTERVAL_MS || 60000));
       patrolTimer.unref?.();
       // ★ 空闲自代谢：每 10s 看一眼，人活跃/忙就让道；timer 必须 unref，绝不阻塞进程退出
-      idleTimer = setInterval(() => { try { idleWorker.runIdleTick({ now: Date.now() }); } catch { /* 代谢失败不拖垮网关 */ } }, Number(process.env.CAGE_IDLE_TICK_MS || 10000));
+      idleTimer = setInterval(() => { try { idleWorker.runIdleTick({ now: Date.now() }); } catch (e) { noteFault('proxy.idleTick', e, null); } }, Number(process.env.CAGE_IDLE_TICK_MS || 10000));
       idleTimer.unref?.();
       // ★ 后台定时复制备份：启动立即快照一次，之后每 CAGE_BACKUP_INTERVAL_MS（默认 5 分钟）自动备份，
       //   只留最近 CAGE_BACKUP_KEEP_MAX 份（默认 10），明文 warden_token.txt 永不进备份；stop() 时干净清掉定时器
@@ -1622,11 +1654,11 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
           backupRoot: process.env.CAGE_BACKUP_ROOT || path.join(dataDir, 'backups'),
           intervalMs: Number(process.env.CAGE_BACKUP_INTERVAL_MS || 300000),
           keepMax: Number(process.env.CAGE_BACKUP_KEEP_MAX || 10),
-          onError: (e) => console.error('[cage-app] 后台备份失败（不拖垮网关）:', e?.message),
+          onError: (e) => { noteFault('proxy.backup.run', e, null); logger.error('backup_failed', { message: String(e?.message || e) }); },
         });
         const bst = backupScheduler.stats();
         console.log(`[cage-app] 后台定时备份: ${bst.backupRoot}  每 ${Math.round(bst.intervalMs / 1000)}s  留 ${bst.keepMax} 份（已备份 ${bst.backupsCount} 份）`);
-      } catch (e) { console.error('[cage-app] 后台备份启动失败（网关照常跑）:', e?.message); }
+      } catch (e) { noteFault('proxy.backup.start', e, null); logger.error('backup_start_failed', { message: String(e?.message || e) }); }
       console.log(`[cage-app] http://${host}:${a.port} -> ${upstream}  (panel: /warden)`);
       printWardenHint(host, a.port); // 口令只在运维这台控制台上出现，页面 HTML 一个字节都不含
       resolve({ host, port: a.port });
@@ -1648,7 +1680,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     if (idleTimer) { clearInterval(idleTimer); idleTimer = null; }
     if (backupScheduler) { backupScheduler.stop(); backupScheduler = null; } // 干净清掉定时器：stop 之后绝不再新增备份
     logger.info('server_stopped', { forced: drained.forced }); if (writerLock) logger.info('single_writer_released'); // 先把收尾日志全部入队，再 flush 落完，最后静默释放单写者锁（释放后不再有任何写盘）
-    await writeQueue.flush().catch((err) => { console.error('[cage-app] stop 时 flush 写队列失败:', err?.message); });
+    await writeQueue.flush().catch((err) => { noteFault('proxy.stop.flush', err, null); logger.error('stop_flush_failed', { message: String(err?.message || err) }); });
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
@@ -1663,14 +1695,14 @@ export function installProcessGuards(app, { logger = null, dataDir = '', exit = 
   const fatalFile = dataDir ? path.join(dataDir, 'fatal_errors.jsonl') : '';
   const record = (kind, err) => {
     const rec = { ts: new Date().toISOString(), kind, message: String(err?.message || err), stack: String(err?.stack || '').split(/\r?\n/).slice(0, 8).join('\n') };
-    try { logger?.error('fatal_error', { kind, message: rec.message }); } catch { /* 日志失败不能掩盖原错误 */ }
+    try { logger?.error('fatal_error', { kind, message: rec.message }); } catch (e) { noteFault('proxy#L1698', e, null); }
     if (fatalFile) { try { fs.mkdirSync(dataDir, { recursive: true }); fs.appendFileSync(fatalFile, `${JSON.stringify(rec)}\n`); } catch (e) { console.error('[cage-app] fatal_errors.jsonl 写入失败:', e?.message); } }
   };
   let closing = false;
   const shutdown = (reason, code) => {
     if (closing) return Promise.resolve();
     closing = true;
-    try { logger?.info('graceful_shutdown', { reason }); } catch { /* 忽略 */ }
+    try { logger?.info('graceful_shutdown', { reason }); } catch (e) { noteFault('proxy#L1705', e, null); }
     const timer = setTimeout(() => exit(code || 1), Number(process.env.CAGE_SHUTDOWN_TIMEOUT_MS || 8000)); timer.unref?.();
     return Promise.resolve().then(() => app.stop()).catch((e) => record('shutdown_error', e)).finally(() => { clearTimeout(timer); exit(code); });
   };

@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-6f02c326",
-    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:latest_report.md、MISSING_FILE:tests/engineering_debt_hardening.test.",
-    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|latest_report\\.md",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":250,\"offset\":1,\"rel_path\":\"cage-app/exp_tree.mjs\"}）踩雷：[cage-app/exp_tree.mjs lines 1-237 of 237] 1: // cage-app/exp_tree.mjs"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "995a3b04ff1a",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "6f02c326a3c7",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:52:40.380Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-08T14:54:03.446Z"
-  },
-  {
-    "id": "tc-f1c18107",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:latest_report.md、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|latest_report\\.md",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":250,\"offset\":1,\"rel_path\":\"cage-app/exp_tree.mjs\"}）踩雷：[cage-app/exp_tree.mjs lines 1-237 of 237] 1: // cage-app/exp_tree.mjs"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "f1c181076de1",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:54:08.721Z",
-    "hits": 0
-  },
-  {
     "id": "tc-276304f1",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:latest_report.md、TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|latest_report\\.md",
@@ -5692,5 +5635,63 @@
     "ts": "2026-12-10T09:34:05.018Z",
     "hits": 7,
     "lastHitAt": "2026-12-10T09:37:36.659Z"
+  },
+  {
+    "id": "tc-8e78ae99",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 刚刚两份极度严厉的外部审计报告一针见血揪出了本仓 **6 大真实结构性硬伤**。本",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat core/safe_io.mjs core/world_facade.mjs; cat ）踩雷：// core/safe_io.mjs — 故障可见的兜底读取（零依赖 · 零相对 import · 纯 node 内置） // 把「cat"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 - <<'EOF' 2>/dev/null || node -e \"console.log('nopy')\" EOF cat > /tmp/edit1.mjs <<'EOF' import fs from 'node:fs'",
+    "conclusionHash": "9096ba577b7b",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "8e78ae99cad7",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T10:07:10.895Z",
+    "hits": 27,
+    "lastHitAt": "2026-12-10T10:10:22.274Z"
+  },
+  {
+    "id": "tc-1fb505f1",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 不要动 `data/adaptive_cage.json`（它是本地运行态文件，不",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd D:/newtype; ls cage-app; cat cage-app/route_t）踩雷：README.md ace_playbook.mjs active_view_loop.mjs admin_api.mjs agent_pl"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; grep -n \"createCageApp({\" tests/cage_app.test.mjs | head -3; grep -n \"v1/chat/completions\" tests/cage_app",
+    "conclusionHash": "178dfd28c27d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1fb505f11252",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T10:15:45.703Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-10T10:16:00.144Z"
   }
 ]

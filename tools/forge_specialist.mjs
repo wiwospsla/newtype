@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeJsonAtomic as writeJsonAtomicCore } from '../core/safe_io.mjs';
 import { createRefineryStore, refineExternalItem, compileForagingQueries } from '../core/epistemic_refinery.mjs';
 import { createMetaState, runMetaPipeline } from '../core/lean_meta_state.mjs';
 import { createWorldAtlas, elaborateExternalIntoAtlas, tickAtlas, saveWorldAtlas, atlasSnapshot } from '../core/living_world_atlas.mjs';
@@ -24,13 +25,7 @@ const KINDS = new Set(['raw_text', 'error_log', 'repo_artifact', 'chat_turn']);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function writeJsonAtomic(file, obj) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), 'utf8');
-  fs.renameSync(tmp, file);
-  return file;
-}
+function writeJsonAtomic(file, obj) { writeJsonAtomicCore(file, obj); return file; } // 复用 core/safe_io，仅保留「返回路径」契约
 
 export function forgeSpecialist({ domain, rawItems = [], repoDir = null, outDataDir, availableModels = [], now = Date.now() } = {}) {
   const dom = str(domain);

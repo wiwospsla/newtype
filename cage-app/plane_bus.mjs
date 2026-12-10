@@ -2,7 +2,7 @@
 // PlaneEvent = { v:1, ts, traceId, plane:'policy'|'eval'|'state'|'agent', kind, subject:{model,upstream}, data }
 import fs from 'node:fs';
 import path from 'node:path';
-import { noteFault } from '../core/safe_io.mjs';
+import { noteFault, writeJsonAtomic as writeJsonAtomicCore } from '../core/safe_io.mjs';
 
 /** 追加一行 JSON：有 writeQueue 走异步串行队列，否则同步追加；失败统一登记 noteFault，绝不抛 */
 export function appendJsonl(file, obj, writeQueue = null) {
@@ -14,18 +14,9 @@ export function appendJsonl(file, obj, writeQueue = null) {
   } catch (e) { return noteFault(`plane_bus.append:${file}`, e, false); }
 }
 
-/** 原子写 JSON：同目录 tmp → rename */
+/** 原子写 JSON：底层复用 core/safe_io.writeJsonAtomic，这里只把「抛错」转成 noteFault + 返回 false（plane 调用方依赖布尔契约，绝不抛） */
 export function writeJsonAtomic(file, data) {
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-    fs.renameSync(tmp, file);
-    return true;
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (e2) { noteFault('plane_bus.tmp_cleanup', e2, null); }
-    return noteFault(`plane_bus.writeJson:${file}`, e, false);
-  }
+  try { writeJsonAtomicCore(file, data); return true; } catch (e) { return noteFault(`plane_bus.writeJson:${file}`, e, false); }
 }
 
 export function createPlaneBus({ dataDir, writeQueue = null, ringSize = 200 } = {}) {

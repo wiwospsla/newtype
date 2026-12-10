@@ -6,6 +6,7 @@ import { recordSilentFixExperience, readList, writeJson } from './builtin_locks.
 import { distillThoughtCircuit, commitConclusionHash } from './thought_circuits.mjs';
 // AI 侧模型与上游白名单：外监工直连真实上游（真花钱的那条路），发起前必须物理过闸
 import { checkModelAllowed } from './model_whitelist.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 async function callOpenAI(baseUrl, apiKey, model, messages) {
   const headers = { 'content-type': 'application/json' };
@@ -64,7 +65,7 @@ function appendUpstreamAlert(dataDir, { status = 0, model = '', code = '', messa
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify([...readAlerts(dataDir), entry].slice(-ALERTS_MAX), null, 2), 'utf8');
     fs.renameSync(tmp, file);
-  } catch { /* 告警落盘失败绝不拖垮闭环：返回值里的 wardenStatus 仍是硬信号 */ }
+  } catch (e) { noteFault('warden_loop#L67', e, null); }
   return entry;
 }
 
@@ -523,7 +524,7 @@ function saveCouncilRun(dataDir, record) {
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify([...readCouncilLogs(dataDir), record].slice(-30), null, 2), 'utf8');
     fs.renameSync(tmp, file);
-  } catch { /* 纪要落盘失败绝不该改判会议结论 */ }
+  } catch (e) { noteFault('warden_loop#L526', e, null); }
   return record;
 }
 

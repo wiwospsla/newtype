@@ -1,5 +1,6 @@
 // cage-app/workbench_routes.mjs — 工作台 / 治理 / 项目 / 任务等「控制平面」路由装配（从 proxy.mjs 抽离）
 // proxy.mjs 只保留核心 AI API 转发网关；这里通过 registerWorkbenchRoutes(routeTable, deps) 把外围接口注册进同一张路由表。
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { searchAndClassify } from './cockpit_search.mjs';
@@ -22,10 +23,12 @@ import { auditProjectSecurity } from '../core/project_security_policy.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export function registerWorkbenchRoutes(routeTable, deps) {
-  const { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane } = deps;
+  const { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane, l2Runtime } = deps;
   const projectRoutes = buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner });
   const securityRoutes = securityPlane ? buildSecurityRoutes({ readJsonBody, securityPlane }) : [];
+  const l2Routes = l2Runtime ? buildL2RuntimeRoutes({ dataDir, l2Runtime }) : [];
   routeTable.add([
+  ...l2Routes,
   // 人类驾驶舱：总览与目的预检只读（免口令，绝不写本体）；确认 / 撤销走 wardenTokenOk（auth:'admin'）+ CSRF
   { method: 'GET', path: '/api/cockpit/overview', auth: 'public', handler: (ctx) => {
     const q = ctx?.url?.searchParams; const list = (k) => String(q?.get(k) || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -299,5 +302,16 @@ function buildSecurityRoutes({ readJsonBody, securityPlane }) {
       const r = securityPlane.requestApproval({ action: v.action, target: v.target, reason: v.reason, ttlMs: v.ttlMs });
       return { status: r.ok ? 200 : 400, body: r };
     }),
+  ];
+}
+
+/** L2 认知层运行时铁证：计数来自 proxy.mjs 热路径里真实递增的内存计数器（不是文本 import）；两个端点都免口令，sleep-now 只触发离线代谢（B 层复盘 + MDL 压缩），不改请求链路 */
+function buildL2RuntimeRoutes({ dataDir, l2Runtime }) {
+  const exists = (name) => fs.existsSync(path.join(dataDir, name));
+  return [
+    { method: 'GET', path: '/api/world/runtime-hits', auth: 'public', handler: () => ({ body: { ok: true, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json') } } }) },
+    { method: 'POST', path: '/api/world/sleep-now', auth: 'public', handler: () => {
+      try { const result = l2Runtime.sleep(); return { body: { ok: true, result, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json') } } }; } catch (e) { return { status: 500, body: { ok: false, error: 'SLEEP_FAILED', message: String(e?.message || e) } }; }
+    } },
   ];
 }
