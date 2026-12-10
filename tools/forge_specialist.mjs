@@ -25,7 +25,7 @@ const KINDS = new Set(['raw_text', 'error_log', 'repo_artifact', 'chat_turn']);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function writeJsonAtomic(file, obj) { writeJsonAtomicCore(file, obj); return file; } // 复用 core/safe_io，仅保留「返回路径」契约
+const saveAtomicWithPath = (file, obj) => { writeJsonAtomicCore(file, obj); return file; };
 
 export function forgeSpecialist({ domain, rawItems = [], repoDir = null, outDataDir, availableModels = [], now = Date.now() } = {}) {
   const dom = str(domain);
@@ -67,7 +67,7 @@ export function forgeSpecialist({ domain, rawItems = [], repoDir = null, outData
   // ⑥ 专才档案原子落盘（coder_brief_plugins 与 GET /api/world/lean-meta 只读它）
   const sorryHoles = state.sorryHoles.map((h) => ({ id: h.id, key: h.key, label: h.label, text: h.text, scope: h.scope, isSorry: true }));
   const profile = { version: 1, domain: dom, forgedAt: now, activeScopes: [...state.openScopes], sorryHoles, foragingPlan: sorryHoles.map((h) => ({ holeId: h.id, ...compileForagingQueries(h, { domain: dom }) })).filter((p) => p.ok), tacticalDiscipline: [...TACTICAL_DISCIPLINE], selfModel: { blindSpots: self.blindSpots, acquisitionPlaybook: self.acquisitionPlaybook, briefLine: self.briefLine }, modelRouting, counts: { facts: facts.length, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, quarantined: refinery.stats.quarantined } };
-  const profilePath = writeJsonAtomic(path.join(outDataDir, 'specialist_profile.json'), profile);
+  const profilePath = saveAtomicWithPath(path.join(outDataDir, 'specialist_profile.json'), profile);
   return { ok: true, domain: dom, blockedDirtyCount, mergedDuplicates: meta.mergedDuplicates, atlasSummary: atlasSnapshot(atlas), flywheelSummary, sorryHoles, tacticalDiscipline: [...TACTICAL_DISCIPLINE], modelRouting, selfModel: profile.selfModel, foragingPlan: profile.foragingPlan, profilePath };
 }
 

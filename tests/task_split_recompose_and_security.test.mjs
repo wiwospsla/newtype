@@ -109,7 +109,7 @@ test('④ run_project_cmd：真子进程 + 密钥隔离 + 拦截不执行 + 超�
     'big.mjs': "process.stdout.write('x'.repeat(200000));",
     'fail.mjs': 'process.exit(3);',
   });
-  t.after(() => { fs.rmSync(data, { recursive: true, force: true, maxRetries: 6, retryDelay: 80 }); fs.rmSync(proj, { recursive: true, force: true, maxRetries: 6, retryDelay: 80 }); });
+  t.after(() => { for (const d of [data, proj]) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 120 }); } catch {} } });
   const saved = { k: process.env.OPENAI_API_KEY, d: process.env.DEEPSEEK_API_KEY };
   process.env.OPENAI_API_KEY = 'sk-host-secret'; process.env.DEEPSEEK_API_KEY = 'ds-host-secret';
   t.after(() => { for (const [e, v] of [['OPENAI_API_KEY', saved.k], ['DEEPSEEK_API_KEY', saved.d]]) { if (v === undefined) delete process.env[e]; else process.env[e] = v; } });

@@ -43,11 +43,22 @@ export function selectPolicyA(dataDir, { bucket = 'default', k = 3 } = {}) {
   return { ok: true, generatedAt: snap.generatedAt, ranking, shortChains: snap.shortChains ?? [] };
 }
 
-const readDecisions = (dataDir) => {
+const MAX_DECISIONS_BYTES = 1048576; // 1MB 尾部有界窗：防止空闲 O(n) 全量读盘拖垮进程
+const readDecisions = (dataDir, { maxBytes = MAX_DECISIONS_BYTES } = {}) => {
+  const file = path.join(String(dataDir), DECISIONS_FILE);
+  let fd = null;
   try {
-    return fs.readFileSync(path.join(String(dataDir), DECISIONS_FILE), 'utf8').split(/\r?\n/).filter(Boolean)
-      .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-  } catch { return []; }
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    if (size <= 0) return [];
+    const len = Math.min(size, Math.max(4096, Number(maxBytes) || MAX_DECISIONS_BYTES));
+    const start = size - len;
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, start);
+    let raw = buf.toString('utf8');
+    if (start > 0) { const nl = raw.indexOf('\n'); raw = nl >= 0 ? raw.slice(nl + 1) : ''; } // 丢弃窗口左端残行
+    return raw.split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  } catch { return []; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch { /* closed */ } } }
 };
 
 /** 判断是否该复盘：返回触发信号数组（空 = 不用跑） */

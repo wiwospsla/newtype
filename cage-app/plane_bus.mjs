@@ -15,9 +15,9 @@ export function appendJsonl(file, obj, writeQueue = null) {
 }
 
 /** 原子写 JSON：底层复用 core/safe_io.writeJsonAtomic，这里只把「抛错」转成 noteFault + 返回 false（plane 调用方依赖布尔契约，绝不抛） */
-export function writeJsonAtomic(file, data) {
+export const writeJsonAtomic = (file, data) => {
   try { writeJsonAtomicCore(file, data); return true; } catch (e) { return noteFault(`plane_bus.writeJson:${file}`, e, false); }
-}
+};
 
 export function createPlaneBus({ dataDir, writeQueue = null, ringSize = 200 } = {}) {
   const file = path.join(String(dataDir || ''), 'plane_events.jsonl');

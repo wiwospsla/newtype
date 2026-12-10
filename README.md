@@ -99,6 +99,9 @@ Client / IDE / Agent (Claude Code, Codex, Cursor, Promptfoo, SDK)
 2. **Scope of transparency**: Transparency and auditability apply strictly to the NewType proxy, rules, ledgers, and workbench. Upstream closed-weight model internals remain a black box (`上游闭源模型内部权重仍为黑箱`).
 3. **Offline benchmark disclaimer**: `npm run bench:ab` runs in `--mock` mode by default using scripted responses to verify the harness control loop; it does not represent real-world model accuracy. To evaluate real models, pass `--base-url` and `--model`.
 4. **No universal cross-model benchmark claims**: Effectiveness varies by task and upstream model; this repository does not claim universal speedup or accuracy multipliers across arbitrary workloads.
+5. **Production hot-path vs. on-demand / experimental modules (honest scope boundary)**:
+   - **Always-on production hot path (executed on live gateway traffic & verified by `NODE_V8_COVERAGE`)**: `cage-app/proxy.mjs`, `route_table.mjs`, `workbench_routes.mjs`, `security_control_plane.mjs`, `plane_bus.mjs`, `policy_plane.mjs`, `eval_plane.mjs`, `state_plane.mjs`, `project_workspace.mjs`, `task_runner.mjs`, and the L2 loop (`core/world_facade.mjs`, `core/scenario_splitter.mjs`, `core/ucb_ranker.mjs`, `core/ab_loop.mjs`, `core/thinking_engine.mjs`, `core/sleep_consolidation.mjs`, `core/storage_runtime.mjs`, `core/safe_io.mjs`, `core/unified_physics_world.mjs`).
+   - **On-demand / workbench / experimental `core/` library**: the remaining `core/*.mjs` modules are standalone zero-dependency building blocks invoked on demand via dedicated workbench APIs (`/api/world/*`, `/api/behavior/*`, `/api/conduit/*`, `/api/exploration/*`), CLI/MCP, or `tools/self_repurpose.mjs` — they are **not** executed on every `/v1/chat/completions` request.
 
 ---
 
