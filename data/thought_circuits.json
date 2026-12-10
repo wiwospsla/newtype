@@ -1,60 +1,5 @@
 [
   {
-    "id": "tc-4c6ca24e",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] FREEZE_STATE: 锁定 TEST_NOT_GREEN#false 不再来回切换，合并 A/B 两侧改动后",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":220,\"rel_path\":\"tests/user_data_upload.）踩雷：[tests/user_data_upload.test.mjs lines 220-264 of 291] 220: assert.dee"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "3ed73791a4d0",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "4c6ca24eac93",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:43:31.632Z",
-    "hits": 5,
-    "lastHitAt": "2026-12-09T06:28:36.696Z"
-  },
-  {
-    "id": "tc-d0f35992",
-    "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），完成剩余的开源可移植性清零任务（注意本任务书无多余双引号，绝不碰 world_facade.mjs、零",
-    "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "3dd382b310c1",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "d0f35992ba1e",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:48:28.834Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T13:48:34.605Z"
-  },
-  {
     "id": "tc-8420c21b",
     "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），完成剩余的开源可移植性清零任务（注意本任务书无多余双引号，绝不碰 world_facade.mjs、零",
     "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
@@ -5669,5 +5614,63 @@
     "ts": "2026-12-10T01:47:37.023Z",
     "hits": 15,
     "lastHitAt": "2026-12-10T01:51:03.679Z"
+  },
+  {
+    "id": "tc-7ebe428f",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵循刚刚写定的 `D:\\newtype\\DESIGN.md` 与 `.cla",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd cage-app; sed -n 255,270p proxy.mjs; sed -n 3）踩雷：return ''; } const cookieHeader = (sid, secure = false) => `${COOKIE_N"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype/cage-app; sed -n 1,54p policy_plane.mjs; grep -n \"sort\" cockpit_search.mjs | head; grep -n \"mode\" human_co",
+    "conclusionHash": "fb8e24d39596",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "7ebe428fc986",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T02:36:49.426Z",
+    "hits": 16,
+    "lastHitAt": "2026-12-10T02:40:37.523Z"
+  },
+  {
+    "id": "tc-21c863cb",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵守 4 条红线（绝不改 `core/world_facade.mjs`、零",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd cage-app; cat idempotency.mjs drain.mjs state）踩雷：// cage-app/idempotency.mjs — 幂等键存储 + 死信队列（DLQ）。零外部依赖，纯 node 内置；落盘走 JS"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; sed -n 1,45p tests/production_governor_and_load.test.mjs | cut -c1-220; sed -n 20,60p tests/idempotency_d",
+    "conclusionHash": "76c8868fbfab",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "21c863cb9d5d",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T02:42:38.558Z",
+    "hits": 15,
+    "lastHitAt": "2026-12-10T02:48:19.652Z"
   }
 ]

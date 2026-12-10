@@ -59,6 +59,7 @@ import { createIdempotencyStore, createDlqStore } from './idempotency.mjs'; // �
 import { searchAndClassify } from './cockpit_search.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
+import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Box Studio 三栏透明工作台
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
@@ -259,7 +260,7 @@ const cookieHeader = (sid, secure = false) => `${COOKIE_NAME}=${sid}; HttpOnly; 
 const isSecureReq = (req) => Boolean(req.socket?.encrypted) || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
 const NO_STORE = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 /** 页面路由：全部纯静态 HTML，响应体里绝不含口令 —— 带全套浏览器头 curl 也只能拿到这份静态文件 */
-const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
+const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/studio': 'studio_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
 function resolveTarget(upstream, reqUrl) {
   const target = new URL(upstream);
   const base = target.pathname.replace(/\/+$/, '');
@@ -479,6 +480,12 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     { method: 'POST', path: '/api/cockpit/summon', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: humanCockpit.summonWidget({ text: String(b.value?.text || ''), lastAction: b.value?.lastAction || null, desiredEntities: b.value?.desiredEntities, actualEntities: b.value?.actualEntities, locks: b.value?.locks }) };
+    } },
+    // Glass-Box Studio：目录只读；run-node 单步透明执行 7 个模块（免口令，不写本体）
+    { method: 'GET', path: '/api/studio/catalog', auth: 'public', handler: () => ({ body: studioCatalog() }) },
+    { method: 'POST', path: '/api/studio/run-node', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      return runStudioNode(b.value, { dataDir, activeViewLoop, humanCockpit, policyPlane, statePlane });
     } },
     { method: 'POST', path: '/api/cockpit/confirm', auth: 'admin', handler: async (ctx) => {
       const csrf = csrfViolation(ctx.req); if (csrf) return { status: 403, body: { ok: false, ...csrf } };
@@ -1248,7 +1255,10 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     const u = new URL(req.url || '/', 'http://cage.local');
     const send = (code, type, s) => { res.writeHead(code, { 'content-type': type }); res.end(s); };
     const routed = await dispatchRoute(routeTable, { method: req.method, pathname: u.pathname, isAdmin: wardenTokenOk(req), req, url: u });
-    if (routed.handled) return send(routed.status, JSON_H['content-type'], JSON.stringify(routed.body ?? {}));
+    if (routed.handled) {
+      if (typeof routed.text === 'string') return send(routed.status, routed.contentType || 'text/plain; charset=utf-8', routed.text);
+      return send(routed.status, JSON_H['content-type'], JSON.stringify(routed.body ?? {}));
+    }
     if (req.method === 'GET' && (u.pathname === '/health' || u.pathname === '/healthz')) return send(200, JSON_H['content-type'], JSON.stringify({ ok: true, upstream, degradedReadOnly: state.degradedReadOnly }));
     // ★ 世界体检与只读视图端点（免写口令，只读不写）：/api/world/health|zoom|projection、/api/user-links、/api/handoff、/api/seal/audit、/api/sheaf/glue
     if (req.method === 'GET' && isWorldAdminPath(u.pathname) && await worldApi.handle(req, res, u)) return;

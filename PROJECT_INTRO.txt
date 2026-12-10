@@ -1,0 +1,52 @@
+NewType 项目简介（务实工程版 · 无浮夸口径）
+================================================
+
+一、这是什么
+------------
+NewType 是一个零外部 npm 依赖、基于原生 Node.js (>= 23.4.0, node:sqlite, node:http) 的
+透明代理网关、控制平面与反黑箱可视化工作台（MIT License）。
+
+它部署在你的终端/IDE/Agent 与上游 OpenAI/Anthropic 兼容接口之间，解决三件具体工程问题：
+1. 过程透明可调：每个工具和模块的输入（INPUT）、参数（PARAMS）、输出（OUTPUT）独立可见可改，
+   不把规则和中间态藏在黑箱提示词里；
+2. 生产级可控：内置延迟分位数（TTFT/Total P50/P95/P99）、并发舱壁（429 Retry-After）、
+   灰度自动熔断回滚、幂等键与脱敏死信队列（DLQ）、优雅排水、Prometheus/OTLP/Sentry 观测；
+3. 工程防呆与持续沉淀：提供项目灰模（graymodel）、带 SHA-256 回执的校验门禁（guard）、
+   多视图拓扑落差检测（view_sense_engine）、谦卑试探循环（active_view_loop）与四维分类经验检索。
+
+二、怎么快速跑起来
+------------------
+1. 验证本地环境与测试：
+   npm test
+   npm run audit:arch
+   npm run bench:load
+
+2. 启动网关与工作台（默认 18900 端口）：
+   cp .env.example .env
+   npm run start:cage
+   - 三栏透明工作台：http://127.0.0.1:18900/studio
+   - 聚光灯与经验检索：http://127.0.0.1:18900/
+   - 管理面板与实时 Diff：http://127.0.0.1:18900/warden
+   - OpenAPI 契约：http://127.0.0.1:18900/api/openapi.json
+
+3. Docker 一键启动：
+   docker compose up -d
+
+4. 命令行工具（无需额外安装依赖）：
+   node tools/cli.mjs doctor|graymodel|guard|probe|handoff|dlq|batch
+
+三、诚实边界说明
+----------------
+- 本项目是确定性工程护栏、数据结构与运行时代理，不能替代大模型本身的推理能力；
+- 透明与可审计范围仅限于 NewType 代理层、规则、账本和工作台，上游闭源模型内部权重仍为黑箱；
+- npm run bench:ab 默认使用 --mock 模式仅用于验证控制回路，不代表真实模型通过率；
+- 效果因具体任务和所选上游模型而异，本仓库不做夸大的通用性能倍数承诺。
+
+四、关键文档索引
+----------------
+- README.md：仓库英文/双语标准主页
+- CORE_MODULES_MAP.md：76 个 core/ 模块自动生成清单
+- DESIGN.md：三栏反黑箱工作台设计规范
+- NEWTYPE_4ROLE_WORKFLOW.md：多角色协作与 CI 验真流程
+- NewType_全量思想理论与工程架构总纲_v3.txt：完整理论与工程总纲
+- 项目排查与修复速查手册.txt：排错与维护手册
