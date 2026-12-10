@@ -2,6 +2,7 @@
 // 聚合 experiences_data.json / scold_lessons.json / custom_rules.json（及可选原话），每条打 4 维标签：kind / scene / severity / lengthBucket。
 import path from 'node:path';
 import { readJsonOr } from '../core/safe_io.mjs';
+import { classifyMemoryTier } from './dynamic_storage.mjs';
 
 export const SCENES = ['工具执行', '测试验证', '架构红线', '文件读写', '路由协议', '界面交互', '其他'];
 const SCENE_RULES = [
@@ -71,7 +72,7 @@ function decorate(it) {
   return {
     id: it.id, kind: it.kind, scene: sceneOf(probe), severity, lengthBucket: lengthBucketOf(len), length: len,
     summary: clip(it.title || it.text, 80), text: it.text, repeatCount: it.repeatCount, hits: it.hits, ts: it.ts, source: it.source,
-    noise: isNoise(it),
+    noise: isNoise(it), memoryTier: classifyMemoryTier(it, Date.now()),
   };
 }
 

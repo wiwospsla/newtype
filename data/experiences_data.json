@@ -28169,5 +28169,77 @@
     "contentHash": "11aba21df8a3",
     "schemaVersion": 1,
     "ts": "2026-12-10T05:16:56.701Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：['工具执行', /工具|命令|执行|shell|powershell|bash|npm|node |调用|报错|exit|进程|tool/i],",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "67d1bf961396",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T05:35:40.749Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (code === 'ENOENT' || code === 'ENOTDIR') return fallback;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c3b11ac60491",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T05:35:50.051Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：# [safe_io] 首次兜底 dynamic_storage.tailJsonl.line: SyntaxError Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "232231db4a07",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T05:37:57.264Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：failureType: 'hookFailed'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "13163eb1629c",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T05:38:10.836Z"
   }
 ]

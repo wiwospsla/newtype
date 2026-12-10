@@ -32,6 +32,8 @@ const G2 = [
   f('exp-tree', 'g2', 'easy', '经验树 /api/exp-tree', '经验按场景组成的树，可加 ?q= 检索。', 'GET', '/api/exp-tree'),
   f('backups', 'g2', 'easy', '备份列表 /api/backups', '定时备份清单与最近一次备份状态（需管理授权）。', 'GET', '/api/backups'),
   f('playbook', 'g2', 'normal', '活作弊单账本 /api/playbook', '诱人错路 → 分叉点 → 正解动作的账本。', 'GET', '/api/playbook'),
+  f('shape-search', 'g2', 'normal', '🔎 全项目好视图形状查找 (/api/search/shape)', '按特征形状搜全仓同类坑或同构模块（sub 子形状包含 / eq 等价）。', 'POST', '/api/search/shape', { sampleBody: { queryFeatures: ['full_file_read', 'jsonl_unindexed'], mode: 'sub', minScore: 0.5, limit: 10 } }),
+  f('commonsense', 'g2', 'normal', '🧭 常识框与话外之意提炼 (/api/commonsense/infer)', '多个独立好视图重叠，提炼你没明说的话外之意，并过上升思维门禁。', 'POST', '/api/commonsense/infer', { sampleBody: { utterance: '界面又乱了，整理一下', proposal: {} } }),
   f('quotes', 'g2', 'normal', '原话检索 /api/quotes/search', '按关键词精确查你历史上说过的原话（#编号）。', 'GET', '/api/quotes/search?q=规则'),
 ];
 

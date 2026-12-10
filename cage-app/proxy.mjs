@@ -63,6 +63,8 @@ import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Bo
 import { getFullFeatureTree } from './feature_catalog.mjs'; // 左侧功能树目录（免口令只读）
 import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
 import { noteFault } from '../core/safe_io.mjs';
+import { searchProjectByShape } from './shape_search_engine.mjs'; // 全项目好视图形状查找
+import { inferImplicature, enforceElevationGate } from '../core/commonsense_frame.mjs'; // 常识框 + 上升思维门禁
 import { createArtifactStore, ARTIFACT_KINDS } from './artifact_store.mjs'; // 全仓统一持久化保存中心
 import { createHierarchicalGovernor } from './hierarchical_governor.mjs'; // 递归分层统御官
 import { createCapabilityRadar, PROBES as RADAR_PROBES } from './capability_radar.mjs'; // 5 维能力雷达
@@ -467,6 +469,20 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     { method: 'GET', path: '/api/cockpit/search', auth: 'public', handler: (ctx) => {
       const q = ctx?.url?.searchParams; const g = (k) => q?.get(k) ?? undefined;
       return { body: searchAndClassify(dataDir, { q: g('q'), kind: g('kind'), scene: g('scene'), severity: g('severity'), lengthBucket: g('lengthBucket'), cleanOnly: g('cleanOnly'), sort: g('sort'), page: g('page'), pageSize: g('pageSize') }) };
+    } },
+    // 全项目好视图形状查找（免口令只读）：默认 sub 搜同类坑，eq 找同构模块
+    { method: 'POST', path: '/api/search/shape', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+      return { body: searchProjectByShape({ rootDir, dataDir, queryFeatures: Array.isArray(v.queryFeatures) ? v.queryFeatures.map(String) : [], queryVector: v.queryVector && typeof v.queryVector === 'object' ? v.queryVector : {}, mode: v.mode === 'eq' ? 'eq' : 'sub', minScore: Number.isFinite(Number(v.minScore)) ? Number(v.minScore) : 0.5, limit: Number(v.limit) || 30 }) };
+    } },
+    // 常识框与话外之意提炼（免口令只读）：可选带 proposal 过上升思维门禁
+    { method: 'POST', path: '/api/commonsense/infer', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      const inf = inferImplicature({ utterance: String(v.utterance || v.text || '').slice(0, 4000), views: Array.isArray(v.views) ? v.views : [], userProfile: v.userProfile || {}, projectLayout: v.projectLayout || {} });
+      return { body: { ...inf, elevation: enforceElevationGate(v.proposal || {}) } };
     } },
     // 好视图神经拓扑感官：GET 从 4 个真实平面组装 intent/struct/runtime/memory 四视图（只读，不写盘）；POST 允许传入自定义 views/probes 现场推演
     { method: 'GET', path: '/api/cockpit/views', auth: 'public', handler: () => ({ body: evaluateViewSense({ views: buildLiveViews(), tau: 0.7 }) }) },

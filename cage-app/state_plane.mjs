@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { noteFault } from '../core/safe_io.mjs';
 import { appendJsonl } from './plane_bus.mjs';
+import { tailJsonl } from './dynamic_storage.mjs';
 
 const sha12 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 12);
 const sizeOf = (v) => (Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0));
@@ -92,5 +93,11 @@ export function createStatePlane({ dataDir, bus = null } = {}) {
     return { aligned: issues.length === 0, partial: s.partial, counts: s.counts, issues };
   }
 
-  return { snapshot, diff, alignCheck, snapFile };
+  /** 有界尾部读取（只读末尾字节窗，不整文件进内存）：name ∈ receipts|planeEvents|snapshots */
+  function tail(name, opts = {}) {
+    const file = name === 'snapshots' ? snapFile : files[name];
+    return file ? tailJsonl(file, opts) : { exists: false, rows: [], badLines: 0, size: 0, bytesRead: 0, truncatedHead: false };
+  }
+
+  return { snapshot, diff, alignCheck, tail, snapFile };
 }

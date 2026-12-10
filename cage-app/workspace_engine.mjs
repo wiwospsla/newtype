@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { synthesizeUpstreamReport, LEVELS } from '../core/mediator_governor.mjs';
 import { noteFault } from '../core/safe_io.mjs';
 import { searchAndClassify } from './cockpit_search.mjs';
+import { inferImplicature } from '../core/commonsense_frame.mjs';
 
 export const WIDGET_IDS = Object.freeze(['governor_chat', 'waterfall_trace', 'sense_progress', 'experience_notes', 'live_monitor', 'param_knobs']);
 const WIDGET_LABELS = { governor_chat: '统御官对话', waterfall_trace: '瀑布流', sense_progress: '进度尺', experience_notes: '经验便签', live_monitor: '监控脉搏', param_knobs: '参数旋钮' };
@@ -203,16 +204,22 @@ export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {
     });
   }
 
+  let implicatures = []; let commonsenseAdvice = '';
+  await runStep('commonsense', '听话外之意', () => inferImplicature({ utterance: q, views: d.commonsenseViews || [], userProfile: d.userProfile || {}, projectLayout: d.projectLayout || {} }), (r) => {
+    implicatures = Array.isArray(r?.implicatures) ? r.implicatures : []; commonsenseAdvice = implicatures.length ? r.humanAdvice : '';
+    return { summary: implicatures.length ? `听出 ${implicatures.length} 层话外之意` : '按字面理解即可', detail: clip(r, 600) };
+  });
+
   const levels = {};
   for (const lv of LEVELS) levels[lv] = synthesizeUpstreamReport(sources, { level: lv, prefs: { conclusionsFirst: true, hideJargon: lv === 'L0' } });
   const alerts = levels.L0.unresolvedAlerts || [];
   const failed = steps.filter((s) => s.status === 'failed').length;
   const baseHeadline = alerts.length ? `有 ${alerts.length} 处要留意：${alerts.map((a) => a.risk).filter(Boolean).slice(0, 2).join('；')}` : '一切正常，我这边都核对过了。';
-  const headline = advice ? baseHeadline + advice : baseHeadline;
+  const headline = [baseHeadline + (advice || ''), commonsenseAdvice].filter(Boolean).join(' ');
   const overviewRaw = steps.find((s) => s.name === 'overview')?.raw;
   const retreatCount = Number(overviewRaw?.retreat?.count ?? overviewRaw?.retreat?.pending ?? overviewRaw?.retreatLight?.count ?? 0) || 0;
   return {
     ok: true, traceId, durationMs: Date.now() - t0, headline, retreatCount, failedSteps: failed,
-    level, levels, openSelfPosition: osp, breakoutAdvice: advice, waterfall: steps, raw: { text: q, sources: sources.map((s) => ({ id: s.id, verbatimRef: s.verbatimRef, status: s.status })) },
+    level, levels, implicatures, openSelfPosition: osp, breakoutAdvice: advice, waterfall: steps, raw: { text: q, sources: sources.map((s) => ({ id: s.id, verbatimRef: s.verbatimRef, status: s.status })) },
   };
 }
