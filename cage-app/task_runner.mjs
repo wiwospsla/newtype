@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { parseSafeCommand, scrubChildEnv } from '../core/project_security_policy.mjs';
 import { noteFault } from '../core/safe_io.mjs';
 import { detectProjectStack } from './project_workspace.mjs';
 
@@ -24,8 +26,64 @@ function sleep(ms, signal) {
   });
 }
 
-/** 安全内置动作：只读 / 只做延时，不执行任何外部命令 */
+/** 内置动作：只读 / 延时 / run_project_cmd（仅经 parseSafeCommand 校验的白名单命令，shell:false，环境变量清洗） */
+const OUT_CAP = 65536;
+const CMD_TIMEOUT_DEFAULT = 30000;
+const CMD_TIMEOUT_MAX = 120000;
+
+/** 只用 shell:false 启动：node 直接用 process.execPath；Windows 的 npm/npx 用 node 跑其 cli js（避开 .cmd 与 CVE-2024-27980）；其余按名字直接 spawn */
+function resolveLauncher(parsed) {
+  if (parsed.bin === 'node') return { file: process.execPath, args: parsed.args };
+  if (process.platform === 'win32' && (parsed.bin === 'npm' || parsed.bin === 'npx')) {
+    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', `${parsed.bin}-cli.js`);
+    if (!fs.existsSync(cli)) throw new Error(`LAUNCHER_UNAVAILABLE:${parsed.bin}`);
+    return { file: process.execPath, args: [cli, ...parsed.args] };
+  }
+  return { file: parsed.bin, args: parsed.args };
+}
+
+function runCapped({ file, args, cwd, timeoutMs, signal }) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new AbortedError(String(signal.reason || 'aborted')));
+    const detached = process.platform !== 'win32';
+    const child = spawn(file, args, { cwd, env: scrubChildEnv(process.env), shell: false, windowsHide: true, detached, stdio: ['ignore', 'pipe', 'pipe'] });
+    const killTree = () => {
+      try { if (detached && child.pid) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch (e) { noteFault('task_runner.kill', e, null); }
+    };
+    const out = { stdout: '', stderr: '' }; let truncated = false; let timedOut = false; let settled = false;
+    const take = (k) => (chunk) => {
+      const room = OUT_CAP - Buffer.byteLength(out[k]);
+      if (room <= 0) { truncated = true; return; }
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      if (buf.length > room) { truncated = true; out[k] += buf.subarray(0, room).toString('utf8'); } else out[k] += buf.toString('utf8');
+    };
+    child.stdout.on('data', take('stdout')); child.stderr.on('data', take('stderr'));
+    const done = (fn) => { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); child.stdout?.removeAllListeners('data'); child.stderr?.removeAllListeners('data'); fn(); };
+    const timer = setTimeout(() => { timedOut = true; killTree(); }, timeoutMs);
+    const onAbort = () => { killTree(); done(() => reject(new AbortedError(String(signal.reason || 'aborted')))); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    child.on('error', (e) => done(() => reject(e)));
+    child.on('close', (code, sig) => done(() => {
+      if (signal?.aborted) return reject(new AbortedError(String(signal.reason || 'aborted')));
+      resolve({ exitCode: code, signal: sig, timedOut, truncated, stdout: out.stdout, stderr: out.stderr });
+    }));
+  });
+}
+
 const BUILTIN = {
+  run_project_cmd: async ({ project, spec, signal }) => {
+    const cfg = project.config || {};
+    const cmd = typeof spec.command === 'string' && spec.command.trim() ? spec.command : (spec.kind === 'build' ? cfg.buildCommand : cfg.testCommand);
+    const parsed = parseSafeCommand(cmd, { language: project.stack?.language });
+    if (!parsed.ok) throw new Error(`COMMAND_BLOCKED:${parsed.error}`); // 校验不过绝不执行
+    const cwd = fs.realpathSync(project.projectDir);
+    const timeoutMs = Math.min(CMD_TIMEOUT_MAX, Math.max(1, Number(spec.timeoutMs) || CMD_TIMEOUT_DEFAULT));
+    const r = await runCapped({ ...resolveLauncher(parsed), cwd, timeoutMs, signal });
+    const result = { command: String(cmd).slice(0, 200), ...r };
+    if (r.timedOut) throw new Error(`COMMAND_TIMEOUT:${timeoutMs}ms`);
+    if (r.exitCode !== 0) throw new Error(`COMMAND_FAILED:exit=${r.exitCode} ${r.stderr.slice(-150)}`);
+    return result;
+  },
   detect_stack: async ({ project }) => { const s = detectProjectStack(project.projectDir); return { language: s.language, frameworks: s.frameworks, buildCommand: s.buildCommand, testCommand: s.testCommand }; },
   delay_step: async ({ spec, signal }) => { const ms = Math.min(MAX_DELAY_MS, Math.max(0, Number(spec.ms) || 0)); await sleep(ms, signal); return { waitedMs: ms }; },
   verify_files: async ({ project, spec }) => {
@@ -47,7 +105,7 @@ const BUILTIN = {
 };
 export const BUILTIN_ACTIONS = Object.keys(BUILTIN);
 
-export function createTaskRunner({ projectRegistry, dataDir } = {}) {
+export function createTaskRunner({ projectRegistry, dataDir, planeBus = null } = {}) {
   if (!projectRegistry) throw new Error('createTaskRunner: 缺少 projectRegistry');
   const tasks = new Map(); // taskId -> { task, controller, gate, wake }
 
@@ -55,6 +113,9 @@ export function createTaskRunner({ projectRegistry, dataDir } = {}) {
   const journalFile = (t) => path.join(projectRegistry.getProjectDataDir(t.projectId), 'tasks.jsonl');
   function journal(t, extra = {}) {
     try { fs.appendFileSync(journalFile(t), JSON.stringify({ ts: new Date().toISOString(), taskId: t.taskId, status: t.status, ...extra, task: snapshot(t) }) + '\n', 'utf8'); } catch (e) { noteFault('task_runner.journal', e, null); }
+    if (planeBus && typeof planeBus.emit === 'function') {
+      try { planeBus.emit({ plane: 'agent', kind: `task.${extra.type || 'event'}`, data: { taskId: t.taskId, projectId: t.projectId, status: t.status, title: t.title, step: extra.step ?? null } }); } catch (e) { noteFault('task_runner.planeBus', e, null); }
+    }
   }
   const setStatus = (rec, status, extra = {}) => { rec.task.status = status; rec.task.updatedAt = new Date().toISOString(); journal(rec.task, { type: 'status', ...extra }); };
 

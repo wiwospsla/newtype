@@ -415,7 +415,12 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     ];
   };
   const projectRegistry = createProjectRegistry(dataDir);
-  const taskRunner = createTaskRunner({ projectRegistry, dataDir });
+  const taskRunner = createTaskRunner({ projectRegistry, dataDir, planeBus });
+  planeBus.on('agent', (ev) => {
+    if (ev?.kind === 'task.status' && (ev.data?.status === 'completed' || ev.data?.status === 'failed')) {
+      conduitRouter.recordFeedback({ situation: `project_task:${ev.data.projectId || 'default'}`, actionId: ev.data.title || 'task', success: ev.data.status === 'completed', note: `status=${ev.data.status}` });
+    }
+  });
   const routeTable = createRouteTable([
     { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
     { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {

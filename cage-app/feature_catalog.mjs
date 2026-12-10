@@ -39,6 +39,8 @@ const G1 = [
   f('agents', 'g1', 'normal', '已有智能体一览 /api/agents', '列出所有可用的智能体。', 'GET', '/api/agents'),
   f('projects', 'g1', 'easy', '📁 项目目录识别与数据隔离 (/api/projects)', '选择项目目录，自动识别语言/框架并推断构建与测试命令；每个项目的配置、任务历史、笔记按目录物理隔离。', 'GET', '/api/projects'),
   f('tasks', 'g1', 'easy', '⏯️ 任务闭环控制（暂停/恢复/终止）(/api/tasks)', '任务独立于 HTTP 请求运行：queued→running↔paused→completed|aborted|failed，可暂停、继续、终止。', 'GET', '/api/tasks'),
+  f('task-split', 'g1', 'normal', '✂️ 任务流拆分与重组 (/api/tasks/split)', '把大任务拆成带依赖与检查点的原子步骤 DAG，可重排/删改/插入，并只重跑被改动的下游（/api/tasks/recompose）。', 'POST', '/api/tasks/split', { sampleBody: { title: '验证项目', goal: '跑通测试', stack: { language: 'Node.js', markers: ['package.json'] } } }),
+  f('security-audit', 'g1', 'normal', '🛡️ 项目安全边界体检 (/api/projects/security-audit)', '检查构建/测试命令是否过白名单、有无敏感文件，给出最小权限建议与 A/B/C 评级。', 'POST', '/api/projects/security-audit', { sampleBody: { stack: { language: 'Node.js' }, config: { testCommand: 'npm test' } } }),
 ];
 
 const G2 = [

@@ -15,6 +15,8 @@ import { PROBES as RADAR_PROBES } from './capability_radar.mjs';
 import { runExplorationStep, evaluateOrganPromotion } from '../core/exploration_gene.mjs';
 import { buildSelfManifest } from '../tools/self_repurpose.mjs';
 import { BUILTIN_ACTIONS } from './task_runner.mjs';
+import { splitTaskFlow, recomposeTaskFlow, buildPartialRerun, flowToTaskSteps } from './task_flow_composer.mjs';
+import { auditProjectSecurity } from '../core/project_security_policy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -241,6 +243,29 @@ function buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner }) {
     post('/api/projects/config', (v) => ({ body: { ok: true, project: projectRegistry.updateProjectConfig(String(v.projectId || projectRegistry.getActiveProject()?.projectId || ''), { buildCommand: v.buildCommand, testCommand: v.testCommand, notes: v.notes }) } })),
     { method: 'GET', path: '/api/tasks', auth: 'public', handler: (ctx) => { const pid = ctx?.url?.searchParams?.get('projectId') || null; return { body: { ok: true, builtinActions: BUILTIN_ACTIONS, tasks: taskRunner.listTasks({ projectId: pid }) } }; } },
     post('/api/tasks/start', (v) => ({ body: { ok: true, task: taskRunner.startTask({ projectId: v.projectId || null, title: v.title, steps: Array.isArray(v.steps) ? v.steps.filter((s) => typeof s === 'string' || (s && typeof s === 'object' && typeof s.run !== 'function')) : [] }) } })),
+    // 任务流拆分 / 重组 / 局部重跑（纯计算，不执行任何命令）
+    post('/api/tasks/split', (v) => {
+      const pid = v.projectId || (v.stack ? '' : projectRegistry.getActiveProject()?.projectId) || '';
+      const stack = v.stack && typeof v.stack === 'object' ? v.stack : (pid ? projectRegistry.getProject(pid)?.stack : null);
+      const r = splitTaskFlow({ title: v.title, steps: v.steps, goal: v.goal, stack });
+      return r.ok ? { body: { ...r, taskSteps: flowToTaskSteps(r.flow) } } : { status: 400, body: r };
+    }),
+    post('/api/tasks/recompose', (v) => {
+      const r = recomposeTaskFlow(v.flow, { order: v.order ?? null, dropIds: v.dropIds, insertSteps: v.insertSteps, replaceMap: v.replaceMap });
+      if (!r.ok) return { status: 400, body: r };
+      const body = { ...r, taskSteps: flowToTaskSteps(r.flow) };
+      if (Array.isArray(v.completedStepIds)) body.partialRerun = buildPartialRerun(r.flow, v.completedStepIds);
+      return { body };
+    }),
+    // 项目安全边界体检：只接受已登记项目（projectId / 活动项目）的目录，不接受任意路径
+    post('/api/projects/security-audit', (v) => {
+      const pid = String(v.projectId || projectRegistry.getActiveProject()?.projectId || '');
+      const proj = pid ? projectRegistry.getProject(pid) : null;
+      if (pid && !proj) throw new Error('PROJECT_NOT_FOUND');
+      const stack = proj ? { ...proj.stack, buildCommand: proj.config?.buildCommand, testCommand: proj.config?.testCommand } : (v.stack && typeof v.stack === 'object' ? v.stack : {});
+      const config = v.config && typeof v.config === 'object' ? v.config : (proj?.config || {});
+      return { body: { ...auditProjectSecurity({ projectDir: proj?.projectDir || '', stack, config }), projectId: proj?.projectId || '' } };
+    }),
     taskAct('/api/tasks/pause', (id) => taskRunner.pauseTask(id)),
     taskAct('/api/tasks/resume', (id) => taskRunner.resumeTask(id)),
     taskAct('/api/tasks/abort', (id, v) => taskRunner.abortTask(id, v.reason || 'user_abort')),

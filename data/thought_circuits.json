@@ -1,30 +1,5 @@
 [
   {
-    "id": "tc-4223995a",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "65c669c45763",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "4223995aa6ab",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:49:22.909Z",
-    "hits": 0
-  },
-  {
     "id": "tc-c098d785",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
@@ -5686,5 +5661,34 @@
     "ts": "2026-12-10T09:01:44.168Z",
     "hits": 18,
     "lastHitAt": "2026-12-10T09:07:08.029Z"
+  },
+  {
+    "id": "tc-8d7b2b83",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按最安全、独立、零 Bug 的工程标准（OWASP Command Injec",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\task_runner.mjs\"}）踩雷：1 // cage-app/task_runner.mjs — 独立于 HTTP 连接的闭环任务执行器（零外部依赖，复用 core/safe"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -n 75,92p cage-app/project_workspace.mjs; grep -n \"total\\|counts\\|length\" tests/unified_feature_tree_ui.test.mjs | h",
+    "conclusionHash": "870076e3f9b3",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "8d7b2b83beef",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T09:21:28.367Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-10T09:24:22.502Z"
   }
 ]
