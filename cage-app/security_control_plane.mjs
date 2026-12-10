@@ -95,6 +95,9 @@ export function createSecurityControlPlane({ dataDir, taskRunner = null, planeBu
 
   function verifyAuditChain() {
     const lines = readAuditLines();
+    if (lines.length === 0 && (entries > 0 || head !== GENESIS)) {
+      return { ok: false, brokenAtIndex: 0, expectedHash: head, actualHash: GENESIS, reason: 'AUDIT_LOG_DELETED_OR_TRUNCATED' };
+    }
     let prev = GENESIS;
     for (let i = 0; i < lines.length; i += 1) {
       let e = null;
@@ -104,12 +107,25 @@ export function createSecurityControlPlane({ dataDir, taskRunner = null, planeBu
       if (e.prevHash !== prev || e.hash !== expectedHash) return { ok: false, brokenAtIndex: i, expectedHash, actualHash: String(e.hash ?? ''), reason: e.prevHash !== prev ? 'PREV_HASH_MISMATCH' : 'HASH_MISMATCH' };
       prev = e.hash;
     }
+    if (entries > 0 && lines.length < entries) {
+      return { ok: false, brokenAtIndex: lines.length, expectedHash: head, actualHash: prev, reason: 'AUDIT_LOG_TRUNCATED' };
+    }
     return { ok: true, entries: lines.length, headHash: prev };
   }
 
-  // ---- 急停 ----
+  // ---- 急停（fail-closed：若 kill_switch.json 存在但损坏/不可读，绝不静默解除急停，保守上锁！）----
   const idleKill = { halted: false, reason: '', actor: '', since: '', abortedTasks: [] };
-  let kill = { ...idleKill, ...readJsonOr(killFile, idleKill, 'security.kill.read') };
+  let kill = { ...idleKill };
+  if (fs.existsSync(killFile)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(killFile, 'utf8'));
+      if (parsed && typeof parsed === 'object') kill = { ...idleKill, ...parsed };
+      else kill = { ...idleKill, halted: true, reason: 'KILL_FILE_CORRUPTED', actor: 'system', since: new Date().toISOString() };
+    } catch (e) {
+      noteFault('security.kill.read', e, null);
+      kill = { ...idleKill, halted: true, reason: 'KILL_FILE_UNREADABLE', actor: 'system', since: new Date().toISOString() };
+    }
+  }
   const persistKill = () => writeJsonAtomic(killFile, kill);
   const emit = (kind, data) => { if (planeBus?.emit) { try { planeBus.emit({ plane: 'security', kind, data }); } catch (e) { noteFault('security.planeBus', e, null); } } };
 

@@ -35,7 +35,8 @@ export function createUcbRanker(opts = {}) {
     },
     update(chainId, reward, ctx = {}) {
       const x = cell(String(ctx.bucket ?? 'default'), String(chainId));
-      x.n += 1; x.sum += num(reward);
+      const clamped = Math.min(1, Math.max(0, num(reward)));
+      x.n += 1; x.sum += clamped;
       return { n: x.n, mean: x.sum / x.n };
     },
     snapshot() { return JSON.parse(JSON.stringify({ cfg, buckets })); },
@@ -75,7 +76,8 @@ export class AffordanceRegistry {
     if (!card) return { rewritten: false, version: 0, pending: 0, error: 'NO_CARD' };
     const sid = String(sampleId ?? '');
     if (!sid) return { rewritten: false, version: card.version, pending: 0, error: 'SAMPLE_ID_REQUIRED' };
-    const key = JSON.stringify(patch ?? {});
+    const pObj = patch && typeof patch === 'object' ? patch : {};
+    const key = JSON.stringify(Object.fromEntries(Object.keys(pObj).sort().map((k) => [k, pObj[k]])));
     if (!card.failSamples.some((s) => s.sampleId === sid)) card.failSamples.push({ sampleId: sid, reason: String(reason), patchKey: key, patch });
     const independent = new Set(card.failSamples.filter((s) => s.patchKey === key).map((s) => s.sampleId));
     if (independent.size < 2) return { rewritten: false, version: card.version, pending: independent.size };

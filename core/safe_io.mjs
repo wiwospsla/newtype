@@ -7,6 +7,7 @@ import path from 'node:path';
 const MAX_SITES = 200; // 出处数封顶，故障再多内存也有界
 const sites = new Map(); // site -> { count, lastCode, lastMessage, lastAt }
 let total = 0;
+let droppedSites = 0;
 
 /** 登记一次被兜底的故障并原样返回 fallback：用法 `catch (e) { return noteFault('出处', e, []); }` */
 export function noteFault(site, err, fallback) {
@@ -15,7 +16,7 @@ export function noteFault(site, err, fallback) {
   const key = String(site || 'unknown');
   let s = sites.get(key);
   if (!s) {
-    if (sites.size >= MAX_SITES) return fallback;
+    if (sites.size >= MAX_SITES) { total += 1; droppedSites += 1; return fallback; }
     s = { count: 0, lastCode: '', lastMessage: '', lastAt: '' }; sites.set(key, s);
     process.stderr.write(`[safe_io] 首次兜底 ${key}: ${code} ${String(err?.message || err).slice(0, 160)}\n`); // 同一出处只提示一次，不刷屏
   }
@@ -32,11 +33,11 @@ export function readJsonOr(file, fallback, site = 'readJsonOr') {
 export function faultSnapshot() {
   const bySite = {};
   for (const [k, v] of sites) bySite[k] = { ...v };
-  return { total, sites: sites.size, bySite };
+  return { total, sites: sites.size, droppedSites, bySite };
 }
 
 /** 仅测试用：清空计数 */
-export function resetFaults() { sites.clear(); total = 0; }
+export function resetFaults() { sites.clear(); total = 0; droppedSites = 0; }
 
 /** 原子写 JSON：先写同目录临时文件再 rename，失败时清理临时文件并把异常抛给调用方（不吞） */
 export function writeJsonAtomic(file, data) {

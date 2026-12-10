@@ -38,6 +38,8 @@ export function createThinkingSession({ maxWordsPerStep = 200, maxStallSteps = 2
       const f = asStr(falsifier).trim();
       if (!h) throw new Error('REJECTED_NO_HYPOTHESIS: 结论不是假设，必须写清要验证什么');
       if (!f) throw new Error('REJECTED_NO_FALSIFIER: 缺可证伪反例(falsifier)，不准只给结论不给打脸条件');
+      const prev = hypotheses.find((x) => x.id === currentId && x.status === STATUS.ACTIVE);
+      if (prev) prev.status = STATUS.REFUTED;
       const rec = {
         id: `h${hypotheses.length + 1}`, hypothesis: h, falsifier: f,
         expectedOutcome: asStr(expectedOutcome), status: STATUS.ACTIVE,

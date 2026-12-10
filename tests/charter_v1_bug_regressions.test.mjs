@@ -7,8 +7,11 @@ import path from 'node:path';
 import { projectPurposePotential, calibrateSimulatorFromReceipt } from '../core/mental_simulator.mjs';
 import { runSleepConsolidation } from '../core/sleep_consolidation.mjs';
 import { parseSafeCommand } from '../core/project_security_policy.mjs';
-import { createUcbRanker } from '../core/ucb_ranker.mjs';
+import { createUcbRanker, AffordanceRegistry } from '../core/ucb_ranker.mjs';
 import { appendExecutionReceipt, verifyReceiptChain } from '../core/storage_runtime.mjs';
+import { createSecurityControlPlane } from '../cage-app/security_control_plane.mjs';
+import { noteFault, faultSnapshot, resetFaults } from '../core/safe_io.mjs';
+import { createThinkingSession, STATUS } from '../core/thinking_engine.mjs';
 
 test('D1/D4 回归：mental_simulator 环状图 BFS 不死循环 + status:"error" 必须判失败而非成功', () => {
   const cyc = projectPurposePotential({
@@ -80,4 +83,54 @@ test('铁则 #12 回归：appendExecutionReceipt 超长 traceId 自动截断至 
   const v = verifyReceiptChain(path.join(dir, 'execution_receipts.jsonl'));
   assert.equal(v.ok, true);
   assert.equal(v.count, 1);
+});
+
+test('批3 D6(P1) 回归：kill_switch.json 截断损坏时重启必须 fail-closed 保持 halted:true，绝不静默解除急停', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-kill-corrupt-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  fs.writeFileSync(path.join(dir, 'kill_switch.json'), '{"halted":true,"reason":"trunc', 'utf8');
+  const sec = createSecurityControlPlane({ dataDir: dir });
+  assert.equal(sec.isHalted(), true, '损坏的 kill_switch.json 必须 fail-closed 保守上锁');
+  assert.equal(sec.getStatus().reason, 'KILL_FILE_UNREADABLE');
+});
+
+test('批3 D5 回归：safe_io.noteFault 超过 200 个出处后 total 依然准确递增且 droppedSites > 0', () => {
+  resetFaults();
+  for (let i = 0; i < 205; i += 1) noteFault(`overflow_site_${i}`, new Error('boom'), null);
+  const snap = faultSnapshot();
+  assert.equal(snap.sites, 200);
+  assert.equal(snap.total, 205, 'total 绝不能因站点封顶而漏计');
+  assert.equal(snap.droppedSites, 5);
+  resetFaults();
+});
+
+test('批2 D1/D3/D5 回归：ucb_ranker clamp 极端 reward + AffordanceRegistry 键序无关 + thinking_engine 不遗弃 ACTIVE 假设', () => {
+  const r = createUcbRanker();
+  r.update('A', 1000);
+  r.update('B', -999);
+  assert.equal(r.snapshot().buckets.default.A.sum, 1);
+  assert.equal(r.snapshot().buckets.default.B.sum, 0);
+
+  const reg = new AffordanceRegistry([{ toolId: 't1' }]);
+  reg.recordFailure('t1', { sampleId: 's1', patch: { situation: 'a', cost: 2 } });
+  const res2 = reg.recordFailure('t1', { sampleId: 's2', patch: { cost: 2, situation: 'a' } });
+  assert.equal(res2.rewritten, true, '键序不同的相同 patch 必须识别为同一改写');
+
+  const sess = createThinkingSession();
+  sess.submitHypothesis({ hypothesis: 'h1', falsifier: 'f1' });
+  sess.submitHypothesis({ hypothesis: 'h2', falsifier: 'f2' });
+  assert.equal(sess.getState().hypotheses[0].status, STATUS.REFUTED, '切新假设时旧 ACTIVE 假设必须结案');
+});
+
+test('批3复审 D3(P1) 回归：删除或尾部截断 security_audit.jsonl 必须被 verifyAuditChain 检出而非返回 ok:true', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-audit-rm-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const sec = createSecurityControlPlane({ dataDir: dir });
+  sec.recordAudit({ action: 'a1' });
+  sec.recordAudit({ action: 'a2' });
+  assert.equal(sec.verifyAuditChain().ok, true);
+  fs.rmSync(path.join(dir, 'security_audit.jsonl'));
+  const vDel = sec.verifyAuditChain();
+  assert.equal(vDel.ok, false, '删除审计文件绝不能被当成合法空链');
+  assert.equal(vDel.reason, 'AUDIT_LOG_DELETED_OR_TRUNCATED');
 });
