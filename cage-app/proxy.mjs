@@ -60,6 +60,8 @@ import { searchAndClassify } from './cockpit_search.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Box Studio 三栏透明工作台
+import { detectYonedaObstruction, enforceThinkingBeforeTool } from '../core/dimension_emergence.mjs';
+import { createUniversalBehaviorComposer } from './universal_behavior_composer.mjs'; // 通用行为编排与自生长
 import { getFullFeatureTree } from './feature_catalog.mjs'; // 左侧功能树目录（免口令只读）
 import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
 import { noteFault } from '../core/safe_io.mjs';
@@ -324,6 +326,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus, activeViewLoop });
   const artifactStore = createArtifactStore(dataDir);
   const capabilityRadar = createCapabilityRadar({ artifactStore });
+  const behaviorComposer = createUniversalBehaviorComposer({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, artifactStore });
   const hierGovernor = createHierarchicalGovernor({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, prodGov, policyPlane, statePlane, activeViewLoop, artifactStore });
   const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
@@ -501,6 +504,28 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const organ = v.organStats && typeof v.organStats === 'object' ? evaluateOrganPromotion(v.organStats) : null;
       return { body: { ok: true, explorationGene: step, ...step, organPromotion: organ } };
     } },
+    // 通用行为编排：免口令。compose 把任意现实行为拆成能力需求、招募积木真实执行、有空缺则自生长并持久化；skills 列出积木、自生长技能与 core 零孤岛统计
+    { method: 'POST', path: '/api/behavior/compose', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      return { body: behaviorComposer.composeAndRun({ behavior: v.behavior, requiredCapabilities: v.requiredCapabilities, context: v.context, allowAutogrow: v.allowAutogrow !== false, probeStats: v.probeStats, thoughtFrame: v.thoughtFrame, axisCollisions: v.axisCollisions }) };
+    } },
+    // 维度涌现与思维先于工具门禁：免口令。可只检测 Yoneda 障碍（detectOnly）、涌现新轴并持久化、或只校验 thoughtFrame
+    { method: 'POST', path: '/api/world/emerge-dimension', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      const body = { ok: true };
+      if (v.thoughtFrame !== undefined) {
+        body.thinkingGate = enforceThinkingBeforeTool(v.thoughtFrame);
+        if (!body.thinkingGate.ok) { body.ok = false; body.verdict = body.thinkingGate.verdict; body.missing = body.thinkingGate.missing; return { status: 422, body }; }
+      }
+      if (v.axisA !== undefined || v.axisB !== undefined) {
+        body.obstruction = detectYonedaObstruction({ axisA: v.axisA, axisB: v.axisB, observations: v.observations, residualThreshold: v.residualThreshold });
+        if (v.detectOnly !== true) body.emergence = behaviorComposer.emergeAndPersist({ axisA: v.axisA, axisB: v.axisB, observations: v.observations, criticalStack: v.criticalStack, residualThreshold: v.residualThreshold, proposedName: v.proposedName });
+      }
+      return { body };
+    } },
+    { method: 'GET', path: '/api/behavior/skills', auth: 'public', handler: () => ({ body: behaviorComposer.listSkills() }) },
     { method: 'GET', path: '/api/exploration/status', auth: 'public', handler: () => ({ body: activeViewLoop.getExplorationStatus() }) },
     { method: 'GET', path: '/api/cockpit/active-probe', auth: 'public', handler: () => ({ body: activeViewLoop.getStatus() }) },
     { method: 'POST', path: '/api/cockpit/active-probe', auth: 'public', handler: async (ctx) => {
