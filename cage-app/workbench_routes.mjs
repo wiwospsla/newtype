@@ -16,13 +16,15 @@ import { runExplorationStep, evaluateOrganPromotion } from '../core/exploration_
 import { buildSelfManifest } from '../tools/self_repurpose.mjs';
 import { BUILTIN_ACTIONS } from './task_runner.mjs';
 import { splitTaskFlow, recomposeTaskFlow, buildPartialRerun, flowToTaskSteps } from './task_flow_composer.mjs';
+import { redactSecrets } from './security_control_plane.mjs';
 import { auditProjectSecurity } from '../core/project_security_policy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export function registerWorkbenchRoutes(routeTable, deps) {
-  const { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner } = deps;
+  const { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane } = deps;
   const projectRoutes = buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner });
+  const securityRoutes = securityPlane ? buildSecurityRoutes({ readJsonBody, securityPlane }) : [];
   routeTable.add([
   // 人类驾驶舱：总览与目的预检只读（免口令，绝不写本体）；确认 / 撤销走 wardenTokenOk（auth:'admin'）+ CSRF
   { method: 'GET', path: '/api/cockpit/overview', auth: 'public', handler: (ctx) => {
@@ -223,6 +225,7 @@ export function registerWorkbenchRoutes(routeTable, deps) {
   } },
 
   ...projectRoutes,
+  ...securityRoutes,
   ]);
   return routeTable;
 }
@@ -269,5 +272,32 @@ function buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner }) {
     taskAct('/api/tasks/pause', (id) => taskRunner.pauseTask(id)),
     taskAct('/api/tasks/resume', (id) => taskRunner.resumeTask(id)),
     taskAct('/api/tasks/abort', (id, v) => taskRunner.abortTask(id, v.reason || 'user_abort')),
+  ];
+}
+
+/** /api/security/*：安全控制平面（免口令：急停必须在任何人、任何状态下都能拍下与解除） */
+function buildSecurityRoutes({ readJsonBody, securityPlane }) {
+  const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
+    const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+    return fn(b.value || {});
+  } });
+  return [
+    { method: 'GET', path: '/api/security/status', auth: 'public', handler: () => ({ body: { ok: true, ...securityPlane.getStatus() } }) },
+    post('/api/security/kill-switch', (v) => {
+      if (typeof v.engaged !== 'boolean') return { status: 400, body: { ok: false, error: 'ENGAGED_BOOLEAN_REQUIRED' } };
+      const reason = typeof v.reason === 'string' && v.reason.trim() ? v.reason : undefined;
+      return { body: v.engaged ? securityPlane.engageKillSwitch({ reason }) : securityPlane.releaseKillSwitch({ reason }) };
+    }),
+    { method: 'GET', path: '/api/security/audit/verify', auth: 'public', handler: () => ({ body: securityPlane.verifyAuditChain() }) },
+    post('/api/security/redact', (v) => ({ body: { ok: true, ...redactSecrets(v.text ?? v.input ?? '') } })),
+    { method: 'GET', path: '/api/security/approvals', auth: 'public', handler: (ctx) => ({ body: { ok: true, approvals: securityPlane.listApprovals({ status: String(ctx?.url?.searchParams?.get('status') || '') }) } }) },
+    post('/api/security/approvals', (v) => {
+      if (v.id) {
+        const r = securityPlane.decideApproval(String(v.id), { decision: v.decision, note: v.note });
+        return { status: r.ok ? 200 : (r.error === 'TICKET_NOT_FOUND' ? 404 : (r.error === 'INVALID_DECISION' ? 400 : 409)), body: r };
+      }
+      const r = securityPlane.requestApproval({ action: v.action, target: v.target, reason: v.reason, ttlMs: v.ttlMs });
+      return { status: r.ok ? 200 : 400, body: r };
+    }),
   ];
 }

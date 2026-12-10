@@ -1,32 +1,5 @@
 [
   {
-    "id": "tc-c098d785",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，放弃当前路径，换工具或换切入点",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|vsm",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "ebcc93e79bf6",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1.5,
-    "reuseCount": 1,
-    "contentHash": "c098d7859ea1",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:49:45.340Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T17:00:46.865Z",
-    "lastReinforcedAt": "2026-12-08T17:00:59.207Z"
-  },
-  {
     "id": "tc-6f02c326",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:latest_report.md、MISSING_FILE:tests/engineering_debt_hardening.test.",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|latest_report\\.md",
@@ -5690,5 +5663,34 @@
     "ts": "2026-12-10T09:21:28.367Z",
     "hits": 10,
     "lastHitAt": "2026-12-10T09:24:22.502Z"
+  },
+  {
+    "id": "tc-35ec4fa8",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 OWASP LLM/Agentic Top 10 (2025-2026)、",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd /d/newtype; cat core/safe_io.mjs; grep -nE \\\"）踩雷：// core/safe_io.mjs — 故障可见的兜底读取（零依赖 · 零相对 import · 纯 node 内置） // 把「cat"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Write 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "ae27b7c97fe8",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "35ec4fa87bfe",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T09:34:05.018Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-10T09:37:36.659Z"
   }
 ]

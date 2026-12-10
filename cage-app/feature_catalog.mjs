@@ -55,6 +55,9 @@ const G2 = [
 ];
 
 const G3 = [
+  f('kill-switch', 'g3', 'easy', '🛑 全局紧急急停开关 (/api/security/kill-switch)', '一键拍下急停：中止全部运行中任务，并让所有写/执行/转发请求返回 503，重启不丢失；可随时解除。', 'POST', '/api/security/kill-switch', { sampleBody: { engaged: false, reason: 'manual_resume' } }),
+  f('audit-verify', 'g3', 'normal', '⛓️ 不可篡改审计链验真 (/api/security/audit/verify)', '现场重算 SHA-256 哈希链，任何一行被删改都会精准报出位置。', 'GET', '/api/security/audit/verify'),
+  f('approvals', 'g3', 'normal', '🔐 高危动作人工审批台 (/api/security/approvals)', '高危动作先开票据，人工批准或拒绝，全程写入审计链。', 'GET', '/api/security/approvals'),
   f('traces', 'g3', 'normal', '实时请求 Diff 与追踪 /api/traces', '每次请求被笼子改写前后的差异与追踪。', 'GET', '/api/traces'),
   f('plugins', 'g3', 'normal', '插件开关 /api/plugins', '查看全部插件及其开关状态。', 'GET', '/api/plugins'),
   f('rules', 'g3', 'normal', '定制规则 /api/rules', '当前所有定制拦截规则。', 'GET', '/api/rules'),

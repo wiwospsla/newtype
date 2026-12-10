@@ -63,6 +63,7 @@ import { searchAndClassify } from './cockpit_search.mjs';
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { createUniversalBehaviorComposer } from './universal_behavior_composer.mjs'; // 通用行为编排与自生长
 import { noteFault } from '../core/safe_io.mjs';
+import { createSecurityControlPlane, applySecurityHeaders } from './security_control_plane.mjs'; // 安全控制平面：急停 / 审计哈希链 / 审批 / 安全头
 import { createArtifactStore } from './artifact_store.mjs'; // 全仓统一持久化保存中心
 import { createGoodViewOperatorsHub } from './goodview_operators_hub.mjs'; // 8 大好视图算子 + 边界定位枢纽
 import { createUserPersonaStore } from './user_persona_store.mjs'; // 本地用户画像（永久禁打包）
@@ -421,6 +422,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       conduitRouter.recordFeedback({ situation: `project_task:${ev.data.projectId || 'default'}`, actionId: ev.data.title || 'task', success: ev.data.status === 'completed', note: `status=${ev.data.status}` });
     }
   });
+  const securityPlane = createSecurityControlPlane({ dataDir, taskRunner, planeBus });
   const routeTable = createRouteTable([
     { method: 'GET', path: '/api/healthz', auth: 'public', handler: () => ({ body: { ok: true, alive: true, degradedReadOnly: state.degradedReadOnly } }) },
     { method: 'GET', path: '/api/readyz', auth: 'public', handler: () => {
@@ -477,7 +479,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     } },
   ]);
   // 工作台 / 治理 / 项目 / 任务 等控制平面路由已抽离到 workbench_routes.mjs
-  registerWorkbenchRoutes(routeTable, { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner });
+  registerWorkbenchRoutes(routeTable, { dataDir, readJsonBody, csrfViolation, humanCockpit, activeViewLoop, policyPlane, statePlane, artifactStore, behaviorComposer, goodViewHub, userPersonaStore, cartridgeCrystallizer, conduitRouter, experienceSkeptic, capabilityRadar, hierGovernor, buildLiveViews, radarRunnerFactory, projectRegistry, taskRunner, securityPlane });
   // 后台定时备份调度器：start() 时挂上，stop() 时干净清掉定时器（下面 backupStats 的视图口径与 /api/monitor 共用）
   let backupScheduler = null;
   const backupStats = () => (backupScheduler ? backupScheduler.stats() : { backupsCount: 0, lastBackupAt: '', lastBackupDir: '', lastError: '', runs: 0, backupRoot: '', intervalMs: 0 });
@@ -1566,10 +1568,21 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     forward(req, res, null, null); // 其余 GET/HEAD 等（含 /v1/models、count_tokens 查询）透明转发
   }
 
+  // 全局急停硬拦截：急停期间所有写 / 执行 / 代理转发（POST/PUT/PATCH/DELETE）一律 503；健康检查与 /api/security/* 放行以便解除
+  const haltGuard = (req) => {
+    if (!securityPlane.isHalted()) return null;
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return null;
+    let pn = ''; try { pn = new URL(req.url || '/', 'http://cage.local').pathname; } catch (e) { noteFault('proxy.haltGuard.url', e, null); }
+    if (pn === '/api/healthz' || pn === '/api/readyz' || pn.startsWith('/api/security/')) return null;
+    return { ok: false, error: 'EMERGENCY_HALT', reason: securityPlane.getStatus().reason };
+  };
   const server = http.createServer((req, res) => {
     try { idleWorker.markHumanActive(Date.now()); } catch { /* 忽略 */ }
+    applySecurityHeaders(res);
     const reqDone = drainCtrl.trackRequest(); // 在途计数：响应关闭（含流式结束 / 客户端断开）才算完
     res.on('close', reqDone);
+    const halt = haltGuard(req);
+    if (halt) { req.resume(); res.writeHead(503, JSON_H); res.end(JSON.stringify(halt)); return; }
     handle(req, res).catch((err) => {
       console.error('[cage-app] 处理异常（已兜底）:', err?.message);
       try { if (!res.headersSent) { res.writeHead(500, JSON_H); res.end(JSON.stringify({ error: 'cage_internal', message: String(err?.message || err) })); } else res.destroy(); } catch { /* 忽略 */ }
@@ -1639,7 +1652,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
-  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, activeViewLoop, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
+  return { server, securityPlane, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, activeViewLoop, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**

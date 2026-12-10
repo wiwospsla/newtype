@@ -28817,5 +28817,59 @@
     "contentHash": "5893879ffddc",
     "schemaVersion": 1,
     "ts": "2026-12-10T09:23:30.416Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (ev?.kind === 'task.status' && (ev.data?.status === 'completed' || ev.data?.status === 'failed')) {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e5257bd12c23",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T09:33:12.687Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：107: const failed = runner.startTask({ projectId: p.projectId, steps: [async () => { throw new Error('boom'); }] });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "5ac7c0c2415d",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T09:33:19.894Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：1577: return { ok: false, error: 'EMERGENCY_HALT', reason: securityPlane.getStatus().reason };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "07820f7d115d",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T09:34:09.753Z"
   }
 ]

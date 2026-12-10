@@ -227,6 +227,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     <button type="button" id="backPrevBtn" hidden title="返回上一页" aria-label="返回上一页">← <span class="lbl">返回</span></button>
     <button type="button" id="customizeOpenBtn" title="一句话定制界面">✨<span class="lbl"> 一句话定制</span></button>
     <button type="button" id="projectBtn" title="选择项目目录 / 切换项目">📁<span class="lbl"> 项目</span></button>
+    <button type="button" id="killSwitchBtn" title="全局紧急急停（点击确认拍下或恢复）" aria-label="全局紧急急停" style="border-color:#b42318;color:#b42318">🛑<span class="lbl" id="killSwitchLbl"> 急停</span></button>
     <button type="button" id="saveBtn" title="保存当前布局">💾<span class="lbl"> 保存</span></button>
   </div>
 </header>
@@ -1035,6 +1036,21 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   const THEMES = ['warm', 'light', 'dark']; const THEME_LBL = { warm: '暖', light: '亮', dark: '暗' };
   function effTheme() { return THEMES.includes(userTheme) ? userTheme : (THEMES.includes(spec.theme) ? spec.theme : 'warm'); }
   function paintTheme() { document.documentElement.dataset.theme = effTheme(); $('themeLbl').textContent = ' ' + THEME_LBL[effTheme()]; }
+  // 全局急停安全阀：读状态 → 确认 → POST /api/security/kill-switch
+  (function () {
+    const btn = $('killSwitchBtn'), lbl = $('killSwitchLbl'); if (!btn) return;
+    const paint = (halted) => { btn.dataset.halted = halted ? '1' : '0'; btn.style.background = halted ? '#b42318' : ''; btn.style.color = halted ? '#fff' : '#b42318'; lbl.textContent = halted ? ' 已急停·恢复' : ' 急停'; };
+    const refresh = () => fetch('/api/security/status').then((r) => r.json()).then((s) => paint(!!s.halted)).catch(() => {});
+    btn.addEventListener('click', async () => {
+      const halted = btn.dataset.halted === '1';
+      if (!window.confirm(halted ? '确认解除全局急停并恢复运行？' : '确认拍下全局急停？所有运行中任务将被中止，写入/执行请求将被拒绝。')) return;
+      try {
+        const r = await fetch('/api/security/kill-switch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ engaged: !halted, reason: halted ? 'ui_resume' : 'ui_emergency_stop' }) });
+        const s = await r.json(); paint(!!s.halted);
+      } catch (e) { window.alert('急停请求失败：' + (e && e.message || e)); }
+    });
+    refresh();
+  })();
   $('themeBtn').addEventListener('click', () => {
     userTheme = THEMES[(THEMES.indexOf(effTheme()) + 1) % THEMES.length];
     try { localStorage.setItem('newtype_ws_theme', userTheme); } catch (e) { noteStorage(e); }
