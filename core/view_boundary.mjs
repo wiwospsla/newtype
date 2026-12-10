@@ -47,7 +47,7 @@ export function locateInBoundary(boundary, state = {}, { nowMs = Date.now(), obs
   const b = boundary && typeof boundary === 'object' && boundary.validRanges ? boundary : defineViewBoundary(boundary ?? {});
   const s = state && typeof state === 'object' ? state : {};
   const now = Number(nowMs); const seen = Number(observedAtMs);
-  const age = Number.isFinite(now) && Number.isFinite(seen) ? Math.max(0, now - seen) : Infinity; // 时间非法按过期，绝不假装新鲜
+  const age = Number.isFinite(now) && Number.isFinite(seen) && now >= seen ? (now - seen) : Infinity; // 时间非法或来自未来均按过期，绝不假装新鲜
   const violatedConditions = [];
   if (age > b.freshnessTtlMs) violatedConditions.push(`stale:age=${Number.isFinite(age) ? age : 'NaN'}ms>ttl=${b.freshnessTtlMs}ms`);
   let margin = 1 - clamp01(age / b.freshnessTtlMs);

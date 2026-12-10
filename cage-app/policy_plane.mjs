@@ -23,7 +23,7 @@ const matches = (pat, model) => { const p = norm(pat); const m = norm(model); re
 export function normalizePolicy(raw) {
   const base = DEFAULT_POLICY(); const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const dims = {};
-  for (const d of DIMS) { const m = num(r.dims?.[d]?.min); dims[d] = { min: m === null ? base.dims[d].min : m }; }
+  for (const d of DIMS) { const m = num(r.dims?.[d]?.min); dims[d] = { min: m === null ? base.dims[d].min : Math.min(1, Math.max(0, m)) }; }
   const list = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
   return {
     version: 1, mode: r.mode === 'enforce' ? 'enforce' : 'dry-run', dims,
@@ -45,8 +45,14 @@ export function evaluatePolicy(policy, { model = '', quota = {}, compass = null 
   }
   if (!deny && policy.models.block.some((p) => matches(p, model))) deny = 'models.block';
   if (!deny && policy.models.allow.length && !policy.models.allow.some((p) => matches(p, model))) deny = 'models.allow';
-  if (!deny && policy.quota.dailyRequests > 0 && Number(quota.requests) >= policy.quota.dailyRequests) deny = 'quota.dailyRequests';
-  if (!deny && policy.quota.dailyTokens > 0 && Number(quota.tokens) >= policy.quota.dailyTokens) deny = 'quota.dailyTokens';
+  if (!deny && policy.quota.dailyRequests > 0) {
+    const reqN = Number(quota.requests ?? 0);
+    if (!Number.isFinite(reqN) || reqN < 0 || reqN >= policy.quota.dailyRequests) deny = 'quota.dailyRequests';
+  }
+  if (!deny && policy.quota.dailyTokens > 0) {
+    const tokN = Number(quota.tokens ?? 0);
+    if (!Number.isFinite(tokN) || tokN < 0 || tokN >= policy.quota.dailyTokens) deny = 'quota.dailyTokens';
+  }
   return { verdict: deny ? 'deny' : 'allow', rule: deny || 'ok', dims };
 }
 

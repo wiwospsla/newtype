@@ -29415,5 +29415,41 @@
     "antiPattern": "用 300 轮 +18MB 没崩就宣称零内存风险，用单次二元布尔值宣称并发完全正确。",
     "source": "deepseek_clean_prompt_review_cdfe3e3096",
     "confidence": 0.97
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=true): 你是 D:\\newtype 唯一专职代码与测试实现官。请严格遵守 PROGRAMMER_IRON_LAWS.md 修复 cage-app/task_runner.mjs 的回归：在 tests/negative_path",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6f60fa17e563",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T14:39:28.820Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：2:// 状态机：queued -> running <-> paused -> completed | aborted | failed",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0f253fc207d1",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T14:39:31.126Z"
   }
 ]

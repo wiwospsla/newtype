@@ -12,6 +12,9 @@ import { appendExecutionReceipt, verifyReceiptChain } from '../core/storage_runt
 import { createSecurityControlPlane } from '../cage-app/security_control_plane.mjs';
 import { noteFault, faultSnapshot, resetFaults } from '../core/safe_io.mjs';
 import { createThinkingSession, STATUS } from '../core/thinking_engine.mjs';
+import { normalizePolicy, evaluatePolicy } from '../cage-app/policy_plane.mjs';
+import { createAgentPlane } from '../cage-app/agent_plane.mjs';
+import { defineViewBoundary, locateInBoundary } from '../core/view_boundary.mjs';
 
 test('D1/D4 回归：mental_simulator 环状图 BFS 不死循环 + status:"error" 必须判失败而非成功', () => {
   const cyc = projectPurposePotential({
@@ -133,4 +136,25 @@ test('批3复审 D3(P1) 回归：删除或尾部截断 security_audit.jsonl 必�
   const vDel = sec.verifyAuditChain();
   assert.equal(vDel.ok, false, '删除审计文件绝不能被当成合法空链');
   assert.equal(vDel.reason, 'AUDIT_LOG_DELETED_OR_TRUNCATED');
+});
+
+test('批5/6/7(P1/P2) 回归：policy_plane NaN 配额拦截+dims clamp、agent_plane 并发同 runId 拒重跑、view_boundary 未来时间戳按过期', async (t) => {
+  const pol = normalizePolicy({ dims: { P: { min: -5 }, C: { min: 9 } }, quota: { dailyRequests: 2 } });
+  assert.equal(pol.dims.P.min, 0);
+  assert.equal(pol.dims.C.min, 1);
+  assert.equal(evaluatePolicy(pol, { model: 'm', quota: { requests: 'abc' } }).verdict, 'deny', 'NaN 配额必须 fail-closed 拦截');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-agent-inflight-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const ap = createAgentPlane({ dataDir: dir });
+  ap.registerWorker('slow', async () => { await new Promise((r) => setTimeout(r, 80)); return 'ok'; });
+  const p1 = ap.runDag({ runId: 'same-1', nodes: [{ id: 'n1', worker: 'slow' }] });
+  const p2 = await ap.runDag({ runId: 'same-1', nodes: [{ id: 'n1', worker: 'slow' }] });
+  assert.equal(p2.ok, false);
+  assert.equal(p2.error, 'RUN_IN_FLIGHT', '并发同 runId 绝不能双跑覆盖');
+  assert.equal((await p1).ok, true);
+
+  const b = defineViewBoundary({ id: 'v', validRanges: { x: [0, 10] } });
+  const fut = locateInBoundary(b, { x: 5 }, { nowMs: 1000, observedAtMs: 9_000_000 });
+  assert.equal(fut.zone, 'STALE_EXPIRED', '未来时间戳观测绝不能判为 CORE_INSIDE');
 });

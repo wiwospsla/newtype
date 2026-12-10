@@ -95,7 +95,9 @@ export function createAgentPlane({ dataDir, bus = null, dlqStore = null, maxNode
     const p = plan(spec);
     if (p.error) return { ok: false, error: p.error, detail: p.detail };
     const runId = String(spec.runId || crypto.randomUUID());
-    const known = runs.get(runId) || getRun(runId);
+    const memRun = runs.get(runId);
+    if (memRun && memRun.status === 'running') return { ok: false, error: 'RUN_IN_FLIGHT', runId };
+    const known = memRun || getRun(runId);
     if (known && known.status !== 'running') return { ...known, replayed: true }; // 同 runId 重放：不重复执行
     const timeoutMs = Number(spec.timeoutMs) > 0 ? Number(spec.timeoutMs) : defaultTimeoutMs;
     const run = { runId, status: 'running', timeoutMs, outputs: {}, completion: [], nodes: spec.nodes.map((n) => ({ id: n.id, worker: String(n.worker), deps: n.deps || [], input: n.input, compensate: n.compensate, state: 'pending' })) };

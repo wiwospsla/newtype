@@ -19,7 +19,12 @@ export function createEvalPlane({ dataDir, bus = null, writeQueue = null } = {})
   const loadTable = () => {
     if (table) return table;
     table = {};
-    try { const j = JSON.parse(fs.readFileSync(scoresFile, 'utf8')); for (const [m, s] of Object.entries(j?.models || {})) table[m] = { n: numOr0(s.n), ok: numOr0(s.ok), latencySum: numOr0(s.avgLatencyMs) * numOr0(s.n) }; }
+    try {
+      const j = JSON.parse(fs.readFileSync(scoresFile, 'utf8'));
+      const mObj = j?.models;
+      if (mObj && (typeof mObj !== 'object' || Array.isArray(mObj))) throw new Error('CORRUPT_SCORES_MODELS');
+      for (const [m, s] of Object.entries(mObj || {})) table[m] = { n: numOr0(s?.n), ok: numOr0(s?.ok), latencySum: numOr0(s?.avgLatencyMs) * numOr0(s?.n) };
+    }
     catch (e) { noteFault(`eval_plane.loadScores:${scoresFile}`, e, null); }
     return table;
   };

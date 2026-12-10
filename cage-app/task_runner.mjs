@@ -15,6 +15,8 @@ const MAX_DELAY_MS = 60000;
 const MAX_VERIFY_FILES = 200;
 
 class AbortedError extends Error { constructor(reason) { super(reason || 'aborted'); this.name = 'AbortedError'; } }
+// 识别中止类异常：自有 AbortedError、原生 AbortError（含 DOMException）、Node 的 ABORT_ERR
+const isAbortLike = (e) => e instanceof AbortedError || e?.name === 'AbortError' || e?.code === 'ABORT_ERR';
 
 /** 可被 signal 打断的 sleep */
 function sleep(ms, signal) {
@@ -154,7 +156,8 @@ export function createTaskRunner({ projectRegistry, dataDir, planeBus = null } =
           rs.status = 'done';
         } catch (e) {
           rs.durationMs = Date.now() - t0;
-          if (e instanceof AbortedError || signal.aborted) { rs.status = 'aborted'; journal(task, { type: 'step', step: i, name: rs.name, stepStatus: 'aborted', durationMs: rs.durationMs }); throw e instanceof AbortedError ? e : new AbortedError(String(signal.reason || 'aborted')); }
+          // 中止类异常，或 signal 已中止后步骤才抛出的任何错误 → aborted；signal 未中止时抛出的业务异常仍记 failed
+          if (isAbortLike(e) || signal.aborted) { rs.status = 'aborted'; journal(task, { type: 'step', step: i, name: rs.name, stepStatus: 'aborted', durationMs: rs.durationMs }); throw e instanceof AbortedError ? e : new AbortedError(String(signal.reason || e?.message || 'aborted')); }
           rs.status = 'failed'; rs.error = String(e?.message || e).slice(0, 300);
           journal(task, { type: 'step', step: i, name: rs.name, stepStatus: 'failed', durationMs: rs.durationMs, error: rs.error });
           throw e;
@@ -167,7 +170,7 @@ export function createTaskRunner({ projectRegistry, dataDir, planeBus = null } =
       setStatus(rec, 'completed');
     } catch (e) {
       task.finishedAt = new Date().toISOString();
-      if (e instanceof AbortedError || signal.aborted) {
+      if (isAbortLike(e)) {
         task.abortReason = String(signal.reason || e?.message || 'aborted');
         for (const s of task.steps) if (s.status === 'pending') s.status = 'skipped';
         setStatus(rec, 'aborted', { reason: task.abortReason });
