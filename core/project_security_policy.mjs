@@ -78,7 +78,15 @@ export function parseSafeCommand(rawCmd, { language = 'generic', extraAllow = []
   const args = toks.slice(1);
   for (const a of args) if (DENY_WORDS.has(baseName(a))) return bad('DANGEROUS_ARGUMENT', { arg: a.slice(0, 80) });
   if ((bin === 'node' || bin === 'npx') && args.some((a) => NODE_EVAL.has(a.split('=')[0]))) return bad('DANGEROUS_ARGUMENT', { arg: 'node eval/require' });
-  if (['npm', 'pnpm', 'yarn'].includes(bin) && args.length && PKG_MGR_DENY.has(String(args[0]).toLowerCase())) return bad('DANGEROUS_ARGUMENT', { arg: args[0] });
+  if (['npm', 'pnpm', 'yarn'].includes(bin)) {
+    for (const a of args) {
+      const low = String(a).toLowerCase();
+      const flag = low.split('=')[0];
+      if (PKG_MGR_DENY.has(low) || ['--registry', '--cwd', '-c', '--prefix', '--userconfig', '--globalconfig'].includes(flag)) {
+        return bad('DANGEROUS_ARGUMENT', { arg: a.slice(0, 80) });
+      }
+    }
+  }
   return { ok: true, bin, args, policy: key };
 }
 

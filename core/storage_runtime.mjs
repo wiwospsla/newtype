@@ -108,8 +108,8 @@ export function appendExecutionReceipt(dataDir, { traceId, upstream, model, stat
     prevHash = typeof r?.hash === 'string' ? r.hash : sha256Hex(last);
     seq = Number.isInteger(r?.seq) ? r.seq + 1 : 0;
   }
-  const payload = { seq, ts: new Date().toISOString(), traceId: String(traceId ?? ''), kind: String(kind), upstream: String(upstream ?? ''), model: String(model ?? ''),
-    status: Number(status) || 0, bytes: Number(bytes) || 0, bodySha12: String(bodySha12 ?? '') };
+  const payload = { seq, ts: new Date().toISOString(), traceId: String(traceId ?? '').slice(0, 128), kind: String(kind).slice(0, 64), upstream: String(upstream ?? '').slice(0, 256), model: String(model ?? '').slice(0, 128),
+    status: Number(status) || 0, bytes: Number(bytes) || 0, bodySha12: String(bodySha12 ?? '').slice(0, 32) };
   const receipt = { ...payload, prevHash, hash: sha256Hex(`${prevHash}|${JSON.stringify(payload)}`) };
   let prefix = '';
   try { const st = fs.statSync(file); if (st.size > 0) { const fd = fs.openSync(file, 'r'); try { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, st.size - 1); if (b[0] !== 10) prefix = '\n'; } finally { fs.closeSync(fd); } } } catch (e) { if (e?.code !== 'ENOENT') throw e; }

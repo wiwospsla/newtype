@@ -41,7 +41,12 @@ export function createUcbRanker(opts = {}) {
     snapshot() { return JSON.parse(JSON.stringify({ cfg, buckets })); },
     restore(s) {
       buckets = s && typeof s.buckets === 'object' && s.buckets ? JSON.parse(JSON.stringify(s.buckets)) : {};
-      if (s?.cfg) Object.assign(cfg, s.cfg);
+      if (s?.cfg && typeof s.cfg === 'object') {
+        for (const k of Object.keys(UCB_DEFAULTS)) {
+          const v = Number(s.cfg[k]);
+          if (Number.isFinite(v) && v >= 0 && v <= 10) cfg[k] = v;
+        }
+      }
       return true;
     },
   };

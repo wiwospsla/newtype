@@ -8,8 +8,15 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const nodeOf = (n) => ({ id: String(n.id), label: String(n.label ?? n.id), domain: String(n.domain ?? ''), pre: strs(n.pre), post: strs(n.post), tags: strs(n.tags), action: String(n.action || n.id), reliability: clamp01(num(n.reliability, 0.5)), isSorry: n.isSorry === true });
 const nodesOf = (ws) => arr(ws).filter((n) => n && typeof n === 'object' && n.id).map(nodeOf);
 const stepOf = (s) => { const o = typeof s === 'string' ? { action: s } : s && typeof s === 'object' ? s : {}; return { ...o, action: String(o.action ?? o.id ?? ''), pre: strs(o.pre), post: strs(o.post), irreversible: o.irreversible === true || o.rollbackCost === 'irreversible' }; };
-/** 回执行归一：兼容 {ok} / {status} / {payload:{...}}；无任何失败迹象 = 成功 */
-const rcpt = (r) => { const x = r && typeof r === 'object' ? { ...(r.payload && typeof r.payload === 'object' ? r.payload : {}), ...r } : {}; const st = num(x.status ?? x.httpStatus, null); return { action: String(x.action ?? x.tool ?? x.name ?? ''), ok: typeof x.ok === 'boolean' ? x.ok : st !== null ? st < 400 : x.success !== false && !x.error }; };
+/** 回执行归一：兼容 {ok} / {status} / {payload:{...}}；明确失败状态字符串判失败 */
+const FAIL_STATUS_RE = /^(?:error|err|fail|failed|failure|rejected|aborted|timeout|timed_out|denied|blocked)$/i;
+const rcpt = (r) => {
+  const x = r && typeof r === 'object' ? { ...(r.payload && typeof r.payload === 'object' ? r.payload : {}), ...r } : {};
+  const rawSt = x.status ?? x.httpStatus;
+  const st = num(rawSt, null);
+  const strFail = typeof rawSt === 'string' && FAIL_STATUS_RE.test(rawSt.trim());
+  return { action: String(x.action ?? x.tool ?? x.name ?? ''), ok: typeof x.ok === 'boolean' ? x.ok : st !== null ? st < 400 : !strFail && x.success !== false && !x.error };
+};
 
 /** ① 目的势面裁剪：给世界形状戴上目的 P 的眼镜。potential=1/到目标的因果深度；inHorizon=前置全被 knownFacts 覆盖且非 sorry；residualR=没照到的显式剩余 */
 export function projectPurposePotential({ worldNodes = [], goalPosts = [], knownFacts = [] } = {}) {
@@ -19,7 +26,7 @@ export function projectPurposePotential({ worldNodes = [], goalPosts = [], known
   const depth = new Map(); let frontier = ns.filter((n) => n.post.some((p) => goals.has(p)));
   for (let d = 1; frontier.length; d++) {
     const next = [];
-    for (const n of frontier) if (!depth.has(n.id)) { depth.set(n.id, d); for (const p of n.pre) next.push(...arr(producers.get(p))); }
+    for (const n of frontier) if (!depth.has(n.id)) { depth.set(n.id, d); for (const p of n.pre) next.push(...arr(producers.get(p)).filter((x) => !depth.has(x.id))); }
     frontier = next;
   }
   // 前向闭包：从 knownFacts 出发，只有前置全满足的非 sorry 节点才能“发火”并产出 post；graphConnected 只说图上相连，reachableGoal 才说真能走通
