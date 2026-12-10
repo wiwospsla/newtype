@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-3dbbce3b",
-    "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
-    "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/pack_release.mjs\"}）踩雷：[tools/pack_release.mjs lines 1-110 of 110] 1: // tools/pack_release.m"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "47670d2218d0",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "3dbbce3bc10f",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:56:00.270Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T13:56:48.470Z"
-  },
-  {
     "id": "tc-0c7b28b0",
     "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
     "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
@@ -5681,5 +5652,34 @@
     "ts": "2026-12-10T03:47:20.417Z",
     "hits": 24,
     "lastHitAt": "2026-12-10T03:53:56.185Z"
+  },
+  {
+    "id": "tc-9f36edde",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格遵循 `.claude/agents/ui-ux-designer.md` 与",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat cage-app/workspace_engine.mjs\"}）踩雷：// cage-app/workspace_engine.mjs — 人感工作台轻引擎（零外部依赖） // ① compileWorkspa"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -n 44,100p tests/human_workspace_ui.test.mjs; grep -n \"workspace_ui\\|panel.html\\|panelHtml\\|/warden\\|warden\" tests/l",
+    "conclusionHash": "66f1b7e07226",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9f36edde0c90",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T04:11:01.184Z",
+    "hits": 25,
+    "lastHitAt": "2026-12-10T04:15:57.717Z"
   }
 ]

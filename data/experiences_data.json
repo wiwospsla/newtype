@@ -27977,5 +27977,77 @@
     "contentHash": "95839f77d1a6",
     "schemaVersion": 1,
     "ts": "2026-12-10T03:52:03.779Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：.dot.risk{background:var(--warn)}.dot.failed,.dot.conflict{background:var(--bad)}",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3c94b6fd801b",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T04:10:53.408Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：69 <!-- ★ 上游欠费/不可用强制告警条：上游一失败（401/402/403/429 或欠费/限流/越权）立刻在这里标红，绝不被静默吞成空 -->",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6e509896d3ba",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T04:11:10.737Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const rec = { plugin: p.name, label: p.label || p.name, hook, enabled, skipped: !enabled, durationMs: 0, changes: [], blocked: fals",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "d356db65cc52",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T04:14:28.121Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!r) return send(404, { ok: false, error: 'rule_not_found' });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "40bcd5d341e7",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T04:14:35.779Z"
   }
 ]

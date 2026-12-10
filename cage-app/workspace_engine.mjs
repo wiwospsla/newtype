@@ -20,12 +20,24 @@ const CALM_WIDGETS = Object.freeze(['governor_chat', 'sense_progress', 'experien
 const THEME_LABELS = { warm: '暖纸感', light: '清爽白', dark: '护眼暗色' };
 const REMOVE_RE = /(?:去掉|去除|不要|删掉|删除|隐藏|关掉|关闭|别要|不看|不用)([^，。,.;；!！\n]*)/g;
 
-export const DEFAULT_SPEC = Object.freeze({ theme: 'warm', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: CALM_WIDGETS, layout: 'single' });
+export const ARCHETYPES = Object.freeze(['ds_minimal', 'engineer_studio', 'executive_board', 'note_desk']);
+const ARCHETYPE_LABELS = { ds_minimal: 'DeepSeek 极简对话', engineer_studio: '工程师排查台', executive_board: '老板大字看板', note_desk: '灵感经验便签桌' };
+// 命中顺序即优先级：明确的形态词（老板/便签/工程师）先于泛词（简洁/对话）
+const ARCHETYPE_KW = [
+  ['executive_board', /老板|看板|大字(?!号)|总览|红绿灯|汇报/],
+  ['note_desk', /便签|经验|笔记|整理|知识|桌面|卡片/],
+  ['engineer_studio', /工程师|hard|瀑布|技术|排查|底层|三栏/],
+  ['ds_minimal', /简洁|极简|ds|手机|对话|干净|默认/],
+];
+const ARCHETYPE_THEME = { ds_minimal: 'light', engineer_studio: 'dark', executive_board: 'light', note_desk: 'warm' };
+
+export const DEFAULT_SPEC = Object.freeze({ archetype: 'ds_minimal', theme: 'light', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: CALM_WIDGETS, layout: 'single' });
 
 function sanitizeSpec(p) {
   const o = p && typeof p === 'object' && !Array.isArray(p) ? p : {};
   const widgets = Array.isArray(o.widgets) ? [...new Set(o.widgets.filter((w) => WIDGET_IDS.includes(w)))] : [...CALM_WIDGETS];
   return {
+    archetype: ARCHETYPES.includes(o.archetype) ? o.archetype : 'ds_minimal',
     theme: ['warm', 'light', 'dark'].includes(o.theme) ? o.theme : 'warm',
     mode: ['calm', 'hard'].includes(o.mode) ? o.mode : 'calm',
     defaultLevel: LEVELS.includes(o.defaultLevel) ? o.defaultLevel : 'L0',
@@ -41,6 +53,22 @@ export function compileWorkspaceSpec(prompt = '', prevSpec = null) {
   const spec = sanitizeSpec(prevSpec || DEFAULT_SPEC);
   const prev = { ...spec, widgets: [...spec.widgets] };
   const changes = [];
+
+  // 界面形态：命中关键词整体换形态，并配套默认主题/模式/布局（后面明说的主题、字号仍可覆盖）
+  // “大字”单独出现只是字号偏好（如“护眼暗色，大字”），只有和老板/看板类词同现才算形态
+  const archText = /护眼|暗|深色|夜间|暖|纸/.test(lower) && !/老板|看板|红绿灯|总览|汇报/.test(lower) ? lower.replace(/大字/g, '') : lower;
+  const hit = ARCHETYPE_KW.find(([, re]) => re.test(archText));
+  if (hit) {
+    spec.archetype = hit[0];
+    if (hit[0] !== prev.archetype) {
+      spec.theme = ARCHETYPE_THEME[hit[0]];
+      spec.mode = hit[0] === 'engineer_studio' ? 'hard' : 'calm';
+      spec.layout = hit[0] === 'engineer_studio' ? 'split' : 'single';
+      spec.defaultLevel = hit[0] === 'engineer_studio' ? 'L2' : 'L0';
+      if (hit[0] === 'executive_board') spec.fontSize = 18;
+      if (hit[0] === 'engineer_studio' && !spec.widgets.includes('waterfall_trace')) spec.widgets = [...spec.widgets, 'waterfall_trace'];
+    }
+  }
 
   // 主题：暗 > 暖 > 亮（“暖色极简”应是暖，不是亮）
   let theme = null;
@@ -88,6 +116,7 @@ export function compileWorkspaceSpec(prompt = '', prevSpec = null) {
   if (!widgets.includes('governor_chat')) widgets.unshift('governor_chat'); // 对话区是核心，永远保留
   spec.widgets = widgets;
 
+  if (spec.archetype !== prev.archetype) changes.push(`整体换成「${ARCHETYPE_LABELS[spec.archetype]}」形态`);
   if (spec.theme !== prev.theme) changes.push(`配色换成${THEME_LABELS[spec.theme]}`);
   if (spec.mode !== prev.mode) changes.push(spec.mode === 'hard' ? '切到技术 Hard 瀑布流' : '切回舒心简版');
   if (spec.defaultLevel !== prev.defaultLevel) changes.push(`默认展开到 ${spec.defaultLevel}`);

@@ -1,152 +1,215 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="warm">
+<html lang="zh-CN" data-theme="light" data-arch="ds_minimal">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>NewType · 一体化工作台</title>
+<title>NewType</title>
 <style>
-:root{--fs:16px;--bg:#faf8f5;--card:#fffdf9;--line:#e7e1d8;--ink:#2d2926;--mute:#7a7269;--accent:#b45309;--soft:#f3eee6;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--shadow:0 2px 10px rgba(60,45,25,.06)}
-html[data-theme=light]{--bg:#f8fafc;--card:#ffffff;--line:#e2e8f0;--ink:#0f172a;--mute:#64748b;--accent:#2563eb;--soft:#f1f5f9;--shadow:0 2px 10px rgba(15,23,42,.05)}
-html[data-theme=dark]{--bg:#0f172a;--card:#17223b;--line:#263452;--ink:#e2e8f0;--mute:#94a3b8;--accent:#60a5fa;--soft:#1e2c4a;--shadow:0 2px 12px rgba(0,0,0,.35)}
+:root{--fs:16px;--bg:#fff;--card:#fff;--line:#eef0f3;--ink:#1d1d1f;--mute:#8a8f98;--accent:#4d6bfe;--soft:#f4f6fa;--bubble:#e9eef9;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--shadow:0 6px 24px rgba(20,30,60,.10)}
+html[data-theme=warm]{--bg:#faf6ef;--card:#fffdf8;--line:#ece4d6;--ink:#2d2926;--mute:#8a8174;--accent:#b45309;--soft:#f4ede0;--bubble:#f1e6d2;--shadow:0 6px 22px rgba(90,60,20,.10)}
+html[data-theme=dark]{--bg:#0e1420;--card:#151d2c;--line:#243049;--ink:#e4e9f2;--mute:#8d9ab0;--accent:#6ea8ff;--soft:#1b2640;--bubble:#22304f;--shadow:0 6px 24px rgba(0,0,0,.45)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:var(--fs)/1.65 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
-/* 顶栏 App Shell：永驻不丢失，一眼切换全站所有界面，永远回得去 */
-header#appShellTop{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);z-index:20}
-.brand{font-weight:700;font-size:1.05em;white-space:nowrap;margin-right:6px}
-nav#appNav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.navTab{font:inherit;font-size:.88em;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:10px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s}
-.navTab:hover{background:var(--soft)}
-.navTab.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
-.topRight{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button,.btn{font:inherit;font-size:.86em;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer;text-decoration:none;transition:background .15s}
-button:hover,.btn:hover{background:var(--soft)}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:var(--fs)/1.7 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background .25s,color .25s}
+button{font:inherit;font-size:.86em;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:var(--soft)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.small{padding:3px 10px;font-size:.8em}
-input[type=text],input[type=search]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px;outline:none}
-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+button.small{padding:2px 10px;font-size:.78em}
+input[type=text]{font:inherit;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:12px;padding:8px 14px;outline:none}
+input[type=text]:focus{border-color:var(--accent)}
 .hint{color:var(--mute);font-size:.84em}
-/* 统一视图容器：内置主视图 + 嵌入式零跳转切页 */
-#shellBody{flex:1;min-height:0;position:relative;overflow:auto}
-.viewPane{height:100%}
-.viewPane[hidden]{display:none!important}
-.viewFrame{width:100%;height:100%;border:0;display:block;background:var(--bg)}
-/* 人感定制工作台主内容 */
-.wsWrap{max-width:1240px;margin:0 auto;padding:18px 22px 84px;display:flex;flex-direction:column;gap:18px}
-.customBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
-#customizeInput{flex:1;min-width:220px}
-main#mainGrid{display:grid;gap:18px;grid-template-columns:1fr}
-main#mainGrid.split{grid-template-columns:1.1fr .9fr}
-@media(max-width:900px){main#mainGrid.split{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;min-width:0}
-.card h2{font-size:1em;margin:0 0 10px;font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#chatLog{display:flex;flex-direction:column;gap:12px;max-height:460px;overflow:auto;padding:4px 2px}
-.msg{max-width:94%;padding:10px 14px;border-radius:14px;background:var(--soft)}
-.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
-.msg.gov{align-self:flex-start;border-bottom-left-radius:4px;width:94%}
-.lvbar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.lvbar button{padding:3px 10px;font-size:.8em}.lvbar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.lvbody{margin-top:8px;font-size:.9em}
-.lvbody .it{padding:5px 0;border-top:1px dashed var(--line)}
-.askrow{display:flex;gap:8px;margin-top:12px}.askrow input{flex:1}
-.breath{height:4px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:200% 100%;animation:slide 1.4s ease-in-out infinite;margin:8px 0}
-@keyframes slide{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.block{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
-.block .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--ok)}
-.dot.risk{background:var(--warn)}.dot.failed,.dot.conflict{background:var(--bad)}
 .num{font-variant-numeric:tabular-nums}
-.bar{position:relative;height:7px;border-radius:6px;background:var(--soft);margin:7px 0}
-.bar i{position:absolute;top:0;height:100%;border-radius:6px;background:var(--ok);opacity:.85}
-.bar i.risk{background:var(--warn)}.bar i.failed{background:var(--bad)}
-pre.raw{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft);color:var(--ink);font:12px/1.5 ui-monospace,Consolas,monospace;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+/* 极细顶栏 48px */
+header#appShellTop{flex:none;height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg);border-bottom:1px solid var(--line);z-index:20}
+header .iconBtn{border:0;font-size:1.25em;padding:2px 8px;line-height:1}
+.brand{font-weight:650;letter-spacing:.2px;white-space:nowrap}
+#archSwitch{display:flex;gap:2px;margin:0 auto;background:var(--soft);border-radius:999px;padding:3px}
+#archSwitch button{border:0;padding:3px 12px;font-size:.82em;color:var(--mute)}
+#archSwitch button.active{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.topRight{display:flex;gap:6px;align-items:center}
+.topRight button{border:0;color:var(--mute)}.topRight button:hover{color:var(--ink)}
+@media(max-width:720px){.brand{display:none}#archSwitch button{padding:3px 8px}.topRight .lbl{display:none}}
+#shellBody{flex:1;min-height:0;position:relative;overflow:auto}
+.viewPane{height:100%}.viewPane[hidden]{display:none!important}
+.viewFrame{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+/* 四种形态共用同一批节点，靠 data-arch 重排：每种都是不同的 DOM 布局与信息密度 */
+#archRoot{margin:0 auto;padding:20px 18px 150px;display:grid;gap:16px}
+[hidden]{display:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;min-width:0}
+.card h2{font-size:.95em;margin:0 0 8px;font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#chatLog{display:flex;flex-direction:column;gap:18px}
+.msg.me{align-self:flex-end;max-width:82%;background:var(--bubble);padding:9px 15px;border-radius:18px 18px 4px 18px}
+.msg.gov{align-self:stretch;padding:2px 2px}
+.lvbar{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap;font-size:.8em}
+.lvbar button{border:0;color:var(--mute);padding:1px 8px;border-radius:8px}.lvbar button.on{color:var(--accent);background:var(--soft);font-weight:600}
+.lvbody{margin-top:6px;font-size:.9em;color:var(--mute)}.lvbody .it{padding:4px 0}.lvbody b{color:var(--ink);font-weight:600}
+.breath{height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:200% 100%;animation:slide 1.4s ease-in-out infinite;margin:8px 0}
+@keyframes slide{0%{background-position:200% 0}100%{background-position:-200% 0}}
+/* 悬浮胶囊输入框 */
+#composer{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:10px 12px 8px 16px}
+#composer .row1{display:flex;gap:8px}#composer input{flex:1;background:transparent;padding:6px 0;border:0;border-radius:0}
+#composer .row2{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.pills{display:flex;gap:6px}.pill{padding:2px 11px;font-size:.78em;color:var(--mute)}.pill.on{background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:var(--accent);color:var(--accent)}
+#govAskBtn{width:34px;height:34px;padding:0;border-radius:50%;font-size:1.05em;display:grid;place-items:center}
+html[data-arch=ds_minimal] #composer,html[data-arch=note_desk] #composer{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;width:min(740px,calc(100vw - 28px));z-index:12}
+/* ds_minimal */
+html[data-arch=ds_minimal] #archRoot{max-width:740px}
+html[data-arch=ds_minimal] #govChatPanel{border:0;padding:0;background:transparent}
+html[data-arch=ds_minimal] #govChatPanel>h2{display:none}
+html[data-arch=ds_minimal] #waterfallPanel,html[data-arch=ds_minimal] #execBoard,html[data-arch=ds_minimal] #noteWall{display:none}
+html[data-arch=ds_minimal] #layerTreePanel{border-radius:16px}
+/* engineer_studio */
+html[data-arch=engineer_studio] #archRoot{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;padding-bottom:30px}
+html[data-arch=engineer_studio] #govChatPanel{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;min-height:calc(100vh - 110px)}
+html[data-arch=engineer_studio] #chatLog{flex:1;overflow:auto;max-height:calc(100vh - 260px)}
+html[data-arch=engineer_studio] #composer{margin-top:10px;border-radius:14px;box-shadow:none}
+html[data-arch=engineer_studio] #waterfallPanel{grid-column:2}html[data-arch=engineer_studio] #layerTreePanel{grid-column:2}
+html[data-arch=engineer_studio] #execBoard,html[data-arch=engineer_studio] #noteWall{display:none}
+html[data-arch=engineer_studio] body{font-size:calc(var(--fs) - 1px)}
+@media(max-width:900px){html[data-arch=engineer_studio] #archRoot{grid-template-columns:1fr}html[data-arch=engineer_studio] #govChatPanel,html[data-arch=engineer_studio] #waterfallPanel,html[data-arch=engineer_studio] #layerTreePanel{grid-column:1;grid-row:auto}}
+/* executive_board */
+html[data-arch=executive_board] #archRoot{max-width:1100px;padding-bottom:40px}
+html[data-arch=executive_board] #govChatPanel,html[data-arch=executive_board] #waterfallPanel,html[data-arch=executive_board] #noteWall{display:none}
+#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}@media(max-width:800px){#kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{border-radius:20px;padding:22px 20px;background:var(--soft);text-align:center}.kpi .v{font-size:2.6em;font-weight:700;line-height:1.2}.kpi .k{color:var(--mute);font-size:1em}
+.kpi.g .v{color:var(--ok)}.kpi.y .v{color:var(--warn)}.kpi.r .v{color:var(--bad)}
+#undoBig{width:100%;font-size:1.5em;padding:22px;border-radius:22px;background:var(--ink);color:var(--bg);border:0;font-weight:700}
+#undoBig:disabled{opacity:.35;cursor:not-allowed}
+html[data-arch=executive_board] #layerTreeBody .layerRow{font-size:1.35em;padding:18px 22px;border-radius:18px}
+html[data-arch=executive_board] .layerRow .hint{font-size:.7em}
+/* note_desk */
+html[data-arch=note_desk] #archRoot{max-width:1180px}
+html[data-arch=note_desk] #govChatPanel,html[data-arch=note_desk] #waterfallPanel,html[data-arch=note_desk] #execBoard{display:none}
+html[data-arch=note_desk] #layerTreePanel{display:none}
+html[data-arch=note_desk] #composer{display:none}
+#noteGrid{columns:3 260px;column-gap:16px}
+.note{break-inside:avoid;margin:0 0 16px;background:var(--card);border:1px solid var(--line);border-radius:6px 6px 14px 6px;padding:14px 16px;box-shadow:0 2px 8px rgba(90,60,20,.07);transform:rotate(var(--rot,0deg))}
+.note:nth-child(3n+1){--rot:-.5deg}.note:nth-child(3n+2){--rot:.4deg}
+.note .t{font-weight:650;margin-bottom:4px}.note .f{color:var(--mute);font-size:.88em;margin-top:4px}
+.note [contenteditable]{outline:none;border-radius:6px}.note [contenteditable]:focus{background:var(--soft);padding:0 4px}
+#noteSearch{width:100%;max-width:420px}
+/* 通用小件 */
+.block{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.block .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--ok)}.dot.risk{background:var(--warn)}.dot.failed,.dot.conflict{background:var(--bad)}
+.bar{position:relative;height:6px;border-radius:6px;background:var(--soft);margin:6px 0}.bar i{position:absolute;top:0;left:0;height:100%;border-radius:6px;background:var(--ok)}.bar i.risk{background:var(--warn)}.bar i.failed{background:var(--bad)}
+pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft);font:12px/1.5 ui-monospace,Consolas,monospace;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .layerList{display:grid;gap:8px;margin-top:8px}
-.layerRow{display:flex;justify-content:space-between;gap:10px;text-align:left;border-radius:12px;padding:10px 14px;width:100%;align-items:center}
-/* 弹窗：支持 点关闭按钮 / 点遮罩空白处 / 按 ESC 三重必可关闭 */
-.modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}
-.modal[hidden]{display:none!important}
-.modalBox{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:18px 20px;width:min(680px,95vw);max-height:82vh;overflow:auto}
-.modalHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.modalHead h3{margin:0;font-size:1.05em}
-#safeLamp{position:fixed;right:18px;bottom:14px;z-index:15;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow);font-size:.84em;cursor:pointer}
-#safeLamp i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:6px}
+.layerRow{display:flex;justify-content:space-between;gap:10px;text-align:left;border-radius:12px;padding:9px 14px;width:100%;align-items:center}
+/* 抽屉 + 弹窗：遮罩点击 / 关闭按钮 / ESC 三重必关 */
+.mask{position:fixed;inset:0;z-index:40;background:rgba(10,15,30,.38);opacity:0;pointer-events:none;transition:opacity .25s}.mask.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,84vw);z-index:45;background:var(--card);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding:14px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.drawer.open{transform:none;box-shadow:var(--shadow)}
+.drawer .dHead{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 10px;font-weight:650}
+.drawer button.navTab{display:block;width:100%;text-align:left;border:0;border-radius:12px;padding:10px 12px;font-size:.95em}.drawer button.navTab.active{background:var(--soft);font-weight:650}
+.drawer hr{border:0;border-top:1px solid var(--line);margin:8px 0;width:100%}
+.drawer.right{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(102%);width:min(400px,92vw)}.drawer.right.open{transform:none}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,15,30,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+.modalBox{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px 20px;width:min(640px,95vw);max-height:82vh;overflow:auto}
+.modalHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}.modalHead h3{margin:0;font-size:1.02em}
+#safeLamp{position:fixed;right:14px;top:56px;z-index:15;font-size:.76em;color:var(--mute);cursor:pointer}#safeLamp i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px}
 </style>
 </head>
 <body>
 <header id="appShellTop">
-  <span class="brand">✨ NewType</span>
-  <nav id="appNav" aria-label="一体化导航">
-    <button type="button" class="navTab active" data-tab="workspace">💬 统御官与分层</button>
-    <button type="button" class="navTab" data-tab="studio">🎛️ 三栏透明台</button>
-    <button type="button" class="navTab" data-tab="search">🔍 经验搜索与简版</button>
-    <button type="button" class="navTab" data-tab="metrics">📊 实时监控</button>
-    <button type="button" class="navTab" data-tab="warden">🛡️ 管理与 Diff</button>
+  <button type="button" class="iconBtn" id="drawerBtn" title="导航抽屉" aria-label="打开导航抽屉">☰</button>
+  <span class="brand">NewType</span>
+  <nav id="archSwitch" aria-label="界面形态">
+    <button type="button" data-arch="ds_minimal" class="active">极简对话</button>
+    <button type="button" data-arch="executive_board">老板看板</button>
+    <button type="button" data-arch="engineer_studio">工程排雷</button>
+    <button type="button" data-arch="note_desk">经验便签</button>
   </nav>
   <div class="topRight">
-    <button type="button" id="backPrevBtn" hidden title="返回上一个标签页">← 返回上一页</button>
-    <button type="button" id="saveBtn" title="保存当前布局">💾 保存</button>
-    <button type="button" id="savedBtn" title="查看并载入已保存内容">📂 已保存</button>
+    <button type="button" id="backPrevBtn" hidden title="返回上一页">←</button>
+    <button type="button" id="customizeOpenBtn" title="一句话定制界面">✨<span class="lbl"> 一句话定制</span></button>
+    <button type="button" id="saveBtn" title="保存当前布局">💾<span class="lbl"> 保存</span></button>
   </div>
 </header>
 
 <div id="shellBody">
-  <!-- 视图 1：人感定制工作台（默认） -->
   <div class="viewPane" id="pane-workspace">
-    <div class="wsWrap">
-      <div class="customBar">
-        <input type="text" id="customizeInput" placeholder="🎨 一句话定制界面，例：护眼暗色工程师 Hard 瀑布流 / 大字号暖色极简" autocomplete="off" aria-label="一句话定制界面" />
-        <button type="button" class="primary" id="customizeBtn">定制</button>
-        <button type="button" data-preset="暖心简版，暖色舒适">暖心简版</button>
-        <button type="button" data-preset="工程师 Hard 瀑布流，看监控和细节">工程师瀑布流</button>
-        <button type="button" data-preset="护眼暗色">护眼暗色</button>
-        <span class="hint" id="customizeTip"></span>
-      </div>
-
-      <main id="mainGrid">
-        <section class="card" id="govChatPanel" data-widget="governor_chat">
-          <h2>💬 统御官实时对话 <span class="hint">先给结论，点 L0–L3 展开细节</span></h2>
-          <div id="chatLog" aria-live="polite"><div class="msg gov"><span>你好，直接说你想做什么或想查什么。我会先给大白话结论；想看因果、步骤细节或原始证据，点下面按钮随时展开或收起。</span></div></div>
-          <div id="chatBusy" hidden><div class="breath"></div><span class="hint">统御官正在核对…</span></div>
-          <div class="askrow"><input type="text" id="govAskInput" placeholder="发一句需求或疑问…" autocomplete="off" aria-label="问统御官" /><button type="button" class="primary" id="govAskBtn">发送</button></div>
-        </section>
-        <section class="card" id="waterfallPanel" data-widget="waterfall_trace">
-          <h2>🌊 技术瀑布流 <span class="hint num" id="wfTotal">暂无运行记录</span></h2>
-          <div id="wfBody" class="hint">在左侧问统御官一句，每一步的真实耗时、状态和原文都会整齐列在这里。</div>
-        </section>
-      </main>
-
+    <div id="archRoot">
+      <section class="card" id="govChatPanel" data-widget="governor_chat">
+        <h2>💬 统御官对话 <span class="hint">先给结论，点 L0–L3 展开</span></h2>
+        <div id="chatLog" aria-live="polite"><div class="msg gov"><span>想做什么、想查什么，直接说。我先给结论，需要时再展开因果、细节和原文。</span></div></div>
+        <div id="chatBusy" hidden><div class="breath"></div><span class="hint">正在核对…</span></div>
+        <div id="composer">
+          <div class="row1"><input type="text" id="govAskInput" placeholder="输入需求或疑问…" autocomplete="off" aria-label="问统御官" /></div>
+          <div class="row2">
+            <div class="pills"><button type="button" class="pill" id="deepToggle" aria-pressed="false">🔍 深度核对</button><button type="button" class="pill" id="treeToggle" aria-pressed="false">🗂️ 全项目5层</button></div>
+            <button type="button" class="primary" id="govAskBtn" aria-label="发送">↑</button>
+          </div>
+        </div>
+      </section>
+      <section class="card" id="waterfallPanel" data-widget="waterfall_trace">
+        <h2>🌊 毫秒瀑布流 <span class="hint num" id="wfTotal">暂无运行记录</span></h2>
+        <div id="wfBody" class="hint">问统御官一句，每一步的耗时、状态和原文 JSON 会列在这里。</div>
+      </section>
       <section class="card" id="layerTreePanel">
-        <h2>🗂️ 全项目分层统御官 <span><button type="button" class="small" id="layerTreeRefresh">刷新</button></span></h2>
-        <div class="hint" id="layerTreeSummary">正在读取全项目 5 大层…</div>
+        <h2>🗂️ 全项目 5 层 <span><button type="button" class="small" id="layerTreeRefresh">刷新</button></span></h2>
+        <div class="hint" id="layerTreeSummary">正在读取…</div>
         <div id="layerTreeBody" class="layerList"></div>
+      </section>
+      <section id="execBoard">
+        <div id="kpis"></div>
+        <div style="height:16px"></div>
+        <button type="button" id="undoBig" disabled>↩ 一键撤回上一步</button>
+        <div class="hint" id="undoTip" style="text-align:center;margin-top:6px"></div>
+      </section>
+      <section id="noteWall">
+        <input type="text" id="noteSearch" placeholder="🔍 搜索经验 / 教训 / 档案" autocomplete="off" aria-label="搜索便签" />
+        <div class="hint" id="noteTip" style="margin:6px 0 14px">点任意便签文字即可修改，改完点便签右下“存”。</div>
+        <div id="noteGrid"></div>
       </section>
     </div>
   </div>
-
-  <!-- 视图 2–5：一体化内嵌切换，顶栏永驻，1 秒无缝切回不丢状态 -->
   <div class="viewPane" id="pane-studio" hidden><iframe class="viewFrame" data-src="/studio?embed=1" title="三栏透明工作台"></iframe></div>
-  <div class="viewPane" id="pane-search" hidden><iframe class="viewFrame" data-src="/?embed=1" title="经验搜索与简版"></iframe></div>
+  <div class="viewPane" id="pane-search" hidden><iframe class="viewFrame" data-src="/?embed=1" title="经验搜索旧版"></iframe></div>
   <div class="viewPane" id="pane-metrics" hidden><iframe class="viewFrame" data-src="/metrics?embed=1" title="实时监控"></iframe></div>
   <div class="viewPane" id="pane-warden" hidden><iframe class="viewFrame" data-src="/warden?embed=1" title="管理与 Diff"></iframe></div>
 </div>
 
-<!-- 子层统御官弹窗（点关闭 / 点空白遮罩 / 按 ESC 必关闭） -->
+<div class="mask" id="drawerMask"></div>
+<aside class="drawer" id="navDrawer" aria-label="导航抽屉" aria-hidden="true">
+  <div class="dHead"><span>NewType</span><button type="button" class="small" id="drawerClose">✕</button></div>
+  <nav id="appNav">
+    <button type="button" class="navTab active" data-tab="workspace">✨ 一体化主台</button>
+    <button type="button" class="navTab" data-tab="studio">🎛️ 三栏透明工作台</button>
+    <button type="button" class="navTab" data-tab="search">🔍 经验搜索旧版</button>
+    <button type="button" class="navTab" data-tab="metrics">📊 实时监控</button>
+    <button type="button" class="navTab" data-tab="warden">🛡️ 管理与 Diff</button>
+  </nav>
+  <hr />
+  <button type="button" class="navTab" id="savedBtn">📂 已保存的布局与档案</button>
+  <button type="button" class="navTab" id="drawerBack">↩ 返回上一页</button>
+</aside>
+
+<aside class="drawer right" id="customizeDrawer" aria-label="一句话定制" aria-hidden="true">
+  <div class="dHead"><span>✨ 一句话定制</span><button type="button" class="small" id="customizeClose">✕ 关闭 (ESC)</button></div>
+  <div style="display:flex;gap:8px"><input type="text" id="customizeInput" style="flex:1" placeholder="例：给我换成老板大字红绿灯看板" autocomplete="off" aria-label="一句话定制界面" /><button type="button" class="primary" id="customizeBtn">定制</button></div>
+  <div class="hint" id="customizeTip" style="margin:8px 2px"></div>
+  <div style="display:grid;gap:6px;margin-top:6px">
+    <button type="button" data-preset="回到 DeepSeek 极简风">回到 DeepSeek 极简风</button>
+    <button type="button" data-preset="给我换成老板大字红绿灯看板">老板大字红绿灯看板</button>
+    <button type="button" data-preset="我要深色工程师瀑布流排雷台">深色工程师瀑布流排雷台</button>
+    <button type="button" data-preset="给我铺开暖色经验便签桌">暖色经验便签桌</button>
+  </div>
+</aside>
+
 <div id="subGovernorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="subGovernorTitle">
   <div class="modalBox">
     <div class="modalHead"><h3 id="subGovernorTitle">子层统御官</h3><button type="button" class="small" id="subGovernorClose">✕ 关闭 (ESC)</button></div>
     <div id="subGovernorBody"></div>
   </div>
 </div>
-
-<!-- 已保存资产弹窗（点关闭 / 点空白遮罩 / 按 ESC 必关闭） -->
 <div id="savedModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="savedTitle">
   <div class="modalBox">
-    <div class="modalHead"><h3 id="savedTitle">📂 已保存的工作台与档案</h3><button type="button" class="small" id="savedClose">✕ 关闭 (ESC)</button></div>
+    <div class="modalHead"><h3 id="savedTitle">📂 已保存的布局与档案</h3><button type="button" class="small" id="savedClose">✕ 关闭 (ESC)</button></div>
     <div id="savedBody"></div>
   </div>
 </div>
-
-<div id="safeLamp" title="点此随时回到统御官首页"><i></i>我还退得回去 <span class="num" id="retreatNum"></span></div>
+<div id="safeLamp" title="回到主台"><i></i>退路在 <span class="num" id="retreatNum"></span></div>
 
 <script>
 (() => {
@@ -155,81 +218,100 @@ pre.raw{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const LAMP = { green: '🟢', yellow: '🟡', red: '🔴' };
   const TABS = ['workspace', 'studio', 'search', 'metrics', 'warden'];
+  const ARCHS = ['ds_minimal', 'engineer_studio', 'executive_board', 'note_desk'];
   let activeTab = 'workspace';
   const tabHistory = [];
-  let spec = { theme: 'warm', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: ['governor_chat', 'waterfall_trace'], layout: 'split' };
-  let lastRun = null;
+  let spec = { archetype: 'ds_minimal', theme: 'light', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: ['governor_chat', 'waterfall_trace'], layout: 'single' };
+  let lastRun = null; let deep = false; let treeLoaded = false; let lastUndoId = '';
 
   const jf = async (url, opt) => {
-    try { const r = await fetch(url, opt); let j = null; try { j = await r.json(); } catch { j = { ok: false, error: 'BAD_JSON' }; } return { status: r.status, j }; }
+    try { const r = await fetch(url, { credentials: 'same-origin', ...(opt || {}) }); let j = null; try { j = await r.json(); } catch { j = { ok: false, error: 'BAD_JSON' }; } return { status: r.status, j }; }
     catch (e) { return { status: 0, j: { ok: false, error: String(e?.message || e) } }; }
   };
   const post = (url, body) => jf(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-  // ---- 一体化无刷新切页 + 返回上一页（永不迷路、永远回得去） ----
+  // ---- 抽屉与弹窗：点关闭按钮 / 点遮罩空白 / 按 ESC 三重必关 ----
+  function setDrawer(el, open) {
+    el.classList.toggle('open', open); el.setAttribute('aria-hidden', open ? 'false' : 'true');
+    const anyOpen = document.querySelector('.drawer.open'); $('drawerMask').classList.toggle('show', Boolean(anyOpen));
+  }
+  function closeAll() {
+    $('subGovernorModal').hidden = true; $('savedModal').hidden = true;
+    setDrawer($('navDrawer'), false); setDrawer($('customizeDrawer'), false);
+  }
+  $('drawerBtn').addEventListener('click', () => setDrawer($('navDrawer'), true));
+  $('drawerClose').addEventListener('click', closeAll);
+  $('customizeOpenBtn').addEventListener('click', () => { setDrawer($('customizeDrawer'), true); $('customizeInput').focus(); });
+  $('customizeClose').addEventListener('click', closeAll);
+  $('subGovernorClose').addEventListener('click', closeAll);
+  $('savedClose').addEventListener('click', closeAll);
+  $('drawerMask').addEventListener('click', closeAll);
+  [$('subGovernorModal'), $('savedModal')].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeAll(); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+
+  // ---- 一体化无刷新切页（顶栏永驻） ----
   function switchTab(tab, pushHistory = true) {
     if (!TABS.includes(tab)) tab = 'workspace';
     if (pushHistory && tab !== activeTab) tabHistory.push(activeTab);
     activeTab = tab;
     TABS.forEach((t) => {
-      const pane = $('pane-' + t);
-      if (pane) pane.hidden = (t !== tab);
-      if (t === tab && pane) {
-        const ifr = pane.querySelector('iframe[data-src]');
-        if (ifr && !ifr.getAttribute('src')) ifr.setAttribute('src', ifr.getAttribute('data-src'));
-      }
+      const pane = $('pane-' + t); if (!pane) return;
+      pane.hidden = (t !== tab);
+      if (t === tab) { const ifr = pane.querySelector('iframe[data-src]'); if (ifr && !ifr.getAttribute('src')) ifr.setAttribute('src', ifr.getAttribute('data-src')); }
     });
-    document.querySelectorAll('.navTab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.navTab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     $('backPrevBtn').hidden = tabHistory.length === 0;
     try { history.replaceState(null, '', '#' + tab); } catch {}
   }
-  document.querySelectorAll('.navTab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab, true)));
-  $('backPrevBtn').addEventListener('click', () => { const prev = tabHistory.pop(); switchTab(prev || 'workspace', false); });
+  function goBack() { const prev = tabHistory.pop(); switchTab(prev || 'workspace', false); closeAll(); }
+  document.querySelectorAll('.navTab[data-tab]').forEach((b) => b.addEventListener('click', () => { switchTab(b.dataset.tab, true); closeAll(); }));
+  $('backPrevBtn').addEventListener('click', goBack);
+  $('drawerBack').addEventListener('click', goBack);
   $('safeLamp').addEventListener('click', () => switchTab('workspace', true));
 
-  // ---- 弹窗铁律：点关闭按钮 / 点空白遮罩 / 按 ESC 三重必能关！ ----
-  function closeAllModals() { $('subGovernorModal').hidden = true; $('savedModal').hidden = true; }
-  $('subGovernorClose').addEventListener('click', closeAllModals);
-  $('savedClose').addEventListener('click', closeAllModals);
-  [$('subGovernorModal'), $('savedModal')].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeAllModals(); }));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllModals(); });
-
-  // ---- 一句话定制 ----
+  // ---- 四种形态：一键切换（整体重排 DOM 布局，不只是换色） ----
   function applySpec(sp) {
     spec = { ...spec, ...sp };
-    document.documentElement.dataset.theme = spec.theme || 'warm';
-    document.documentElement.style.setProperty('--fs', (spec.fontSize || 16) + 'px');
-    $('mainGrid').classList.toggle('split', spec.layout === 'split');
-    $('waterfallPanel').hidden = Array.isArray(spec.widgets) && spec.widgets.length > 0 && !spec.widgets.includes('waterfall_trace');
+    if (!ARCHS.includes(spec.archetype)) spec.archetype = 'ds_minimal';
+    const root = document.documentElement;
+    root.dataset.theme = spec.theme || 'light'; root.dataset.arch = spec.archetype;
+    root.style.setProperty('--fs', (spec.fontSize || 16) + 'px');
+    document.querySelectorAll('#archSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.arch === spec.archetype));
+    if (spec.archetype === 'ds_minimal') $('layerTreePanel').hidden = !$('treeToggle').classList.contains('on');
+    else $('layerTreePanel').hidden = false;
+    if (spec.archetype === 'engineer_studio') $('waterfallPanel').hidden = false;
+    $('execBoard').hidden = spec.archetype !== 'executive_board'; $('noteWall').hidden = spec.archetype !== 'note_desk';
+    if (spec.archetype === 'executive_board') loadKpis();
+    if (spec.archetype === 'note_desk') loadNotes();
+    if (spec.archetype !== 'ds_minimal' && !treeLoaded) loadTree();
+    if (activeTab !== 'workspace') switchTab('workspace', true);
     try { localStorage.setItem('newtype_ws_spec', JSON.stringify(spec)); } catch {}
+  }
+  document.querySelectorAll('#archSwitch button').forEach((b) => b.addEventListener('click', () => applySpec({ ...archPreset(b.dataset.arch) })));
+  function archPreset(a) {
+    const eng = a === 'engineer_studio';
+    return { archetype: a, theme: eng ? 'dark' : a === 'note_desk' ? 'warm' : 'light', mode: eng ? 'hard' : 'calm', layout: eng ? 'split' : 'single', defaultLevel: eng ? 'L2' : 'L0', fontSize: a === 'executive_board' ? 18 : 16 };
   }
   async function customize(promptText) {
     const { j } = await post('/api/workspace/customize', { prompt: promptText, prevSpec: spec });
-    if (j.ok) { applySpec(j.spec); $('customizeTip').textContent = j.humanSummary; }
-    else $('customizeTip').textContent = '定制失败：' + (j.error || '');
+    if (j.ok) { applySpec(j.spec); $('customizeTip').textContent = j.humanSummary; } else $('customizeTip').textContent = '定制失败：' + (j.error || '');
   }
   $('customizeBtn').addEventListener('click', () => customize($('customizeInput').value));
   $('customizeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') customize($('customizeInput').value); });
   document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => customize(b.dataset.preset)));
+  $('deepToggle').addEventListener('click', (e) => { deep = !deep; e.currentTarget.classList.toggle('on', deep); e.currentTarget.setAttribute('aria-pressed', String(deep)); });
+  $('treeToggle').addEventListener('click', (e) => {
+    const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', String(on));
+    if (spec.archetype === 'ds_minimal') { $('layerTreePanel').hidden = !on; if (on && !treeLoaded) loadTree(); }
+  });
 
-  // ---- 统御官实时回复 + L0-L3 四档展开 + 技术瀑布流 ----
+  // ---- 统御官回复 + L0-L3 展开 + 瀑布流 ----
   function renderWaterfall(r) {
     const steps = r.waterfall || [];
     const total = Math.max(1, ...steps.map((s) => s.durationMs || 0));
     $('wfTotal').textContent = '总耗时 ' + (r.durationMs ?? 0) + ' ms';
-    $('wfBody').innerHTML = steps.map((s, idx) => `
-      <div class="block">
-        <div class="top">
-          <span><i class="dot ${esc(s.status)}"></i>${esc(s.title || s.name)}</span>
-          <span><span class="num hint">${s.durationMs ?? 0} ms</span> <button type="button" class="small" data-raw-idx="${idx}">{ } 原文</button></span>
-        </div>
-        <div class="bar"><i class="${esc(s.status)}" style="left:0;width:${Math.max(4, Math.round((s.durationMs || 0) / total * 100))}%"></i></div>
-        <div class="hint">${esc(s.summary)}</div>
-        <pre class="raw" id="wfRaw-${idx}" hidden>${esc(JSON.stringify(s.raw ?? s, null, 2))}</pre>
-      </div>`).join('');
-    $('wfBody').querySelectorAll('[data-raw-idx]').forEach((btn) => btn.addEventListener('click', () => {
-      const pre = $('wfRaw-' + btn.dataset.rawIdx); if (pre) pre.hidden = !pre.hidden;
-    }));
+    $('wfBody').innerHTML = steps.map((s, idx) => `<div class="block"><div class="top"><span><i class="dot ${esc(s.status)}"></i>${esc(s.title || s.name)}</span><span><span class="num hint">${s.durationMs ?? 0} ms</span> <button type="button" class="small" data-raw-idx="${idx}">{ } 原文</button></span></div><div class="bar"><i class="${esc(s.status)}" style="width:${Math.max(4, Math.round((s.durationMs || 0) / total * 100))}%"></i></div><div class="hint">${esc(s.summary)}</div><pre class="raw" id="wfRaw-${idx}" hidden>${esc(JSON.stringify(s.raw ?? s, null, 2))}</pre></div>`).join('');
+    $('wfBody').querySelectorAll('[data-raw-idx]').forEach((btn) => btn.addEventListener('click', () => { const pre = $('wfRaw-' + btn.dataset.rawIdx); if (pre) pre.hidden = !pre.hidden; }));
   }
   function showLevel(box, r, lv) {
     box.querySelectorAll('.lvbar button').forEach((b) => b.classList.toggle('on', b.dataset.lv === lv));
@@ -239,59 +321,108 @@ pre.raw{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
   async function ask() {
     const text = $('govAskInput').value.trim(); if (!text) return;
     const log = $('chatLog'); log.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(text)}</div>`); $('govAskInput').value = ''; $('chatBusy').hidden = false;
-    const { j } = await post('/api/governor/reply', { text, level: spec.defaultLevel }); $('chatBusy').hidden = true;
+    const level = deep ? 'L2' : (spec.defaultLevel || 'L0');
+    const { j } = await post('/api/governor/reply', { text, level }); $('chatBusy').hidden = true;
     if (!j.ok) { log.insertAdjacentHTML('beforeend', `<div class="msg gov">出错了：${esc(j.error || '')}</div>`); return; }
     lastRun = j; renderWaterfall(j);
     const el = document.createElement('div'); el.className = 'msg gov';
-    el.innerHTML = `<div>${esc(j.headline)}</div>${j.breakoutAdvice ? `<div class="hint" style="margin-top:4px">${esc(j.breakoutAdvice)}</div>` : ''}<div class="lvbar">${['L0', 'L1', 'L2', 'L3'].map((l) => `<button type="button" data-lv="${l}">${l === 'L0' ? '结论 L0' : l === 'L1' ? '因果 L1' : l === 'L2' ? '细节 L2' : '原石 L3'}</button>`).join('')}</div><div class="lvbody"></div>`;
+    const names = { L0: '结论 L0', L1: '因果 L1', L2: '细节 L2', L3: '原石 L3' };
+    el.innerHTML = `<div>${esc(j.headline)}</div><div class="lvbar">${['L0', 'L1', 'L2', 'L3'].map((l, i) => `${i ? '<span class="hint">·</span>' : ''}<button type="button" data-lv="${l}">${names[l]}</button>`).join('')}</div><div class="lvbody"></div>`;
     el.querySelectorAll('.lvbar button').forEach((b) => b.addEventListener('click', () => showLevel(el, j, b.dataset.lv)));
-    log.appendChild(el); showLevel(el, j, spec.defaultLevel); log.scrollTop = log.scrollHeight; $('retreatNum').textContent = j.retreatCount ? '×' + j.retreatCount : '';
+    log.appendChild(el); showLevel(el, j, level); $('shellBody').scrollTop = $('shellBody').scrollHeight; log.scrollTop = log.scrollHeight;
+    $('retreatNum').textContent = j.retreatCount ? '×' + j.retreatCount : '';
   }
   $('govAskBtn').addEventListener('click', ask);
-  $('govAskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+  $('govAskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) ask(); });
 
-  // ---- 全项目分层统御官 ----
+  // ---- 全项目 5 层 ----
   async function loadTree() {
     const { j } = await jf('/api/governor/tree');
     if (!j.ok) { $('layerTreeBody').textContent = '加载失败'; return; }
+    treeLoaded = true;
     $('layerTreeSummary').textContent = j.summary;
-    $('layerTreeBody').innerHTML = (j.layers || []).map((l) => `<button type="button" class="layerRow" data-layer="${esc(l.id)}"><span>${LAMP[l.status] || '⚪'} <b>${esc(l.name)}</b></span><span class="hint">${l.children.length} 个子模块 · ${l.issueCount} 个待处理 ▸</span></button>`).join('');
+    $('layerTreeBody').innerHTML = (j.layers || []).map((l) => `<button type="button" class="layerRow" data-layer="${esc(l.id)}"><span>${LAMP[l.status] || '⚪'} <b>${esc(l.name)}</b></span><span class="hint">${l.children.length} 个子模块 · ${l.issueCount} 待处理 ▸</span></button>`).join('');
     $('layerTreeBody').querySelectorAll('.layerRow').forEach((b) => b.addEventListener('click', () => openLayer(b.dataset.layer)));
+    return j;
   }
   async function openLayer(id) {
-    $('subGovernorModal').hidden = false; $('subGovernorBody').textContent = '正在加载该层详情…';
+    $('subGovernorModal').hidden = false; $('subGovernorBody').textContent = '正在加载…';
     const { j } = await jf('/api/governor/layer?id=' + encodeURIComponent(id));
     if (!j.ok) { $('subGovernorBody').textContent = '查询失败：' + (j.error || ''); return; }
     $('subGovernorTitle').textContent = `${LAMP[j.layer.status] || ''} ${j.layer.name}`;
     $('subGovernorBody').innerHTML = `<p>${esc(j.levels.L0)}</p><p class="hint">${esc(j.levels.L1)}</p>` + (j.layer.children || []).map((c) => `<div class="block"><div class="top"><span>${LAMP[c.status] || ''} ${esc(c.name)}</span><span class="hint num">${c.exists ? (c.lines ? c.lines + ' 行' : '') : '缺失'}</span></div><div class="hint">${esc(c.file)} — ${esc(c.note)}</div></div>`).join('') + `<p><b>建议动作</b></p><ul>${(j.suggestedActions || []).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>`;
   }
-  $('layerTreeRefresh').addEventListener('click', loadTree);
+  $('layerTreeRefresh').addEventListener('click', () => { loadTree(); if (spec.archetype === 'executive_board') loadKpis(); });
+
+  // ---- 老板看板：4 宫格 KPI + 一键撤回 ----
+  async function loadKpis() {
+    const [tree, st, ov] = await Promise.all([loadTree(), jf('/api/status'), jf('/api/cockpit/overview')]);
+    const layers = tree?.layers || [];
+    const bad = layers.filter((l) => l.status === 'red').length; const warn = layers.filter((l) => l.status === 'yellow').length;
+    const issues = layers.reduce((a, l) => a + (l.issueCount || 0), 0);
+    const light = bad ? 'r' : warn ? 'y' : 'g';
+    const modeName = { shadow: '影子观察', enforce: '正常执法', strict_readonly: '严格只读', audit: '全量审查' }[st.j.cageMode] || '未知';
+    const rl = ov.j.retreatLight || {}; lastUndoId = rl.latestUndoable?.[0]?.id || '';
+    const card = (cls, v, k) => `<div class="kpi ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`;
+    $('kpis').innerHTML = card(light, bad ? '有故障' : warn ? '需留意' : '健康', '整体状态') + card(issues ? 'y' : 'g', issues, '待处理事项') + card('g', modeName, '当前运行模式') + card(rl.undoableCount ? 'g' : '', rl.undoableCount || 0, '可撤回的事');
+    $('undoBig').disabled = !lastUndoId; $('undoTip').textContent = lastUndoId ? '' : '现在没有需要撤回的操作';
+  }
+  $('undoBig').addEventListener('click', async () => {
+    if (!lastUndoId) return;
+    const { j } = await post('/api/cockpit/undo', { id: lastUndoId });
+    $('undoTip').textContent = j.ok ? '已撤回' : (j.error === 'warden_token_required' ? '需要先在「管理与 Diff」里解锁授权' : '撤回失败：' + (j.error || ''));
+    loadKpis();
+  });
+
+  // ---- 经验便签桌 ----
+  let notes = [];
+  function renderNotes() {
+    const q = $('noteSearch').value.trim().toLowerCase();
+    const list = notes.filter((n) => !q || (n.t + n.a + n.b).toLowerCase().includes(q));
+    $('noteGrid').innerHTML = list.map((n, i) => `<div class="note" data-i="${i}"><div class="t" contenteditable="true" data-f="t">${esc(n.t)}</div><div class="f" contenteditable="true" data-f="a">${esc(n.a)}</div><div class="f" contenteditable="true" data-f="b">${esc(n.b)}</div>${n.src === 'exp' ? '<div style="text-align:right"><button type="button" class="small" data-save>存</button></div>' : `<div class="hint">${esc(n.src === 'art' ? '已保存档案' : '教训')}</div>`}</div>`).join('') || '<div class="hint">没有匹配的便签</div>';
+    $('noteGrid').querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', async () => {
+      const el = b.closest('.note'); const g = (f) => el.querySelector(`[data-f=${f}]`).textContent.trim();
+      const { j } = await post('/api/experience', { scene: g('t'), thinkingAngle: '先查证再动手', trap: g('a').replace(/^别：/, ''), howToSucceed: g('b').replace(/^正解：/, ''), sources: ['note-desk'] });
+      $('noteTip').textContent = j.ok ? '已存为新经验' : (j.error === 'warden_token_required' ? '需要先在「管理与 Diff」里解锁授权才能保存' : '保存失败：' + (j.error || ''));
+    }));
+  }
+  async function loadNotes() {
+    const [st, art] = await Promise.all([jf('/api/status'), jf('/api/artifacts')]);
+    notes = [
+      ...(st.j.experiencesList || []).slice().reverse().map((e) => ({ src: 'exp', t: e.scene || e.title || '经验', a: '别：' + (e.trap || ''), b: '正解：' + (e.howToSucceed || '') })),
+      ...(st.j.lessons || []).slice().reverse().map((l) => ({ src: 'les', t: '教训 · ' + (l.triggeredRule || ''), a: l.userScold || '', b: '' })),
+      ...(art.j.items || []).map((a) => ({ src: 'art', t: a.name || a.id, a: a.kind || '', b: a.savedAt || '' })),
+    ];
+    renderNotes();
+  }
+  $('noteSearch').addEventListener('input', renderNotes);
 
   // ---- 💾 保存 / 📂 已保存 ----
   async function save() {
     const name = prompt('给这份布局起个名字', '我的工作台布局'); if (name === null) return;
     const { j } = await post('/api/artifacts', { kind: 'workspace_spec', name, payload: { spec, lastHeadline: lastRun?.headline || '' }, tags: ['workspace'] });
     $('customizeTip').textContent = j.ok ? '已保存：' + j.id : '保存失败：' + (j.error || '');
+    if (!j.ok) setDrawer($('customizeDrawer'), true);
   }
   async function openSaved() {
-    $('savedModal').hidden = false; $('savedBody').textContent = '正在读取…';
+    setDrawer($('navDrawer'), false); $('drawerMask').classList.add('show'); $('savedModal').hidden = false; $('savedBody').textContent = '正在读取…';
     const { j } = await jf('/api/artifacts');
     $('savedBody').innerHTML = (j.items || []).map((a) => `<div class="block"><div class="top"><span><b>${esc(a.name)}</b> <span class="hint">${esc(a.kind)} · ${esc(a.savedAt)}</span></span><span><button type="button" class="small" data-load="${esc(a.id)}">载入</button> <button type="button" class="small" data-del="${esc(a.id)}">删除</button></span></div></div>`).join('') || '<div class="hint">还没有保存过任何东西</div>';
     $('savedBody').querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
       const g = await jf('/api/artifacts/' + encodeURIComponent(b.dataset.load)); const p = g.j.artifact?.payload;
-      if (g.j.ok && g.j.artifact?.kind === 'workspace_spec' && p?.spec) { applySpec(p.spec); $('customizeTip').textContent = '已载入：' + g.j.artifact.name; closeAllModals(); }
-      else $('customizeTip').textContent = '该档案不是工作台布局';
+      if (g.j.ok && g.j.artifact?.kind === 'workspace_spec' && p?.spec) { applySpec(p.spec); closeAll(); }
+      else $('savedBody').insertAdjacentHTML('afterbegin', '<div class="hint">该档案不是工作台布局</div>');
     }));
     $('savedBody').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await jf('/api/artifacts/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); openSaved(); }));
   }
   $('saveBtn').addEventListener('click', save);
   $('savedBtn').addEventListener('click', openSaved);
+  // 遮罩在已保存弹窗打开时也要保持可点（点遮罩=关）；弹窗关闭时由 closeAll 收起
 
-  // 初始化：恢复上次布局与 URL hash 标签页
-  try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); if (saved) applySpec(saved); else applySpec(spec); } catch { applySpec(spec); }
+  // 初始化：默认 DeepSeek 极简；恢复上次形态与 URL hash 标签页
+  try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); applySpec(saved && typeof saved === 'object' ? saved : {}); } catch { applySpec({}); }
   const h = (location.hash || '').replace(/^#/, '');
   if (TABS.includes(h)) switchTab(h, false);
-  loadTree();
 })();
 </script>
 </body>
