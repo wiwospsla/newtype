@@ -19,6 +19,7 @@ const G1 = [
   f('omni-run', 'g1', 'easy', '全流程一次跑通 /api/omni-run', '一句话触发完整流程，结果逐步展开。', 'POST', '/api/omni-run', { sampleBody: { text: '检查当前项目健康度' } }),
   f('handoff', 'g1', 'normal', '任务交接 /api/handoff', '新接手者 1 秒看懂的交接包（禁忌/规则/经验/黑板）。', 'GET', '/api/handoff'),
   f('active-probe', 'g1', 'normal', '主动谦卑试探 /api/cockpit/active-probe', '系统先试探自己哪里没把握，再请你确认。', 'POST', '/api/cockpit/active-probe', { sampleBody: { text: '帮我重构登录模块' } }),
+  f('exploration-gene', 'g1', 'normal', '🧬 探索基因与三态人格（EXPLORE/REPAIR/COMPLETE）(/api/exploration/grow)', '按好视图状态切换修复/探索/收口，世界有空缺时不提前收口；行为库覆盖不了就要求自生长新器官。', 'POST', '/api/exploration/grow', { sampleBody: { q: 0, gaps: ['view:runtime'], D: 0.4, candidates: [{ id: 'runtime_probe', cover: ['view:runtime'], delta: 0.1 }], triedIds: [] } }),
   f('views', 'g1', 'normal', '多角度冲突体检 /api/cockpit/views', '从多个视角检查目标之间有没有冲突。', 'GET', '/api/cockpit/views'),
   f('radar-probe', 'g1', 'normal', 'AI 5 维能力雷达 /api/radar/probe', '探测当前模型在 5 个维度上的真实能力。', 'POST', '/api/radar/probe', { sampleBody: {} }),
   f('plan-dag', 'g1', 'normal', '计划图 /api/plan-dag', '把任务拆成有依赖关系的计划图。', 'POST', '/api/plan-dag', { sampleBody: { goal: '上线新功能' } }),

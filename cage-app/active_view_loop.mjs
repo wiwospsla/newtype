@@ -12,6 +12,7 @@ import { evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { sourceFromViewSense } from '../core/mediator_governor.mjs';
 import { noteFault } from '../core/safe_io.mjs';
 import { assessOpenSelfPosition } from '../core/self_calibration.mjs';
+import { runExplorationStep, REGIMES } from '../core/exploration_gene.mjs';
 
 export const GENERATORS = Object.freeze(['struct_probe', 'runtime_probe', 'multimodal_semantic_probe', 'memory_probe']);
 export const SCALES = Object.freeze(['entity', 'view', 'cross_view', 'system']);
@@ -80,7 +81,7 @@ const mergeViews = (base, extra) => {
 const senseOf = (vs) => ({ m: vs.nextProbe?.absentViews?.length ?? 0, beta1: vs.nerveTopology?.betti1 ?? 0, q: vs.alerts?.length ?? 0, D: vs.blueprint?.D ?? 1 });
 
 export function createActiveViewLoop({ dataDir, getBaseViews = () => [], embeddingUrl = process.env.CAGE_EMBEDDING_URL || '', comfyUrl = process.env.CAGE_COMFY_URL || '' } = {}) {
-  const history = []; const generated = []; let confidence = 0.5; let stallCount = 0; let scale = 0; let lastTool = null; let last = null;
+  const history = []; const generated = []; let confidence = 0.5; let stallCount = 0; let scale = 0; let lastTool = null; let last = null; const triedGenerators = []; const regimeCounts = Object.fromEntries(REGIMES.map((r) => [r, 0])); let lastGene = null;
   const baseViews = () => { try { return getBaseViews() || []; } catch (e) { return noteFault('active_view_loop.getBaseViews', e, []); } };
   const evalAll = (extra, prev) => evaluateViewSense({ views: mergeViews(mergeViews(baseViews(), generated), extra), tau: 0.7, previousSnapshot: prev });
 
@@ -144,9 +145,18 @@ export function createActiveViewLoop({ dataDir, getBaseViews = () => [], embeddi
     const unknown = strs(unknownTools);
     const openSelfPosition = assessOpenSelfPosition({ taskComplexity: complexity, currentModel, availableModels: strs(availableModels), hostTools: host.availableIds, modalities: (vs.snapshot?.states ? Object.keys(vs.snapshot.states) : []).filter((k) => !absent.includes(k)), missingModalities: missingModalities == null ? absent : strs(missingModalities), unknownTools: unknown, confidence });
     const toolHelp = unknown.slice(0, 3).map(readToolHelp);
-    last = { ok: true, t: history.length - 1, openSelfPosition, toolHelp, hypothesis, fourSenses, humbleUpdate, governorSource, host: { availableIds: host.availableIds, totalProbed: host.totalProbed }, quota: { status: quota.status, nextQuota: quota.nextQuota }, produced: produced.length, viewSense: { K: vs.K, alerts: vs.alerts.length, absentViews: vs.nextProbe?.absentViews ?? [] } };
+    // 探索基因：q=冲突数；gaps=缺席视图 + 未覆盖目标实体；候选=本机可用生成器及其能补的视图空缺（不能补实体空缺，诚实报 BLOCKED）
+    const viewOf = { struct_probe: 'struct', runtime_probe: 'runtime', memory_probe: 'memory', multimodal_semantic_probe: 'intent' };
+    const haveEntities = new Set(a.actualEntities);
+    const gaps = [...absent.map((v) => `view:${v}`), ...a.desiredEntities.filter((e) => !haveEntities.has(e)).map((e) => `entity:${e}`)];
+    const candidates = GENERATORS.filter((g) => usable(g, a, host)).map((g) => ({ id: g, cover: [`view:${viewOf[g]}`], delta: finite(expectedDrop, 0.1) }));
+    const explorationGene = runExplorationStep({ q: sn.q, gaps, D: sn.D, candidates, triedIds: triedGenerators });
+    regimeCounts[explorationGene.regime] += 1; lastGene = explorationGene;
+    if (!triedGenerators.includes(selectedGenerator)) triedGenerators.push(selectedGenerator);
+    last = { ok: true, t: history.length - 1, explorationGene, openSelfPosition, toolHelp, hypothesis, fourSenses, humbleUpdate, governorSource, host: { availableIds: host.availableIds, totalProbed: host.totalProbed }, quota: { status: quota.status, nextQuota: quota.nextQuota }, produced: produced.length, viewSense: { K: vs.K, alerts: vs.alerts.length, absentViews: vs.nextProbe?.absentViews ?? [] } };
     return last;
   }
   const getStatus = () => ({ ok: true, rounds: Math.max(0, history.length - 1), historyLength: history.length, confidence, stallCount, scale: { index: scale, name: SCALES[scale] }, lastTool, fourSenses: last?.fourSenses ?? null, humbleUpdate: last?.humbleUpdate ?? null });
-  return { runProbeRound, getStatus };
+  const getExplorationStatus = () => ({ ok: true, rounds: regimeCounts.REPAIR + regimeCounts.EXPLORE + regimeCounts.COMPLETE + regimeCounts.CONVERGED, explorationGene: lastGene, regimeDistribution: { ...regimeCounts }, triedIds: [...triedGenerators] });
+  return { runProbeRound, getStatus, getExplorationStatus };
 }

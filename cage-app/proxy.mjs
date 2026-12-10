@@ -71,6 +71,7 @@ import { createCapabilityRadar, PROBES as RADAR_PROBES } from './capability_rada
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
+import { runExplorationStep, evaluateOrganPromotion } from '../core/exploration_gene.mjs';
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
@@ -492,6 +493,15 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       return { body: evaluateViewSense({ views: Array.isArray(v.views) ? v.views : [], probes: v.probes, tau: v.tau, c0: v.c0, previousSnapshot: v.previousSnapshot ?? null, targets: v.targets, bridges: v.bridges }) };
     } },
     // 主动谦卑试探：POST 跑一轮（免口令，只读推演，不写本体）；GET 只读返回最新一帧 4 感
+    // 探索基因：免口令只读推演。grow 按 V 算三态人格并选反贪婪动作（可选新器官晋升裁决）；status 返回最新一轮探索基因态与人格分布
+    { method: 'POST', path: '/api/exploration/grow', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      const step = runExplorationStep({ q: v.q, gaps: v.gaps, D: v.D, candidates: v.candidates, triedIds: v.triedIds });
+      const organ = v.organStats && typeof v.organStats === 'object' ? evaluateOrganPromotion(v.organStats) : null;
+      return { body: { ok: true, explorationGene: step, ...step, organPromotion: organ } };
+    } },
+    { method: 'GET', path: '/api/exploration/status', auth: 'public', handler: () => ({ body: activeViewLoop.getExplorationStatus() }) },
     { method: 'GET', path: '/api/cockpit/active-probe', auth: 'public', handler: () => ({ body: activeViewLoop.getStatus() }) },
     { method: 'POST', path: '/api/cockpit/active-probe', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;

@@ -2,7 +2,7 @@
 
 > 自动生成，请勿手改；重新生成：`node tools/generate_core_map.mjs`。静态扫描 `core/*.mjs`，不执行任何代码。
 
-共 77 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
+共 78 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
 
 | 模块 | 行数 | 职责（首行注释） | 主要导出（≤5） | 被谁引用 | 对应测试 |
 |---|---|---|---|---|---|
@@ -27,6 +27,7 @@
 | `core/epistemic_refinery.mjs` | 190 | 外部杂乱数据炼油厂 + 血统防火墙（纯核：只用 node:fs / node:path，零相对 import）。 | `ORIGIN_TIERS`<br>`LICENSE_TIERS`<br>`createRefineryStore`<br>`loadRefineryStore`<br>`saveRefineryStore` | `cage-app/admin_api.mjs`<br>`tools/act_guard.mjs`<br>`tools/cold_start_repo.mjs` +3 | `tests/epistemic_refinery.test.mjs`<br>`tests/meta_control_circuit.test.mjs`<br>`tests/route_external_lib.test.mjs` |
 | `core/epistemic_translator.mjs` | 112 | core/epistemic_translator.mjs — 通用翻译统御官核（零外部依赖 · 零相对 import · 独立可拆卸 · <=145 行） | `LEVELS`<br>`translateForLevel`<br>`buildCounterfactualConfirm`<br>`narrateAuditForHuman`<br>`payloadFromHealth` | `cage-app/admin_api.mjs`<br>`tools/mcp_server.mjs`<br>`tools/onboard_legacy.mjs` +1 | `tests/translator_onboard_stack.test.mjs` |
 | `core/euler_growth.mjs` | 106 | core/euler_growth.mjs — 欧拉场账 + 过程级成长铁证（零依赖 · 独立可拆卸 · 只写 dataDir 下自己的两个文件） | `readEulerField`<br>`recordEulerField`<br>`recordGrowthStep`<br>`verifyGrowthEvidence` | — | `tests/batch1_contract_tape.test.mjs`<br>`tests/euler_zoom_deadletter.test.mjs`<br>`tests/metamorphic_invariants.test.mjs` |
+| `core/exploration_gene.mjs` | 104 | core/exploration_gene.mjs — 探索基因 × 三态行为人格 × 世界行为空缺自生长（零依赖、零相对 import、纯函数） | `REGIMES`<br>`GROW_DIRECTIVE`<br>`selectBehavioralRegime`<br>`pickExploratoryAction`<br>`binomUpperTail` | `cage-app/active_view_loop.mjs`<br>`cage-app/proxy.mjs` | `tests/exploration_gene_autogrowth.test.mjs` |
 | `core/field_to_chain_bridge.mjs` | 159 | core/field_to_chain_bridge.mjs — 场态松弛 ↔ 离散链态 的可插拔协议轻核（纯计算、不写盘、零 import）。 | `createFieldBridge`<br>`computeIntersectionProximity`<br>`evaluateStereoWorldAnchor` | `cage-app/admin_api.mjs`<br>`tools/coder_microkernel_sources.mjs`<br>`tools/cold_start_repo.mjs` +1 | `tests/components_ablation_stress.test.mjs`<br>`tests/field_to_chain_bridge.test.mjs`<br>`tests/topological_cell_and_trimodal.test.mjs` |
 | `core/five_d_compass.mjs` | 120 | core/five_d_compass.mjs — 随身五维定位罗盘（零依赖 · 零相对 import · <=175 行 · 纯函数不写盘） | `COMPASS_QUADRANTS`<br>`locateOnFiveD`<br>`projectNextStates`<br>`buildCompass`<br>`rankProbesByDecisionVoI` | `cage-app/admin_api.mjs`<br>`tools/coder_brief_plugins.mjs`<br>`tools/mcp_server.mjs` | `tests/examiner_blanks_coldstart_and_rollback.test.mjs`<br>`tests/five_d_compass.test.mjs`<br>`tests/lean_error_learning_and_gpt_math_fixes.test.mjs` +1 |
 | `core/flow_bus.mjs` | 33 | core/flow_bus.mjs — 生产三流事件扇出总线（零外部依赖 · 零相对 import（只用 node: 内置）· 全靠 ports 联动 · <=145 行） | `FLOW_FILES`<br>`createFlowBus` | — | `tests/flow_bus_live.test.mjs` |

@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-c4d9a63a",
-    "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:CORE_MODULES_MAP.md、MISSING_FILE:.test.mjs、MISSING_FILE:rootDir/CORE_M",
-    "triggerPattern": "偏差|温度|仍差|missing_file|core_modules_map\\.md|\\.test\\.mjs",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\":\".*\",\"rel_dir\":\"README.md\"}）踩雷：README.md:1: # NewType — 反黑箱外置认知骨架 × 自进化 Agent 底盘 README.md:2: README."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "3dd4da779041",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c4d9a63af10b",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:06:53.668Z",
-    "hits": 0
-  },
-  {
     "id": "tc-4941151c",
     "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:CORE_MODULES_MAP.md、MISSING_FILE:.test.mjs、MISSING_FILE:rootDir/CORE_M",
     "triggerPattern": "偏差|温度|仍差|missing_file|core_modules_map\\.md|\\.test\\.mjs",
@@ -5681,5 +5653,34 @@
     "ts": "2026-12-10T05:36:52.128Z",
     "hits": 8,
     "lastHitAt": "2026-12-10T05:38:17.395Z"
+  },
+  {
+    "id": "tc-6f4e9f6f",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按刚刚两轮纯数理对抗（Gemini × GPT-6.2-Sol）锁死的精确闭式",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\active_view_loop.mjs\"}）踩雷：1 // cage-app/active_view_loop.mjs — 主动谦卑试探与多模态视图循环中枢（零外部 npm 依赖） 2 //"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"active-probe\\|activeView\\|/api/radar/probe\\|NAMED\\|namedRoutes\\|createCageApp\" cage-app/proxy.mjs | head -40; s",
+    "conclusionHash": "747510a7d2b4",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6f4e9f6f14cc",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T05:50:39.233Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-10T05:51:40.158Z"
   }
 ]
