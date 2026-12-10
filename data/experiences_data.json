@@ -1,5 +1,17 @@
 [
   {
+    "id": "SUPREME_IRON_LAW_06_ANTI_GOODHART_ALL_AI",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "anti_goodhart",
+    "title": "【最高铁律 #6】全体 AI（开发与审计同责）严禁四类 Goodhart：先逐行读函数体+构造可执行反例+维护已读/未读账本",
+    "rule": "禁止 Regressional（廉价代理）/ Extremal（刷体积）/ Causal（造假信号）/ Adversarial（服从式字面补丁）四类 Goodhart。开发与审计一律遵守 8:2 铁律（80% 读函数体+追异常+构造可执行反例，20% 写报告），强制输出已读/未读账本，未读不下结论，绝不凭快速模式匹配乱报假 Bug。详见 ANTI_GOODHART_LAWS.md。",
+    "antiPattern": "用宏观框架和漂亮表格代替逐行读函数体；没读其余 68 个 core 模块却写“全面测评”；为凑数乱判未验证的假 Bug。",
+    "source": "auditor_self_reflection_and_goodhart_literature",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
     "id": "SUPREME_IRON_LAW_05_DS_MINIMAL_3STEP_AUDIT",
     "level": "SUPREME_IRON_LAW",
     "priority": 100,
