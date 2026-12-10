@@ -104,7 +104,7 @@ for (const content of prompts) {
   if (txt === directBytes) gwBytesMatch = true;
 }
 // 触发只读健康、收据验链、安全审计与架构核验端点，让热路径内所有已声明生产函数在真实 HTTP 流量下执行
-for (const ep of ['/api/healthz', '/api/readyz', '/api/metrics', '/api/security/status', '/api/security/audit/verify', '/api/world/runtime-hits', '/api/world/receipts/verify']) {
+for (const ep of ['/api/healthz', '/api/readyz', '/api/metrics', '/api/security/status', '/api/security/audit/verify', '/api/world/runtime-hits', '/api/receipts/verify']) {
   await fetch('http://127.0.0.1:' + port + ep).then((x) => x.text()).catch(() => {});
 }
 

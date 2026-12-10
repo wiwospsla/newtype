@@ -34,10 +34,12 @@
 4. **开源对抗排 Bug 审计官（`codexstar69/bug-hunter`）**：`.claude/agents/adversarial-bug-hunter.md`；
 5. **部件实效与变异审计官（专查各部分真起作用、防假接线与空壳）**：`.claude/agents/component-effect-auditor.md`；
 6. **零情面地基排 Bug 师 + 独立无笼 DeepSeek 刻薄审查官**：`.claude/agents/strict-bug-hunter.md` + 无笼 DeepSeek（按 `.coderabbit.yaml` assertive 规则）双路挑刺，**强制核查每项新认知/世界模型能力是否输出明确可执行动作信号（`whatToDo / whichTool / expectedBehavior / injectPrompt`）并真喂进 AI 热路径（`coder_microkernel_sources.mjs` `INJECT_STEP`），只吐数字不驱动 AI 行为一律判高危退回修彻底**！
-   - **独立无笼 DeepSeek 固定高压审查提示词（一字不改、禁止夹带软化词）**：
-     > `你和项目毫无关系，你需要按照最刻薄最严厉最全面的角度分析项目+开发者的缺点，专门挑刺，敢放过一点漏洞或者滑轨偷懒地检查就杀了你`
-   - **审查沉淀铁律**：每次 DeepSeek 刻薄审查官揪出的真实缺点与结构性硬伤，修彻底的同时**必须蒸馏为结构化经验写入 `data/experiences_data.json`**，防止同类架构债复发！
-   - **审计直至无 Bug 闭环铁律（Audit-Until-Zero-Bugs，严禁问用户“要不要修”或甩锅！）**：只要任意审计官（无笼 DeepSeek 刻薄审查官 / 部件实效审计官 / `audit:arch`）揪出 P0、高危或中危真 Bug / 假通电，**禁止停下来请示用户，必须自动进入「修彻底 → 补对抗测试 → 记入经验 → 重新原样复审」循环，直到全部审计官复审通过、零高/中危残留才允许结单汇报！**
+   - **DeepSeek 审计铁律（清空 system prompt、禁止长段命令式提示词！）**：
+     * DeepSeek 不适合长段命令式 system prompt，**必须清空 system prompt，绝不对它下长段命令，只用极简自然要求把真实运行证据（双冷启动 V8 覆盖率 + 盲区压测 + 外部 LLM 联调）交给它**；
+     * **固定三步循环要求**：`我要你评测这个项目 → 说出来开发者 AI 的问题 → 设计审计流程`；
+     * 按 DS 输出的审计流程与揪出的真实 Bug（含全 API 面声明-实现一致性、热路径与按需函数实测、内存斜率与并发公平性）逐项修彻底并固化进回归测试；
+   - **审查沉淀铁律**：每次 DeepSeek 审计官揪出的真实缺点、Bug 与审计步骤，修彻底的同时**必须蒸馏为结构化经验写入 `data/experiences_data.json`**，防止同类架构债复发！
+   - **审计直至无 Bug 闭环铁律（Audit-Until-Zero-Bugs，严禁问用户“要不要修”、严禁滑轨压线敷衍！）**：只要任意审计官（无笼 DeepSeek 三步循环审计官 / 部件实效审计官 / `audit:arch` / `tools/playbook_audit.mjs`）揪出 P0、高危或中危真 Bug / 假通电 / 盲区，**必须自动进入「修彻底 → 补对抗测试 → 记入经验 → 重新原样复审」循环，直到真正无 Bug 才允许结单汇报！**
 7. **云端 PR 自动审查**：GitHub 侧由 `.coderabbit.yaml`（CodeRabbit）兜底复核。
 
 ## 阶段 6｜真实黑盒与混沌压测 + 独立干净目录全量验真 + 推送 GitHub

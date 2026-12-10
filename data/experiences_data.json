@@ -1,5 +1,17 @@
 [
   {
+    "id": "SUPREME_IRON_LAW_05_DS_MINIMAL_3STEP_AUDIT",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "workflow_sop",
+    "title": "【最高铁律 #5】调用 DeepSeek 审计禁止堆长段命令式提示词：必须清空 system prompt，只走三步循环",
+    "rule": "DeepSeek 不适合长段命令式系统提示词。每次请 DS 审计时必须清空 system prompt，只用极简自然要求给它真实运行证据，走固定三步循环：「我要你评测这个项目 → 说出来开发者 AI 的问题 → 设计审计流程」，按其产出的审计流程逐项修清并复审直至无 Bug。",
+    "antiPattern": "给 DeepSeek 塞几千字命令式 system prompt，反而限制其独立挑刺视角。",
+    "source": "deepseek_clean_prompt_review_cdfe3e3096",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
     "id": "SUPREME_IRON_LAW_01_THREE_LAYER_GOODHART",
     "level": "SUPREME_IRON_LAW",
     "priority": 100,
@@ -29369,5 +29381,27 @@
     "contentHash": "b0950c56394f",
     "schemaVersion": 1,
     "ts": "2026-12-10T11:18:11.561Z"
+  },
+  {
+    "id": "EXP_DS_CLEAN_API_SURFACE_CONSISTENCY",
+    "level": "HIGH",
+    "priority": 95,
+    "domain": "api_contract_audit",
+    "title": "G5 不仅要核热路径无死代码，还必须核全 API 声明-实现一致性（严禁裸 404）",
+    "rule": "任何宣称或脚本调用的端点必须逐一实测，出现 unknown_*_endpoint 404 立刻判失败（例如收据验链真实路径是 /api/receipts/verify 而非 /api/world/receipts/verify，误写路径导致 verifyReceiptChain 命中为 0）。",
+    "antiPattern": "把接口 404 或 400 当成“测试参数没给对”轻飘飘跳过，导致核心校验链从未被真正触达。",
+    "source": "deepseek_clean_prompt_review_cdfe3e3096",
+    "confidence": 0.99
+  },
+  {
+    "id": "EXP_DS_CLEAN_SOAK_SLOPE_AND_BULKHEAD",
+    "level": "HIGH",
+    "priority": 95,
+    "domain": "reliability_testing",
+    "title": "耐力压测必须看内存斜率/稳态而非单次 delta；并发舱壁必须验公平性与窗口释放",
+    "rule": "短时 300 轮 soak 无崩溃不足以证明无泄漏，需持续观察 RSS 斜率与恢复稳态；并发舱壁不仅看 429 带 Retry-After，还要验证突发后槽位释放与无饥饿。",
+    "antiPattern": "用 300 轮 +18MB 没崩就宣称零内存风险，用单次二元布尔值宣称并发完全正确。",
+    "source": "deepseek_clean_prompt_review_cdfe3e3096",
+    "confidence": 0.97
   }
 ]
