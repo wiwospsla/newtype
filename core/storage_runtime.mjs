@@ -55,7 +55,8 @@ export function acquireSingleWriterLock(dataDir, { lockName = '.cage.lock' } = {
   const token = crypto.randomBytes(8).toString('hex');
   const body = JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), token });
   const tryCreate = () => {
-    try { fs.writeFileSync(lockPath, body, { flag: 'wx' }); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; }
+    const tmp = `${lockPath}.${process.pid}.${token}.tmp`;
+    try { fs.writeFileSync(tmp, body, { flag: 'wx' }); fs.linkSync(tmp, lockPath); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { try { fs.unlinkSync(tmp); } catch { /* cleaned */ } }
   };
   let released = false;
   /** 只删自己持有的锁：锁文件里的 token 不是自己的（被别人接管）就绝不动它 */
@@ -110,7 +111,9 @@ export function appendExecutionReceipt(dataDir, { traceId, upstream, model, stat
   const payload = { seq, ts: new Date().toISOString(), traceId: String(traceId ?? ''), kind: String(kind), upstream: String(upstream ?? ''), model: String(model ?? ''),
     status: Number(status) || 0, bytes: Number(bytes) || 0, bodySha12: String(bodySha12 ?? '') };
   const receipt = { ...payload, prevHash, hash: sha256Hex(`${prevHash}|${JSON.stringify(payload)}`) };
-  fs.appendFileSync(file, `${JSON.stringify(receipt)}\n`);
+  let prefix = '';
+  try { const st = fs.statSync(file); if (st.size > 0) { const fd = fs.openSync(file, 'r'); try { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, st.size - 1); if (b[0] !== 10) prefix = '\n'; } finally { fs.closeSync(fd); } } } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+  fs.appendFileSync(file, `${prefix}${JSON.stringify(receipt)}\n`);
   return receipt;
 }
 /** 逐行校验：JSON 可解析 / seq 连续 / prevHash 接得上 / hash 重算一致；改任意 1 字节必在那一行（或其下一行）断开 */
@@ -137,7 +140,7 @@ export function verifyReceiptChain(file) {
  * flush() 等全部挂起写盘落地（app.stop() 优雅退出用）；stats() 供观测端点。
  */
 export function createAsyncWriteQueue({ onError = null } = {}) {
-  const chains = new Map(); let pending = 0; let completed = 0; let failed = 0; let tmpSeq = 0;
+  const chains = new Map(); let closed = false; let pending = 0; let completed = 0; let failed = 0; let tmpSeq = 0;
   const fail = (err, file) => { failed += 1; try { if (typeof onError === 'function') onError(err, file); } catch { /* 回调出错不能连累队列 */ } };
   const run = (file, job) => {
     const key = path.resolve(String(file));
@@ -150,6 +153,7 @@ export function createAsyncWriteQueue({ onError = null } = {}) {
   return {
     /** 入队时即刻序列化（快照语义：入队后再改 data 不影响落盘内容）；原子写 = 同目录 tmp → rename */
     enqueueJson(file, data) {
+      if (closed) { return Promise.resolve(false); }
       let text;
       try { text = JSON.stringify(data, null, 2); if (typeof text !== 'string') throw new TypeError('enqueueJson: data 无法序列化为 JSON'); } catch (err) { fail(err, String(file)); return Promise.resolve(false); }
       return run(file, async (target) => {
@@ -163,12 +167,16 @@ export function createAsyncWriteQueue({ onError = null } = {}) {
     },
     /** 追加一行（自动补 \n；非字符串按 JSON 序列化）；同一文件串行保序 */
     enqueueAppend(file, line) {
+      if (closed) { return Promise.resolve(false); } // QUEUE_CLOSED：close() 之后绝不再写盘
       let text;
       try { text = typeof line === 'string' ? line : JSON.stringify(line); if (typeof text !== 'string') throw new TypeError('enqueueAppend: line 无法序列化'); } catch (err) { fail(err, String(file)); return Promise.resolve(false); }
       if (!text.endsWith('\n')) text += '\n';
       return run(file, async (target) => { await fs.promises.mkdir(path.dirname(target), { recursive: true }); await fs.promises.appendFile(target, text, 'utf8'); });
     },
     async flush() { while (chains.size) await Promise.allSettled([...chains.values()]); return { ok: true, ...this.stats() }; },
+    /** 关闭入口：之后所有入队直接拒绝（resolve false），已入队的仍可 flush 落完 */
+    close() { closed = true; return { ok: true }; },
+    isClosed: () => closed,
     stats: () => ({ pending, completed, failed }),
   };
 }

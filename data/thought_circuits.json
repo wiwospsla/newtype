@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-276304f1",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:latest_report.md、TEST_NOT_GREEN [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩小，",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|latest_report\\.md",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":250,\"offset\":1,\"rel_path\":\"cage-app/exp_tree.mjs\"}）踩雷：[cage-app/exp_tree.mjs lines 1-237 of 237] 1: // cage-app/exp_tree.mjs"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "276304f10f85",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:54:19.034Z",
-    "hits": 0
-  },
-  {
     "id": "tc-c4b5bf4a",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:latest_report.md、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|latest_report\\.md",
@@ -5693,5 +5665,34 @@
     "ts": "2026-12-10T10:15:45.703Z",
     "hits": 2,
     "lastHitAt": "2026-12-10T10:16:00.144Z"
+  },
+  {
+    "id": "tc-34db5a5c",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 刚刚无笼 DeepSeek 刻薄审查官与部件实效审计官联合复审亮出了 **5 张真",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd /d/newtype; grep -n \\\"l2Plan\\\\|l2Commit\\\\|pro）踩雷：56:import { acquireSingleWriterLock, createStructuredLogger, appendExe"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; which python3 python; grep -c closed core/storage_runtime.mjs",
+    "conclusionHash": "afab729b93cf",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "34db5a5c3f41",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T11:16:30.923Z",
+    "hits": 15,
+    "lastHitAt": "2026-12-10T11:18:27.431Z"
   }
 ]

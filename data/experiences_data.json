@@ -29141,5 +29141,185 @@
     "contentHash": "c2887c65a60c",
     "schemaVersion": 1,
     "ts": "2026-12-10T10:14:10.346Z"
+  },
+  {
+    "id": "EXP_DS_REAUDIT_NO_DISCARD_RETURN",
+    "domain": "architecture_audit",
+    "title": "禁止“调一下记个数、返回值扔掉”的假通电",
+    "rule": "任何核心模块接入热路径时，必须同步或有序消费其返回值（写入请求 trace / 影响路由或提示），绝不能包在 setImmediate 里把返回值丢弃只做计数器 +1。",
+    "antiPattern": "setImmediate(() => { worldFacade.planTurn(...); hits++; }) 但返回值完全丢弃，换成空桩网关行为一字节不变。",
+    "source": "deepseek_brutal_reaudit_389317ac2d",
+    "confidence": 0.99
+  },
+  {
+    "id": "EXP_DS_REAUDIT_AUDIT_STRIP_STRINGS",
+    "domain": "static_analysis",
+    "title": "静态调用审计必须先剥离字符串字面量与无空格行内注释",
+    "rule": "源码扫描检测函数调用时，必须同时剥除单引号/双引号/模板字符串以及无空格前缀的行内 // 注释，否则一句 console.log(\".planTurn(\") 即可绕过门禁。",
+    "antiPattern": "stripComments 只过滤行首注释和带空格 //，导致字符串字面量误命中。",
+    "source": "deepseek_brutal_reaudit_389317ac2d",
+    "confidence": 0.98
+  },
+  {
+    "id": "EXP_DS_REAUDIT_CLOSE_WRITEQUEUE_BEFORE_UNLOCK",
+    "domain": "concurrency_safety",
+    "title": "单写者锁释放前必须先封死异步写队列（close()）防尾随竞态",
+    "rule": "在 stop() 优雅停机流程中，必须按 flush() → writeQueue.close() → releaseWriterLock() 的严格顺序执行，关闭后拒绝任何尾随 microtask 入队写盘。",
+    "antiPattern": "flush 后直接释放文件锁，但写队列仍保持打开允许尾随回调写入。",
+    "source": "deepseek_brutal_reaudit_389317ac2d",
+    "confidence": 0.99
+  },
+  {
+    "id": "EXP_DS_REAUDIT_SEMANTIC_FAULT_SITE",
+    "domain": "observability",
+    "title": "故障位点标识严禁焊死源码行号，必须使用语义模块名",
+    "rule": "noteFault(site, err, fallback) 的 site 必须写成语义位点（如 proxy.processGuards.fatalWrite），禁止写成 proxy#L1698，否则代码增删行后日志立刻失真。",
+    "antiPattern": "把源码行号写死在报错 site 字符串里。",
+    "source": "deepseek_brutal_reaudit_389317ac2d",
+    "confidence": 0.97
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：316: const writeQueue = createAsyncWriteQueue({ onError: (err, file) => { try { console.error('[cage-app] 异步写盘失败:', file, err?.mess",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f4dd1d144cae",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:15:58.582Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// ★ L2 认知层真通电：facade 一份；三个热路径调用点都只走下面三个包装，失败登记 noteFault + lastError，绝不阻断转发",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2794b2e8637b",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:16:03.039Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('recomposeTaskFlow 失败边界：未知步骤 / 非法 order / 非法 flow / 改出环 / 替换成危险命令', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bbe2e1b355bb",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:16:08.401Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：314: try { const result = l2Runtime.sleep(); return { body: { ok: true, result, hits: { ...l2Runtime.hits }, files: { decisionsExis",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a62ffb6786b3",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:16:11.262Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!res.headersSent) { res.writeHead(502, JSON_H); res.end(JSON.stringify({ error: 'upstream_unreachable', message: String(err?.me",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "faaf4d354de4",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:16:34.009Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：# Subtest: ① 并发 20 次 enqueueJson + 10 次 enqueueAppend → flush 后 JSON 完整、无 .tmp、JSONL 严格 10 行保序、completed=30、failed=0",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "686e08df92c3",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:17:56.847Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：140: const chains = new Map(); let closed = false; let pending = 0; let completed = 0; let failed = 0; let tmpSeq = 0;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f876d7150640",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:18:07.696Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：error: 'checkL2RuntimeWiring is not defined'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b0950c56394f",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T11:18:11.561Z"
   }
 ]

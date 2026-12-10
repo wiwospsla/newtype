@@ -449,3 +449,64 @@ test('post_code_audit：真实仓库 l2RuntimeWiring.ok === true 且 world_facad
   assert.ok(bad.findings.some((f) => f.severity === 'error' && f.kind === 'L2_RUNTIME_WIRING_MISSING'));
   assert.equal(sha(worldFile), before);
 });
+
+// ───────────────────────── 7. 复审红牌回归 ─────────────────────────
+test('红牌#3 stripComments：字符串字面量 / 无空格行内注释里的调用不算通电；丢弃返回值也不算', async (t) => {
+  const { stripComments, checkL2RuntimeWiring } = await import('../tools/l2_wiring_audit.mjs');
+  assert.ok(!/planTurn/.test(stripComments("console.log('.planTurn(')")));
+  assert.ok(!/planTurn/.test(stripComments('foo();// x.planTurn(')));
+  const mkRoot = (code) => {
+    const root = mk(t, 'strip');
+    fs.mkdirSync(path.join(root, 'cage-app'));
+    fs.writeFileSync(path.join(root, 'cage-app', 'proxy.mjs'), code);
+    return root;
+  };
+  const bad = checkL2RuntimeWiring(mkRoot('const s = "x.planTurn(); x.verifyAndCommit(); x.runSleep();";\n'));
+  assert.equal(bad.ok, false);
+  assert.deepEqual([...bad.missing].sort(), ['planTurn', 'runSleep', 'verifyAndCommit']);
+  const discarded = checkL2RuntimeWiring(mkRoot('foo.planTurn({});\nfoo.verifyAndCommit({});\nconst r = foo.runSleep({});\n'));
+  assert.equal(discarded.ok, false, '丢弃返回值的裸调用不算通电');
+  const good = checkL2RuntimeWiring(mkRoot('const p = foo.planTurn({});\nconst v = foo.verifyAndCommit({});\nconst r = foo.runSleep({});\n'));
+  assert.equal(good.ok, true);
+});
+
+test('红牌#4 stop() 之后 writeQueue 已关闭，尾随写不落盘', async (t) => {
+  const dataDir = mk(t, 'wq');
+  const app = createCageApp({ upstream: 'http://127.0.0.1:9', dataDir, port: 0, singleWriter: true });
+  await app.start();
+  await app.stop();
+  assert.equal(app.writeQueue.isClosed(), true);
+  const tail = path.join(dataDir, 'tail_after_stop.jsonl');
+  assert.equal(await app.writeQueue.enqueueAppend(tail, { late: true }), false);
+  assert.equal(await app.writeQueue.enqueueJson(path.join(dataDir, 'tail.json'), { late: true }), false);
+  await app.writeQueue.flush();
+  assert.equal(fs.existsSync(tail), false, '关闭后不得再写盘');
+  assert.equal(fs.existsSync(path.join(dataDir, 'tail.json')), false);
+});
+
+test('红牌#1/#2 L2 真通电：lastDecision / lastCommit 非空，响应带 x-newtype-l2-plan 头', async (t) => {
+  const dataDir = mk(t, 'l2dec');
+  const upstream = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'x', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] })); });
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  t.after(() => { upstream.close(); upstream.closeAllConnections?.(); });
+  const app = createCageApp({ upstream: `http://127.0.0.1:${upstream.address().port}/v1`, dataDir, port: 0 });
+  const { port } = await app.start();
+  t.after(() => app.stop());
+  const raw = JSON.stringify({ model: 'm', messages: [{ role: 'user', content: '请查证 core/world_facade.mjs 是否存在' }] });
+  const headers = await new Promise((resolve, reject) => {
+    const rq = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/v1/chat/completions', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(raw) } }, (res) => { res.resume(); res.on('end', () => resolve(res.headers)); });
+    rq.on('error', reject); rq.end(raw);
+  });
+  assert.ok(headers['x-newtype-l2-plan'], '响应必须带 x-newtype-l2-plan');
+  const get = async () => JSON.parse((await reqJson(port, 'GET', '/api/world/runtime-hits')).text).hits;
+  assert.ok(await until(async () => (await get()).lastCommit), 'lastCommit 必须有真实结果');
+  const h = await get();
+  assert.ok(h.lastDecision && h.lastDecision.action && typeof h.lastDecision.rankedCount === 'number' && h.lastDecision.ts && h.lastDecision.bucket);
+  assert.equal(h.lastCommit.ok, true);
+  assert.ok(h.lastCommit.verdict && h.lastCommit.ts);
+  assert.equal(h.consecutiveFailures, 0);
+  assert.equal(h.lastError, null);
+});
