@@ -159,3 +159,26 @@ export function runDualModeCalibration({ claimInput = {}, proposerProposals = []
     jointDirective: { trunk: mainTrunk.controlAction ?? 'UNKNOWN', branch: variantBranch.action ?? 'UNKNOWN', trunkWritable: mainTrunk.controlAction === 'PROCEED', isolation: '分支提议只能经外部考官放行后并入主干，不能直接改写主干断言' },
   };
 }
+
+/** 开放式自定位（算力 × 模态 × 生态 三根轴）：按客观缺口给「破界动作」而不是只停手；纯函数，只给建议、不执行任何命令 */
+export function assessOpenSelfPosition({ taskComplexity = 0.5, currentModel = 'local', availableModels = [], hostTools = [], modalities = [], missingModalities = [], unknownTools = [], computeBudget = { latencyMs: 5000, maxSteps: 10 }, confidence = 0.5 } = {}) {
+  const strs = (v) => [...new Set(arr(v).map(String).filter(Boolean))];
+  const [have, miss, unknown, tools] = [strs(modalities), strs(missingModalities), strs(unknownTools), strs(hostTools)];
+  const complexity = clamp01(num(taskComplexity, 0.5)); const conf = clamp01(num(confidence, 0.5));
+  const overBoundary = complexity > 0.7 && conf < 0.65;
+  const runtimes = ['node', 'python'].filter((r) => tools.includes(r));
+  const models = strs(availableModels);
+  const expansions = [];
+  if (unknown.length) expansions.push({ action: 'INSPECT_TOOL_MANUAL', tools: unknown, commandHint: '<tool> --help', reason: '先摸清工具真实用法再出手' });
+  if (miss.length) expansions.push({ action: 'INVOKE_MULTIMODAL_OR_SCRIPT', missingModalities: miss, reason: '当前模态盲区需要调多模态适配器或手搓探针脚本补视图' });
+  if (overBoundary) expansions.push({ action: 'ESCALATE_FRONTIER_MODEL', suggestedModels: models.length ? models : ['gemini', 'claude-sonnet', 'gpt'], reason: '任务超出当前局部边界，灵活摇外部强模型扩大眼界与架构方案' });
+  if (runtimes.length && (unknown.length || miss.length || overBoundary)) expansions.push({ action: 'SYNTHESIZE_CUSTOM_SCRIPT', runtimes, reason: '可直接手搓脚本把缺失能力现造出来' });
+  return {
+    ok: true, withinBoundary: expansions.length === 0, primaryAction: expansions[0]?.action ?? 'PROCEED', expansions,
+    selfPosition: {
+      compute: { currentModel: String(currentModel), taskComplexity: complexity, confidence: conf, weakerThanTask: overBoundary, availableModels: models, budget: { latencyMs: num(computeBudget?.latencyMs, 5000), maxSteps: num(computeBudget?.maxSteps, 10) } },
+      modality: { have, missing: miss },
+      ecosystem: { hostTools: tools, unknownTools: unknown, runtimes },
+    },
+  };
+}

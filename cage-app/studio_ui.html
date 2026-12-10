@@ -65,6 +65,7 @@
     <span class="lamp" id="lampProgress"><i></i>完成度 <b>—</b></span>
     <span class="lamp" id="lampRetreat"><i></i>能否撤回 <b>—</b></span>
   </div>
+  <button type="button" class="act" id="studioSavedBtn">📂 已保存</button>
   <a class="back" href="/workspace">✨ 人感定制工作台</a>
   <a class="back" href="/metrics">📊 实时监控</a>
   <a class="back" href="/">← 返回简版</a>
@@ -86,7 +87,7 @@
         <div class="body" id="paramsBody"></div>
       </section>
       <section class="panel" id="panelOutput" aria-label="运行结果">
-        <h3>运行结果<span><button class="act primary" id="runNodeBtn" type="button">▶ 跑一下看结果</button> <button class="act" id="copyOutBtn" type="button">📋 复制结果</button></span></h3>
+        <h3>运行结果<span><button class="act primary" id="runNodeBtn" type="button">▶ 跑一下看结果</button> <button class="act" id="saveOutBtn" type="button">💾 保存</button> <button class="act" id="copyOutBtn" type="button">📋 复制结果</button></span></h3>
         <div class="body">
           <div id="metaRow"><span id="metaNode">当前功能 —</span><span id="metaDur">用时 —</span><span id="metaHash">防篡改指纹 —</span></div>
           <div id="senseBars"></div>
@@ -97,6 +98,7 @@
     </div>
   </main>
 </div>
+<div id="studioSavedModal" hidden style="position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.4);align-items:center;justify-content:center"><div style="background:#fff;border-radius:12px;padding:16px 20px;width:min(640px,92vw);max-height:80vh;overflow:auto"><div style="display:flex;justify-content:space-between"><b>📂 已保存</b><button type="button" class="act" id="studioSavedClose">关闭</button></div><div id="studioSavedBody"></div></div></div>
 <script>
 (() => {
   'use strict';
@@ -207,6 +209,25 @@
     try { await navigator.clipboard.writeText(text); $('copyOutBtn').textContent = '✓ 已复制'; } catch { const r = document.createRange(); r.selectNodeContents($('outputJson')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copyOutBtn').textContent = '已选中，请 Ctrl+C'; }
     setTimeout(() => { $('copyOutBtn').textContent = '📋 复制输出 JSON'; }, 1500);
   });
+  // ---- 💾 保存 / 📂 已保存（统一保存中心）----
+  $('saveOutBtn').addEventListener('click', async () => {
+    if (!cur) return; let input = null; try { input = JSON.parse($('inputArea').value); } catch (e) { input = null; }
+    const name = prompt('给这份节点配方/结果起个名字', cur.name); if (name === null) return;
+    const r = await fetch('/api/artifacts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'workflow_preset', name, payload: { nodeId: cur.id, input, params: paramVals, output: lastOut ? (lastOut.output ?? lastOut) : null }, tags: ['studio', cur.id] }) });
+    const j = await r.json(); $('inputErr').textContent = j.ok ? '已保存：' + j.id : '保存失败：' + (j.error || '');
+  });
+  async function openSaved() {
+    const j = await (await fetch('/api/artifacts')).json(); const m = $('studioSavedModal'); m.hidden = false; m.style.display = 'flex';
+    $('studioSavedBody').innerHTML = (j.items || []).map((a) => `<div style="padding:6px 0;border-top:1px solid var(--line)">${esc(a.name)} <small>${esc(a.kind)} · ${esc(a.savedAt)}</small> <button type="button" class="act" data-load="${esc(a.id)}">载入</button> <button type="button" class="act" data-del="${esc(a.id)}">删除</button></div>`).join('') || '<small>还没有保存过任何东西</small>';
+    $('studioSavedBody').querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
+      const g = await (await fetch('/api/artifacts/' + encodeURIComponent(b.dataset.load))).json(); const p = g.artifact && g.artifact.payload;
+      if (p && p.nodeId && catalog.nodes.some((n) => n.id === p.nodeId)) { selectNode(p.nodeId); if (p.input) $('inputArea').value = JSON.stringify(p.input, null, 2); if (p.params) { paramVals = p.params; renderParams(); } $('studioSavedModal').hidden = true; $('studioSavedModal').style.display = 'none'; }
+      else $('inputErr').textContent = '该资产不是节点配方，请到对应页面载入';
+    }));
+    $('studioSavedBody').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await fetch('/api/artifacts/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); openSaved(); }));
+  }
+  $('studioSavedBtn').addEventListener('click', openSaved);
+  $('studioSavedClose').addEventListener('click', () => { $('studioSavedModal').hidden = true; $('studioSavedModal').style.display = 'none'; });
   (async () => {
     try { catalog = await (await fetch('/api/studio/catalog')).json(); } catch (e) { $('nodeName').textContent = '目录加载失败：' + e.message; return; }
     renderList(); selectNode(catalog.nodes[0].id); loadLamps();

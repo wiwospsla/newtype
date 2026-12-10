@@ -103,6 +103,21 @@ export function compileWorkspaceSpec(prompt = '', prevSpec = null) {
 const clip = (v, n = 4000) => { let s; try { s = JSON.stringify(v); } catch (e) { noteFault('workspace_engine.clip', e, null); s = String(v); } return s === undefined ? '' : (s.length > n ? s.slice(0, n) : s); };
 const asRaw = (v) => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return noteFault('workspace_engine.asRaw', e, { unserializable: true }); } };
 
+/** 把破界动作翻成统御官的人话：诚实说超界，并给出可执行的下一步 */
+export function explainExpansions(osp) {
+  const ex = Array.isArray(osp?.expansions) ? osp.expansions : [];
+  if (!ex.length) return '';
+  const parts = ex.map((e) => {
+    if (e.action === 'ESCALATE_FRONTIER_MODEL') return '摇更强的模型（' + (e.suggestedModels || []).join('/') + '）扩大架构眼界';
+    if (e.action === 'SYNTHESIZE_CUSTOM_SCRIPT') return '用 ' + (e.runtimes || []).join('/') + ' 手搓脚本把缺的能力现造出来';
+    if (e.action === 'INSPECT_TOOL_MANUAL') return '先跑 ' + (e.tools || []).map((t) => '`' + t + ' --help`').join('、') + ' 核对参数';
+    if (e.action === 'INVOKE_MULTIMODAL_OR_SCRIPT') return '调多模态适配器或写探针脚本补视图（缺：' + (e.missingModalities || []).join('/') + '）';
+    return String(e.action);
+  });
+  const edge = osp.selfPosition?.compute?.weakerThanTask ? '当前超出本机单模型边界' : '当前有可补的能力缺口';
+  return edge + '，建议：' + parts.map((x, i) => ('①②③④⑤⑥'[i] || String(i + 1)) + x).join('；') + '。';
+}
+
 export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {}) {
   const t0 = Date.now();
   const q = String(text ?? '').trim().slice(0, 2000);
@@ -137,6 +152,12 @@ export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {
     const shouldSwitch = r?.shouldSwitch === true || r?.fourSenses?.shouldSwitch === true;
     return { summary: shouldSwitch ? '这一轮试探发现可能该换个工具' : '试探了一轮，进度正常', detail: clip(r?.fourSenses || r, 600), status: shouldSwitch ? 'risk' : 'ok', risk: shouldSwitch ? '建议换工具' : '' };
   });
+  const osp = steps.find((s) => s.name === 'probe_round')?.raw?.openSelfPosition ?? null;
+  const baseAdvice = explainExpansions(osp);
+  let radarAdvice = '';
+  if (d.capabilityRadar) { try { radarAdvice = d.capabilityRadar.adviseBreakout({ text: q, currentModelId: String(d.currentModelId || '') }); } catch (e) { noteFault('workspace_engine.radarAdvice', e, null); } }
+  const advice = [baseAdvice, radarAdvice].filter(Boolean).join(' ');
+  await runStep('open_self_position', '看自己够不够用', () => osp, () => ({ summary: advice || '在当前边界内，可以直接动手', detail: clip(osp, 600) }));
   await runStep('overview', '看全局概览', () => d.humanCockpit.buildOverview({ purpose: q }), (r) => {
     const lamp = r?.retreat || r?.retreatLight || {};
     const lampOk = lamp.ok !== false && lamp.light !== 'red';
@@ -157,11 +178,12 @@ export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {
   for (const lv of LEVELS) levels[lv] = synthesizeUpstreamReport(sources, { level: lv, prefs: { conclusionsFirst: true, hideJargon: lv === 'L0' } });
   const alerts = levels.L0.unresolvedAlerts || [];
   const failed = steps.filter((s) => s.status === 'failed').length;
-  const headline = alerts.length ? `有 ${alerts.length} 处要留意：${alerts.map((a) => a.risk).filter(Boolean).slice(0, 2).join('；')}` : '一切正常，我这边都核对过了。';
+  const baseHeadline = alerts.length ? `有 ${alerts.length} 处要留意：${alerts.map((a) => a.risk).filter(Boolean).slice(0, 2).join('；')}` : '一切正常，我这边都核对过了。';
+  const headline = advice ? baseHeadline + advice : baseHeadline;
   const overviewRaw = steps.find((s) => s.name === 'overview')?.raw;
   const retreatCount = Number(overviewRaw?.retreat?.count ?? overviewRaw?.retreat?.pending ?? overviewRaw?.retreatLight?.count ?? 0) || 0;
   return {
     ok: true, traceId, durationMs: Date.now() - t0, headline, retreatCount, failedSteps: failed,
-    level, levels, waterfall: steps, raw: { text: q, sources: sources.map((s) => ({ id: s.id, verbatimRef: s.verbatimRef, status: s.status })) },
+    level, levels, openSelfPosition: osp, breakoutAdvice: advice, waterfall: steps, raw: { text: q, sources: sources.map((s) => ({ id: s.id, verbatimRef: s.verbatimRef, status: s.status })) },
   };
 }

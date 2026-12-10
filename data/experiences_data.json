@@ -27743,5 +27743,239 @@
     "contentHash": "0f5dc87229e4",
     "schemaVersion": 1,
     "ts": "2026-12-10T03:11:00.843Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!LEVELS.includes(level)) return { ok: false, error: 'INVALID_LEVEL' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "d1764d8be279",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:24:08.529Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('① 谦卑假设：超额改善不算失败；噪声带连停 5 步切换并重置；退化立即切换且置信下降', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8fca224b11be",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:24:11.038Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：NameError: name 'EOF' is not defined",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "24d872a0f7b2",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:24:40.662Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：SyntaxError: Invalid regular expression: missing /",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "99f8be2e5e82",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:24:44.518Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：} catch (e) { return noteFault('active_view_loop.readToolHelp', e, { tool: id, ok: false, reason: 'SPAWN_FAILED' }); }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2415e2fe2003",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:24:52.230Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const failed = steps.filter((s) => s.status === 'failed').length;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "dc763353f663",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:47:11.567Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (u.pathname === '/api/warden-token') return sendJson(res, 404, { ok: false, error: 'gone', message: '该接口已永久删除：页面 HTML 不含口令，写入权限只",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "aa97601834ec",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:47:20.932Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：try { catalog = await (await fetch('/api/studio/catalog')).json(); } catch (e) { $('nodeName').textContent = '目录加载失败：' + e.message;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "417a2e8d6252",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:47:25.252Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：error: 'UNKNOWN_LAYER',",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4ee74697c6d0",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:49:08.211Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：} catch (e) { return send(400, { ok: false, error: String(e.message || e) }); }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a45b65144ecb",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:49:19.197Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：953: if (!wardenTokenOk(req)) return send(403, { ok: false, error: 'warden_token_required', message: '缺少授权：回滚策略只认 x-warden-token 请求",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a03ef75a3952",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:51:08.781Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method_not_allowed' });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "70686bba3b5e",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:51:13.638Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：error: 'a/b'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "95839f77d1a6",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T03:52:03.779Z"
   }
 ]

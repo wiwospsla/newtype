@@ -1,54 +1,5 @@
 [
   {
-    "id": "tc-db68242d",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
-    "steps": [
-      "按 grep_code → lookup_experience 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 grep_code 的真实返回",
-      "查 lookup_experience 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "0f842afb0f0d",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "db68242df520",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:52:21.394Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-2c6302a6",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green",
-    "steps": [
-      "按 grep_code → lookup_experience → grep_code 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 grep_code 的真实返回",
-      "查 lookup_experience 的真实返回",
-      "查 grep_code 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "8ea21fcf00d6",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "2c6302a6bd25",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:52:27.666Z",
-    "hits": 0
-  },
-  {
     "id": "tc-3dbbce3b",
     "problemType": "同类问题：[偏差Δ·温度1] 仍差 5 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
     "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
@@ -5672,5 +5623,63 @@
     "ts": "2026-12-10T03:09:30.142Z",
     "hits": 10,
     "lastHitAt": "2026-12-10T03:11:14.357Z"
+  },
+  {
+    "id": "tc-5100a7a8",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式提出核心架构升级：**不要把 AI 只限制在当前小坑里！要强化 AI 的「",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Grep 原路（{\"glob\":\"**/*.mjs\",\"pattern\":\"runGovernorLiveReply|FILES\\\\s*）踩雷：Found 14 files tools\\pack_release.mjs cage-app\\workspace_engine.mjs ca"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "35f393778a8c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "5100a7a81b55",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T03:24:39.822Z",
+    "hits": 14,
+    "lastHitAt": "2026-12-10T03:26:22.826Z"
+  },
+  {
+    "id": "tc-e174b14d",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 `NEWTYPE_4ROLE_WORKFLOW.md` SOP v2 与",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd D:/newtype; cat core/safe_io.mjs | head -80; ）踩雷：// core/safe_io.mjs — 故障可见的兜底读取（零依赖 · 零相对 import · 纯 node 内置） // 把「cat"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; grep -rn \"SCRIPT-->\" . --include=* -l 2>/dev/null | grep -v node_modules | head; grep -n \"PAGES\\[\" -n cag",
+    "conclusionHash": "5a9e2771da93",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e174b14dcf09",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T03:47:20.417Z",
+    "hits": 24,
+    "lastHitAt": "2026-12-10T03:53:56.185Z"
   }
 ]

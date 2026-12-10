@@ -2,6 +2,7 @@
 // 把「catch { return 默认值; }」里被静默吞掉的真故障（权限不足 / JSON 损坏 / 规则抛错）变成：有界计数 + 最近一次详情 + 每个出处只在 stderr 提示一次。
 // 「文件不存在」(ENOENT/ENOTDIR) 是正常的新仓状态，不算故障；兜底返回值与原来完全一致，调用方行为不变。
 import fs from 'node:fs';
+import path from 'node:path';
 
 const MAX_SITES = 200; // 出处数封顶，故障再多内存也有界
 const sites = new Map(); // site -> { count, lastCode, lastMessage, lastAt }
@@ -36,3 +37,13 @@ export function faultSnapshot() {
 
 /** 仅测试用：清空计数 */
 export function resetFaults() { sites.clear(); total = 0; }
+
+/** 原子写 JSON：先写同目录临时文件再 rename，失败时清理临时文件并把异常抛给调用方（不吞） */
+export function writeJsonAtomic(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+  try { fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8'); fs.renameSync(tmp, file); } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch (e2) { noteFault('writeJsonAtomic.cleanup', e2, null); }
+    throw e;
+  }
+}

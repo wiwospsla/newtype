@@ -59,6 +59,9 @@ pre.raw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--sof
 #safeLamp{position:fixed;right:18px;bottom:16px;z-index:9;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow);font-size:.85em}
 #safeLamp i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:6px;animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
+.layerList{display:grid;gap:8px;margin-top:10px}.layerRow{display:flex;justify-content:space-between;gap:10px;text-align:left;border-radius:14px;padding:10px 14px;width:100%}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}.modal[hidden]{display:none}
+.modalBox{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 22px;width:min(640px,92vw);max-height:80vh;overflow:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -71,6 +74,8 @@ pre.raw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--sof
     <button data-preset="暖心简版，暖色舒适">暖心简版</button>
     <button data-preset="工程师 Hard 瀑布流，看监控和细节">工程师 Hard 瀑布流</button>
     <button data-preset="护眼暗色">护眼暗色</button>
+    <button id="saveBtn" title="把当前定制布局保存到服务端">💾 保存</button>
+    <button id="savedBtn" title="查看并重新载入已保存的内容">📂 已保存</button>
     <span class="hint" id="customizeTip"></span>
   </div>
   <div class="right">
@@ -92,7 +97,98 @@ pre.raw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--sof
   </section>
 </main>
 <section class="widgets" id="widgetArea" style="max-width:1200px;margin:0 auto;padding:0 24px"></section>
+<section class="card" id="layerTreePanel" style="max-width:1152px;margin:20px auto 0">
+  <h2>🗂️ 全项目分层统御官 <span><button type="button" class="small" id="layerTreeRefresh">刷新</button></span></h2>
+  <div class="hint" id="layerTreeSummary">加载中…</div>
+  <div id="layerTreeBody" class="layerList"></div>
+</section>
+<div id="subGovernorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="subGovernorTitle"><div class="modalBox"><h2><span id="subGovernorTitle">子层统御官</span><button type="button" class="small" id="subGovernorClose">关闭</button></h2><div id="subGovernorBody"></div></div></div>
+<div id="savedModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="savedTitle"><div class="modalBox"><h2><span id="savedTitle">📂 已保存</span><button type="button" class="small" id="savedClose">关闭</button></h2><div id="savedBody"></div></div></div>
 <div id="safeLamp" title="每一步都可撤回"><i></i>我还退得回去 <span class="num" id="retreatNum"></span></div>
-<!--SCRIPT-->
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const LAMP = { green: '🟢', yellow: '🟡', red: '🔴' };
+  let spec = { theme: 'warm', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: [], layout: 'single' };
+  let lastRun = null;
+  const jf = async (url, opt) => { const r = await fetch(url, opt); let j = null; try { j = await r.json(); } catch (e) { j = { ok: false, error: 'BAD_JSON' }; } return { status: r.status, j }; };
+  const post = (url, body) => jf(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  function applySpec(sp) {
+    spec = sp; document.documentElement.dataset.theme = sp.theme; document.documentElement.style.setProperty('--fs', sp.fontSize + 'px');
+    $('mainGrid').classList.toggle('split', sp.layout === 'split');
+    $('waterfallPanel').hidden = !sp.widgets.includes('waterfall_trace');
+  }
+  async function customize(prompt) {
+    const { j } = await post('/api/workspace/customize', { prompt, prevSpec: spec });
+    if (j.ok) { applySpec(j.spec); $('customizeTip').textContent = j.humanSummary; } else $('customizeTip').textContent = '定制失败：' + (j.error || '');
+  }
+  $('customizeBtn').addEventListener('click', () => customize($('customizeInput').value));
+  $('customizeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') customize($('customizeInput').value); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => customize(b.dataset.preset)));
+
+  function renderWaterfall(r) {
+    const total = Math.max(1, ...r.waterfall.map((s) => s.durationMs)); $('wfTotal').textContent = '总耗时 ' + r.durationMs + ' ms';
+    $('wfBody').innerHTML = r.waterfall.map((s) => `<div class="block"><div class="top"><span><i class="dot ${esc(s.status)}"></i>${esc(s.title)}</span><span class="num">${s.durationMs} ms</span></div><div class="bar"><i class="${esc(s.status)}" style="left:0;width:${Math.max(2, Math.round(s.durationMs / total * 100))}%"></i></div><div class="hint">${esc(s.summary)}</div></div>`).join('');
+  }
+  function showLevel(box, r, lv) {
+    box.querySelectorAll('.lvbar button').forEach((b) => b.classList.toggle('on', b.dataset.lv === lv));
+    const items = (r.levels[lv]?.items || []);
+    box.querySelector('.lvbody').innerHTML = items.map((it) => `<div class="it">${esc(it.title || it.id || '')} ${esc(it.summary || it.text || '')}</div>`).join('') || '<div class="hint">这一档没有内容</div>';
+  }
+  async function ask() {
+    const text = $('govAskInput').value.trim(); if (!text) return;
+    const log = $('chatLog'); log.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(text)}</div>`); $('govAskInput').value = ''; $('chatBusy').hidden = false;
+    const { j } = await post('/api/governor/reply', { text, level: spec.defaultLevel }); $('chatBusy').hidden = true;
+    if (!j.ok) { log.insertAdjacentHTML('beforeend', `<div class="msg gov">出错了：${esc(j.error || '')}</div>`); return; }
+    lastRun = j; renderWaterfall(j);
+    const el = document.createElement('div'); el.className = 'msg gov';
+    el.innerHTML = `<div>${esc(j.headline)}</div>${j.breakoutAdvice ? `<div class="hint">${esc(j.breakoutAdvice)}</div>` : ''}<div class="lvbar">${['L0', 'L1', 'L2', 'L3'].map((l) => `<button type="button" data-lv="${l}">${l}</button>`).join('')}</div><div class="lvbody"></div>`;
+    el.querySelectorAll('.lvbar button').forEach((b) => b.addEventListener('click', () => showLevel(el, j, b.dataset.lv)));
+    log.appendChild(el); showLevel(el, j, spec.defaultLevel); log.scrollTop = log.scrollHeight; $('retreatNum').textContent = j.retreatCount ? '×' + j.retreatCount : '';
+  }
+  $('govAskBtn').addEventListener('click', ask);
+  $('govAskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+
+  // ---- 全项目分层统御官 ----
+  async function loadTree() {
+    const { j } = await jf('/api/governor/tree');
+    if (!j.ok) { $('layerTreeBody').textContent = '加载失败'; return; }
+    $('layerTreeSummary').textContent = j.summary;
+    $('layerTreeBody').innerHTML = j.layers.map((l) => `<button type="button" class="layerRow" data-layer="${esc(l.id)}"><span>${LAMP[l.status] || '⚪'} ${esc(l.name)}</span><span class="hint">${esc(l.id)} · ${l.children.length} 个子模块 · ${l.issueCount} 个待处理</span></button>`).join('');
+    $('layerTreeBody').querySelectorAll('.layerRow').forEach((b) => b.addEventListener('click', () => openLayer(b.dataset.layer)));
+  }
+  async function openLayer(id) {
+    const { j } = await jf('/api/governor/layer?id=' + encodeURIComponent(id)); const m = $('subGovernorModal'); m.hidden = false;
+    if (!j.ok) { $('subGovernorBody').textContent = '查询失败：' + (j.error || ''); return; }
+    $('subGovernorTitle').textContent = `${LAMP[j.layer.status]} ${j.layer.name}`;
+    $('subGovernorBody').innerHTML = `<p>${esc(j.levels.L0)}</p><p class="hint">${esc(j.levels.L1)}</p>` + j.layer.children.map((c) => `<div class="block"><div class="top"><span>${LAMP[c.status]} ${esc(c.name)}</span><span class="hint num">${c.exists ? (c.lines ? c.lines + ' 行' : '') : '缺失'}</span></div><div class="hint">${esc(c.file)} — ${esc(c.note)}</div></div>`).join('') + `<p><b>建议动作</b></p><ul>${j.suggestedActions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>`;
+  }
+  $('subGovernorClose').addEventListener('click', () => { $('subGovernorModal').hidden = true; });
+  $('layerTreeRefresh').addEventListener('click', loadTree);
+
+  // ---- 💾 保存 / 📂 已保存 ----
+  async function save() {
+    const name = prompt('给这份布局起个名字', '我的工作台布局'); if (name === null) return;
+    const { j } = await post('/api/artifacts', { kind: 'workspace_spec', name, payload: { spec, lastHeadline: lastRun?.headline || '' }, tags: ['workspace'] });
+    $('customizeTip').textContent = j.ok ? '已保存：' + j.id : '保存失败：' + (j.error || '');
+  }
+  async function openSaved() {
+    const { j } = await jf('/api/artifacts'); $('savedModal').hidden = false;
+    $('savedBody').innerHTML = (j.items || []).map((a) => `<div class="block"><div class="top"><span>${esc(a.name)} <span class="hint">${esc(a.kind)} · ${esc(a.savedAt)}</span></span><span><button type="button" class="small" data-load="${esc(a.id)}">载入</button> <button type="button" class="small" data-del="${esc(a.id)}">删除</button></span></div></div>`).join('') || '<div class="hint">还没有保存过任何东西</div>';
+    $('savedBody').querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
+      const g = await jf('/api/artifacts/' + encodeURIComponent(b.dataset.load)); const p = g.j.artifact?.payload;
+      if (g.j.ok && g.j.artifact.kind === 'workspace_spec' && p?.spec) { applySpec(p.spec); $('customizeTip').textContent = '已载入：' + g.j.artifact.name; $('savedModal').hidden = true; } else $('customizeTip').textContent = '该资产不是工作台布局，请到对应页面载入';
+    }));
+    $('savedBody').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await jf('/api/artifacts/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); openSaved(); }));
+  }
+  $('saveBtn').addEventListener('click', save); $('savedBtn').addEventListener('click', openSaved);
+  $('savedClose').addEventListener('click', () => { $('savedModal').hidden = true; });
+  loadTree();
+})();
+</script>
+
 </body>
 </html>

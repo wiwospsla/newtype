@@ -4,12 +4,14 @@
 //   shouldSwitch=(x<-eps)||(stall>=5)（切换后 stall 归 0）; sPlus=min(1,max(0,x/eps-1)); sMinus=min(1,max(0,-x/eps-1));
 //   pNext=p+(.95-p)*sPlus-.5*p*sMinus。K=((1+wp)/2)*(S/(1+S))，S=D+m+beta1+q；进度条非补偿 4 维，allClosed 为唯一全闭闸门。
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { fetchEmbeddingDistance, buildComfyWorkflow, dispatchComfyDiffusion } from '../tools/multimodal_runtime_adapter.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs';
 import { evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { sourceFromViewSense } from '../core/mediator_governor.mjs';
 import { noteFault } from '../core/safe_io.mjs';
+import { assessOpenSelfPosition } from '../core/self_calibration.mjs';
 
 export const GENERATORS = Object.freeze(['struct_probe', 'runtime_probe', 'multimodal_semantic_probe', 'memory_probe']);
 export const SCALES = Object.freeze(['entity', 'view', 'cross_view', 'system']);
@@ -44,6 +46,18 @@ export function kineticSenses({ D = 1, m = 0, beta1 = 0, q = 0, wp = 0.5, eps = 
   const e = finite(eps, EPS_DEFAULT) > 0 ? finite(eps, EPS_DEFAULT) : EPS_DEFAULT;
   const allClosed = Dt <= e && M === 0 && B === 0 && Q === 0;
   return { D: Dt, m: M, beta1: B, q: Q, R, S, K, progress, bottlenecks, allClosed };
+}
+
+/** 只读查手册：仅白名单工具 + 固定 --help 参数，无 shell、2s 超时、截断 400 字；绝不执行任意命令 */
+export const HELP_WHITELIST = Object.freeze(['node', 'git', 'python', 'rg', 'tar', 'gh', 'docker', 'curl', 'pwsh']);
+export function readToolHelp(tool) {
+  const id = String(tool ?? '');
+  if (!HELP_WHITELIST.includes(id)) return { tool: id, ok: false, reason: 'NOT_WHITELISTED' };
+  try {
+    const r = spawnSync(id, ['--help'], { encoding: 'utf8', timeout: 2000, windowsHide: true, shell: false });
+    const text = String(r.stdout || r.stderr || '').split(/\r?\n/).slice(0, 8).join('\n').slice(0, 400);
+    return { tool: id, ok: !r.error && Boolean(text), snippet: text };
+  } catch (e) { return noteFault('active_view_loop.readToolHelp', e, { tool: id, ok: false, reason: 'SPAWN_FAILED' }); }
 }
 
 const withTimeout = (p, ms, label) => {
@@ -104,7 +118,7 @@ export function createActiveViewLoop({ dataDir, getBaseViews = () => [], embeddi
     return ok.find((g) => g !== avoid) ?? ok[0] ?? 'struct_probe';
   };
 
-  async function runProbeRound({ purpose = '', expectedDrop = 0.1, desiredEntities = [], actualEntities = [], hostProbes = null, customViews = null } = {}) {
+  async function runProbeRound({ purpose = '', expectedDrop = 0.1, desiredEntities = [], actualEntities = [], hostProbes = null, customViews = null, taskComplexity = null, unknownTools = [], missingModalities = null, currentModel = 'local', availableModels = [] } = {}) {
     const a = { purpose: String(purpose ?? ''), desiredEntities: (Array.isArray(desiredEntities) ? desiredEntities : []).map(String), actualEntities: (Array.isArray(actualEntities) ? actualEntities : []).map(String) };
     const host = detectHostTools(Array.isArray(hostProbes) ? { probes: hostProbes } : {});
     const before = evalAll(null, null); const sb = senseOf(before);
@@ -125,7 +139,12 @@ export function createActiveViewLoop({ dataDir, getBaseViews = () => [], embeddi
     const fourSenses = { distance: ks.D, scale: { index: scale, name: SCALES[scale] }, progress: ks.progress, velocity: quota.v, accel: quota.accel, tau: quota.tau, K: ks.K, allClosed: ks.allClosed, bottlenecks: ks.bottlenecks };
     const humbleUpdate = { x: r6(hu.x), predError: r6(hu.predError), stallCount: hu.stallCount, shouldSwitch: hu.shouldSwitch, confidenceBefore: hu.confidenceBefore, confidenceAfter: r6(hu.confidenceAfter), verdict: hu.verdict };
     const governorSource = sourceFromViewSense(vs, { ...fourSenses, shouldSwitch: hu.shouldSwitch });
-    last = { ok: true, t: history.length - 1, hypothesis, fourSenses, humbleUpdate, governorSource, host: { availableIds: host.availableIds, totalProbed: host.totalProbed }, quota: { status: quota.status, nextQuota: quota.nextQuota }, produced: produced.length, viewSense: { K: vs.K, alerts: vs.alerts.length, absentViews: vs.nextProbe?.absentViews ?? [] } };
+    const absent = vs.nextProbe?.absentViews ?? []; const strs = (v) => (Array.isArray(v) ? v.map(String) : []);
+    const complexity = taskComplexity == null ? Math.min(1, 0.3 + 0.1 * a.desiredEntities.length + a.purpose.length / 200) : finite(taskComplexity, 0.5);
+    const unknown = strs(unknownTools);
+    const openSelfPosition = assessOpenSelfPosition({ taskComplexity: complexity, currentModel, availableModels: strs(availableModels), hostTools: host.availableIds, modalities: (vs.snapshot?.states ? Object.keys(vs.snapshot.states) : []).filter((k) => !absent.includes(k)), missingModalities: missingModalities == null ? absent : strs(missingModalities), unknownTools: unknown, confidence });
+    const toolHelp = unknown.slice(0, 3).map(readToolHelp);
+    last = { ok: true, t: history.length - 1, openSelfPosition, toolHelp, hypothesis, fourSenses, humbleUpdate, governorSource, host: { availableIds: host.availableIds, totalProbed: host.totalProbed }, quota: { status: quota.status, nextQuota: quota.nextQuota }, produced: produced.length, viewSense: { K: vs.K, alerts: vs.alerts.length, absentViews: vs.nextProbe?.absentViews ?? [] } };
     return last;
   }
   const getStatus = () => ({ ok: true, rounds: Math.max(0, history.length - 1), historyLength: history.length, confidence, stallCount, scale: { index: scale, name: SCALES[scale] }, lastTool, fourSenses: last?.fourSenses ?? null, humbleUpdate: last?.humbleUpdate ?? null });

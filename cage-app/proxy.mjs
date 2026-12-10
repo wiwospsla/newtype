@@ -61,6 +61,10 @@ import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图�
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Box Studio 三栏透明工作台
 import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
+import { noteFault } from '../core/safe_io.mjs';
+import { createArtifactStore, ARTIFACT_KINDS } from './artifact_store.mjs'; // 全仓统一持久化保存中心
+import { createHierarchicalGovernor } from './hierarchical_governor.mjs'; // 递归分层统御官
+import { createCapabilityRadar, PROBES as RADAR_PROBES } from './capability_radar.mjs'; // 5 维能力雷达
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
@@ -295,7 +299,7 @@ function resolveUpstreamAuth(upstream) {
   } catch (err) { void err; /* 凭据文件缺失/不可读：返回空，由调用方按无鉴权处理 */ return ''; }
 }
 
-export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false, maxConcurrentPerUpstream = 32, otlpUrl = process.env.CAGE_OTLP_URL || '', drainTimeoutMs = Number(process.env.CAGE_DRAIN_MS || 5000), drainCloseDelayMs = Number(process.env.CAGE_DRAIN_CLOSE_DELAY_MS || 0) } = {}) {
+export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18900, upstreamApiKey = '', extraPlugins = [], requireWardenToken = true, wardenToken = '', allowedRoot = '', routeMap = null, singleWriter = false, maxConcurrentPerUpstream = 32, otlpUrl = process.env.CAGE_OTLP_URL || '', drainTimeoutMs = Number(process.env.CAGE_DRAIN_MS || 5000), drainCloseDelayMs = Number(process.env.CAGE_DRAIN_CLOSE_DELAY_MS || 0), radarRunnerFactory = null } = {}) {
   if (!upstream) throw new Error('createCageApp: 缺少 upstream');
   if (!dataDir) throw new Error('createCageApp: 缺少 dataDir');
   // P0 单写者：start() 抢 dataDir 锁（第二个同目录实例直接被 DATA_DIR_LOCKED 拦下），stop() 释放；logger 只在 singleWriter 时落盘，内存计数始终可用
@@ -314,6 +318,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const agentPlane = createAgentPlane({ dataDir, bus: planeBus, dlqStore });
   const activeViewLoop = createActiveViewLoop({ dataDir, getBaseViews: () => buildLiveViews() }); // buildLiveViews 在下方定义，惰性调用
   const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus, activeViewLoop });
+  const artifactStore = createArtifactStore(dataDir);
+  const capabilityRadar = createCapabilityRadar({ artifactStore });
+  const hierGovernor = createHierarchicalGovernor({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, prodGov, policyPlane, statePlane, activeViewLoop, artifactStore });
   const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
@@ -472,7 +479,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     { method: 'POST', path: '/api/cockpit/active-probe', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       const v = b.value || {}; const arr = (x) => (Array.isArray(x) ? x : []);
-      return { body: await activeViewLoop.runProbeRound({ purpose: String(v.purpose || ''), expectedDrop: v.expectedDrop, desiredEntities: arr(v.desiredEntities), actualEntities: arr(v.actualEntities), hostProbes: Array.isArray(v.hostProbes) ? v.hostProbes : null, customViews: Array.isArray(v.customViews) ? v.customViews : null }) };
+      return { body: await activeViewLoop.runProbeRound({ purpose: String(v.purpose || ''), expectedDrop: v.expectedDrop, desiredEntities: arr(v.desiredEntities), actualEntities: arr(v.actualEntities), hostProbes: Array.isArray(v.hostProbes) ? v.hostProbes : null, customViews: Array.isArray(v.customViews) ? v.customViews : null, taskComplexity: v.taskComplexity ?? null, unknownTools: arr(v.unknownTools), missingModalities: Array.isArray(v.missingModalities) ? v.missingModalities : null, currentModel: String(v.currentModel || 'local'), availableModels: arr(v.availableModels) }) };
     } },
     { method: 'POST', path: '/api/cockpit/purpose', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
@@ -488,8 +495,39 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     } },
     { method: 'POST', path: '/api/governor/reply', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-      const r = await runGovernorLiveReply({ text: String(b.value?.text || ''), level: String(b.value?.level || 'L0'), deps: { humanCockpit, activeViewLoop, statePlane, dataDir } });
+      const r = await runGovernorLiveReply({ text: String(b.value?.text || ''), level: String(b.value?.level || 'L0'), deps: { humanCockpit, activeViewLoop, statePlane, dataDir, capabilityRadar, currentModelId: String(b.value?.modelId || '') } });
       return r.ok ? { body: r } : { status: 400, body: r };
+    } },
+    // 统一保存中心：免口令；/api/artifacts/:id 在 handle() 里改写成 ?id=
+    { method: 'GET', path: '/api/artifacts', auth: 'public', handler: (ctx) => {
+      const q = ctx?.url?.searchParams; const id = q?.get('id');
+      if (id) { const r = artifactStore.getArtifact(id); return { status: r.ok ? 200 : (r.error === 'NOT_FOUND' ? 404 : 400), body: r }; }
+      return { body: { ...artifactStore.listArtifacts({ kind: String(q?.get('kind') || ''), q: String(q?.get('q') || '') }), kinds: [...ARTIFACT_KINDS] } };
+    } },
+    { method: 'POST', path: '/api/artifacts', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = artifactStore.saveArtifact({ kind: b.value?.kind, name: b.value?.name, payload: b.value?.payload, tags: b.value?.tags });
+      return { status: r.ok ? 200 : (r.error === 'WRITE_FAILED' ? 500 : (r.error === 'PAYLOAD_TOO_LARGE' ? 413 : 400)), body: r };
+    } },
+    { method: 'DELETE', path: '/api/artifacts', auth: 'public', handler: (ctx) => {
+      const r = artifactStore.deleteArtifact(String(ctx?.url?.searchParams?.get('id') || ''));
+      return { status: r.ok ? 200 : (r.error === 'NOT_FOUND' ? 404 : (r.error === 'INVALID_ID' ? 400 : 500)), body: r };
+    } },
+    // 递归分层统御官
+    { method: 'GET', path: '/api/governor/tree', auth: 'public', handler: () => ({ body: hierGovernor.buildProjectTree() }) },
+    { method: 'GET', path: '/api/governor/layer', auth: 'public', handler: (ctx) => {
+      const r = hierGovernor.inspectLayer(String(ctx?.url?.searchParams?.get('id') || ''));
+      return { status: r.ok ? 200 : 404, body: r };
+    } },
+    // 5 维能力雷达：body { modelId, save, answers? }；answers = { <probeId>: '模型的回答' } 可测任意外部模型；缺省离线基准
+    { method: 'GET', path: '/api/radar/profiles', auth: 'public', handler: () => ({ body: { ok: true, profiles: capabilityRadar.listProfiles() } }) },
+    { method: 'POST', path: '/api/radar/probe', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const modelId = String(v.modelId || 'local-baseline').slice(0, 80);
+      let runner = null;
+      if (v.answers && typeof v.answers === 'object' && !Array.isArray(v.answers)) { const by = new Map(RADAR_PROBES.map((p) => [p.prompt, String(v.answers[p.id] ?? '')])); runner = (prompt) => by.get(prompt) ?? ''; }
+      else if (typeof radarRunnerFactory === 'function') runner = radarRunnerFactory({ modelId }) || null;
+      return { body: await capabilityRadar.runDiagnosticProbe({ modelId, runner, save: v.save !== false }) };
     } },
     // Glass-Box Studio：目录只读；run-node 单步透明执行 7 个模块（免口令，不写本体）
     { method: 'GET', path: '/api/studio/catalog', auth: 'public', handler: () => ({ body: studioCatalog() }) },
@@ -1264,6 +1302,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   async function handle(req, res) {
     const u = new URL(req.url || '/', 'http://cage.local');
     const send = (code, type, s) => { res.writeHead(code, { 'content-type': type }); res.end(s); };
+    const artM = /^\/api\/artifacts\/(.+)$/.exec(u.pathname);
+    if (artM) { let id = artM[1]; try { id = decodeURIComponent(id); } catch (e) { noteFault('proxy.artifactId', e, null); } u.searchParams.set('id', id); u.pathname = '/api/artifacts'; }
     const routed = await dispatchRoute(routeTable, { method: req.method, pathname: u.pathname, isAdmin: wardenTokenOk(req), req, url: u });
     if (routed.handled) {
       if (typeof routed.text === 'string') return send(routed.status, routed.contentType || 'text/plain; charset=utf-8', routed.text);

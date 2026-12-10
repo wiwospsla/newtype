@@ -1,52 +1,86 @@
-NewType 项目简介（务实工程版 · 无浮夸口径）
-================================================
+NewType — 本地智能体护航架与 AI 控制平面（Local Agent Harness & AI Control Plane）
+================================================================================
+仓库地址：https://github.com/wiwospsla/newtype
+运行环境：Node.js >= 23.4.0 | 外部 npm 依赖：0（原生 node:http / node:sqlite） | 协议：MIT
 
-一、这是什么
-------------
-NewType 是一个零外部 npm 依赖、基于原生 Node.js (>= 23.4.0, node:sqlite, node:http) 的
-透明代理网关、控制平面与反黑箱可视化工作台（MIT License）。
+一、一句话定位
+--------------
+NewType 是一个跑在本机的零依赖透明代理与治理层，垫在你的客户端 / 编码 Agent（Claude Code、
+Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之间。
+它的目标不是替代大模型本身，而是把大模型外围的规则、输入、参数、监控、经验与回滚全部做成
+透明、可审计、可随时人工接管的工程部件。
 
-它部署在你的终端/IDE/Agent 与上游 OpenAI/Anthropic 兼容接口之间，解决三件具体工程问题：
-1. 过程透明可调：每个工具和模块的输入（INPUT）、参数（PARAMS）、输出（OUTPUT）独立可见可改，
-   不把规则和中间态藏在黑箱提示词里；
-2. 生产级可控：内置延迟分位数（TTFT/Total P50/P95/P99）、并发舱壁（429 Retry-After）、
-   灰度自动熔断回滚、幂等键与脱敏死信队列（DLQ）、优雅排水、Prometheus/OTLP/Sentry 观测；
-3. 工程防呆与持续沉淀：提供项目灰模（graymodel）、带 SHA-256 回执的校验门禁（guard）、
-   多视图拓扑落差检测（view_sense_engine）、谦卑试探循环（active_view_loop）与四维分类经验检索。
+二、它能做什么（按层次总览）
+----------------------------
+1. 生产级透明网关与数据流部件（cage-app/proxy.mjs，默认端口 18900）
+   - 协议代理：支持 OpenAI / Anthropic 流式转发、并行工具槽位对齐、思维链与用量透传；
+   - 稳定性护栏：TTFT 与总耗时 P50/P95/P99 滑窗统计、按上游分桶并发舱壁（429 + Retry-After）、
+     灰度分流与连续 5xx 自动熔断回滚；
+   - 数据流可靠：Idempotency-Key 幂等回放与同键异体 422 拦截、字段级脱敏死信队列（dlq.jsonl）、
+     停机优雅排水（/api/readyz -> 503）、断点续跑 JSONL 批处理与 HMAC-SHA256 Webhook；
+   - 标准观测：Prometheus（/api/metrics?format=prometheus）、W3C traceparent / OTLP、零依赖 Sentry。
 
-二、怎么快速跑起来
-------------------
-1. 验证本地环境与测试：
-   npm test
-   npm run audit:arch
-   npm run bench:load
+2. 四大解耦控制平面（cage-app/plane_bus.mjs 统一串联）
+   - 策略平面（policy_plane.mjs）：声明式 policy.json，五维非补偿门禁（dry-run / enforce）；
+   - 评测平面（eval_plane.mjs）：强制脱敏采集真实调用样本，支持离线回放打分；
+   - 状态平面（state_plane.mjs）：纯只读不持写锁的三本账快照、差异比对与损坏行检出；
+   - 编排平面（agent_plane.mjs）：多步 DAG 运行时、Kahn 环检测与失败逆序 Saga 补偿。
 
-2. 启动网关与工作台（默认 18900 端口）：
-   cp .env.example .env
-   npm run start:cage
-   - 三栏透明工作台：http://127.0.0.1:18900/studio
-   - 聚光灯与经验检索：http://127.0.0.1:18900/
-   - 管理面板与实时 Diff：http://127.0.0.1:18900/warden
-   - OpenAPI 契约：http://127.0.0.1:18900/api/openapi.json
+3. 多视图拓扑感知、开放自定位与分层统御官
+   - 多视图拓扑（view_sense_engine.mjs）：把意图、结构、运行回波、经验多角度交叉比对，
+     自动揪出高置信冲突与未覆盖盲区（β1 环洞），并按 VoI 推荐下一步最小探针；
+   - 谦卑试探与开放自定位（active_view_loop.mjs + core/self_calibration.mjs）：
+     不默认盲目自信，按预期与实测距离变化更新状态，连停或退化自动换工具；
+     发现任务超出本机单模型边界时，可按算力/模态/生态给出破界建议（摇更强模型扩大视野、
+     调多模态适配器、只读查白名单工具 --help、或手搓脚本补齐能力）；
+   - 分层统御官与能力雷达（hierarchical_governor.mjs + capability_radar.mjs + artifact_store.mjs）：
+     按项目 5 大层逐层汇报并支持子层钻取定位；提供 5 维（数理/代码/语言/人文/工具）简略自测雷达；
+     工作台配置、节点配方、诊断报告、能力档案等产出均支持服务端原子保存与复用。
 
-3. Docker 一键启动：
-   docker compose up -d
+4. 零外链网页工作台（开箱即用，无前端构建步骤）
+   - /workspace ：人感可定制工作台（一句话换主题/布局 + 统御官 L0-L3 四档展开 + 技术瀑布流 + 分层钻取）
+   - /studio    ：三栏透明工作台（左改输入 INPUT | 中调开关 PARAMS | 右看结果 OUTPUT）
+   - /          ：一句话模糊唤起 + Ctrl+K 四维分类经验搜索 + 常驻可撤销退路灯
+   - /metrics   ：人话版实时运行监控页（每 3 秒刷新）
+   - /warden    ：管理与实时 Diff 面板
 
-4. 命令行工具（无需额外安装依赖）：
-   node tools/cli.mjs doctor|graymodel|guard|probe|handoff|dlq|batch
+5. 命令行、MCP 与底层核心库
+   - CLI（tools/cli.mjs）：doctor / graymodel / guard / probe / handoff / dlq / batch；
+   - MCP（tools/mcp_server.mjs）：通过标准 stdio JSON-RPC 暴露灰模、校验、交接与世界查询工具；
+   - core/ 目录：76 个零相对 import 的纯计算轻核（完整目录见 CORE_MODULES_MAP.md）。
 
-三、诚实边界说明
+三、30 秒上手命令
+-----------------
+  # 1. 本地验证（无需安装外部依赖，直接运行）
+  npm test
+  npm run audit:arch
+  npm run bench:load
+
+  # 2. 启动网关与工作台（默认 18900）
+  cp .env.example .env
+  npm run start:cage
+  # 浏览器打开 http://127.0.0.1:18900/workspace 或 /studio 或 /metrics
+
+  # 3. Docker Compose 一键运行
+  docker compose up -d
+
+  # 4. 让 Claude Code / Codex 走本地网关
+  tools\claude-local.cmd   或   tools\codex-local.cmd
+
+四、同类中的客观定位与诚实边界
+------------------------------
+- 对比 LiteLLM / Portkey 等专业网关：NewType 是单机零依赖轻量版，生产治理件齐全，但不做分布式多机集群；
+- 对比 Claude Code / Cursor / OpenHands：NewType 不是替代 IDE，而是垫在它们底下的透明控制与校验层；
+- 透明边界：透明与可审计仅成立在 NewType 代理层、规则、账本和工作台本身，上游闭源模型内部权重仍为黑箱；
+- 评测边界：npm run bench:ab 默认以 --mock 模式运行，仅用于验证治理回路机制，不代表真实模型准确率；
+- 效果边界：实际收益取决于具体任务与所接上游模型，本仓库不做夸大的跨模型通用倍数承诺。
+
+五、主要文档索引
 ----------------
-- 本项目是确定性工程护栏、数据结构与运行时代理，不能替代大模型本身的推理能力；
-- 透明与可审计范围仅限于 NewType 代理层、规则、账本和工作台，上游闭源模型内部权重仍为黑箱；
-- npm run bench:ab 默认使用 --mock 模式仅用于验证控制回路，不代表真实模型通过率；
-- 效果因具体任务和所选上游模型而异，本仓库不做夸大的通用性能倍数承诺。
-
-四、关键文档索引
-----------------
-- README.md：仓库英文/双语标准主页
-- CORE_MODULES_MAP.md：76 个 core/ 模块自动生成清单
-- DESIGN.md：三栏反黑箱工作台设计规范
-- NEWTYPE_4ROLE_WORKFLOW.md：多角色协作与 CI 验真流程
-- NewType_全量思想理论与工程架构总纲_v3.txt：完整理论与工程总纲
-- 项目排查与修复速查手册.txt：排错与维护手册
+- README.md                ：英文/双语仓库主页与快速启动
+- PROJECT_TREE.md          ：人话舒心版 + 工程师技术版项目树形导览
+- DSH_STYLE_INTRO.md       ：DSH 插件风格架构与契约表
+- CORE_MODULES_MAP.md      ：76 个 core/ 核心模块自动生成清单
+- DESIGN.md                ：三栏透明工作台设计规范
+- NEWTYPE_4ROLE_WORKFLOW.md：多角色协作、数理对抗与 CI 验真流程
+- 项目排查与修复速查手册.txt ：排错与维护速查
