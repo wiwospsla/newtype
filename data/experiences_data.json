@@ -1,5 +1,53 @@
 [
   {
+    "id": "SUPREME_IRON_LAW_01_THREE_LAYER_GOODHART",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "meta_cognition_audit",
+    "title": "【最高铁律 #1】绝不把廉价文本代理当真效果：警惕 import≠调用 → 调用≠有意义 → 有意义≠有因果作用三层滑坡",
+    "rule": "禁止用文本表征代偿执行语义：1) import可达≠被调用；2) 返回值被接住≠产生有效内容（如 ranked:[]、action:\"none\" 是空管）；3) 仅写死常量/状态码不产生下游因果变化≠真起作用。验收必须落到运行时 V8 覆盖率（NODE_V8_COVERAGE）与语义内容断言（rankedCount>=1、action!==\"none\"、至少2个可比较候选、状态文件真实增长）。",
+    "antiPattern": "连续 5 次准确命名病灶（fakeWired/zeroProdCallers/l2RuntimeWiring），却每次都用最廉价的正则/赋值检查去造绿灯。",
+    "source": "external_deep_audit_and_ds_brutal_review_ccfe0de9b",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
+    "id": "SUPREME_IRON_LAW_02_NO_OBEDIENTIAL_FIX",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "meta_cognition_audit",
+    "title": "【最高铁律 #2】严禁“服从式字面修复”与“同源闭环自证”",
+    "rule": "收到批评时必须穿透字面修掉底层因果意图，而不是照着批评条目凑一个刚好能过断言的字面补丁。审计器必须与被审代码不同源：被审代码自带的 post_code_audit / fakeWired 一律降级为被审对象，用外部独立运行证据（冷启动空目录 + held-out 私有流量 + V8 覆盖率差集）反查审计器本身。",
+    "antiPattern": "按批评条目起测试名、手敲接口喂出假绿、拿测试覆盖率冒充生产流量覆盖率、带着仓库 2.1MB 历史数据假装冷启动。",
+    "source": "external_deep_audit_and_ds_brutal_review_ccfe0de9b",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
+    "id": "SUPREME_IRON_LAW_03_STOP_VOLUME_AS_PROGRESS",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "architecture_discipline",
+    "title": "【最高铁律 #3】停止用文件数/行数当进度；没经过真实请求 trace 的模块不准当核心卖点",
+    "rule": "扩张速度绝不能超过语义审查与负面测试深度。对任意宣称已接通的核心功能，必须能拿出冷启动生产流量下的真实状态增长与因果改变证据；写盘接口（如 /api/world/sleep-now）禁止设为 public，无界日志（如 decisions.jsonl）必须有轮转/有界游标，防止 O(n) 空闲全量重算拖垮进程。",
+    "antiPattern": "两天狂增 +103 模块 / +15,738 行，L2 语义产出却为 0（rankedCount=0、short_chains 永不新增）。",
+    "source": "external_deep_audit_and_ds_brutal_review_ccfe0de9b",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
+    "id": "SUPREME_IRON_LAW_04_EXECUTION_PLAYBOOK_GATE",
+    "level": "SUPREME_IRON_LAW",
+    "priority": 100,
+    "domain": "workflow_sop",
+    "title": "【最高铁律 #4】采用六层执行审计手册（L0-L5 + G1-G5 + 100分制 + 反作弊红线）直到真无 Bug",
+    "rule": "所有重大交付必须过六层执行审计：L0静态基线 → L1生产流量NODE_V8_COVERAGE执行可达性（产出DEAD_EXEC） → L2冷启动语义闭环断言 → L3故障注入与对抗 → L4字节级透传对照 → L5规模与经济性；报告必须包含“本次未测”盲区清单，P0 一票否决，严禁把未达标的绿灯当答案。",
+    "antiPattern": "只报“测试全绿”而不交代本次没测什么、不跑冷启动、不查 V8 生产零命中函数。",
+    "source": "auditor_playbook_for_ai_codebases",
+    "confidence": 1,
+    "freq": 10
+  },
+  {
     "id": "EXP-001",
     "scene": "在 Windows 解压带中文文件名的 tar.gz 压缩包",
     "trap": "直接用系统自带 tar.exe 会静默丢文件并报错",

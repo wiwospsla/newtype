@@ -378,16 +378,17 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, lastPlanAt: null, lastCommitAt: null, lastSleepAt: null, lastError: null, lastDecision: null, lastCommit: null, consecutiveFailures: 0 };
   const l2Fail = (site, e) => { l2RuntimeHits.lastError = `${site}: ${String(e?.message || e).slice(0, 200)}`; noteFault(`proxy.l2.${site}`, e, null); };
   const l2LastUserText = (b) => { const ms = Array.isArray(b?.messages) ? b.messages : []; for (let i = ms.length - 1; i >= 0; i -= 1) { if (ms[i]?.role === 'user') { const c = ms[i].content; return (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('') : '').slice(0, 2000); } } return ''; };
+  const L2_GATEWAY_CHAINS = Object.freeze([{ id: 'gw:direct_forward', tool: 'read_file', pre: [], prior: 0.6 }, { id: 'gw:guard_inject', tool: 'backup', pre: ['has_messages'], prior: 0.7 }, { id: 'gw:cautious_probe', tool: 'stop', pre: ['has_messages'], prior: 0.5 }]);
   const l2Plan = (body, res = null) => {
     if (!worldFacade) return null;
     try {
-      const plan = worldFacade.planTurn({ userText: l2LastUserText(body), bucket: 'gateway' });
+      const userText = l2LastUserText(body); const preState = Array.isArray(body?.messages) && body.messages.length ? ['has_messages'] : [];
+      const plan = worldFacade.planTurn({ userText, preState, chains: L2_GATEWAY_CHAINS, bucket: 'gateway' });
       if (!plan || typeof plan !== 'object') { l2Fail('planTurn.empty', new Error('planTurn returned non-object')); return null; }
-      const top = Array.isArray(plan.ranked) ? plan.ranked[0] : null;
-      const action = String(top?.id ?? top?.name ?? top?.chainId ?? 'none').replace(/[^\w.:-]/g, '_').slice(0, 64);
-      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, ts: new Date().toISOString() };
+      const top = Array.isArray(plan.ranked) ? plan.ranked[0] : null; const action = String(top?.id ?? top?.name ?? top?.chainId ?? 'none').replace(/[^\w.:-]/g, '_').slice(0, 64);
+      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, ts: new Date().toISOString() };
       l2RuntimeHits.planTurn += 1; l2RuntimeHits.lastPlanAt = decision.ts; l2RuntimeHits.lastDecision = decision;
-      if (res && !res.headersSent) { try { res.setHeader('x-newtype-l2-plan', `${decision.action};bucket=${decision.bucket};ranked=${decision.rankedCount}`); } catch (e) { noteFault('proxy.l2.planHeader', e, null); } }
+      if (res && !res.headersSent) { try { res.setHeader('x-newtype-l2-plan', `${decision.action};bucket=${decision.bucket};ranked=${decision.rankedCount};domain=${decision.domain}`); } catch (e) { noteFault('proxy.l2.planHeader', e, null); } }
       return decision;
     } catch (e) { l2Fail('planTurn', e); return null; }
   };
@@ -399,12 +400,11 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const newEvidence = !l2LastStatus.has(key) || l2LastStatus.get(key) !== Number(status);
       if (l2LastStatus.size > 256) l2LastStatus.delete(l2LastStatus.keys().next().value);
       l2LastStatus.set(key, Number(status));
-      const r = worldFacade.verifyAndCommit({ hypothesis: `gateway forward ${String(model || 'unknown')} succeeds`, falsifier: 'upstream status >= 400', expectedOutcome: 'status < 400', groundTruth: { passed, actualOutcome: `HTTP ${status}`, newEvidence }, bucket: 'gateway', chainId: 'gateway:forward' });
-      const ok = r?.ok === true; const verdictPassed = typeof r?.passed === 'boolean' ? r.passed : passed;
-      l2RuntimeHits.lastCommit = { ok, verdict: { passed: verdictPassed, status: String(r?.status ?? r?.reason ?? '') }, newEvidence, status: Number(status), ts: new Date().toISOString() };
+      const chosen = l2RuntimeHits.lastDecision?.action && l2RuntimeHits.lastDecision.action !== 'none' ? l2RuntimeHits.lastDecision.action : 'gw:direct_forward'; const domain = l2RuntimeHits.lastDecision?.domain || 'complicated';
+      const r = worldFacade.verifyAndCommit({ hypothesis: `gateway ${chosen} (${String(model || 'unknown')}) succeeds`, falsifier: 'upstream status >= 400', expectedOutcome: 'status < 400', groundTruth: { passed, actualOutcome: `HTTP ${status}`, newEvidence }, bucket: 'gateway', chainId: chosen, action: [chosen, `http:${domain}`] });
+      const ok = r?.ok === true; const verdictPassed = typeof r?.passed === 'boolean' ? r.passed : passed; l2RuntimeHits.lastCommit = { ok, chainId: chosen, verdict: { passed: verdictPassed, status: String(r?.status ?? r?.reason ?? '') }, newEvidence, status: Number(status), ts: new Date().toISOString() };
       if (!ok) { l2FailStreak += 1; l2RuntimeHits.consecutiveFailures = l2FailStreak; throw new Error(String(r?.message || r?.reason || 'verifyAndCommit rejected')); }
-      l2RuntimeHits.verifyAndCommit += 1; l2RuntimeHits.lastCommitAt = l2RuntimeHits.lastCommit.ts;
-      l2FailStreak = verdictPassed === false || !passed ? l2FailStreak + 1 : 0; l2RuntimeHits.consecutiveFailures = l2FailStreak;
+      l2RuntimeHits.verifyAndCommit += 1; l2RuntimeHits.lastCommitAt = l2RuntimeHits.lastCommit.ts; l2FailStreak = verdictPassed === false || !passed ? l2FailStreak + 1 : 0; l2RuntimeHits.consecutiveFailures = l2FailStreak;
       if (verdictPassed === false || l2FailStreak >= 2) planeBus.emit({ plane: 'policy', kind: 'l2.verify_failed', model: String(model || 'unknown'), status: Number(status), failStreak: l2FailStreak, passed: verdictPassed });
       return l2RuntimeHits.lastCommit;
     } catch (e) { l2Fail('verifyAndCommit', e); return null; }

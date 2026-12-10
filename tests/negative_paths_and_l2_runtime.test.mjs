@@ -30,9 +30,10 @@ const until = async (fn, ms = 4000) => {
   while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 25)); }
   return false;
 };
-const reqJson = (port, method, urlPath, body = null) => new Promise((resolve, reject) => {
+const reqJson = (port, method, urlPath, body = null, extraHeaders = {}) => new Promise((resolve, reject) => {
   const raw = body ? JSON.stringify(body) : null;
-  const req = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers: raw ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(raw) } : {} }, (res) => {
+  const headers = { ...(raw ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(raw) } : {}), ...extraHeaders };
+  const req = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers }, (res) => {
     const chunks = [];
     res.on('data', (c) => chunks.push(c));
     res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
@@ -59,14 +60,38 @@ test('L2 通电铁证：真实 /v1/chat/completions → sleep-now → runtime-hi
   const cold = JSON.parse((await reqJson(port, 'GET', '/api/world/runtime-hits')).text);
   assert.equal(cold.hits.runSleep, 0, '没睡过之前 runSleep 必须是 0');
 
-  const chat = await reqJson(port, 'POST', '/v1/chat/completions', { model: 'm', messages: [{ role: 'user', content: '请查证 core/world_facade.mjs 是否存在' }] });
-  assert.equal(chat.status, 200);
-  const sleep = await reqJson(port, 'POST', '/api/world/sleep-now', {});
+  // 连续发 9 轮真实请求（UCB1 探索全部 3 条候选链后至少有一条组合连胜 >= 3 次，触发 B 层真实晋升 short_chains.json）
+  const prompts = [
+    '请查证 core/world_facade.mjs 是否存在',
+    '系统紧急崩溃止血排查',
+    '继续排查模块边界',
+    '验证配置状态',
+    '继续核查路由健康',
+    '确认吞吐指标正常',
+    '检查日志轮转',
+    '核对安全策略',
+    '检查缓存命中',
+  ];
+  for (const content of prompts) {
+    const c = await reqJson(port, 'POST', '/v1/chat/completions', { model: 'm', messages: [{ role: 'user', content }] });
+    assert.equal(c.status, 200);
+  }
+  // 未带管理员口令调 sleep-now 必须 403 拒收（写盘接口禁止 public）
+  const unauthSleep = await reqJson(port, 'POST', '/api/world/sleep-now', {});
+  assert.equal(unauthSleep.status, 403, 'sleep-now 必须 admin 鉴权');
+  const sleep = await reqJson(port, 'POST', '/api/world/sleep-now', {}, { 'x-warden-token': app.wardenToken });
   assert.equal(sleep.status, 200);
-  assert.equal(JSON.parse(sleep.text).ok, true);
-  assert.ok(await until(async () => { const h = JSON.parse((await reqJson(port, 'GET', '/api/world/runtime-hits')).text).hits; return h.planTurn >= 1 && h.verifyAndCommit >= 1; }), 'planTurn / verifyAndCommit 必须由真实请求触发');
-  const { hits } = JSON.parse((await reqJson(port, 'GET', '/api/world/runtime-hits')).text);
-  assert.ok(hits.planTurn >= 1); assert.ok(hits.verifyAndCommit >= 1); assert.ok(hits.runSleep >= 1);
+  const sleepJson = JSON.parse(sleep.text);
+  assert.equal(sleepJson.ok, true);
+  const { hits, files } = JSON.parse((await reqJson(port, 'GET', '/api/world/runtime-hits')).text);
+  assert.ok(hits.planTurn >= 4); assert.ok(hits.verifyAndCommit >= 4); assert.ok(hits.runSleep >= 1);
+  assert.notEqual(hits.lastDecision?.action, 'none', 'L2 planTurn 必须选出非 none 候选');
+  assert.ok((hits.lastDecision?.rankedCount ?? 0) >= 1, 'L2 planTurn rankedCount 必须 >= 1');
+  assert.equal(files.decisionsExists, true); assert.equal(files.policySnapshotExists, true);
+  assert.equal(files.shortChainsExists, true, '连续成功组合经 sleep-now 后必须真实产出 short_chains.json');
+  const decLines = fs.readFileSync(path.join(dataDir, 'decisions.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  const distinctChains = new Set(decLines.map((r) => r.chainId));
+  assert.ok(distinctChains.size >= 2, `decisions.jsonl 至少应有 2 个可比较 chainId，实际: ${[...distinctChains]}`);
   assert.equal(hits.lastError, null, 'L2 热路径不得有隐藏错误');
   assert.equal(sha(worldFile), before, 'world_facade.mjs 不得被改');
 });

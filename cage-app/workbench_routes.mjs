@@ -305,13 +305,13 @@ function buildSecurityRoutes({ readJsonBody, securityPlane }) {
   ];
 }
 
-/** L2 认知层运行时铁证：计数来自 proxy.mjs 热路径里真实递增的内存计数器（不是文本 import）；两个端点都免口令，sleep-now 只触发离线代谢（B 层复盘 + MDL 压缩），不改请求链路 */
+/** L2 认知层运行时铁证：runtime-hits 只读免口令；sleep-now 触发 B 层复盘写盘，必须 admin 鉴权防滥用 */
 function buildL2RuntimeRoutes({ dataDir, l2Runtime }) {
   const exists = (name) => fs.existsSync(path.join(dataDir, name));
   return [
-    { method: 'GET', path: '/api/world/runtime-hits', auth: 'public', handler: () => ({ body: { ok: true, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json') } } }) },
-    { method: 'POST', path: '/api/world/sleep-now', auth: 'public', handler: () => {
-      try { const result = l2Runtime.sleep(); return { body: { ok: true, result, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json') } } }; } catch (e) { return { status: 500, body: { ok: false, error: 'SLEEP_FAILED', message: String(e?.message || e) } }; }
+    { method: 'GET', path: '/api/world/runtime-hits', auth: 'public', handler: () => ({ body: { ok: true, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json'), shortChainsExists: exists('short_chains.json') } } }) },
+    { method: 'POST', path: '/api/world/sleep-now', auth: 'admin', handler: () => {
+      try { const result = l2Runtime.sleep(); return { body: { ok: true, result, hits: { ...l2Runtime.hits }, files: { decisionsExists: exists('decisions.jsonl'), policySnapshotExists: exists('policy_snapshot.json'), shortChainsExists: exists('short_chains.json') } } }; } catch (e) { return { status: 500, body: { ok: false, error: 'SLEEP_FAILED', message: String(e?.message || e) } }; }
     } },
   ];
 }
