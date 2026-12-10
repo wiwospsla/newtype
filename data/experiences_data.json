@@ -28103,5 +28103,71 @@
     "contentHash": "a8d8e19f4aae",
     "schemaVersion": 1,
     "ts": "2026-12-10T04:30:07.528Z"
+  },
+  {
+    "id": "EXP_WORKFLOW_4ROLE_2026",
+    "scene": "多模型协同开发与复杂工程演进（4人转工作流：DS杂活 -> 架构师/数理对抗 -> Claude落地 -> 全审计官过堂）",
+    "trap": "让单个强模型既搜资料、又整理杂活、又写代码、又自己审自己，不仅成本极高，还会陷入同源盲区回音壁（自己写的 Bug 自己永远看不见）",
+    "howToSucceed": "严格分工：廉价 DeepSeek 负责信息整理、现状盘点、蓝图初稿与无情面刻薄抓 Bug；GPT 仅限 2 轮纯数理对抗（严禁让 GPT 谈工程架构）；真 Claude Code 挂载正版技能（如 ui-ux-pro-max / AI-DLC）独家执笔改码；最后过 Knip/audit:arch 确定性铁锤 + 独立干净目录全量 CI。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "id": "EXP_MATH_DUEL_2ROUND_2026",
+    "scene": "核心算法与度量公式设计（Gemini × GPT 双轮纯数理“二人转”对抗辩论）",
+    "trap": "直接把拍脑袋的公式写进代码，上线后在极值、零观测、多数稀释、噪声带死磕时必然炸穿（如加权平均稀释致命冲突、噪声带停滞永不换工具、D->1 时分母发散）",
+    "howToSucceed": "动笔写代码前固定打 2 轮纯数理对抗：第 1 轮让外部强数理模型专找奇点/反例并给修正；第 2 轮针锋相对反攻其修正中的稀释/空转/破平局漏洞，收敛出严格闭式后再交 Claude 逐字实现。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "id": "EXP_HUMBLE_PROBE_LOOP_2026",
+    "scene": "AI 自主试探与排错循环（克服 RLHF 盲目自信，建立进度条式谦卑试探心理）",
+    "trap": "AI 受 RLHF 影响默认 100% 笃定自己写对了，不先立预期也不拿真实外部回波打脸，经常代码刚写完但没接上路由、或原地重复失败动作空转",
+    "howToSucceed": "每步先填谦卑假设卡（置信上限 0.95 + 预期距离下降 h），真跑外部工具/HTTP 拿回波比对：超额改善不算失败；退化（x < -eps）或噪声带连停 5 步必须硬切换工具或跨刻度跃迁，并把三视图（源码 × 活端口 HTTP × 干净目录全量测试）合上才算过关。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "id": "EXP_OPEN_SELF_POSITION_2026",
+    "scene": "开放式 AI 自定位与多模型/工具破界（算力 × 模态 × 生态 + 5 维能力雷达）",
+    "trap": "把 AI 困死在单一弱模型或当前局部坑里，要么瞎编硬扛，要么只会保守拒绝干活",
+    "howToSucceed": "用 5 维轻量诊断雷达（数理/代码/语言/人文/工具）摸清各模型长短板；发现任务超界时主动走 4 路破界：① 跑白名单 <tool> --help 摸清手脚；② 调多模态适配器补视图；③ 用 node/python 手搓临时脚本；④ 摇对应高分强模型（如 Gemini/Claude/GPT）扩大眼界。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "id": "EXP_GLASSBOX_UI_VERTICAL_2026",
+    "scene": "复杂开发者工具与反黑箱客户端 UI 设计（避免黑箱隐藏与大杂烩堆屏）",
+    "trap": "把 80+ 个功能全藏成聊天黑箱违背透明初衷；或者一股脑堆在一页里、弹窗关不掉、切页回不去、每次改版还偷偷阉割旧功能",
+    "howToSucceed": "采用 App Shell 永驻顶栏 + Easy/Normal/Hard 三档过滤 + 左侧竖列目录树（1 项 = 1 独立功能，sticky 吸顶，87 项零阉割）+ 统一仓库分类搜索 + 弹窗三重必关（关闭按钮/点遮罩/ESC）+ ui-ux-pro-max 对比度/触控/骨架屏规范。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "id": "EXP_CI_MTIME_AND_PROMETHEUS_2026",
+    "scene": "跨平台 CI（Ubuntu/Windows/macOS）与网关路由隐蔽地基 Bug 排雷",
+    "trap": "测试用 fs.statSync().mtimeMs 判文件未改在 Linux/Windows git checkout 同秒签出必随机翻车；路由表返回纯文本（如 Prometheus）被统一 JSON.stringify 吞成空对象 {}；非白名单子进程 --help 超时或注入风险",
+    "howToSucceed": "测试改用内容哈希/行数门禁替代 mtimeMs；Windows 写盘后主动清内存 mtime 缓存；route_table 分发前优先判断 typeof routed.text === \"string\"；外部工具探测严守静态白名单 + 无 shell + 超时截断。",
+    "hits": 1,
+    "createdAt": "2026-12-10T05:16:33.988Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：Error: missing <span class=\"muted\" id=\"unlockTip\">",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "11aba21df8a3",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T05:16:56.701Z"
   }
 ]

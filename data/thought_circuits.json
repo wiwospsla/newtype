@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-a8c8a378",
-    "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），一次性干净落地外部深度代码评审指出的 **3 件最值钱的改进**（绝不碰 world_facade.m",
-    "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\":\"README.md\"}）踩雷：[README.md lines 1-72 of 72] 1: # NewType — 反黑箱外置认知骨架 × 自进化 Agent 底盘 2"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "f82ca48b78c0",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "a8c8a3786725",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T14:03:26.758Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T14:04:06.649Z"
-  },
-  {
     "id": "tc-d8b8ca09",
     "problemType": "同类问题：[偏差Δ·温度1] 仍差 6 项：MISSING_FILE:CORE_MODULES_MAP.md、MISSING_FILE:tools/generate_core_map.mjs、MISSING_F",
     "triggerPattern": "偏差|温度|仍差|missing_file|core_modules_map\\.md|tools",
@@ -5681,5 +5652,34 @@
     "ts": "2026-12-10T04:27:44.736Z",
     "hits": 12,
     "lastHitAt": "2026-12-10T04:30:02.637Z"
+  },
+  {
+    "id": "tc-692f73bf",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请读取已经为你准备好的两份架构师交接文件： - `D:\\newtype_archi",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\panel.html\"}）踩雷：1 <!doctype html> 2 <html lang=\"zh-CN\"> 3 <head> 4 <meta charset=\"utf-"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype && grep -n \"workspace_ui\\|panel.html\\|details\\|:root\\|outline\\|--ink\\|--accent\\|--mute\\|--fg\" tests/unifie",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "692f73bf0d00",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T05:16:22.162Z",
+    "hits": 9,
+    "lastHitAt": "2026-12-10T05:18:56.103Z"
   }
 ]
