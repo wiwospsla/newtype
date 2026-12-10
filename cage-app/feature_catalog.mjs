@@ -60,10 +60,10 @@ const G3 = [
   f('approvals', 'g3', 'normal', '🔐 高危动作人工审批台 (/api/security/approvals)', '高危动作先开票据，人工批准或拒绝，全程写入审计链。', 'GET', '/api/security/approvals'),
   f('traces', 'g3', 'normal', '实时请求 Diff 与追踪 /api/traces', '每次请求被笼子改写前后的差异与追踪。', 'GET', '/api/traces'),
   f('plugins', 'g3', 'normal', '插件开关 /api/plugins', '查看全部插件及其开关状态。', 'GET', '/api/plugins'),
-  f('rules', 'g3', 'normal', '定制规则 /api/rules', '当前所有定制拦截规则。', 'GET', '/api/rules'),
+  f('rules', 'g3', 'normal', '定制规则 /api/rules', '新增或开关定制拦截规则（POST）。', 'POST', '/api/rules'),
   f('allowed-models', 'g3', 'normal', '允许模型与白名单 /api/allowed-models', '允许使用的模型与上游白名单。', 'GET', '/api/allowed-models'),
   f('metrics', 'g3', 'normal', '实时运行监控 /api/metrics', '网关运行指标。', 'GET', '/api/metrics'),
-  f('mcp-tools', 'g3', 'normal', 'MCP 工具清单 /api/mcp/tools', '已接入的 MCP 工具。', 'GET', '/api/mcp/tools'),
+  f('mcp-tools', 'g3', 'normal', 'MCP 工具清单 /api/mcp/tools', '查询已注册外部 MCP 工具（POST 传 serverId）。', 'POST', '/api/mcp/tools'),
   f('host-tools', 'g3', 'normal', '本机工具能力 /api/world/host-tools', '一键检测本机可用命令行工具。', 'GET', '/api/world/host-tools'),
 ];
 
