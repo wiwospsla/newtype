@@ -81,6 +81,12 @@ export function sourceFromHealth(h) {
   return { subsystem: 'health', id: 'health', title: '架构体检', summary: `反向依赖 ${cnt('reverseDeps')} · 孤儿 ${cnt('orphans')} · 假接入 ${cnt('fakeWired')}`, status: ok ? 'ok' : 'failed', risk: ok ? '' : '体检未通过', verbatimRef: `checkArchitectureHealth#ok=${ok},${tally}`, rawData: x };
 }
 
+/** 好视图感官 + 4 感(K/progressVec/bottlenecks/shouldSwitch) 投成带 verbatimRef 的回报，直接喂 synthesizeUpstreamReport；有冲突 / 该换工具 / 未全闭 => risk */
+export function sourceFromViewSense(vs, fourSenses = null) {
+  const x = isRec(vs) ? vs : {}; const f = isRec(fourSenses) ? fourSenses : {}; const al = Array.isArray(x.alerts) ? x.alerts.length : 0; const bn = Array.isArray(f.bottlenecks) && f.allClosed !== true ? f.bottlenecks : []; const risk = al > 0 || f.shouldSwitch === true || f.allClosed === false;
+  return { subsystem: 'view_sense', id: 'view_sense', title: '好视图四感', summary: `冲突 ${al} · K=${f.K ?? '未测'} · 瓶颈 ${bn.join('/') || '无'}`, status: risk ? 'risk' : 'ok', risk: risk ? '好视图未全闭或需换工具' : '', verbatimRef: `evaluateViewSense#K=${x.K ?? 0},alerts=${al};fourSenses#K=${f.K ?? 'na'},allClosed=${f.allClosed ?? 'na'},switch=${f.shouldSwitch ?? 'na'}`, rawData: { alerts: al, progress: f.progress ?? null, bottlenecks: bn } };
+}
+
 /**
  * 下行统御发令。空指令 => { ok:false, error:'EMPTY_COMMAND' }；level 非法 => INVALID_LEVEL。
  * 拆成原子子任务（commitId = C序号-内容哈希，同一指令永远同一批 id），每条附带 userTaboos；

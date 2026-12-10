@@ -58,6 +58,7 @@ import { createRouteTable, dispatchRoute } from './route_table.mjs';
 import { createIdempotencyStore, createDlqStore } from './idempotency.mjs'; // 幂等键回放 + 脱敏死信队列
 import { searchAndClassify } from './cockpit_search.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
+import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
@@ -309,7 +310,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const evalPlane = createEvalPlane({ dataDir, bus: planeBus, writeQueue });
   const statePlane = createStatePlane({ dataDir, bus: planeBus });
   const agentPlane = createAgentPlane({ dataDir, bus: planeBus, dlqStore });
-  const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus });
+  const activeViewLoop = createActiveViewLoop({ dataDir, getBaseViews: () => buildLiveViews() }); // buildLiveViews 在下方定义，惰性调用
+  const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus, activeViewLoop });
   const drainCtrl = createDrainController({ drainTimeoutMs, closeDelayMs: drainCloseDelayMs });
   const releaseWriterLock = (quiet = false) => { if (writerLock) { const l = writerLock; writerLock = null; l.release(); if (!quiet) logger.info('single_writer_released'); } };
   const fallbackKey = upstreamApiKey || resolveUpstreamAuth(upstream);
@@ -462,6 +464,13 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       const v = b.value || {};
       return { body: evaluateViewSense({ views: Array.isArray(v.views) ? v.views : [], probes: v.probes, tau: v.tau, c0: v.c0, previousSnapshot: v.previousSnapshot ?? null, targets: v.targets, bridges: v.bridges }) };
+    } },
+    // 主动谦卑试探：POST 跑一轮（免口令，只读推演，不写本体）；GET 只读返回最新一帧 4 感
+    { method: 'GET', path: '/api/cockpit/active-probe', auth: 'public', handler: () => ({ body: activeViewLoop.getStatus() }) },
+    { method: 'POST', path: '/api/cockpit/active-probe', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const arr = (x) => (Array.isArray(x) ? x : []);
+      return { body: await activeViewLoop.runProbeRound({ purpose: String(v.purpose || ''), expectedDrop: v.expectedDrop, desiredEntities: arr(v.desiredEntities), actualEntities: arr(v.actualEntities), hostProbes: Array.isArray(v.hostProbes) ? v.hostProbes : null, customViews: Array.isArray(v.customViews) ? v.customViews : null }) };
     } },
     { method: 'POST', path: '/api/cockpit/purpose', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
@@ -1640,7 +1649,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
-  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
+  return { server, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, activeViewLoop, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
 }
 
 /**

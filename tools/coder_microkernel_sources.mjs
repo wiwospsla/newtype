@@ -7,7 +7,7 @@ import { redescribeChainsToLogic } from '../core/logic_redescription.mjs';
 import { breakFixationCK } from '../core/creative_bridge.mjs';
 import { chunkSlowTraceToFast } from '../core/three_flows.mjs';
 import { assignCounterfactualCredit } from '../core/niche_restructurer.mjs';
-import { synthesizeUpstreamReport } from '../core/mediator_governor.mjs';
+import { synthesizeUpstreamReport, sourceFromViewSense } from '../core/mediator_governor.mjs';
 import { propagateLockRipple, formatFlowDashboard } from '../core/blueprint_reconciler.mjs';
 import { retractPremise } from '../core/belief_digest.mjs';
 import { applyOverlayLayer } from '../core/scene_world_kernel.mjs';
@@ -130,7 +130,9 @@ export function registerCoderMicrokernelSources(board, deps) {
     const tri = stepOakTriad(b, task); // 同频跑 1 步三元凯莱 + 接势顺流 + 主体自生子任务
     const hot = hotLoop(b, ripple); // 配额/跃迁 + OaK F+S+O + Lean β1/尖刺 + 写共享世界
     emit('blueprint_flow_sensor', [{ kind: 'INJECT_STEP', section: 'blueprint_flow_sensor', priority: 65, text: `${formatFlowDashboard(b.rec, b.sup, ripple)} 物理膜M=${phys.mass.toFixed(3)} 联动=${Object.entries(phys.linked).map(([k, x]) => `${k}:${x}`).join(',')} OaK三元E=${tri.energy.toFixed(3)} 接势a=${tri.a.toFixed(2)}|u|=${tri.uNorm.toFixed(2)} 自生子任务=${tri.subtasks} ${hot.text}` }]);
-    return { status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned }, quota: hot.quota, advisedQuota: hot.advisedQuota, escalateScale: hot.escalateScale, oakLoop: hot.oakLoop, lean: hot.lean, sharedWorld: hot.world };
+    const Dn = Math.min(1, Math.max(0, Number(b.rec.D) || 0)); const Sn = Dn + (b.rec.counts?.missing ?? 0); const Kn = 0.75 * (Sn / (1 + Sn)); // 同一 K 公式（w_p=0.5），供微内核自检
+    const governorViewSource = sourceFromViewSense({ K: 0, alerts: [], blueprint: { D: Dn } }, { K: Kn, allClosed: Dn === 0 && (b.rec.counts?.missing ?? 0) === 0, shouldSwitch: b.sup.escalateScale === true, bottlenecks: [] });
+    return { governorViewSource, status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned }, quota: hot.quota, advisedQuota: hot.advisedQuota, escalateScale: hot.escalateScale, oakLoop: hot.oakLoop, lean: hot.lean, sharedWorld: hot.world };
   } });
   // 只读机会主义知识源：只在真实报错 / 白模高失配时举手；一律在 JSON 深拷贝的沙盘上预演，绝不改 live 信念库/场景世界、不写盘；产出经 reg 统一登记 TELEMETRY
   const cloneOf = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return null; } };

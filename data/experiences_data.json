@@ -27437,5 +27437,59 @@
     "contentHash": "cbc48c552611",
     "schemaVersion": 1,
     "ts": "2026-12-09T15:21:19.844Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!g.ok) { warnings.push({ view: path, issue: g.reason || 'GROW_FAILED' }); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "84a438bbe75a",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T01:46:23.886Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// 只读机会主义知识源：只在真实报错 / 白模高失配时举手；一律在 JSON 深拷贝的沙盘上预演，绝不改 live 信念库/场景世界、不写盘；产出经 reg 统一登记 TELEMETRY",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6fb5f21e07a3",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T01:46:35.248Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：# Subtest: ⑨ inspectDir 不静默：读失败/触顶/超长裁剪都透出，且 graymodel/guard 返回体与回执都带上",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "851d3f209b29",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T01:49:27.265Z"
   }
 ]

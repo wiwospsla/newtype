@@ -32,7 +32,7 @@ const RED_LINES = [
 ];
 const CONSTRAINT_RE = /(不要|别|不能|不许|禁止|必须|一定要|只能|只要|每天|每周|不超过|至少|之前|之后)/;
 
-export function createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus = null, clock = Date.now } = {}) {
+export function createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus = null, clock = Date.now, activeViewLoop = null } = {}) {
   if (!dataDir) throw new Error('createHumanCockpit: 缺少 dataDir');
   const dir = path.resolve(String(dataDir));
   const ledger = path.join(dir, 'cockpit', 'confirmations.jsonl');
@@ -163,7 +163,7 @@ export function createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane
     return {
       ok: true, compass, compassVerdict: { verdict: verdict.verdict, rule: verdict.rule, nonCompensatory: true },
       narrative: detail.map((d) => d.text), narrativeDetail: detail, voiProbe, terrain, retreatLight: retreat,
-      purposeQuad: text ? translatePurpose({ purpose: text }) : null, writtenToOntology: false, snapshotId: snap.id,
+      fourSenses: activeViewLoop?.getStatus?.().fourSenses ?? null, purposeQuad: text ? translatePurpose({ purpose: text }) : null, writtenToOntology: false, snapshotId: snap.id,
     };
   }
 
@@ -229,7 +229,8 @@ export function createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane
     if (card === 'progress') {
       const ov = buildOverview({ desiredEntities, actualEntities, locks });
       const dPct = Math.round((1 - (ov.terrain?.distanceD ?? 0)) * 100);
-      return { ok: true, card, title: '当前进度一眼看清', lines: [`整体对齐度约 ${dPct}%（偏离距离 D=${ov.terrain?.distanceD ?? 0}）`, ov.narrative?.[0] || '当前状态平稳。'].slice(0, 2), actions: [{ id: 'next', label: '看下一步', text: '下一步干啥' }, { id: 'expert', label: '看详情', openExpert: true }], detailTarget: 'cockpitCard', confidence: r.confidence, ctx: r.ctx };
+      const fs4 = ov.fourSenses; const l2 = fs4 ? `四感：距离 ${r3(fs4.distance)}｜刻度 ${fs4.scale?.name}｜速度 ${fs4.velocity}｜动势能 K=${r3(fs4.K)}｜瓶颈 ${fs4.allClosed ? '无' : fs4.bottlenecks.join('/')}` : (ov.narrative?.[0] || '当前状态平稳。');
+      return { ok: true, card, title: '当前进度一眼看清', fourSenses: fs4 ?? null, lines: [`整体对齐度约 ${dPct}%（偏离距离 D=${ov.terrain?.distanceD ?? 0}）`, l2].slice(0, 2), actions: [{ id: 'next', label: '看下一步', text: '下一步干啥' }, { id: 'expert', label: '看详情', openExpert: true }], detailTarget: 'cockpitCard', confidence: r.confidence, ctx: r.ctx };
     }
     if (card === 'diff_check') {
       const lbl = r.ctx?.label || '最近一次操作';
