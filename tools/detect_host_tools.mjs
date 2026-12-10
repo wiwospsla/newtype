@@ -1,8 +1,11 @@
 // tools/detect_host_tools.mjs — 一键检测本机可用命令行工具（零外部 npm 依赖 · 只读不写盘 · <=120 行）
-// 用法：node tools/detect_host_tools.mjs [--timeout 2000]
+// 用法：node tools/detect_host_tools.mjs [--timeout 5000]
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+
+// 并发全量测试下 Windows 子进程启动慢，默认探测超时放宽到 5000ms，仍可由 timeoutMs 参数覆盖
+export const DEFAULT_TIMEOUT_MS = 5000;
 
 export const DEFAULT_PROBES = Object.freeze([
   { id: 'node', cmd: 'node', args: ['-v'], capabilities: ['runtime', 'js', 'test'] },
@@ -36,8 +39,8 @@ function probeOne(p, timeoutMs) {
   }
 }
 
-export function detectHostTools({ probes = DEFAULT_PROBES, timeoutMs = 2000 } = {}) {
-  const ms = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Math.floor(Number(timeoutMs)) : 2000;
+export function detectHostTools({ probes = DEFAULT_PROBES, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const ms = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Math.floor(Number(timeoutMs)) : DEFAULT_TIMEOUT_MS;
   const list = Array.isArray(probes) ? probes : DEFAULT_PROBES;
   const tools = list.map((p) => probeOne(p, ms));
   const availableIds = tools.filter((t) => t.available).map((t) => t.id);
@@ -57,6 +60,6 @@ export function detectHostTools({ probes = DEFAULT_PROBES, timeoutMs = 2000 } = 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const a = process.argv.slice(2);
   const i = a.indexOf('--timeout');
-  const timeoutMs = i >= 0 && a[i + 1] ? Number(a[i + 1]) : 2000;
+  const timeoutMs = i >= 0 && a[i + 1] ? Number(a[i + 1]) : DEFAULT_TIMEOUT_MS;
   console.log(JSON.stringify(detectHostTools({ timeoutMs }), null, 2));
 }

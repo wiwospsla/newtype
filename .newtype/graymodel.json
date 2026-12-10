@@ -1,0 +1,122 @@
+{
+  "schema": "newtype.graymodel/1",
+  "mode": "existing_repo",
+  "goal": "newtype 3 动词极简门面",
+  "createdAt": "2026-12-10T15:33:34.262Z",
+  "blueprint": {
+    "entities": [
+      {
+        "id": "entry",
+        "kind": "cavity",
+        "targetLod": 300,
+        "reqRef": "cavity:entry",
+        "coords": null
+      },
+      {
+        "id": "core",
+        "kind": "cavity",
+        "targetLod": 300,
+        "reqRef": "cavity:core",
+        "coords": null
+      },
+      {
+        "id": "data",
+        "kind": "cavity",
+        "targetLod": 300,
+        "reqRef": "cavity:data",
+        "coords": null
+      },
+      {
+        "id": "tests",
+        "kind": "cavity",
+        "targetLod": 300,
+        "reqRef": "cavity:tests",
+        "coords": null
+      }
+    ]
+  },
+  "slots": [
+    {
+      "id": "entry",
+      "lod": 300,
+      "status": "DRIFT",
+      "tip": "建一个入口文件（如 src/index.mjs），让人一条命令就能跑起来",
+      "files": [
+        "tools/cli.mjs"
+      ]
+    },
+    {
+      "id": "core",
+      "lod": 300,
+      "status": "DRIFT",
+      "tip": "把核心业务逻辑放进 src/ 下的模块",
+      "files": [
+        "cage-app/ace_playbook.mjs",
+        "cage-app/active_view_loop.mjs",
+        "cage-app/admin_api.mjs",
+        "cage-app/agent_plane.mjs"
+      ]
+    },
+    {
+      "id": "data",
+      "lod": 300,
+      "status": "CONVERGED",
+      "tip": "建 data/ 放种子数据或存储层（如 data/seed.json）",
+      "files": [
+        "data/ace_playbook.json",
+        "data/allowed_models.json",
+        "data/custom_rules.json",
+        "data/evolved_guards.json"
+      ]
+    },
+    {
+      "id": "tests",
+      "lod": 300,
+      "status": "DRIFT",
+      "tip": "建 tests/ 先写一个能跑通的冒烟测试",
+      "files": [
+        "tests/ablation_real_effect.test.mjs",
+        "tests/ab_loop.test.mjs",
+        "tests/ace_playbook.test.mjs",
+        "tests/active_view_humble_loop.test.mjs"
+      ]
+    }
+  ],
+  "baselineD": 0.3,
+  "counts": {
+    "converged": 1,
+    "drift": 3,
+    "missing": 0,
+    "orphan": 0
+  },
+  "topology": {
+    "V": 4,
+    "E": 6,
+    "F": 3,
+    "betti0": 1,
+    "betti1": 0,
+    "eulerChar": 1,
+    "unfilledHoles": 0,
+    "independentFacesRank": 3
+  },
+  "sorryHoles": 0,
+  "orphans": [
+    "tools/_probe_gate_once.mjs",
+    "tools/_probe_taboos.mjs",
+    "tools/act_guard.mjs",
+    "tools/agent_portability.mjs",
+    "tools/benchmark_ab_repro.mjs",
+    "tools/coder_brief_plugins.mjs",
+    "tools/coder_microkernel_sources.mjs",
+    "tools/ds_audit_cycle.mjs",
+    "tools/export_dsh_bridge.mjs",
+    "tools/forge_specialist.mjs"
+  ],
+  "acceptance": [
+    "npm test"
+  ],
+  "firstStep": "entry（DRIFT）：建一个入口文件（如 src/index.mjs），让人一条命令就能跑起来",
+  "unreadableFiles": [],
+  "truncatedAt": null,
+  "slicedFiles": []
+}

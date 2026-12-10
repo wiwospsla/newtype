@@ -1,0 +1,20 @@
+{
+  "goal": "newtype 3 动词极简门面",
+  "planner": {
+    "model": "strong",
+    "duties": [
+      "拆槽位",
+      "处理 escalate 的卡",
+      "验收 guard 回执"
+    ]
+  },
+  "executor": {
+    "model": "cheap",
+    "duties": [
+      "一次只做一张卡",
+      "做完跑 newtype guard",
+      "卡内最多重试 quota 次，再失败就升级给 planner"
+    ]
+  },
+  "parallel": 2
+}

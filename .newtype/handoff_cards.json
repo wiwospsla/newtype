@@ -1,0 +1,44 @@
+{
+  "createdAt": "2026-12-10T15:33:35.062Z",
+  "cards": [
+    {
+      "cardId": "card-01-entry",
+      "slotId": "entry",
+      "status": "todo",
+      "slotStatus": "DRIFT",
+      "assignedRole": "executor",
+      "model": "cheap",
+      "quota": 2,
+      "lane": 0,
+      "task": "建一个入口文件（如 src/index.mjs），让人一条命令就能跑起来",
+      "guardCheck": "newtype guard",
+      "escalateTo": "planner"
+    },
+    {
+      "cardId": "card-02-core",
+      "slotId": "core",
+      "status": "todo",
+      "slotStatus": "DRIFT",
+      "assignedRole": "executor",
+      "model": "cheap",
+      "quota": 2,
+      "lane": 1,
+      "task": "把核心业务逻辑放进 src/ 下的模块",
+      "guardCheck": "newtype guard",
+      "escalateTo": "planner"
+    },
+    {
+      "cardId": "card-03-tests",
+      "slotId": "tests",
+      "status": "todo",
+      "slotStatus": "DRIFT",
+      "assignedRole": "executor",
+      "model": "cheap",
+      "quota": 2,
+      "lane": 0,
+      "task": "建 tests/ 先写一个能跑通的冒烟测试",
+      "guardCheck": "newtype guard",
+      "escalateTo": "planner"
+    }
+  ]
+}

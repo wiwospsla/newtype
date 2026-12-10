@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-c5d73734",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/examiner_round2_receipts_and_atlas_hotpath.test.mjs、TEST_NOT_G",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":400,\"offset\":1,\"rel_path\":\"core/storage_runtime.mjs）踩雷：[core/storage_runtime.mjs lines 1-98 of 98] 1: // core/storage_runtime"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c5d737343714",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:23:20.274Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T15:23:28.305Z"
-  },
-  {
     "id": "tc-3df6fae0",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/examiner_round2_receipts_and_atlas_hotpath.test.mjs、TEST_NOT_G",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5697,5 +5668,34 @@
     "ts": "2026-12-10T15:19:22.590Z",
     "hits": 1,
     "lastHitAt": "2026-12-10T15:19:31.471Z"
+  },
+  {
+    "id": "tc-cb457d06",
+    "problemType": "同类问题：读取 tools/detect_host_tools.mjs 和 tests/host_tools_and_cognition.test.mjs：在高并发全量 npm test 时，用例 ② dete",
+    "triggerPattern": "读取|tools|detect_host_tools\\.mjs|tests|host_tools_and_cognition\\.test\\.mjs|在高并发全量",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '读取 tools/detect_host_tools.mjs 和 tests/hos）踩雷：✅ 已落黑板 (taboo=false): 读取 tools/detect_host_tools.mjs 和 tests/host_tool"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -i 's/timeoutMs = 2000 }/timeoutMs = DEFAULT_TIMEOUT_MS }/; s/Number(timeoutMs) > 0 ? Math.floor(Number(timeoutMs))",
+    "conclusionHash": "9493a01bee0c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "cb457d0614b8",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T15:31:09.755Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-10T15:31:49.584Z"
   }
 ]
