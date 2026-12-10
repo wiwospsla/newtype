@@ -28601,5 +28601,167 @@
     "contentHash": "92312c856def",
     "schemaVersion": 1,
     "ts": "2026-12-10T07:25:04.648Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--ok)}.dot.risk{background:var(--w",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4c79a5bd4c4b",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:54:04.917Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：try { const r = await fetch(url, { credentials: 'same-origin', ...(opt || {}) }); let j = null; try { j = await r.json(); } catch {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "84ef9d4116d5",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:54:18.335Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!j.ok) { $('layerTreeBody').textContent = '加载失败'; return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "25ff2fc7a5f1",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:54:22.072Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!j.ok) { $('personaBody').innerHTML = '<div class=\"errText\" role=\"alert\">' + ERR_ICON + '<span>读取失败：' + esc(j.error || '') + '<",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "78673bdca57e",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:54:25.080Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/view_sense_engine.mjs:46: if (!g.ok) { warnings.push({ view: path, issue: g.reason || 'GROW_FAILED' }); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0a4cb9019edc",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:55:11.696Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：Error: missing: data-arch=\"note_desk\">经验便签",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a5fc48f53a09",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T07:57:10.916Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：Error: EBUSY: resource busy or locked, unlink 'C:\\Users\\admin\\AppData\\Local\\Temp\\smoke-5NTiAG\\prof\\CrashpadMetrics-active.pma'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "334159a336ef",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T08:00:59.401Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：\"vault\": \"EXC \\\"SyntaxError: Invalid regular expression: missing /\\\"\",",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bca68eb89dea",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T08:01:22.227Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：\"vault\": \"{\\\"kinds\\\":10,\\\"srcs\\\":8,\\\"on\\\":[\\\"经验卡 1\\\"],\\\"items\\\":1,\\\"save\\\":1,\\\"chal\\\":1,\\\"cite\\\":1,\\\"saveOut\\\":\\\"已保存：experience_car",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6d67dcb09edc",
+    "schemaVersion": 1,
+    "ts": "2026-12-10T08:02:11.777Z"
   }
 ]

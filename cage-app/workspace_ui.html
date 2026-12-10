@@ -1,22 +1,23 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light" data-arch="ds_minimal">
+<html lang="zh-CN" data-theme="warm" data-tier="hard" data-route="chat" data-arch="ds_minimal">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>NewType</title>
 <style>
-:root{--fs:16px;--bg:#f8fafc;--surface:#ffffff;--text:#0f172a;--text-2:#475569;--primary:#2563eb;--danger:#dc2626;--line:#e2e8f0;--ctl:#64748b;--dur:160ms;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--sel:#eff6ff;--on-primary:#ffffff;--card:var(--surface);--ink:var(--text);--mute:var(--text-2);--accent:var(--primary);--bad:var(--danger);--soft:#f1f5f9;--bubble:#e9eef9;--ok:#15803d;--warn:#b45309;--skel-a:#e2e8f0;--skel-b:#f1f5f9;--shadow:0 6px 24px rgba(20,30,60,.10)}
-html[data-theme=warm]{--bg:#faf6ef;--surface:#fffdf8;--text:#2d2926;--text-2:#5c5448;--primary:#b45309;--line:#ece4d6;--ctl:#7a6f5f;--sel:#fdf0dc;--soft:#f4ede0;--bubble:#f1e6d2;--skel-a:#ece4d6;--skel-b:#f4ede0;--shadow:0 6px 22px rgba(90,60,20,.10)}
-html[data-theme=dark]{--bg:#0e1420;--surface:#151d2c;--text:#e4e9f2;--text-2:#a3b0c6;--primary:#6ea8ff;--danger:#f87171;--line:#243049;--ctl:#8d9ab0;--sel:#1e2f55;--on-primary:#0e1420;--soft:#1b2640;--bubble:#22304f;--ok:#4ade80;--warn:#fbbf24;--skel-a:#243049;--skel-b:#1b2640;--shadow:0 6px 24px rgba(0,0,0,.45)}
+:root{--fs:16px;--dur:160ms;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--on-primary:#ffffff;--card:var(--surface);--ink:var(--text);--mute:var(--text-2);--accent:var(--primary);--bad:var(--danger);--bg:#FAF7F2;--surface:#FFFFFF;--text:#2B2622;--text-2:#6B635A;--primary:#B85A22;--line:#E7DFD3;--ctl:#7A7065;--danger:#B91C1C;--sel:#F8E9DC;--soft:#F3EDE2;--bubble:#F1E6D2;--ok:#15803D;--warn:#9A4A0B;--skel-a:#E7DFD3;--skel-b:#F3EDE2;--shadow:0 2px 12px rgba(60,40,20,.06)}
+html[data-theme=warm]{--bg:#FAF7F2;--surface:#FFFFFF;--text:#2B2622;--text-2:#6B635A;--primary:#B85A22;--line:#E7DFD3;--ctl:#7A7065;--danger:#B91C1C;--sel:#F8E9DC;--soft:#F3EDE2;--bubble:#F1E6D2;--ok:#15803D;--warn:#9A4A0B;--skel-a:#E7DFD3;--skel-b:#F3EDE2;--shadow:0 2px 12px rgba(60,40,20,.06)}
+html[data-theme=light]{--bg:#F7F8FA;--surface:#FFFFFF;--text:#14181F;--text-2:#5A6270;--primary:#2F5BEA;--line:#E2E8F0;--ctl:#64748B;--danger:#B91C1C;--sel:#EAF0FF;--soft:#EEF1F6;--bubble:#E6ECFB;--ok:#15803D;--warn:#9A4A0B;--skel-a:#E2E8F0;--skel-b:#EEF1F6;--shadow:0 2px 12px rgba(20,30,60,.06)}
+html[data-theme=dark]{--bg:#121315;--surface:#1C1D20;--text:#ECEDEF;--text-2:#A0A4AB;--primary:#7C9CFF;--line:#2B2D33;--ctl:#6E7380;--danger:#F87171;--sel:#262B3D;--soft:#24262B;--bubble:#2A2E3B;--on-primary:#101319;--ok:#4ADE80;--warn:#FBBF24;--skel-a:#2B2D33;--skel-b:#24262B;--shadow:0 2px 12px rgba(0,0,0,.4)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:var(--fs)/1.5 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background var(--dur),color var(--dur)}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:var(--fs)/1.6 "PingFang SC","Noto Sans SC",system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background var(--dur),color var(--dur)}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){:root{--dur:0ms}*,*::before,*::after{animation-duration:0ms!important;animation-iteration-count:1!important}}
-button{font:inherit;font-size:14px;min-height:44px;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:999px;padding:0 16px;cursor:pointer;transition:background var(--dur),border-color var(--dur),color var(--dur)}
+button{font:inherit;font-size:14px;min-height:44px;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:0 16px;cursor:pointer;transition:background var(--dur),border-color var(--dur),color var(--dur)}
 button:hover{background:var(--soft)}
 button.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
-button.small{padding:0 12px;font-size:14px}
+button.small{padding:0 12px;font-size:14px;min-width:44px}
 input[type=text]{font:inherit;font-size:16px;min-height:44px;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:8px 14px;transition:border-color var(--dur)}
 .hint{color:var(--text-2);font-size:14px;line-height:20px}
 .num{font-variant-numeric:tabular-nums}
@@ -30,15 +31,45 @@ input[type=text]{font:inherit;font-size:16px;min-height:44px;color:var(--text);b
 #chatBusy{min-height:72px}
 #singleFeaturePanel .sfOut{min-height:72px}
 /* 极细顶栏 */
-header#appShellTop{flex:none;min-height:56px;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--bg);border-bottom:1px solid var(--line);z-index:20}
+header#appShellTop{flex:none;min-height:56px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 16px;background:var(--bg);border-bottom:1px solid var(--line);z-index:20}
 header .iconBtn{border:0;background:transparent;font-size:20px;padding:0 12px;line-height:1;min-width:44px}
 .brand{font-size:24px;line-height:32px;font-weight:650;letter-spacing:.2px;white-space:nowrap}
-#archSwitch{display:flex;gap:8px;margin:0 auto 0 0;background:var(--soft);border-radius:999px;padding:4px}
-#archSwitch button{border-color:transparent;background:transparent;padding:0 12px;color:var(--text-2)}
-#archSwitch button.active{background:var(--surface);border-color:var(--ctl);color:var(--text);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.topRight{display:flex;gap:8px;align-items:center}
+#archSwitch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+#archSwitch button{padding:0 12px;color:var(--text-2)}
+#archSwitch button.active{background:var(--sel);border-color:var(--primary);color:var(--text);font-weight:600}
+.topRight{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
 .topRight button{border-color:transparent;background:transparent;color:var(--text-2)}.topRight button:hover{color:var(--text);background:var(--soft)}
-@media(max-width:720px){.brand{display:none}#archSwitch button{padding:0 8px}.topRight .lbl{display:none}}
+@media(max-width:720px){.brand{display:none}.topRight .lbl,#mainNav .lbl{display:none}#mainNav button{padding:0 12px}}
+/* 4 个固定主入口 + 面包屑 + 全局速搜 */
+#mainNav{display:flex;gap:4px;background:var(--soft);border-radius:16px;padding:4px}
+#mainNav button{border-color:transparent;background:transparent;padding:0 16px;color:var(--text-2);display:flex;align-items:center;gap:8px}
+#mainNav button[aria-current=page]{background:var(--surface);border-color:var(--primary);color:var(--text);font-weight:600}
+#crumbBar{flex:none;display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:0 16px;min-height:44px;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px;color:var(--text-2)}
+#crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#crumbs button{border-color:transparent;background:transparent;padding:0 12px;color:var(--text-2)}#crumbs button:hover{color:var(--text);background:var(--soft)}
+#crumbs button[aria-current=location]{color:var(--text);font-weight:600}
+#crumbs .sep{color:var(--ctl)}
+#cmdkBtn kbd{font:12px/16px ui-monospace,Consolas,monospace;border:1px solid var(--ctl);border-radius:6px;padding:0 4px;margin-left:4px;color:var(--text-2)}
+#cmdkInput{width:100%;margin-bottom:8px}
+#cmdkList{display:grid;gap:4px;max-height:52vh;overflow:auto}
+#cmdkList button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border-color:transparent;background:transparent;padding:0 12px;white-space:normal}
+#cmdkList button[aria-selected=true]{background:var(--sel);border-color:var(--primary)}
+#cmdkList .sub{color:var(--text-2);font-size:12px;line-height:16px;flex:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:60;background:var(--text);color:var(--bg);border-radius:12px;padding:8px 16px;font-size:14px;max-width:min(520px,92vw)}
+/* 路由：对话/仓库干净留白，功能树只在 #/more 出现 */
+html[data-route=chat] #featureSide,html[data-route=vault] #featureSide{display:none}
+html[data-route=more] #pane-workspace #archRoot{max-width:none}
+/* Easy / Normal / Hard 只改可见深度，不删功能（⌘K 可临时提升） */
+html[data-tier=easy] .lvbar,html[data-tier=easy] #deepToggle,html[data-tier=easy] #treeToggle,html[data-tier=easy] #vaultKinds{display:none}
+html[data-tier=normal] .lvbar button[data-lv=L2],html[data-tier=normal] .lvbar button[data-lv=L3],html[data-tier=normal] #deepToggle{display:none}
+/* 仓库搜索篮 + 统一操作栏 + 结构变身预览 */
+.basket{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.vpick{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding-right:8px;color:var(--text-2);font-size:14px}.vpick input{width:20px;height:20px}
+.grpLbl{font-size:12px;line-height:16px;color:var(--text-2);margin:8px 0 0}
+#morphPreview{border:1px solid var(--primary);border-radius:16px;padding:12px 16px;margin:8px 0;background:var(--sel)}
+#morphPreview .row{margin:8px 0 0}
+#morphUndoBtn{width:100%;margin-top:8px}
+.crumbHint{margin-left:auto}
 #shellBody{flex:1;min-height:0;position:relative;overflow:auto}
 .viewPane{height:100%}.viewPane[hidden]{display:none!important}
 .viewFrame{width:100%;height:100%;border:0;display:block;background:var(--bg)}
@@ -182,20 +213,23 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 <header id="appShellTop">
   <button type="button" class="iconBtn" id="drawerBtn" title="导航抽屉" aria-label="打开导航抽屉">☰</button>
   <span class="brand">NewType</span>
-  <nav id="archSwitch" aria-label="界面形态">
-    <button type="button" data-arch="ds_minimal" class="active">极简对话</button>
-    <button type="button" data-arch="executive_board">老板看板</button>
-    <button type="button" data-arch="engineer_studio">工程排雷</button>
-    <button type="button" data-arch="note_desk">经验便签</button>
+  <nav id="mainNav" aria-label="4 个主入口">
+    <button type="button" data-route="chat" aria-label="对话 (#/chat)"><span aria-hidden="true">💬</span><span class="lbl">对话</span></button>
+    <button type="button" data-route="vault" aria-label="仓库 (#/vault)"><span aria-hidden="true">📦</span><span class="lbl">仓库</span></button>
+    <button type="button" data-route="tune" aria-label="调参 (#/tune)"><span aria-hidden="true">🎛️</span><span class="lbl">调参</span></button>
+    <button type="button" data-route="more" aria-label="更多 (#/more)"><span aria-hidden="true">⋯</span><span class="lbl">更多</span></button>
   </nav>
   <nav id="tierSwitch" aria-label="难度档位"><button type="button" id="tierEasy" data-tier="easy">Easy</button><button type="button" id="tierNormal" data-tier="normal">Normal</button><button type="button" id="tierHard" data-tier="hard">Hard</button></nav>
   <div class="topRight">
-    <button type="button" id="treeCollapseBtn" title="展开/收起左侧功能树">🌲<span class="lbl"> 功能树</span></button>
-    <button type="button" id="backPrevBtn" hidden title="返回上一页">←</button>
+    <button type="button" id="cmdkBtn" title="全局速搜 (Ctrl+K / ⌘K)" aria-label="全局速搜 Ctrl+K">🔍<span class="lbl"> 速搜</span><kbd>Ctrl K</kbd></button>
+    <button type="button" id="themeBtn" title="切换 暖 / 亮 / 暗" aria-label="切换主题">🎨<span class="lbl" id="themeLbl"> 暖</span></button>
+    <button type="button" id="treeCollapseBtn" title="打开全功能目录 (#/more)">🌲<span class="lbl"> 功能树</span></button>
+    <button type="button" id="backPrevBtn" hidden title="返回上一页" aria-label="返回上一页">← <span class="lbl">返回</span></button>
     <button type="button" id="customizeOpenBtn" title="一句话定制界面">✨<span class="lbl"> 一句话定制</span></button>
     <button type="button" id="saveBtn" title="保存当前布局">💾<span class="lbl"> 保存</span></button>
   </div>
 </header>
+<div id="crumbBar"><nav id="crumbs" aria-label="项目层级面包屑"></nav><span class="hint crumbHint" id="crumbHint"></span></div>
 
 <div id="shellBody">
   <div class="viewPane" id="pane-workspace">
@@ -224,9 +258,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
         <div id="layerTreeBody" class="layerList"></div>
       </section>
       <section class="card" id="vaultPanel">
-        <h2>📦 全仓储存浏览器 <span class="hint" id="vaultCount"></span></h2>
-        <div class="chips" id="vaultChips"></div>
+        <h2>📦 仓库 · 统一搜索篮 <span class="hint" id="vaultCount"></span></h2>
+        <div class="grpLbl">按来源（可多选）</div><div class="chips" id="vaultChips"></div><div id="vaultKinds"><div class="grpLbl">10 类档案分仓（可多选）</div><div class="chips" id="vaultKindChips"></div></div>
         <input type="text" id="vaultSearch" style="width:100%" placeholder="🔍 关键字实时搜索（也会检索历史原话）" autocomplete="off" aria-label="搜索仓库" />
+        <div class="basket" id="vaultBasket" hidden></div>
         <div id="vaultList" style="margin-top:10px"></div>
       </section>
       <section class="card" id="singleFeaturePanel">
@@ -293,10 +328,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 
 <div class="mask" id="drawerMask"></div>
 <aside class="drawer" id="navDrawer" aria-label="导航抽屉" aria-hidden="true">
-  <div class="dHead"><span>NewType</span><button type="button" class="small" id="drawerClose">✕</button></div>
+  <div class="dHead"><span>NewType</span><button type="button" class="small" id="drawerClose" aria-label="关闭导航抽屉">✕ 关闭</button></div>
   <nav id="appNav">
-    <button type="button" class="navTab active" data-tab="workspace">✨ 一体化主台</button>
-    <button type="button" class="navTab" data-tab="studio">🎛️ 三栏透明工作台</button>
+    <button type="button" class="navTab active" data-tab="workspace">💬 对话主舞台</button>
+    <button type="button" class="navTab" data-route="vault">📦 仓库搜索篮</button>
+    <button type="button" class="navTab" data-tab="studio">🎛️ 调参台（三栏透明）</button>
     <button type="button" class="navTab" data-tab="search">🔍 经验搜索旧版</button>
     <button type="button" class="navTab" data-tab="metrics">📊 实时监控</button>
     <button type="button" class="navTab" data-tab="warden">🛡️ 管理与 Diff</button>
@@ -314,7 +350,17 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 </aside>
 
 <aside class="drawer right" id="customizeDrawer" aria-label="一句话定制" aria-hidden="true">
-  <div class="dHead"><span>✨ 一句话定制</span><button type="button" class="small" id="customizeClose">✕ 关闭 (ESC)</button></div>
+  <div class="dHead"><span>✨ 一句话定制</span><button type="button" class="small" id="customizeClose" aria-label="关闭定制抽屉">✕ 关闭 (ESC)</button></div>
+  <div class="sect">界面形态（先预览，再点「应用」）</div>
+  <nav id="archSwitch" aria-label="界面形态">
+    <button type="button" data-arch="ds_minimal" class="active">极简对话</button>
+    <button type="button" data-arch="executive_board">老板看板</button>
+    <button type="button" data-arch="engineer_studio">工程排雷</button>
+    <button type="button" data-arch="note_desk">便签桌</button>
+  </nav>
+  <div id="morphPreview" role="region" aria-label="变身预览" aria-live="polite" hidden></div>
+  <button type="button" id="morphUndoBtn" disabled>↩ 一键撤回上次布局</button>
+  <div class="hint" id="morphTip" role="status" style="margin:8px 2px"></div>
   <div style="display:flex;gap:8px"><input type="text" id="customizeInput" style="flex:1" placeholder="例：给我换成老板大字红绿灯看板" autocomplete="off" aria-label="一句话定制界面" /><button type="button" class="primary" id="customizeBtn">定制</button></div>
   <div class="hint" id="customizeTip" style="margin:8px 2px"></div>
   <div style="display:grid;gap:6px;margin-top:6px">
@@ -337,6 +383,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     <div id="savedBody"></div>
   </div>
 </div>
+<div id="cmdkModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cmdkTitle">
+  <div class="modalBox">
+    <div class="modalHead"><h3 id="cmdkTitle">🔍 全局速搜（功能 · 仓库 · 入口）</h3><button type="button" class="small" id="cmdkClose" aria-label="关闭速搜">✕ 关闭 (ESC)</button></div>
+    <input type="text" id="cmdkInput" placeholder="输入功能名 / 路径 / 仓库类型，↑↓ 选择，Enter 直达" autocomplete="off" aria-label="全局速搜" aria-controls="cmdkList" />
+    <div id="cmdkList" role="listbox" aria-label="速搜结果"></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="safeLamp" title="回到主台"><i></i>退路在 <span class="num" id="retreatNum"></span></div>
 
 <script>
@@ -349,7 +403,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   const ARCHS = ['ds_minimal', 'engineer_studio', 'executive_board', 'note_desk'];
   let activeTab = 'workspace';
   const tabHistory = [];
-  let spec = { archetype: 'ds_minimal', theme: 'light', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: ['governor_chat', 'waterfall_trace'], layout: 'single' };
+  let userTheme = ''; try { userTheme = localStorage.getItem('newtype_ws_theme') || ''; } catch (e) { userTheme = ''; }
+  let spec = { archetype: 'ds_minimal', theme: 'warm', mode: 'calm', defaultLevel: 'L0', fontSize: 16, widgets: ['governor_chat', 'waterfall_trace'], layout: 'single' };
   let lastRun = null; let deep = false; let treeLoaded = false; let lastUndoId = '';
 
   const jf = async (url, opt) => {
@@ -366,10 +421,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     el.classList.toggle('open', open); el.setAttribute('aria-hidden', open ? 'false' : 'true');
     const anyOpen = document.querySelector('.drawer.open'); $('drawerMask').classList.toggle('show', Boolean(anyOpen));
   }
-  function closeAll() {
-    $('subGovernorModal').hidden = true; $('savedModal').hidden = true;
+  let lastFocus = null;
+  function closeDom() {
+    $('subGovernorModal').hidden = true; $('savedModal').hidden = true; $('cmdkModal').hidden = true;
     setDrawer($('navDrawer'), false); setDrawer($('customizeDrawer'), false);
   }
+  function closeAll() { closeDom(); if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); lastFocus = null; }
   $('drawerBtn').addEventListener('click', () => setDrawer($('navDrawer'), true));
   $('drawerClose').addEventListener('click', closeAll);
   $('customizeOpenBtn').addEventListener('click', () => { setDrawer($('customizeDrawer'), true); $('customizeInput').focus(); });
@@ -377,13 +434,25 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   $('subGovernorClose').addEventListener('click', closeAll);
   $('savedClose').addEventListener('click', closeAll);
   $('drawerMask').addEventListener('click', closeAll);
-  [$('subGovernorModal'), $('savedModal')].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeAll(); }));
+  [$('subGovernorModal'), $('savedModal'), $('cmdkModal')].forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeAll(); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
 
-  // ---- 一体化无刷新切页（顶栏永驻） ----
-  function switchTab(tab, pushHistory = true) {
-    if (!TABS.includes(tab)) tab = 'workspace';
-    if (pushHistory && tab !== activeTab) tabHistory.push(activeTab);
+  // ---- 单入口 App Shell：#/chat #/vault #/tune #/more；hashchange 是唯一路由源，系统返回键 = 返回栈 ----
+  const ROUTE_LABEL = { chat: '对话', vault: '仓库', tune: '调参', more: '更多' };
+  const TAB_ROUTE = { workspace: '#/chat', studio: '#/tune', metrics: '#/more/x-metrics', warden: '#/more/x-warden', search: '#/more/x-search' };
+  const LEGACY = { workspace: 'chat', studio: 'tune', metrics: 'more/x-metrics', warden: 'more/x-warden', search: 'more/x-search' };
+  let route = { name: '', arg: '' }; let routeKey = ''; let booted = false;
+  const navStack = []; const scrollMem = new Map();
+  const scrollers = () => [$('shellBody'), $('archRoot'), $('featureTreeNav')];
+  function parseHash() {
+    let h = (location.hash || '').replace(/^#\/?/, ''); if (LEGACY[h]) h = LEGACY[h];
+    const parts = h.split('/'); const name = ROUTE_LABEL[parts[0]] ? parts[0] : 'chat';
+    const raw = parts.slice(1).join('/'); let arg = raw;
+    try { arg = decodeURIComponent(raw); } catch (e) { arg = raw; }
+    return { name, arg };
+  }
+  function go(h) { if (location.hash === h) renderRoute(); else location.hash = h; }
+  function showPane(tab) {
     activeTab = tab;
     TABS.forEach((t) => {
       const pane = $('pane-' + t); if (!pane) return;
@@ -391,21 +460,59 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
       if (t === tab) { const ifr = pane.querySelector('iframe[data-src]'); if (ifr && !ifr.getAttribute('src')) ifr.setAttribute('src', ifr.getAttribute('data-src')); }
     });
     document.querySelectorAll('.navTab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    $('backPrevBtn').hidden = tabHistory.length === 0;
-    try { history.replaceState(null, '', '#' + tab); } catch {}
   }
-  function goBack() { const prev = tabHistory.pop(); switchTab(prev || 'workspace', false); closeAll(); }
-  document.querySelectorAll('.navTab[data-tab]').forEach((b) => b.addEventListener('click', () => { switchTab(b.dataset.tab, true); closeAll(); }));
+  function switchTab(tab) { go(TAB_ROUTE[tab] || '#/chat'); }
+  function trackStack(k) {
+    const n = navStack.length;
+    if (n > 1 && navStack[n - 2] === k) navStack.pop(); else if (navStack[n - 1] !== k) navStack.push(k);
+    if (navStack.length > 60) navStack.shift();
+  }
+  function goBack() { closeAll(); if (navStack.length > 1 && history.length > 1) history.back(); else go('#/chat'); }
+  function renderRoute() {
+    closeDom();
+    if (routeKey) scrollers().forEach((el, i) => scrollMem.set(routeKey + '|' + i, el.scrollTop));
+    const r = parseHash(); route = r; routeKey = location.hash || '#/chat';
+    trackStack(routeKey);
+    document.documentElement.dataset.route = r.name;
+    document.querySelectorAll('#mainNav button').forEach((b) => { if (b.dataset.route === r.name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('backPrevBtn').hidden = navStack.length < 2;
+    if (r.name === 'tune') showPane('studio');
+    else if (r.name === 'vault') { showPane('workspace'); setMain('vault'); enterVault(r.arg); }
+    else if (r.name === 'more') { showPane('workspace'); if (r.arg) doOpenFeature(r.arg); else moreHome(); }
+    else { showPane('workspace'); setMain('arch'); }
+    renderCrumbs();
+    const key = routeKey;
+    requestAnimationFrame(() => scrollers().forEach((el, i) => { el.scrollTop = scrollMem.get(key + '|' + i) || 0; }));
+  }
+  document.querySelectorAll('#mainNav button').forEach((b) => b.addEventListener('click', () => go('#/' + b.dataset.route)));
+  document.querySelectorAll('.navTab[data-tab]').forEach((b) => b.addEventListener('click', () => { closeDom(); switchTab(b.dataset.tab); }));
+  document.querySelectorAll('.navTab[data-route]').forEach((b) => b.addEventListener('click', () => { closeDom(); go('#/' + b.dataset.route); }));
   $('backPrevBtn').addEventListener('click', goBack);
   $('drawerBack').addEventListener('click', goBack);
-  $('safeLamp').addEventListener('click', () => switchTab('workspace', true));
+  $('safeLamp').addEventListener('click', () => go('#/chat'));
+  window.addEventListener('hashchange', renderRoute);
+
+  // ---- 切页保留未发送草稿（刷新也不丢） ----
+  const DRAFT_IDS = ['govAskInput', 'roleInput', 'cartOutInput', 'customizeInput', 'vaultSearch', 'personaTeachInput'];
+  function wireDrafts() {
+    DRAFT_IDS.forEach((id) => {
+      const el = $(id); if (!el) return;
+      try { const v = sessionStorage.getItem('newtype_draft_' + id); if (v && !el.value) el.value = v; } catch (e) { noteStorage(e); }
+      el.addEventListener('input', () => { try { sessionStorage.setItem('newtype_draft_' + id, el.value); } catch (e) { noteStorage(e); } });
+    });
+  }
+  function noteStorage(e) { if (e && e.name !== 'SecurityError') $('crumbHint').textContent = '浏览器存储不可用，草稿仅保存在当前页'; }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 3200);
+  }
 
   // ---- 四种形态：一键切换（整体重排 DOM 布局，不只是换色） ----
-  function applySpec(sp) {
-    spec = { ...spec, ...sp }; setMain('arch');
+  function applySpec(sp, rec = true) {
+    if (rec && booted) pushUndo();
+    spec = { ...spec, ...sp };
     if (!ARCHS.includes(spec.archetype)) spec.archetype = 'ds_minimal';
     const root = document.documentElement;
-    root.dataset.theme = spec.theme || 'light'; root.dataset.arch = spec.archetype;
+    paintTheme(); root.dataset.arch = spec.archetype;
     root.style.setProperty('--fs', (spec.fontSize || 16) + 'px');
     document.querySelectorAll('#archSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.arch === spec.archetype));
     if (spec.archetype === 'ds_minimal') $('layerTreePanel').hidden = !$('treeToggle').classList.contains('on');
@@ -415,13 +522,13 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     if (spec.archetype === 'executive_board') loadKpis();
     if (spec.archetype === 'note_desk') loadNotes();
     if (spec.archetype !== 'ds_minimal' && !treeLoaded) loadTree();
-    if (activeTab !== 'workspace') switchTab('workspace', true);
+    if (booted && route.name !== 'chat') go('#/chat'); else setMain('arch');
     try { localStorage.setItem('newtype_ws_spec', JSON.stringify(spec)); } catch {}
   }
-  document.querySelectorAll('#archSwitch button').forEach((b) => b.addEventListener('click', () => applySpec({ ...archPreset(b.dataset.arch) })));
+  document.querySelectorAll('#archSwitch button').forEach((b) => b.addEventListener('click', () => previewSpec(archPreset(b.dataset.arch), ARCH_INFO[b.dataset.arch][1])));
   function archPreset(a) {
     const eng = a === 'engineer_studio';
-    return { archetype: a, theme: eng ? 'dark' : a === 'note_desk' ? 'warm' : 'light', mode: eng ? 'hard' : 'calm', layout: eng ? 'split' : 'single', defaultLevel: eng ? 'L2' : 'L0', fontSize: a === 'executive_board' ? 18 : 16 };
+    return { archetype: a, theme: eng ? 'dark' : 'warm', mode: eng ? 'hard' : 'calm', layout: eng ? 'split' : 'single', defaultLevel: eng ? 'L2' : 'L0', fontSize: a === 'executive_board' ? 18 : 16 };
   }
   async function customize(promptText) {
     // 先问分工引擎：含“加一个xx视窗 / 让DS接管”的话走 mode-plan 真实挂载，外观类的话走原有定制
@@ -432,7 +539,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
       const first = (mp.j.addedPanels || [])[0]; openPanel(first ? first.id : 'role_windows_panel'); if (!first) $('roleInput').value = promptText; closeAll(); return;
     }
     const { j } = await post('/api/workspace/customize', { prompt: promptText, prevSpec: spec });
-    if (j.ok) { applySpec(j.spec); $('customizeTip').textContent = j.humanSummary; } else $('customizeTip').textContent = '定制失败：' + (j.error || '');
+    if (j.ok) { previewSpec(j.spec, j.humanSummary); $('customizeTip').textContent = '已生成预览，确认后点「应用」'; } else $('customizeTip').textContent = '定制失败：' + (j.error || '');
   }
   $('customizeBtn').addEventListener('click', () => customize($('customizeInput').value));
   $('customizeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') customize($('customizeInput').value); });
@@ -544,13 +651,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   async function loadTree() {
     const { j } = await jf('/api/governor/tree');
     if (!j.ok) { $('layerTreeBody').textContent = '加载失败'; return; }
-    treeLoaded = true;
-    $('layerTreeSummary').textContent = j.summary;
+    treeLoaded = true; layersCache = j.layers || []; renderCrumbs();
+    $('layerTreeSummary').textContent = j.summary; $('crumbHint').textContent = j.summary || '';
     $('layerTreeBody').innerHTML = (j.layers || []).map((l) => `<button type="button" class="layerRow" data-layer="${esc(l.id)}"><span>${LAMP[l.status] || '⚪'} <b>${esc(l.name)}</b></span><span class="hint">${l.children.length} 个子模块 · ${l.issueCount} 待处理 ▸</span></button>`).join('');
     $('layerTreeBody').querySelectorAll('.layerRow').forEach((b) => b.addEventListener('click', () => openLayer(b.dataset.layer)));
     return j;
   }
   async function openLayer(id) {
+    curLayerId = id; renderCrumbs();
     $('subGovernorModal').hidden = false; $('subGovernorBody').textContent = '正在加载…';
     const { j } = await jf('/api/governor/layer?id=' + encodeURIComponent(id));
     if (!j.ok) { $('subGovernorBody').textContent = '查询失败：' + (j.error || ''); return; }
@@ -627,12 +735,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 
   // ---- 左侧功能树 + Easy/Normal/Hard：切档只过滤可见叶子，不动右侧当前状态 ----
   const TIER_RANK = { easy: 0, normal: 1, hard: 2 };
-  let tier = 'hard'; let features = []; let groups = []; let curFeature = null; let lastResult = null;
+  let tier = 'hard'; let features = []; let groups = []; let curFeature = null; let lastResult = null; let srvCount = 0;
   function setMain(m) { document.documentElement.dataset.main = m; }
-  function setTier(t) {
-    if (!(t in TIER_RANK)) t = 'hard'; tier = t;
+  function setTier(t, persist = true) {
+    if (!(t in TIER_RANK)) t = 'hard'; tier = t; document.documentElement.dataset.tier = t;
     ['easy', 'normal', 'hard'].forEach((k) => $('tier' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === t));
-    try { localStorage.setItem('newtype_ws_tier', t); } catch {}
+    if (persist) { try { localStorage.setItem('newtype_ws_tier', t); } catch (e) { noteStorage(e); } }
     renderFeatureTree();
   }
   // 命中词用 <mark> 高亮（先切分原文再逐段转义，避免破坏实体）
@@ -673,18 +781,55 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     if (e.key === 'ArrowDown') treeFocus(leaves[Math.min(leaves.length - 1, cur + 1)]);
     else if (cur <= 0) $('featureTreeFilter').focus(); else treeFocus(leaves[cur - 1]);
   });
+  // 7 组零阉割目录：服务端 93 项按任务重新分组，再补齐客户端视窗；只增不删，附对账表
+  const GROUPS7 = [{ id: 'chat', label: '💬 对话' }, { id: 'vault', label: '📦 仓库' }, { id: 'tune', label: '🎛️ 调参' }, { id: 'behave', label: '📜 行为（规则与拦截）' }, { id: 'persona', label: '👤 画像与监控' }, { id: 'admin', label: '🛡️ 管理' }, { id: 'world', label: '🔬 世界器官' }];
+  const xf = (id, group, tier, label, desc, path, view) => ({ id: 'x-' + id, group, tier, label, desc, method: 'GET', path, view, client: true });
+  const EXTRA = [
+    xf('persona_panel', 'persona', 'normal', '我的画像（口癖 / 爱好 / 沟通风格）', '系统在本机记住的你，可随时增删改或一键清空。', '/api/user/persona', 'panel:persona_panel'),
+    xf('live_monitor', 'persona', 'normal', '实时监控摘要', '运行模式、经验与教训条数、5 层摘要。', '/api/status', 'panel:live_monitor'),
+    xf('metrics', 'persona', 'normal', '实时监控（完整页）', '内嵌 /metrics?embed=1，不离开当前页。', '/metrics?embed=1', 'embed:metrics'),
+    xf('role_windows_panel', 'tune', 'normal', '多窗口分工与保存 Mode', '一键让 DS 或本机模型接管路由，保存 / 切换 Mode。', '/api/workspace/mode-plan', 'panel:role_windows_panel'),
+    xf('skeptic_panel', 'admin', 'normal', '经验质疑视窗', '对每条经验真跑三刀质疑。', '/api/experience/challenge', 'panel:skeptic_panel'),
+    xf('warden', 'admin', 'hard', '管理与 Diff 控制台', '内嵌 /warden?embed=1，独立工作区，可随时切走。', '/warden?embed=1', 'embed:warden'),
+    xf('saved', 'admin', 'easy', '已保存的布局与档案', '载入或删除之前保存的布局、Mode、档案。', '/api/artifacts', 'modal:saved'),
+    xf('cartridge_panel', 'vault', 'easy', '卡带导出视窗', '把任意产出结晶成可迁移的专家卡带。', '/api/cartridge/list', 'panel:cartridge_panel'),
+    xf('search', 'vault', 'hard', '经验搜索（旧版）', '内嵌旧版经验搜索页。', '/?embed=1', 'embed:search'),
+  ];
+  function regroup(f) {
+    if (f.g0 === 'g5') return 'world'; if (f.g0 === 'g1') return 'chat'; if (f.g0 === 'g2') return 'vault'; if (f.g0 === 'g4') return 'tune';
+    return /metrics|monitor|status|cockpit|overview|persona/.test(f.path) ? 'persona' : 'behave';
+  }
   async function loadFeatures() {
     const { j } = await jf('/api/workspace/features');
     if (!j.ok) { $('featureTreeNav').textContent = '功能目录加载失败：' + (j.error || ''); return; }
-    features = j.items || []; groups = j.groups || []; renderFeatureTree();
+    srvCount = (j.items || []).length;
+    features = (j.items || []).map((f) => ({ ...f, g0: f.group, group: regroup({ g0: f.group, path: f.path || '' }) })).concat(EXTRA); groups = GROUPS7;
+    renderFeatureTree(); if (route.name === 'more' && route.arg) doOpenFeature(route.arg); else if (route.name === 'more') moreHome(); renderCrumbs();
   }
   function openFeature(id) {
     const f = features.find((x) => x.id === id); if (!f) return;
-    curFeature = f; renderFeatureTree();
-    if (f.view === 'chat') { setMain('chat'); return; }
-    if (f.view === 'layers') { setMain('layers'); $('layerTreePanel').hidden = false; if (!treeLoaded) loadTree(); return; }
-    if (f.view === 'waterfall') { setMain('waterfall'); $('waterfallPanel').hidden = false; return; }
-    if (f.view === 'vault') { setMain('vault'); openVault(); return; }
+    if (f.view === 'chat') { go('#/chat'); return; }
+    if (f.view === 'vault') { go('#/vault'); return; }
+    go('#/more/' + encodeURIComponent(id));
+  }
+  function moreHome() {
+    setMain('single'); curFeature = null; lastResult = null; renderFeatureTree();
+    const per = {}; groups.forEach((g) => { per[g.label] = features.filter((f) => f.group === g.id).length + ' 项'; });
+    $('sfTitle').textContent = '全功能目录 · 对账表'; $('sfMeta').textContent = '#/more';
+    $('sfDesc').textContent = '服务端 ' + srvCount + ' 项 + 客户端视窗 ' + EXTRA.length + ' 项 = ' + features.length + ' 项，分 7 组，只增不删。点左侧任一项直达，或按 Ctrl+K 搜索。';
+    $('sfInputRow').innerHTML = ''; $('sfKv').innerHTML = renderKv(per); $('sfRaw').hidden = true; sfNote('', false);
+  }
+  function doOpenFeature(id) {
+    const f = features.find((x) => x.id === id); if (!f) { if (!features.length) return; moreHome(); return; }
+    curFeature = f; renderFeatureTree(); renderCrumbs();
+    const v = f.view || '';
+    if (v === 'chat') { go('#/chat'); return; }
+    if (v === 'vault') { go('#/vault'); return; }
+    if (v === 'layers') { setMain('layers'); $('layerTreePanel').hidden = false; if (!treeLoaded) loadTree(); return; }
+    if (v === 'waterfall') { setMain('waterfall'); $('waterfallPanel').hidden = false; return; }
+    if (v.startsWith('panel:')) { showPanel(v.slice(6)); return; }
+    if (v.startsWith('embed:')) { showPane(v.slice(6)); return; }
+    if (v === 'modal:saved') { moreHome(); curFeature = f; renderFeatureTree(); openSaved(); return; }
     setMain('single'); showSingle(f);
   }
 
@@ -731,10 +876,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     $('sfStatus').textContent = j.ok ? '已保存为档案：' + j.id : '保存失败：' + (j.error || '');
   });
 
-  // ---- 全仓储存浏览器：经验 / 教训 / 规则 / 活作弊单 / 已保存档案 / 备份 / 原话 ----
-  const VCATS = [['all', '全部'], ['exp', '经验'], ['lesson', '教训'], ['rule', '规则'], ['playbook', '活作弊单'], ['artifact', '已保存档案'], ['backup', '备份'], ['quote', '原话']];
-  let vcat = 'all'; let vaultData = []; let vaultNote = ''; let quoteTimer = null; let quoteHits = []; let vaultShown = [];
+  // ---- 搜索篮：来源 7 类 + 10 类 ARTIFACT_KINDS 分仓，可多选、存为集合、带入对话；每条自带 保存 / 质疑 / 引用 ----
+  const VCATS = [['exp', '经验'], ['lesson', '教训'], ['rule', '规则'], ['playbook', '活作弊单'], ['artifact', '已保存档案'], ['backup', '备份'], ['quote', '原话']];
+  const KINDS = [['routing_conduit', '路由管道'], ['knowledge_cartridge', '知识卡带'], ['emergent_dimension', '涌现维度'], ['autogrown_skill', '自生长技能'], ['project_audit_report', '项目审计报告'], ['handoff_bundle', '交接包'], ['experience_card', '经验卡'], ['model_capability_radar', '模型能力雷达'], ['workspace_spec', '工作台布局'], ['workflow_preset', '工作流预设']];
+  let vaultData = []; let vaultNote = ''; let quoteTimer = null; let quoteHits = []; let vaultShown = []; let vaultLoaded = false;
+  const vsel = new Set(); const vpick = new Map();
   const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
+  const vkey = (x) => x.cat + '|' + String((x.raw && x.raw.id) || x.title) + '|' + clip(x.sub, 24);
+  const vmatch = (x) => { if (!vsel.size) return true; for (const k of vsel) { if (k.startsWith('k:') ? (x.cat === 'artifact' && x.raw && x.raw.kind === k.slice(2)) : x.cat === k) return true; } return false; };
+  function enterVault(arg) {
+    if (arg) { vsel.clear(); vsel.add(arg); }
+    if (!vaultLoaded) openVault(); else renderVault();
+  }
   async function openVault() {
     $('vaultList').innerHTML = '<div class="hint">正在读取全仓储存…</div>';
     const [st, pb, ar, bk] = await Promise.all([jf('/api/status'), jf('/api/playbook'), jf('/api/artifacts'), jf('/api/backups')]);
@@ -746,19 +899,55 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     (ar.j.items || []).forEach((a) => out.push({ cat: 'artifact', title: a.name || a.id, sub: (a.kind || '') + ' · ' + (a.savedAt || ''), raw: a }));
     (bk.j.backups || []).forEach((b) => out.push({ cat: 'backup', title: b.name, sub: (b.at || '') + ' · ' + (b.files ?? '?') + ' 个文件', raw: b }));
     vaultNote = bk.status === 403 ? '备份清单需要管理授权，解锁后可见。' : '';
-    vaultData = out; renderVault();
+    vaultData = out; vaultLoaded = true; renderVault();
   }
+  function chipHtml(key, name, n) { return '<button type="button" data-vc="' + esc(key) + '" aria-pressed="' + vsel.has(key) + '" class="' + (vsel.has(key) ? 'on' : '') + '">' + esc(name) + ' <span class="num">' + n + '</span></button>'; }
   function renderVault() {
     const q = $('vaultSearch').value.trim().toLowerCase();
-    $('vaultChips').innerHTML = VCATS.map(([k, n]) => '<button type="button" data-vc="' + k + '" class="' + (k === vcat ? 'on' : '') + '">' + n + ' <span class="num">' + (k === 'all' ? vaultData.length : k === 'quote' ? quoteHits.length : vaultData.filter((x) => x.cat === k).length) + '</span></button>').join('');
-    $('vaultChips').querySelectorAll('[data-vc]').forEach((b) => b.addEventListener('click', () => { vcat = b.dataset.vc; renderVault(); }));
     const all = [...vaultData, ...quoteHits];
-    const list = all.filter((x) => (vcat === 'all' || x.cat === vcat) && (!q || x.cat === 'quote' || (x.title + ' ' + x.sub + ' ' + JSON.stringify(x.raw)).toLowerCase().includes(q)));
+    $('vaultChips').innerHTML = '<button type="button" data-vc="" aria-pressed="' + (vsel.size === 0) + '" class="' + (vsel.size ? '' : 'on') + '">全部 <span class="num">' + all.length + '</span></button>'
+      + VCATS.map(([k, n]) => chipHtml(k, n, all.filter((x) => x.cat === k).length)).join('');
+    $('vaultKindChips').innerHTML = KINDS.map(([k, n]) => chipHtml('k:' + k, n, vaultData.filter((x) => x.cat === 'artifact' && x.raw.kind === k).length)).join('');
+    document.querySelectorAll('#vaultChips [data-vc],#vaultKindChips [data-vc]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.vc; if (!k) vsel.clear(); else if (vsel.has(k)) vsel.delete(k); else vsel.add(k); renderVault();
+    }));
+    const list = all.filter((x) => vmatch(x) && (!q || x.cat === 'quote' || (x.title + ' ' + x.sub + ' ' + JSON.stringify(x.raw)).toLowerCase().includes(q)));
     $('vaultCount').textContent = '共 ' + list.length + ' 条';
     const label = Object.fromEntries(VCATS);
-    const CHAL = new Set(['exp', 'playbook']); vaultShown = list;
-    $('vaultList').innerHTML = (vaultNote ? '<div class="hint">' + esc(vaultNote) + '</div>' : '') + (list.map((x, i) => '<div class="vwrap"><details class="vitem"><summary><span class="cat">' + esc(label[x.cat]) + '</span><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></summary><pre class="raw">' + esc(pretty(x.raw)) + '</pre></details>' + (CHAL.has(x.cat) ? '<div class="vact"><button type="button" class="small" data-chal="' + i + '" aria-label="质疑这条经验：' + esc(clip(x.title, 40)) + '">❓ 质疑</button><div class="chalOut" aria-live="polite">' + (chalCache.has(toExperience(x).id) ? chalHtml(chalCache.get(toExperience(x).id)) : '') + '</div></div>' : '') + '</div>').join('') || '<div class="hint">没有匹配的内容</div>');
+    const chalOk = (x) => x.cat === 'exp' || x.cat === 'playbook' || (x.cat === 'artifact' && x.raw && x.raw.kind === 'experience_card');
+    vaultShown = list;
+    $('vaultList').innerHTML = (vaultNote ? '<div class="hint">' + esc(vaultNote) + '</div>' : '') + (list.map((x, i) => '<div class="vwrap"><div style="display:flex;align-items:flex-start;gap:4px"><label class="vpick"><input type="checkbox" data-pick="' + i + '"' + (vpick.has(vkey(x)) ? ' checked' : '') + ' aria-label="选入搜索篮：' + esc(clip(x.title, 40)) + '" /></label><details class="vitem" style="flex:1;min-width:0"><summary><span class="cat">' + esc(label[x.cat]) + '</span><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></summary><pre class="raw">' + esc(pretty(x.raw)) + '</pre></details></div>'
+      + '<div class="vact"><button type="button" class="small" data-vsave="' + i + '">💾 保存</button>'
+      + (chalOk(x) ? '<button type="button" class="small" data-chal="' + i + '" aria-label="质疑这条经验：' + esc(clip(x.title, 40)) + '">❓ 质疑</button>' : '')
+      + '<button type="button" class="small" data-vcite="' + i + '">📎 引用进对话</button><div class="chalOut" aria-live="polite">' + (chalOk(x) && chalCache.has(toExperience(x).id) ? chalHtml(chalCache.get(toExperience(x).id)) : '') + '</div></div></div>').join('') || '<div class="hint">没有匹配的内容</div>');
     $('vaultList').querySelectorAll('[data-chal]').forEach((b) => b.addEventListener('click', () => challengeInto(vaultShown[Number(b.dataset.chal)], b.parentElement.querySelector('.chalOut'))));
+    $('vaultList').querySelectorAll('[data-vsave]').forEach((b) => b.addEventListener('click', async () => {
+      const x = vaultShown[Number(b.dataset.vsave)]; const out = b.parentElement.querySelector('.chalOut'); out.textContent = '保存中…';
+      const { j } = await post('/api/artifacts', { kind: 'experience_card', name: clip(x.title, 60), payload: { source: x.cat, title: x.title, sub: x.sub, item: x.raw }, tags: ['vault', x.cat] });
+      out.textContent = j.ok ? '已保存：' + j.id : '保存失败：' + (j.error || '');
+    }));
+    $('vaultList').querySelectorAll('[data-vcite]').forEach((b) => b.addEventListener('click', () => citeIntoChat([vaultShown[Number(b.dataset.vcite)]])));
+    $('vaultList').querySelectorAll('[data-pick]').forEach((c) => c.addEventListener('change', () => {
+      const x = vaultShown[Number(c.dataset.pick)]; if (c.checked) vpick.set(vkey(x), x); else vpick.delete(vkey(x)); renderBasket();
+    }));
+    renderBasket();
+  }
+  function renderBasket() {
+    const n = vpick.size; $('vaultBasket').hidden = n === 0;
+    $('vaultBasket').innerHTML = '<b>🧺 搜索篮 <span class="num">' + n + '</span> 条</b><button type="button" class="small" data-bk="save">💾 存为集合</button><button type="button" class="small" data-bk="cite">📎 带入对话</button><button type="button" class="small" data-bk="clear">清空</button><span class="hint" id="basketTip" role="status"></span>';
+    $('vaultBasket').querySelector('[data-bk=clear]').addEventListener('click', () => { vpick.clear(); renderVault(); });
+    $('vaultBasket').querySelector('[data-bk=cite]').addEventListener('click', () => citeIntoChat([...vpick.values()]));
+    $('vaultBasket').querySelector('[data-bk=save]').addEventListener('click', async () => {
+      const items = [...vpick.values()].map((x) => ({ source: x.cat, title: x.title, sub: x.sub, item: x.raw }));
+      const { j } = await post('/api/artifacts', { kind: 'experience_card', name: '搜索篮集合 ' + new Date().toISOString().slice(0, 16).replace('T', ' '), payload: { collection: true, items }, tags: ['vault', 'collection'] });
+      $('basketTip').textContent = j.ok ? '已存为集合：' + j.id : '保存失败：' + (j.error || '');
+    });
+  }
+  function citeIntoChat(items) {
+    const txt = items.map((x) => '「' + clip(x.title, 60) + '」' + (x.sub ? '：' + clip(x.sub, 120) : '')).join('\n');
+    const inp = $('govAskInput'); inp.value = (inp.value ? inp.value + '\n' : '') + '请参考这些仓库内容：\n' + txt;
+    try { sessionStorage.setItem('newtype_draft_govAskInput', inp.value); } catch (e) { noteStorage(e); }
+    go('#/chat'); toast('已引用 ' + items.length + ' 条进对话输入框'); setTimeout(() => inp.focus(), 60);
   }
   $('vaultSearch').addEventListener('input', () => {
     renderVault(); clearTimeout(quoteTimer);
@@ -768,6 +957,103 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
       const { j } = await jf('/api/quotes/search?q=' + encodeURIComponent(q));
       quoteHits = (j.hits || []).map((h) => ({ cat: 'quote', title: h.quoteNo || '原话', sub: h.excerpt || '', raw: h })); renderVault();
     }, 250);
+  });
+
+  // ---- 实时项目层级面包屑：项目 › 第N层 › 当前模块；点任一层立刻钻取子层统御官窗口 ----
+  let layersCache = []; let curLayerId = '';
+  function currentLayer() { return layersCache.find((l) => l.id === curLayerId) || layersCache.find((l) => l.status === 'red') || layersCache.find((l) => l.status === 'yellow') || layersCache[0] || null; }
+  function renderCrumbs() {
+    const L = currentLayer(); const idx = L ? layersCache.indexOf(L) + 1 : 0;
+    const mod = route.name === 'more' && curFeature ? curFeature.label : (ROUTE_LABEL[route.name] || '对话');
+    const sep = '<span class="sep" aria-hidden="true">›</span>';
+    $('crumbs').innerHTML = '<button type="button" data-crumb="project">项目</button>'
+      + (L ? sep + '<button type="button" data-crumb="layer" data-id="' + esc(L.id) + '">' + (LAMP[L.status] || '⚪') + ' 第' + idx + '层 ' + esc(L.name) + '</button>' : '')
+      + sep + '<button type="button" aria-current="location" data-crumb="module" data-id="' + esc(L ? L.id : '') + '">' + esc(clip(mod, 24)) + '</button>';
+    $('crumbs').querySelectorAll('[data-crumb]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.crumb === 'project' || !b.dataset.id) openProject(); else openLayer(b.dataset.id);
+    }));
+  }
+  async function openProject() {
+    $('subGovernorModal').hidden = false; $('subGovernorTitle').textContent = '项目 · 5 大层'; $('subGovernorBody').innerHTML = SKELETON;
+    if (!layersCache.length) await loadTree();
+    $('subGovernorBody').innerHTML = '<div class="hint">' + esc($('layerTreeSummary').textContent) + '</div><div class="layerList">' + layersCache.map((l) => '<button type="button" class="layerRow" data-layer="' + esc(l.id) + '"><span>' + (LAMP[l.status] || '⚪') + ' <b>' + esc(l.name) + '</b></span><span class="hint">' + (l.children || []).length + ' 个子模块</span></button>').join('') + '</div>';
+    $('subGovernorBody').querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => openLayer(b.dataset.layer)));
+  }
+
+  // ---- ⌘K / Ctrl+K 全局速搜：功能树全部项 + 4 入口 + 仓库来源与 10 类分仓；选中后临时提升可见度 ----
+  let cmdkSel = 0; let cmdkRes = [];
+  function groupLabel(id) { return (groups.find((g) => g.id === id) || {}).label || ''; }
+  function cmdkEntries() {
+    const out = [['chat', '💬 对话', '主舞台：统御官实时流程对话'], ['vault', '📦 仓库', '10 类分仓统一搜索篮'], ['tune', '🎛️ 调参', '三栏透明调参台'], ['more', '⋯ 更多', '7 组全功能目录']]
+      .map(([k, label, d]) => ({ label, sub: '#/' + k, hay: label + ' ' + d + ' ' + k, tier: 'easy', run: () => go('#/' + k) }));
+    features.forEach((f) => out.push({ label: f.label, sub: groupLabel(f.group) + ' · ' + f.tier, hay: [f.label, f.desc, f.path, f.id].join(' '), tier: f.tier, run: () => openFeature(f.id) }));
+    VCATS.forEach(([k, n]) => out.push({ label: '仓库 · ' + n, sub: '#/vault', hay: '仓库 ' + n + ' ' + k, tier: 'easy', run: () => go('#/vault/' + encodeURIComponent(k)) }));
+    KINDS.forEach(([k, n]) => out.push({ label: '分仓 · ' + n, sub: k, hay: '仓库 分仓 ' + n + ' ' + k, tier: 'normal', run: () => go('#/vault/' + encodeURIComponent('k:' + k)) }));
+    return out;
+  }
+  function renderCmdk() {
+    const q = $('cmdkInput').value.trim().toLowerCase(); const toks = q.split(/\s+/).filter(Boolean);
+    const all = cmdkEntries();
+    cmdkRes = (toks.length ? all.filter((e) => toks.every((t) => e.hay.toLowerCase().includes(t))) : all.slice(0, 14)).slice(0, 40);
+    cmdkSel = Math.min(cmdkSel, Math.max(0, cmdkRes.length - 1));
+    $('cmdkList').innerHTML = cmdkRes.map((e, i) => '<button type="button" role="option" data-ci="' + i + '" aria-selected="' + (i === cmdkSel) + '"><span>' + esc(clip(e.label, 60)) + '</span><span class="sub">' + esc(e.sub) + (TIER_RANK[e.tier] > TIER_RANK[tier] ? ' · 将临时提升到 ' + esc(e.tier) : '') + '</span></button>').join('') || '<div class="hint">没有匹配项，换个词试试（共 ' + all.length + ' 项可搜）</div>';
+    $('cmdkList').querySelectorAll('[data-ci]').forEach((b) => b.addEventListener('click', () => runCmdk(Number(b.dataset.ci))));
+  }
+  function runCmdk(i) {
+    const e = cmdkRes[i]; if (!e) return;
+    if (TIER_RANK[e.tier] > TIER_RANK[tier]) { setTier(e.tier, false); toast('已临时提升到 ' + e.tier + ' 档以显示「' + clip(e.label, 24) + '」'); }
+    closeAll(); e.run();
+  }
+  function openCmdk() {
+    lastFocus = document.activeElement; setDrawer($('navDrawer'), false); setDrawer($('customizeDrawer'), false);
+    $('cmdkModal').hidden = false; $('cmdkInput').value = ''; cmdkSel = 0; renderCmdk(); $('cmdkInput').focus();
+  }
+  $('cmdkBtn').addEventListener('click', openCmdk);
+  $('cmdkClose').addEventListener('click', closeAll);
+  $('cmdkInput').addEventListener('input', () => { cmdkSel = 0; renderCmdk(); });
+  $('cmdkInput').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!cmdkRes.length) return;
+      cmdkSel = (cmdkSel + (e.key === 'ArrowDown' ? 1 : -1) + cmdkRes.length) % cmdkRes.length; renderCmdk();
+      const cur = $('cmdkList').querySelector('[aria-selected=true]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runCmdk(cmdkSel); }
+  });
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openCmdk(); } });
+
+  // ---- 暖 / 亮 / 暗 主题：默认暖纸感，手动选择后记住 ----
+  const THEMES = ['warm', 'light', 'dark']; const THEME_LBL = { warm: '暖', light: '亮', dark: '暗' };
+  function effTheme() { return THEMES.includes(userTheme) ? userTheme : (THEMES.includes(spec.theme) ? spec.theme : 'warm'); }
+  function paintTheme() { document.documentElement.dataset.theme = effTheme(); $('themeLbl').textContent = ' ' + THEME_LBL[effTheme()]; }
+  $('themeBtn').addEventListener('click', () => {
+    userTheme = THEMES[(THEMES.indexOf(effTheme()) + 1) % THEMES.length];
+    try { localStorage.setItem('newtype_ws_theme', userTheme); } catch (e) { noteStorage(e); }
+    paintTheme(); toast('主题：' + THEME_LBL[userTheme]);
+  });
+
+  // ---- 结构级变身：先预览，再「应用」，随时「一键撤回上次布局」 ----
+  const ARCH_INFO = {
+    ds_minimal: ['极简对话', '只留居中对话流和底部悬浮输入框，其余全部收起。'],
+    executive_board: ['老板看板', '4 宫格红绿灯 KPI 加一个大「撤回」按钮，对话和瀑布流隐藏，字号加大。'],
+    engineer_studio: ['工程排雷', '左对话右瀑布流与 5 层树，深色，默认展开 L2 细节。'],
+    note_desk: ['便签桌', '经验、教训、档案铺成可直接修改的便签墙，对话隐藏。'],
+  };
+  const specUndo = []; let pendingSpec = null;
+  function pushUndo() { specUndo.push(JSON.stringify(spec)); if (specUndo.length > 10) specUndo.shift(); $('morphUndoBtn').disabled = false; }
+  function previewSpec(next, summary) {
+    pendingSpec = { ...spec, ...next }; const info = ARCH_INFO[pendingSpec.archetype] || ARCH_INFO.ds_minimal;
+    const box = $('morphPreview'); box.hidden = false;
+    box.innerHTML = '<div><b>预览：' + esc(info[0]) + '</b></div><div class="hint">' + esc(summary || '') + '</div><div class="hint">界面会变成：' + esc(info[1]) + '</div><div class="row"><button type="button" class="primary" data-apply>✅ 应用</button><button type="button" data-cancel>取消</button></div>';
+    box.querySelector('[data-apply]').addEventListener('click', () => {
+      const nm = (ARCH_INFO[pendingSpec.archetype] || ARCH_INFO.ds_minimal)[0]; applySpec(pendingSpec); pendingSpec = null; box.hidden = true;
+      $('morphTip').textContent = '已应用「' + nm + '」。不满意点下面「一键撤回上次布局」。'; toast('已应用「' + nm + '」');
+    });
+    box.querySelector('[data-cancel]').addEventListener('click', () => { pendingSpec = null; box.hidden = true; $('morphTip').textContent = '已取消，布局没有变化。'; });
+    box.querySelector('[data-apply]').focus();
+  }
+  $('morphUndoBtn').addEventListener('click', () => {
+    const prev = specUndo.pop(); if (!prev) { $('morphTip').textContent = '没有可撤回的布局'; return; }
+    const p = JSON.parse(prev); applySpec(p, false); $('morphUndoBtn').disabled = specUndo.length === 0;
+    $('morphTip').textContent = '已撤回到「' + (ARCH_INFO[p.archetype] || ARCH_INFO.ds_minimal)[0] + '」'; toast('已撤回上次布局');
   });
 
 
@@ -784,9 +1070,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   }
   function applyChatBack() { document.querySelectorAll('.xpanel').forEach((p) => p.classList.remove('on')); setMain('chat'); }
   function mountPanel(id) { if (!PANEL_DOM[id]) return false; if (!mounted.includes(id)) mounted.push(id); renderDock(); return true; }
-  function openPanel(id) {
+  function openPanel(id) { if (PANEL_DOM[id]) go('#/more/x-' + id); }
+  function showPanel(id) {
     if (!mountPanel(id)) return;
-    if (activeTab !== 'workspace') switchTab('workspace', true);
+    showPane('workspace');
     document.querySelectorAll('.xpanel').forEach((p) => p.classList.toggle('on', p.id === PANEL_DOM[id]));
     setMain('panel'); if (PANEL_LOAD[id]) PANEL_LOAD[id]();
   }
@@ -932,15 +1219,17 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 
   document.querySelectorAll('#tierSwitch button').forEach((b) => b.addEventListener('click', () => setTier(b.dataset.tier)));
   $('featureTreeFilter').addEventListener('input', renderFeatureTree);
-  $('treeCollapseBtn').addEventListener('click', () => document.body.classList.toggle('treeHidden'));
-  try { setTier(localStorage.getItem('newtype_ws_tier') || 'hard'); } catch { setTier('hard'); }
-  loadFeatures();
-  try { JSON.parse(localStorage.getItem('newtype_ws_mounted') || '[]').forEach((id) => { if (PANEL_DOM[id] && !mounted.includes(id)) mounted.push(id); }); renderDock(); } catch { mounted = []; renderDock(); }
+  $('treeCollapseBtn').addEventListener('click', () => go('#/more'));
+  features = EXTRA.slice(); groups = GROUPS7;
+  try { setTier(localStorage.getItem('newtype_ws_tier') || 'hard'); } catch (e) { setTier('hard'); }
+  try { JSON.parse(localStorage.getItem('newtype_ws_mounted') || '[]').forEach((id) => { if (PANEL_DOM[id] && !mounted.includes(id)) mounted.push(id); }); renderDock(); } catch (e) { mounted = []; renderDock(); }
 
-  // 初始化：默认 DeepSeek 极简；恢复上次形态与 URL hash 标签页
-  try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); applySpec(saved && typeof saved === 'object' ? saved : {}); } catch { applySpec({}); }
-  const h = (location.hash || '').replace(/^#/, '');
-  if (TABS.includes(h)) switchTab(h, false);
+  // 初始化：默认暖纸感极简对话；恢复上次形态、草稿与 #/ 路由
+  try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); if (saved && saved.theme === 'light') saved.theme = 'warm'; applySpec(saved && typeof saved === 'object' ? saved : {}, false); } catch (e) { applySpec({}, false); }
+  wireDrafts();
+  if (!location.hash) { try { history.replaceState(null, '', '#/chat'); } catch (e) { noteStorage(e); } }
+  booted = true; renderRoute(); loadFeatures(); loadTree();
+  setInterval(() => { if (!document.hidden) loadTree(); }, 30000);
 })();
 </script>
 </body>
