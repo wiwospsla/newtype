@@ -163,7 +163,7 @@ test('⑥ 锁链波及（见微知著）+ 一行 4D 仪表盘', () => {
 
 test('⑦ 真接线：caged_coder <= 755 行；bpNow 闭包传入；微内核新源 blueprint_flow_sensor 经 TELEMETRY + INJECT_STEP 实时注入', () => {
   const cc = src('tools/caged_coder.mjs'); assert.ok(cc.split(/\r?\n/).length <= 755, `caged_coder ${cc.split(/\r?\n/).length} 行`);
-  assert.match(cc, /bpNow: \(\) => bpLast/); assert.match(cc, /bpLast = \{ rec, sup, desired: desiredBp \}/);
+  assert.match(cc, /bpNow: \(\) => bpLast/); assert.match(cc, /bpLast = \{ rec, sup, desired: desiredBp/);
   const mk2 = src('tools/coder_microkernel_sources.mjs');
   assert.match(mk2, /import \{ propagateLockRipple, formatFlowDashboard \} from '\.\.\/core\/blueprint_reconciler\.mjs'/);
   assert.match(mk2, /id: 'blueprint_flow_sensor'/); assert.match(mk2, /kind: 'INJECT_STEP', section: 'blueprint_flow_sensor'/); assert.match(mk2, /formatFlowDashboard\(b\.rec, b\.sup, ripple\)/);

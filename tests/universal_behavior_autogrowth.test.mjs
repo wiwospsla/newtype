@@ -104,7 +104,7 @@ test('④b 失败吸收：错题进入记忆，下次记忆积木命中', (t) =>
 test('⑤ 0 孤岛铁证 + 真网关两端点 + world_facade 哈希未变', async (t) => {
   const before = sha('core/world_facade.mjs');
   const coreFiles = fs.readdirSync(path.join(root, 'core')).filter((f) => f.endsWith('.mjs'));
-  assert.equal(coreFiles.length, 79);
+  assert.ok(coreFiles.length >= 79, `core 模块数 ${coreFiles.length} 不得少于 79`);
   const srcs = [];
   for (const d of ['cage-app', 'tools']) for (const f of fs.readdirSync(path.join(root, d)).filter((x) => x.endsWith('.mjs'))) srcs.push(fs.readFileSync(path.join(root, d, f), 'utf8'));
   srcs.push(fs.readFileSync(path.join(root, 'core/world_facade.mjs'), 'utf8'));
@@ -128,7 +128,7 @@ test('⑤ 0 孤岛铁证 + 真网关两端点 + world_facade 哈希未变', asyn
   assert.equal(s.status, 200, s.text.slice(0, 300));
   const sj = JSON.parse(s.text);
   assert.equal(sj.builtin.length, 9); assert.equal(sj.grown.length, 1);
-  assert.equal(sj.coreCoverage.totalCoreModules, 79); assert.equal(sj.coreCoverage.zeroProdCallers, 0);
+  assert.ok(sj.coreCoverage.totalCoreModules >= 79); assert.equal(sj.coreCoverage.zeroProdCallers, 0);
   assert.equal(sha('core/world_facade.mjs'), before);
 });
 

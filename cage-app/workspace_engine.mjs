@@ -6,6 +6,7 @@ import { synthesizeUpstreamReport, LEVELS } from '../core/mediator_governor.mjs'
 import { noteFault } from '../core/safe_io.mjs';
 import { searchAndClassify } from './cockpit_search.mjs';
 import { inferImplicature } from '../core/commonsense_frame.mjs';
+import { detectHostTools, DEFAULT_PROBES } from '../tools/detect_host_tools.mjs';
 
 export const WIDGET_IDS = Object.freeze(['governor_chat', 'waterfall_trace', 'sense_progress', 'experience_notes', 'live_monitor', 'param_knobs']);
 const WIDGET_LABELS = { governor_chat: '统御官对话', waterfall_trace: '瀑布流', sense_progress: '进度尺', experience_notes: '经验便签', live_monitor: '监控脉搏', param_knobs: '参数旋钮' };
@@ -210,6 +211,10 @@ export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {
     return { summary: implicatures.length ? `听出 ${implicatures.length} 层话外之意` : '按字面理解即可', detail: clip(r, 600) };
   });
 
+  let personaFamiliarity = null; // 本地画像：每句真话都喂一次（纯发泄在 store 内被隔离），熟悉度随回复透出
+  if (d.userPersonaStore) { try { personaFamiliarity = d.userPersonaStore.observeUtterance(q).familiarity ?? null; } catch (e) { noteFault('workspace_engine.persona', e, null); } }
+  let triage = null; // 两级入口分诊：快路径 / 升级聪明入口 + 话外之意 + 口癖熟稔视图（不进瀑布流，不改既有步骤）
+  try { triage = await smartTriageUnderstand({ text: q, persona: d.userPersonaStore ? d.userPersonaStore.getPersona() : null, deps: { smartUpstream: d.smartUpstream } }); } catch (e) { noteFault('workspace_engine.triage', e, null); }
   const levels = {};
   for (const lv of LEVELS) levels[lv] = synthesizeUpstreamReport(sources, { level: lv, prefs: { conclusionsFirst: true, hideJargon: lv === 'L0' } });
   const alerts = levels.L0.unresolvedAlerts || [];
@@ -219,7 +224,131 @@ export async function runGovernorLiveReply({ text = '', level = 'L0', deps } = {
   const overviewRaw = steps.find((s) => s.name === 'overview')?.raw;
   const retreatCount = Number(overviewRaw?.retreat?.count ?? overviewRaw?.retreat?.pending ?? overviewRaw?.retreatLight?.count ?? 0) || 0;
   return {
-    ok: true, traceId, durationMs: Date.now() - t0, headline, retreatCount, failedSteps: failed,
+    ok: true, traceId, durationMs: Date.now() - t0, headline, retreatCount, failedSteps: failed, personaFamiliarity, triage,
     level, levels, implicatures, openSelfPosition: osp, breakoutAdvice: advice, waterfall: steps, raw: { text: q, sources: sources.map((s) => ({ id: s.id, verbatimRef: s.verbatimRef, status: s.status })) },
+  };
+}
+
+// ───────── TRIAGE 两级入口分诊：简单明确走 0ms 本地快路径；含糊/多子句/带情绪/跨模块大改动标 smart_escalate ─────────
+const CLAUSE_SPLIT = /[，,；;。！!？?\n]+|然后|并且|同时|还要|另外|以及|接着|顺便/;
+const VAGUE_RE = /(随便|大概|差不多|那个|感觉|有点|看着办|你懂的|搞一下|弄一下|优化一下|处理一下|整一下|好像|应该)/;
+const EMOTION_RE = /(烦死|气死|崩溃|离谱|受不了|垃圾|太差|又错|怎么又|搞什么|着急|急死|无语)/;
+const BIGCHANGE_RE = /(全面|整体|全部|重构|重写|升级|跨模块|所有|全站|全项目|大改)/;
+const MODULE_MAP = [
+  ['persona_panel', /画像|口癖|爱好|风格|熟悉/], ['experience_skeptic', /经验|质疑|教训/], ['cartridge_crystallizer', /卡带|结晶|开智/],
+  ['vault_search', /仓库|搜索|检索|查找/], ['live_monitor', /监控|健康|脉搏/], ['model_router', /模型|路由|分工|窗口|入口|deepseek|ds|ollama/i],
+  ['code_executor', /代码|修复|实现|函数|接口|改|写/], ['test_runner', /测试|验证|跑通/], ['audit_review', /审校|审计|抓\s*bug|review|复核/i],
+  ['governor_chat', /对话|统御官|进度|状态|看看/], ['waterfall_trace', /瀑布|链路|耗时|排查/],
+];
+const clip2 = (v, n) => String(v ?? '').slice(0, n);
+
+/** 两级入口分诊。绝不假装听懂：没有可调用的聪明上游就诚实标 smartEscalationReady:false，仍给完整结构化拆解 */
+export async function smartTriageUnderstand({ text = '', persona = null, deps = {} } = {}) {
+  const t0 = process.hrtime.bigint();
+  const q = clip2(text, 2000).trim();
+  const clauses = q.split(CLAUSE_SPLIT).map((c) => c.trim()).filter((c) => c.length >= 2);
+  const reasons = [];
+  if (clauses.length >= 3) reasons.push('MULTI_CLAUSE');
+  if (VAGUE_RE.test(q)) reasons.push('VAGUE');
+  if (EMOTION_RE.test(q)) reasons.push('EMOTIONAL');
+  if (BIGCHANGE_RE.test(q) || q.length > 80) reasons.push('CROSS_MODULE_BIG_CHANGE');
+  const p = persona && typeof persona === 'object' ? persona : null;
+  const familiarity = p?.familiarity ?? null;
+  const catchphrases = (p?.catchphrases ?? []).slice(0, 3).map((c) => c.item);
+  const personaView = { familiarity, catchphrases, hobbies: (p?.hobbies ?? []).slice(0, 3).map((h) => h.item), brevity: p?.style?.brevity ?? 'unknown' };
+  const elapsed = () => Number(process.hrtime.bigint() - t0) / 1e6;
+  if (!q) return { ok: false, error: 'EMPTY_TEXT', tier: 'fast_local', personaView };
+  if (!reasons.length) {
+    return { ok: true, tier: 'fast_local', path: 'local_fast_path', escalationReasons: [], explicitGoals: [q], implicitSubtext: [], recruitedModules: [], coverageRatio: 1, smartEscalationReady: false, smartEscalated: false, personaView, latencyMs: Math.round(elapsed() * 1000) / 1000 };
+  }
+  let implicit = [];
+  try {
+    const r = inferImplicature({ utterance: q, views: [], userProfile: p ? { catchphrases, tone: p.tone ?? '' } : {}, projectLayout: {} });
+    implicit = (Array.isArray(r?.implicatures) ? r.implicatures : []).map((x) => (typeof x === 'string' ? x : clip2(x?.meaning ?? x?.text ?? x?.id ?? JSON.stringify(x), 120)));
+  } catch (e) { noteFault('workspace_engine.triage.implicature', e, null); }
+  if (reasons.includes('VAGUE')) implicit.push('说法含糊：需要先确认具体对象与完成标准，不能按字面硬猜');
+  if (reasons.includes('EMOTIONAL')) implicit.push('带情绪：先稳住并核对事实，再动手，不要把情绪当成需求');
+  if (reasons.includes('CROSS_MODULE_BIG_CHANGE')) implicit.push('范围大：希望一次说清影响面与退路，再分步落地');
+  if (catchphrases.length) implicit.push(`口癖熟稔：用户常说「${catchphrases.join('」「')}」，按其习惯语气理解`);
+  const goals = clauses.length ? clauses : [q];
+  const recruited = new Map(); const covered = [];
+  const goalRows = goals.map((g) => { const mods = MODULE_MAP.filter(([, re]) => re.test(g)).map(([id]) => id); mods.forEach((m) => recruited.set(m, (recruited.get(m) ?? 0) + 1)); if (mods.length) covered.push(g); return { goal: g, modules: mods }; });
+  const out = { ok: true, tier: 'smart_escalate', path: 'structured_breakdown', escalationReasons: reasons, explicitGoals: goals, goalMap: goalRows, implicitSubtext: [...new Set(implicit)], recruitedModules: [...recruited.keys()], coverageRatio: Math.round((covered.length / goals.length) * 1e3) / 1e3, uncoveredGoals: goals.filter((g) => !covered.includes(g)), smartEscalationReady: false, smartEscalated: false, personaView, latencyMs: 0 };
+  if (typeof deps?.smartUpstream === 'function') {
+    try {
+      const refined = await deps.smartUpstream({ text: q, breakdown: { explicitGoals: goals, implicitSubtext: out.implicitSubtext, recruitedModules: out.recruitedModules } });
+      out.smartEscalationReady = true;
+      if (refined && typeof refined === 'object') {
+        out.smartEscalated = true;
+        if (Array.isArray(refined.implicitSubtext)) out.implicitSubtext = [...new Set([...out.implicitSubtext, ...refined.implicitSubtext.map((x) => clip2(x, 160))])];
+        if (Array.isArray(refined.explicitGoals) && refined.explicitGoals.length) out.explicitGoals = [...new Set([...goals, ...refined.explicitGoals.map((x) => clip2(x, 160))])];
+      }
+    } catch (e) { noteFault('workspace_engine.triage.smartUpstream', e, null); out.smartEscalationReady = false; out.upstreamError = clip2(e?.message || e, 200); }
+  } else out.note = '未配置/不可调用聪明上游：已给出本地结构化拆解，未假装由聪明模型听懂';
+  out.latencyMs = Math.round(elapsed() * 1000) / 1000;
+  return out;
+}
+
+// ───────── 多窗口 / 多入口分工 + 一键让 DS / 本机电脑模型接管路由 + 一句话挂载细功能视窗 ─────────
+export const PANEL_CATALOG = Object.freeze({
+  persona_panel: { id: 'persona_panel', label: '我的画像视窗', re: /画像|口癖/ },
+  skeptic_panel: { id: 'skeptic_panel', label: '经验质疑视窗', re: /经验质疑|质疑/ },
+  role_windows_panel: { id: 'role_windows_panel', label: '模型分工窗口', re: /模型分工|分工窗口|多窗口/ },
+  live_monitor: { id: 'live_monitor', label: '实时监控视窗', re: /实时监控|监控/ },
+  cartridge_panel: { id: 'cartridge_panel', label: '卡带导出视窗', re: /卡带导出|导出卡带|卡带/ },
+});
+const ADD_RE = /(加一个|加上|加个|新增|添加|挂载|挂一个|开一个|开个|增加)/;
+const TAKEOVER_RE = /(让\s*(?:ds|deepseek)\s*(?:来\s*)?(?:接管|路由|管)|(?:ds|deepseek)\s*(?:接管|路由)|本机.{0,6}(?:模型|电脑).{0,4}(?:接管|路由)|电脑模型|本地模型|ollama|一键.{0,4}接管)/i;
+const LOCAL_ONLY_RE = /(本机|本地|电脑模型|ollama)/i;
+const OLLAMA_PROBE = Object.freeze({ id: 'ollama', cmd: 'ollama', args: ['--version'], capabilities: ['local_llm', 'offline_model'] });
+const DEFAULT_WINDOWS = Object.freeze([
+  { id: 'entry_understanding', label: '入口理解窗口', role: '听懂话外之意、拆解目标', tierHint: 'smart', provider: 'smart_upstream', model: 'smart-default' },
+  { id: 'chores_router', label: '本机电脑杂活路由窗口', role: '搜索/整理/批量杂活的低成本路由', tierHint: 'cheap', provider: 'deepseek', model: 'deepseek-chat' },
+  { id: 'code_execution', label: '代码执行窗口', role: '写代码、改文件、跑测试', tierHint: 'coder', provider: 'anthropic', model: 'claude' },
+  { id: 'review_audit', label: '审校抓 Bug 窗口', role: '独立审计，不与执行窗口共用上下文', tierHint: 'independent', provider: 'independent_audit', model: 'audit-default' },
+]);
+const cleanId = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 40);
+
+export function buildRoleWindowPlan({ prompt = '', modelRouting = null, windows = null, deps = {} } = {}) {
+  const text = clip2(prompt, 500);
+  const detect = typeof deps?.detectHostTools === 'function' ? deps.detectHostTools : detectHostTools;
+  let host = null;
+  const takeoverAsked = TAKEOVER_RE.test(text);
+  if (takeoverAsked || deps?.skipHostDetect !== true) try { host = detect({ probes: [...DEFAULT_PROBES, OLLAMA_PROBE], timeoutMs: 1500 }); } catch (e) { noteFault('workspace_engine.roleplan.detect', e, null); }
+  const available = new Set(host?.availableIds ?? []);
+  const ollamaAvailable = available.has('ollama');
+  const takeover = TAKEOVER_RE.test(text);
+  const wantLocal = LOCAL_ONLY_RE.test(text);
+  const routing = modelRouting && typeof modelRouting === 'object' && !Array.isArray(modelRouting) ? modelRouting : {};
+  const base = (Array.isArray(windows) && windows.length ? windows : DEFAULT_WINDOWS).map((w, i) => {
+    const d = DEFAULT_WINDOWS[i] || {}; const o = w && typeof w === 'object' ? w : {};
+    const id = cleanId(o.id) || d.id || `window_${i + 1}`;
+    return { id, label: clip2(o.label || d.label || id, 40), role: clip2(o.role || d.role || '', 80), tierHint: d.tierHint || 'custom', provider: clip2(o.provider || d.provider || 'deepseek', 40), model: clip2(o.model || d.model || '', 80) };
+  });
+  const notes = [];
+  const out = base.map((w) => {
+    const forced = routing[w.id];
+    if (typeof forced === 'string' && forced.trim()) { const [prov, ...rest] = forced.split(':'); return { ...w, provider: rest.length ? prov.trim().slice(0, 40) : w.provider, model: (rest.length ? rest.join(':') : prov).trim().slice(0, 80), routedBy: 'user_override' }; }
+    if (takeover && (w.id === 'chores_router' || w.tierHint === 'cheap')) {
+      if (wantLocal && ollamaAvailable) return { ...w, provider: 'ollama', model: 'local-default', routedBy: 'host_detected_ollama', hostEvidence: host?.tools?.find((x) => x.id === 'ollama')?.version || 'ollama' };
+      if (wantLocal && !ollamaAvailable) notes.push('本机未检测到 ollama，杂活路由退回 DeepSeek（没有假装本机模型可用）');
+      return { ...w, provider: 'deepseek', model: 'deepseek-chat', routedBy: 'ds_takeover' };
+    }
+    return { ...w, routedBy: 'default' };
+  });
+  const addedPanels = [];
+  if (ADD_RE.test(text)) for (const part of text.split(/[，,；;。\n]|然后|并且|再/)) if (ADD_RE.test(part)) for (const pn of Object.values(PANEL_CATALOG)) if (pn.re.test(part) && !addedPanels.some((a) => a.id === pn.id)) addedPanels.push({ id: pn.id, label: pn.label, mount: 'workspace' });
+  const route = out.find((w) => w.id === 'chores_router');
+  const summaryParts = [`分成 ${out.length} 个窗口：${out.map((w) => `${w.label}→${w.provider}${w.model ? '/' + w.model : ''}`).join('；')}`];
+  if (takeover) summaryParts.push(route?.provider === 'ollama' ? '已让本机电脑模型（ollama）接管杂活路由' : '已让 DeepSeek 接管杂活路由');
+  if (addedPanels.length) summaryParts.push(`新增视窗：${addedPanels.map((a) => a.label).join('、')}`);
+  return {
+    ok: true,
+    takeover: { requested: takeover, target: takeover ? (route?.provider === 'ollama' ? 'local_ollama' : 'deepseek') : null },
+    roleWindows: out,
+    routing: Object.fromEntries(out.map((w) => [w.id, `${w.provider}:${w.model}`])),
+    hostTools: { checked: Boolean(host), platform: host?.platform ?? process.platform, availableIds: host?.availableIds ?? [], ollamaAvailable, totalProbed: host?.totalProbed ?? 0 },
+    addedPanels, notes,
+    humanSummary: summaryParts.join('。') + '。',
   };
 }

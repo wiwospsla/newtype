@@ -14,6 +14,8 @@ import { applyOverlayLayer } from '../core/scene_world_kernel.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, linkWorldEdge, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
 import { computeMomentumRide, spawnRewardRespectingSubtasks, stepTriadCayley, createOakSubject, evaluateOakFeatures, evaluateOptionPromotion } from '../core/oak_triad_subject.mjs';
 import { createFieldBridge } from '../core/field_to_chain_bridge.mjs';
+import { spectralCycleDetect } from '../core/goodview_ops_geometry.mjs';
+import { defineViewBoundary, locateInBoundary } from '../core/view_boundary.mjs';
 import { createCellComplex, addPoint, addLine, computeTopologicalInvariants } from '../core/topological_cell_complex.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
@@ -133,6 +135,16 @@ export function registerCoderMicrokernelSources(board, deps) {
     const Dn = Math.min(1, Math.max(0, Number(b.rec.D) || 0)); const Sn = Dn + (b.rec.counts?.missing ?? 0); const Kn = 0.75 * (Sn / (1 + Sn)); // 同一 K 公式（w_p=0.5），供微内核自检
     const governorViewSource = sourceFromViewSense({ K: 0, alerts: [], blueprint: { D: Dn } }, { K: Kn, allClosed: Dn === 0 && (b.rec.counts?.missing ?? 0) === 0, shouldSwitch: b.sup.escalateScale === true, bottlenecks: [] });
     return { governorViewSource, status: b.sup.status, D: b.rec.D, v: b.sup.v, accel: b.sup.accel, tau: b.sup.tau, impactedIds: ripple?.impactedIds ?? [], physics: { mass: phys.mass, linked: phys.linked, seedVersion: phys.seed.version, entityCount: phys.seed.entityCount }, oakTriad: { energy: tri.energy, mode: tri.mode, rideA: tri.a, rideU: tri.uNorm, subtasks: tri.subtasks, spawned: tri.spawned }, quota: hot.quota, advisedQuota: hot.advisedQuota, escalateScale: hot.escalateScale, oakLoop: hot.oakLoop, lean: hot.lean, sharedWorld: hot.world };
+  } });
+  // 好视图边界 + 周期震荡算子真喂热路径：流动传感检出停滞/震荡，或白模 D 历史攒够 6 帧时举手；actionSignal.injectPrompt 经 INJECT_STEP 真注入本步 messages
+  const bpBoundary = defineViewBoundary({ id: 'blueprint_D', validRanges: { D: [0, 1] }, onExit: { OUT_OF_DOMAIN: { whatToDo: '白模距离 D 越出 [0,1]，数据不可信，先重新对账白模', whichTool: 'read_file', expectedBehavior: '重读期望文件清单与磁盘实况后再判断进度' } } });
+  reg({ id: 'goodview_boundary_ops', circle: 'env', canTrigger: () => { const b = bpNow?.(); if (!b?.sup || !b.rec) return false; return b.sup.status === 'STALL_LOW_PROGRESS' || b.sup.status === 'OSCILLATION_CYCLE' || asArr(b.history).length >= 6; }, urgency: () => 0.62, run: () => {
+    const b = bpNow(); const series = asArr(b.history).map((h) => Number(h?.D)).filter(Number.isFinite);
+    const cyc = series.length >= 6 ? spectralCycleDetect(series.slice(-12)) : null; // 周期检测至少 6 帧
+    const loc = locateInBoundary(bpBoundary, { D: b.rec.D }, {});
+    const primary = cyc?.oscillating ? cyc.actionSignal : loc.zone !== 'CORE_INSIDE' ? loc.actionSignal : (cyc?.actionSignal ?? loc.actionSignal);
+    emit('goodview_boundary_ops', [{ kind: 'INJECT_STEP', section: 'goodview_boundary_ops', priority: cyc?.oscillating ? 75 : 55, text: primary.injectPrompt }]);
+    return { zone: loc.zone, marginToEdge: loc.marginToEdge, oscillating: cyc?.oscillating ?? null, dominantPeriod: cyc?.dominantPeriod ?? null, frames: series.length, whatToDo: primary.whatToDo };
   } });
   // 只读机会主义知识源：只在真实报错 / 白模高失配时举手；一律在 JSON 深拷贝的沙盘上预演，绝不改 live 信念库/场景世界、不写盘；产出经 reg 统一登记 TELEMETRY
   const cloneOf = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch { return null; } };

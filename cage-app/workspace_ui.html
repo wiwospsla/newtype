@@ -151,6 +151,31 @@ html[data-main]:not([data-main=arch]) #archRoot{display:block;max-width:900px;ma
 .kvc details summary{cursor:pointer;color:var(--primary);font-size:14px;min-height:44px;display:flex;align-items:center}
 textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:8px}
 .vitem{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:8px}.vitem summary{cursor:pointer;min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}.vitem .cat{font-size:12px;color:var(--primary);margin-right:8px}
+.vwrap{margin-bottom:8px}.vwrap .vitem{margin-bottom:4px}.vact{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;padding:0 4px 4px}.chalOut{flex:1 1 260px;min-width:0;font-size:14px;line-height:20px}
+.verdict{display:inline-block;border-radius:999px;padding:0 12px;font-size:12px;line-height:24px;font-weight:650;border:1px solid var(--ctl);background:var(--soft);color:var(--text)}
+.verdict.VALID{border-color:var(--ok);color:var(--ok)}.verdict.STALE_CONTEXT_SUSPECT,.verdict.DISPUTED{border-color:var(--warn);color:var(--warn)}.verdict.DEPRECATED{border-color:var(--danger);color:var(--danger)}
+input[type=number]{font:inherit;font-size:16px;min-height:44px;width:84px;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:8px}
+select{font:inherit;font-size:16px;min-height:44px;color:var(--text);background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:0 12px}
+/* DSH 式交错流程流：入口分诊 → 实时动作块 → 结晶卡带；每块逐个滚出，步骤折叠成一行点开原地展开 */
+.dshFlow{display:flex;flex-direction:column;gap:8px}
+.fblock{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--surface);animation:fin var(--dur) ease-out both}
+.fblock>.ft{font-weight:650;font-size:14px;line-height:20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fblock .fl{font-size:14px;line-height:20px;color:var(--text-2);margin-top:4px}.fblock .fl b{color:var(--text)}
+.tag2{display:inline-block;border:1px solid var(--ctl);border-radius:999px;padding:0 8px;font-size:12px;line-height:20px;color:var(--text-2);background:var(--soft)}
+.fstep{border:1px solid var(--line);border-radius:12px;background:var(--surface);animation:fin var(--dur) ease-out both}
+.fstep>button.fhead{display:flex;width:100%;justify-content:flex-start;align-items:center;gap:8px;border:0;background:transparent;border-radius:12px;text-align:left;padding:0 12px;font-size:14px}
+.fstep>button.fhead .num{margin-left:auto;color:var(--text-2)}
+.fstep .fbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur) ease}.fstep.open .fbody{grid-template-rows:1fr}
+.fstep .fbody>div{overflow:hidden;min-height:0}.fstep .fin{padding:0 12px 8px}
+.fstep .fin .k{font-size:12px;line-height:16px;color:var(--text-2);margin-top:8px}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panelDock{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}.panelDock[hidden]{display:none}
+.xpanel{display:none}html[data-main=panel] #archRoot>.xpanel.on{display:block!important}
+html[data-main=panel] #archRoot>:not(.xpanel.on){display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>input[type=text]{flex:1 1 200px;min-width:0}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.tbl th,.tbl td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.tbl th{color:var(--text-2);font-weight:600;font-size:12px}
+.pchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ctl);border-radius:999px;padding:4px 4px 4px 12px;margin:0 8px 8px 0;font-size:14px;background:var(--soft)}.pchip button{min-height:44px;padding:0 12px}
+.drawer .sect{font-size:12px;line-height:16px;color:var(--text-2);padding:8px 8px 0}
 </style>
 </head>
 <body>
@@ -178,6 +203,7 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     <div id="archRoot">
       <section class="card" id="govChatPanel" data-widget="governor_chat">
         <h2>💬 统御官对话 <span class="hint">先给结论，点 L0–L3 展开</span></h2>
+        <div class="panelDock" id="panelDock" role="toolbar" aria-label="已挂载的视窗" hidden></div>
         <div id="chatLog" aria-live="polite"><div class="msg gov"><span>想做什么、想查什么，直接说。我先给结论，需要时再展开因果、细节和原文。</span></div></div>
         <div id="chatBusy" hidden><div class="skel" aria-hidden="true"><i></i><i></i><i></i></div><span class="hint">正在核对…</span></div>
         <div id="composer">
@@ -212,6 +238,40 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
         <div class="kv sfOut" id="sfKv"></div>
         <pre class="raw" id="sfRaw" hidden></pre>
       </section>
+      <section class="card xpanel" id="personaPanel" aria-labelledby="personaTitle">
+        <h2><span id="personaTitle">👤 我的画像（口癖 / 爱好 / 沟通风格）</span><span class="hint num" id="personaFam"></span></h2>
+        <div class="hint">这是系统在本机记住的你。纯发泄的话不会被学进来。你可以随时增删改，或一键清空。</div>
+        <div id="personaBody" aria-live="polite"><div class="skel" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        <div class="row"><select id="personaKind" aria-label="要添加的类型"><option value="catchphrases">口癖</option><option value="hobbies">爱好</option></select><input type="text" id="personaAddInput" placeholder="例：说白了 / 骑行" autocomplete="off" aria-label="要添加的词" /><button type="button" class="primary" id="personaAddBtn">添加</button></div>
+        <div class="row"><input type="text" id="personaTeachInput" placeholder="让系统从这句话里学习（例：其实我喜欢跑步，说白了就是想快点）" autocomplete="off" aria-label="用一句话教系统" /><button type="button" id="personaTeachBtn">学习这句话</button></div>
+        <div class="row"><button type="button" id="personaClearBtn">🗑️ 一键清空画像</button><span class="hint" id="personaTip" role="status"></span></div>
+      </section>
+      <section class="card xpanel" id="rolePanel" aria-labelledby="roleTitle">
+        <h2><span id="roleTitle">🧩 多窗口 / 多入口分工</span><span class="hint" id="roleHost"></span></h2>
+        <div class="row"><input type="text" id="roleInput" placeholder="例：让 DS 接管路由，再加一个我的画像视窗" autocomplete="off" aria-label="一句话配置分工" /><button type="button" class="primary" id="rolePlanBtn">生成分工方案</button></div>
+        <div class="row"><button type="button" id="roleDsBtn">⚡ 一键让 DS 接管路由</button><button type="button" id="roleLocalBtn">💻 一键让本机电脑模型接管</button></div>
+        <div id="roleBody" aria-live="polite"><div class="hint">还没有方案。点上面的按钮会真实检测本机可用工具，并生成每个窗口的模型路由。</div></div>
+        <div class="row"><input type="text" id="modeNameInput" placeholder="给这个工作模式起名" autocomplete="off" aria-label="Mode 名称" /><button type="button" class="primary" id="modeSaveBtn">💾 保存为 Mode</button></div>
+        <div class="hint" id="roleTip" role="status"></div>
+        <h2 style="margin-top:16px"><span>📂 已保存的 Mode</span><button type="button" class="small" id="modeListRefresh">刷新</button></h2>
+        <div id="modeList"></div>
+      </section>
+      <section class="card xpanel" id="skepticPanel" aria-labelledby="skepticTitle">
+        <h2><span id="skepticTitle">❓ 经验质疑视窗</span><span class="hint" id="skepticCount"></span></h2>
+        <input type="text" id="skepticFilter" style="width:100%" placeholder="🔍 过滤经验" autocomplete="off" aria-label="过滤经验" />
+        <div id="skepticList" style="margin-top:8px"></div>
+      </section>
+      <section class="card xpanel" id="cartridgePanel" aria-labelledby="cartTitle">
+        <h2><span id="cartTitle">💎 卡带导出视窗</span><span class="hint" id="cartCount"></span></h2>
+        <div class="row"><input type="text" id="cartTitleInput" placeholder="卡带标题（可选）" autocomplete="off" aria-label="卡带标题" /></div>
+        <textarea class="jsonIn" id="cartOutInput" spellcheck="false" aria-label="要结晶的产出文本" placeholder="粘贴任意产出（报告、方案、修复记录），至少 12 个字"></textarea>
+        <div class="row"><button type="button" class="primary" id="cartMakeBtn">💎 结晶成卡带</button><span class="hint" id="cartTip" role="status"></span></div>
+        <div id="cartList"></div>
+      </section>
+      <section class="card xpanel" id="monitorPanel" aria-labelledby="monTitle">
+        <h2><span id="monTitle">📡 实时监控视窗</span><button type="button" class="small" id="monRefresh">刷新</button></h2>
+        <div class="kv sfOut" id="monKv"></div>
+      </section>
       <section id="execBoard">
         <div id="kpis"></div>
         <div style="height:16px"></div>
@@ -241,6 +301,13 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     <button type="button" class="navTab" data-tab="metrics">📊 实时监控</button>
     <button type="button" class="navTab" data-tab="warden">🛡️ 管理与 Diff</button>
   </nav>
+  <hr />
+  <div class="sect">视窗（点一下挂载并打开，也可对话里说“加一个我的画像视窗”）</div>
+  <button type="button" class="navTab" data-mount="persona_panel">👤 我的画像</button>
+  <button type="button" class="navTab" data-mount="role_windows_panel">🧩 模型分工窗口</button>
+  <button type="button" class="navTab" data-mount="skeptic_panel">❓ 经验质疑</button>
+  <button type="button" class="navTab" data-mount="cartridge_panel">💎 卡带导出</button>
+  <button type="button" class="navTab" data-mount="live_monitor">📡 实时监控</button>
   <hr />
   <button type="button" class="navTab" id="savedBtn">📂 已保存的布局与档案</button>
   <button type="button" class="navTab" id="drawerBack">↩ 返回上一页</button>
@@ -357,6 +424,13 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     return { archetype: a, theme: eng ? 'dark' : a === 'note_desk' ? 'warm' : 'light', mode: eng ? 'hard' : 'calm', layout: eng ? 'split' : 'single', defaultLevel: eng ? 'L2' : 'L0', fontSize: a === 'executive_board' ? 18 : 16 };
   }
   async function customize(promptText) {
+    // 先问分工引擎：含“加一个xx视窗 / 让DS接管”的话走 mode-plan 真实挂载，外观类的话走原有定制
+    const mp = await post('/api/workspace/mode-plan', { prompt: promptText, prevSpec: spec, probeHost: false });
+    if (mp.j.ok && ((mp.j.addedPanels || []).length || mp.j.takeover?.requested)) {
+      if (mp.j.spec) applySpec(mp.j.spec);
+      renderPlan(mp.j); $('customizeTip').textContent = mp.j.humanSummary || '已处理';
+      const first = (mp.j.addedPanels || [])[0]; openPanel(first ? first.id : 'role_windows_panel'); if (!first) $('roleInput').value = promptText; closeAll(); return;
+    }
     const { j } = await post('/api/workspace/customize', { prompt: promptText, prevSpec: spec });
     if (j.ok) { applySpec(j.spec); $('customizeTip').textContent = j.humanSummary; } else $('customizeTip').textContent = '定制失败：' + (j.error || '');
   }
@@ -382,18 +456,85 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     const items = r.levels?.[lv]?.items || [];
     box.querySelector('.lvbody').innerHTML = items.map((it) => `<div class="it"><b>${esc(it.title || it.id || '')}</b> ${esc(it.summary || it.text || '')}</div>`).join('') || '<div class="hint">这一档没有额外条目</div>';
   }
+  // ---- DSH 式交错流程流：🧠 入口分诊 → 🔧 实时动作块（折叠一行，点开原地展开）→ 💎 结晶卡带 ----
+  const REDUCED = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const scrollEnd = () => { $('shellBody').scrollTop = $('shellBody').scrollHeight; const log = $('chatLog'); log.scrollTop = log.scrollHeight; };
+  function triageHtml(j) {
+    const t = j.triage || {}; const pv = t.personaView || {};
+    const fast = t.tier === 'fast_local';
+    const tierTag = fast ? '<span class="tag2">⚡ 快路径 · 本地 ' + esc(t.latencyMs ?? 0) + ' ms</span>' : (t.smartEscalated ? '<span class="tag2">🧠 已升级聪明入口模型</span>' : '<span class="tag2">🧠 需升级 · 聪明上游' + (t.smartEscalationReady ? '在线' : '未接入，已给本地结构化拆解') + '</span>');
+    const list = (arr) => (arr && arr.length ? arr.map((x) => '<span class="tag2">' + esc(x) + '</span>').join(' ') : '<span class="hint">无</span>');
+    const fam = pv.familiarity ? '表层 ' + Math.round((pv.familiarity.surface || 0) * 100) + '% · 深层 ' + Math.round((pv.familiarity.deep || 0) * 100) + '%' : '还没学到你的习惯';
+    const imp = [...(t.implicitSubtext || []), ...((j.implicatures || []).map((x) => (typeof x === 'string' ? x : (x.meaning || x.text || x.id || ''))))].filter(Boolean);
+    return '<div class="ft">🧠 入口分诊与言外之意 ' + tierTag + '</div>'
+      + '<div class="fl"><b>明说的目标</b> ' + list(t.explicitGoals) + '</div>'
+      + '<div class="fl"><b>话外之意</b> ' + (imp.length ? imp.map((x) => '<div>· ' + esc(x) + '</div>').join('') : '<span class="hint">按字面理解即可</span>') + '</div>'
+      + '<div class="fl"><b>招募的模块</b> ' + list(t.recruitedModules) + (t.coverageRatio !== undefined ? ' <span class="hint">覆盖率 ' + Math.round(t.coverageRatio * 100) + '%</span>' : '') + '</div>'
+      + '<div class="fl"><b>口癖熟稔</b> ' + esc(fam) + ' ' + (pv.catchphrases && pv.catchphrases.length ? list(pv.catchphrases) : '') + '</div>'
+      + (t.note ? '<div class="fl hint">' + esc(t.note) + '</div>' : '');
+  }
+  function stepHtml(s, idx, question) {
+    const sig = s.raw?.actionSignal || s.raw?.actionSignals?.[0] || null;
+    const ok = s.status === 'ok'; const ico = ok ? '✅' : (s.status === 'failed' ? '❌' : '⚠️');
+    const bid = 'fs-' + idx + '-' + Math.random().toString(36).slice(2, 7);
+    return '<div class="fstep" data-step><button type="button" class="fhead" aria-expanded="false" aria-controls="' + bid + '"><span aria-hidden="true">' + ico + '</span><span>' + esc(s.title || s.name) + '</span><span class="num">' + (s.durationMs ?? 0) + ' ms</span></button>'
+      + '<div class="fbody" id="' + bid + '"><div><div class="fin"><div class="k">输入</div><pre class="raw">' + esc(pretty({ step: s.name, question })) + '</pre><div class="k">输出（' + esc(s.status) + '）</div><div class="hint">' + esc(s.summary || '') + '</div><pre class="raw">' + esc(pretty(s.raw ?? s)) + '</pre><div class="k">actionSignal</div>'
+      + (sig ? '<pre class="raw">' + esc(pretty(sig)) + '</pre>' : '<div class="hint">这一步没有产出 actionSignal（不编造）</div>') + '</div></div></div></div>';
+  }
+  function flowDigest(j, text) {
+    const lines = ['用户提问：' + text, '结论：' + (j.headline || '')];
+    (j.waterfall || []).forEach((s, i) => lines.push((i + 1) + '. ' + (s.title || s.name) + '：' + (s.summary || '') + (s.status !== 'ok' ? '，必须先处理这项风险' : '')));
+    (j.triage?.implicitSubtext || []).forEach((x) => lines.push('不要忽略：' + x));
+    return lines.join('\n');
+  }
+  async function copyText(txt) {
+    try { await navigator.clipboard.writeText(txt); return true; } catch {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('aria-hidden', 'true'); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } ta.remove(); return ok;
+    }
+  }
+  async function crystallizeInto(box, title, output) {
+    box.innerHTML = SKELETON;
+    const { j } = await post('/api/cartridge/crystallize', { title, output, source: 'dsh-flow' });
+    if (!j.ok) { box.innerHTML = '<div class="errText" role="alert">' + ERR_ICON + '<span>结晶失败：' + esc(j.error || '') + '</span></div>'; return; }
+    const c = j.cartridge || {};
+    box.innerHTML = '<div class="fl"><b>' + esc(c.title || title) + '</b> · ' + (c.rules?.length || 0) + ' 条规则 · ' + (c.steps?.length || 0) + ' 步 · ' + (c.elevationLinks?.length || 0) + ' 条向上抽象 <span class="hint">（' + esc(j.id) + '）</span></div><div class="row"><button type="button" class="primary" data-boost>📋 复制低智 AI 开智包</button><span class="hint" data-tip role="status"></span></div><pre class="raw" hidden data-boostpre></pre><div class="fl"><b>actionSignal</b></div><pre class="raw">' + esc(pretty(j.actionSignal)) + '</pre>';
+    box.querySelector('[data-boost]').addEventListener('click', async () => {
+      const g = await jf('/api/cartridge/boost-prompt?ids=' + encodeURIComponent(j.id) + '&goal=' + encodeURIComponent(c.title || title));
+      const tip = box.querySelector('[data-tip]'); const pre = box.querySelector('[data-boostpre]');
+      if (!g.j.ok) { tip.textContent = '生成失败：' + (g.j.error || ''); return; }
+      pre.textContent = g.j.prompt; pre.hidden = false; tip.textContent = (await copyText(g.j.prompt)) ? '已复制，贴给任何弱模型即可' : '浏览器不允许自动复制，请手动选中下面文字';
+    });
+  }
   async function ask() {
     const text = $('govAskInput').value.trim(); if (!text) return;
-    const log = $('chatLog'); log.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(text)}</div>`); $('govAskInput').value = ''; $('chatBusy').hidden = false; setBusy($('govChatPanel'), true);
+    const log = $('chatLog'); log.insertAdjacentHTML('beforeend', `<div class="msg me">${esc(text)}</div>`); $('govAskInput').value = ''; $('chatBusy').hidden = false; setBusy($('govChatPanel'), true); scrollEnd();
     const level = deep ? 'L2' : (spec.defaultLevel || 'L0');
     const { j } = await post('/api/governor/reply', { text, level }); $('chatBusy').hidden = true; setBusy($('govChatPanel'), false);
     if (!j.ok) { log.insertAdjacentHTML('beforeend', `<div class="msg gov errText" role="alert">${ERR_ICON}<span>错误：${esc(j.error || '请求失败')}</span></div>`); return; }
     lastRun = j; renderWaterfall(j);
-    const el = document.createElement('div'); el.className = 'msg gov';
+    const flow = document.createElement('div'); flow.className = 'msg gov dshFlow'; flow.id = 'dshFlowLive'; flow.setAttribute('data-dsh-flow', '1'); log.appendChild(flow);
+    const gap = REDUCED() ? 0 : 110;
+    const tri = document.createElement('div'); tri.className = 'fblock triageBlock'; tri.innerHTML = triageHtml(j); flow.appendChild(tri); scrollEnd();
+    const stepsBox = document.createElement('div'); stepsBox.className = 'dshSteps'; stepsBox.style.display = 'grid'; stepsBox.style.gap = '8px'; stepsBox.innerHTML = '<div class="ft">🔧 实时动作块 <span class="hint">点任意一行展开输入 / 输出 / actionSignal</span></div>'; flow.appendChild(stepsBox);
+    for (let i = 0; i < (j.waterfall || []).length; i++) {
+      if (gap) await sleep(gap);
+      stepsBox.insertAdjacentHTML('beforeend', stepHtml(j.waterfall[i], i, text));
+      const el = stepsBox.lastElementChild; const hd = el.querySelector('button.fhead');
+      hd.addEventListener('click', () => { const open = el.classList.toggle('open'); hd.setAttribute('aria-expanded', String(open)); });
+      scrollEnd();
+    }
+    if (gap) await sleep(gap);
+    const head = document.createElement('div'); head.className = 'fblock headBlock';
     const names = { L0: '结论 L0', L1: '因果 L1', L2: '细节 L2', L3: '原石 L3' };
-    el.innerHTML = `<div>${esc(j.headline)}</div><div class="lvbar">${['L0', 'L1', 'L2', 'L3'].map((l, i) => `${i ? '<span class="hint">·</span>' : ''}<button type="button" data-lv="${l}">${names[l]}</button>`).join('')}</div><div class="lvbody"></div>`;
-    el.querySelectorAll('.lvbar button').forEach((b) => b.addEventListener('click', () => showLevel(el, j, b.dataset.lv)));
-    log.appendChild(el); showLevel(el, j, level); $('shellBody').scrollTop = $('shellBody').scrollHeight; log.scrollTop = log.scrollHeight;
+    head.innerHTML = `<div>${esc(j.headline)}</div><div class="lvbar">${['L0', 'L1', 'L2', 'L3'].map((l, i) => `${i ? '<span class="hint">·</span>' : ''}<button type="button" data-lv="${l}">${names[l]}</button>`).join('')}</div><div class="lvbody"></div>`;
+    head.querySelectorAll('.lvbar button').forEach((b) => b.addEventListener('click', () => showLevel(head, j, b.dataset.lv)));
+    flow.appendChild(head); showLevel(head, j, level);
+    const cart = document.createElement('div'); cart.className = 'fblock cartBlock';
+    cart.innerHTML = '<div class="ft">💎 本轮结晶</div><div class="row"><button type="button" class="primary" data-crys>💎 一键结晶升维卡带</button><span class="hint">把这一轮变成可迁移的专家卡带</span></div><div data-out aria-live="polite"></div>';
+    cart.querySelector('[data-crys]').addEventListener('click', (e) => { e.currentTarget.disabled = true; crystallizeInto(cart.querySelector('[data-out]'), text.slice(0, 40), flowDigest(j, text)); });
+    flow.appendChild(cart); flow.removeAttribute('id'); scrollEnd();
     $('retreatNum').textContent = j.retreatCount ? '×' + j.retreatCount : '';
   }
   $('govAskBtn').addEventListener('click', ask);
@@ -464,7 +605,7 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
   // ---- 💾 保存 / 📂 已保存 ----
   async function save() {
     const name = prompt('给这份布局起个名字', '我的工作台布局'); if (name === null) return;
-    const { j } = await post('/api/artifacts', { kind: 'workspace_spec', name, payload: { spec, lastHeadline: lastRun?.headline || '' }, tags: ['workspace'] });
+    const { j } = await post('/api/artifacts', { kind: 'workspace_spec', name, payload: { spec, lastHeadline: lastRun?.headline || '', roleWindows: modeState.roleWindows, routing: modeState.routing, takeover: modeState.takeover, addedPanels: mounted.map((id) => ({ id, label: PANEL_LABEL[id] || id })) }, tags: ['workspace'] });
     $('customizeTip').textContent = j.ok ? '已保存：' + j.id : '保存失败：' + (j.error || '');
     if (!j.ok) setDrawer($('customizeDrawer'), true);
   }
@@ -474,7 +615,7 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     $('savedBody').innerHTML = (j.items || []).map((a) => `<div class="block"><div class="top"><span><b>${esc(a.name)}</b> <span class="hint">${esc(a.kind)} · ${esc(a.savedAt)}</span></span><span><button type="button" class="small" data-load="${esc(a.id)}">载入</button> <button type="button" class="small" data-del="${esc(a.id)}">删除</button></span></div></div>`).join('') || '<div class="hint">还没有保存过任何东西</div>';
     $('savedBody').querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
       const g = await jf('/api/artifacts/' + encodeURIComponent(b.dataset.load)); const p = g.j.artifact?.payload;
-      if (g.j.ok && g.j.artifact?.kind === 'workspace_spec' && p?.spec) { applySpec(p.spec); closeAll(); }
+      if (g.j.ok && g.j.artifact?.kind === 'workspace_spec' && p?.spec) { applySpec(p.spec); await applyModePayload({ addedPanels: p.addedPanels, roleWindows: p.roleWindows, routing: p.routing, takeover: p.takeover }); closeAll(); }
       else $('savedBody').insertAdjacentHTML('afterbegin', '<div class="hint">该档案不是工作台布局</div>');
     }));
     $('savedBody').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await jf('/api/artifacts/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); openSaved(); }));
@@ -592,7 +733,7 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
 
   // ---- 全仓储存浏览器：经验 / 教训 / 规则 / 活作弊单 / 已保存档案 / 备份 / 原话 ----
   const VCATS = [['all', '全部'], ['exp', '经验'], ['lesson', '教训'], ['rule', '规则'], ['playbook', '活作弊单'], ['artifact', '已保存档案'], ['backup', '备份'], ['quote', '原话']];
-  let vcat = 'all'; let vaultData = []; let vaultNote = ''; let quoteTimer = null; let quoteHits = [];
+  let vcat = 'all'; let vaultData = []; let vaultNote = ''; let quoteTimer = null; let quoteHits = []; let vaultShown = [];
   const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
   async function openVault() {
     $('vaultList').innerHTML = '<div class="hint">正在读取全仓储存…</div>';
@@ -615,7 +756,9 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     const list = all.filter((x) => (vcat === 'all' || x.cat === vcat) && (!q || x.cat === 'quote' || (x.title + ' ' + x.sub + ' ' + JSON.stringify(x.raw)).toLowerCase().includes(q)));
     $('vaultCount').textContent = '共 ' + list.length + ' 条';
     const label = Object.fromEntries(VCATS);
-    $('vaultList').innerHTML = (vaultNote ? '<div class="hint">' + esc(vaultNote) + '</div>' : '') + (list.map((x) => '<details class="vitem"><summary><span class="cat">' + esc(label[x.cat]) + '</span><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></summary><pre class="raw">' + esc(pretty(x.raw)) + '</pre></details>').join('') || '<div class="hint">没有匹配的内容</div>');
+    const CHAL = new Set(['exp', 'playbook']); vaultShown = list;
+    $('vaultList').innerHTML = (vaultNote ? '<div class="hint">' + esc(vaultNote) + '</div>' : '') + (list.map((x, i) => '<div class="vwrap"><details class="vitem"><summary><span class="cat">' + esc(label[x.cat]) + '</span><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></summary><pre class="raw">' + esc(pretty(x.raw)) + '</pre></details>' + (CHAL.has(x.cat) ? '<div class="vact"><button type="button" class="small" data-chal="' + i + '" aria-label="质疑这条经验：' + esc(clip(x.title, 40)) + '">❓ 质疑</button><div class="chalOut" aria-live="polite">' + (chalCache.has(toExperience(x).id) ? chalHtml(chalCache.get(toExperience(x).id)) : '') + '</div></div>' : '') + '</div>').join('') || '<div class="hint">没有匹配的内容</div>');
+    $('vaultList').querySelectorAll('[data-chal]').forEach((b) => b.addEventListener('click', () => challengeInto(vaultShown[Number(b.dataset.chal)], b.parentElement.querySelector('.chalOut'))));
   }
   $('vaultSearch').addEventListener('input', () => {
     renderVault(); clearTimeout(quoteTimer);
@@ -627,11 +770,172 @@ textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,m
     }, 250);
   });
 
+
+  // ---- 视窗挂载：一句话 / 抽屉 / 已保存 Mode 都走这里；挂载集合落 localStorage，可随 Mode 一起保存 ----
+  const PANEL_DOM = { persona_panel: 'personaPanel', role_windows_panel: 'rolePanel', skeptic_panel: 'skepticPanel', cartridge_panel: 'cartridgePanel', live_monitor: 'monitorPanel' };
+  const PANEL_LABEL = { persona_panel: '👤 我的画像', role_windows_panel: '🧩 模型分工', skeptic_panel: '❓ 经验质疑', cartridge_panel: '💎 卡带导出', live_monitor: '📡 实时监控' };
+  let mounted = []; let modeState = { roleWindows: null, routing: null, takeover: null };
+  const PANEL_LOAD = { persona_panel: () => loadPersona(), role_windows_panel: () => loadModes(), skeptic_panel: () => loadSkeptic(), cartridge_panel: () => loadCartridges(), live_monitor: () => loadMonitor() };
+  function renderDock() {
+    const dock = $('panelDock'); dock.hidden = mounted.length === 0;
+    dock.innerHTML = '<button type="button" class="small" data-dock="chat">💬 对话</button>' + mounted.map((id) => '<button type="button" class="small" data-dock="' + esc(id) + '">' + esc(PANEL_LABEL[id] || id) + '</button>').join('');
+    dock.querySelectorAll('[data-dock]').forEach((b) => b.addEventListener('click', () => (b.dataset.dock === 'chat' ? applyChatBack() : openPanel(b.dataset.dock))));
+    try { localStorage.setItem('newtype_ws_mounted', JSON.stringify(mounted)); } catch {}
+  }
+  function applyChatBack() { document.querySelectorAll('.xpanel').forEach((p) => p.classList.remove('on')); setMain('chat'); }
+  function mountPanel(id) { if (!PANEL_DOM[id]) return false; if (!mounted.includes(id)) mounted.push(id); renderDock(); return true; }
+  function openPanel(id) {
+    if (!mountPanel(id)) return;
+    if (activeTab !== 'workspace') switchTab('workspace', true);
+    document.querySelectorAll('.xpanel').forEach((p) => p.classList.toggle('on', p.id === PANEL_DOM[id]));
+    setMain('panel'); if (PANEL_LOAD[id]) PANEL_LOAD[id]();
+  }
+  document.querySelectorAll('[data-mount]').forEach((b) => b.addEventListener('click', () => { openPanel(b.dataset.mount); closeAll(); }));
+
+  // ---- 👤 我的画像：真接 GET/POST/DELETE /api/user/persona ----
+  const pct = (v) => Math.round((Number(v) || 0) * 100) + '%';
+  async function loadPersona() {
+    setBusy($('personaPanel'), true);
+    const { j } = await jf('/api/user/persona'); setBusy($('personaPanel'), false);
+    if (!j.ok) { $('personaBody').innerHTML = '<div class="errText" role="alert">' + ERR_ICON + '<span>读取失败：' + esc(j.error || '') + '</span></div>'; return; }
+    const f = j.familiarity || {}; const st = j.style || {};
+    $('personaFam').textContent = '熟悉度 表层 ' + pct(f.surface) + ' · 深层 ' + pct(f.deep) + ' · 已听 ' + (j.utterances || 0) + ' 句';
+    const chips = (kind, arr) => (arr && arr.length ? arr.map((x) => '<span class="pchip"><span><b>' + esc(x.item) + '</b> <span class="hint num">×' + x.count + ' · 回忆度 ' + esc(x.recollection) + '</span></span><input type="number" min="1" max="1000" value="' + x.count + '" aria-label="' + esc(x.item) + ' 的次数" data-pk="' + kind + '" data-pi="' + esc(x.item) + '" /><button type="button" class="small" data-psave="' + kind + '" data-pi="' + esc(x.item) + '">改</button><button type="button" class="small" data-pdel="' + kind + '" data-pi="' + esc(x.item) + '" aria-label="删除 ' + esc(x.item) + '">✕</button></span>').join('') : '<div class="hint">还没有记住任何一项</div>');
+    $('personaBody').innerHTML = '<h3 style="margin:12px 0 4px;font-size:16px">口癖</h3>' + chips('catchphrases', j.catchphrases) + '<h3 style="margin:12px 0 4px;font-size:16px">爱好</h3>' + chips('hobbies', j.hobbies)
+      + '<h3 style="margin:12px 0 4px;font-size:16px">沟通风格</h3><div class="kv"><div class="kvc"><div class="k">话的长短</div><div class="v">' + esc(st.brevity || 'unknown') + '（均长 ' + esc(st.avgLength ?? 0) + ' 字）</div></div><div class="kvc"><div class="k">爱提问</div><div class="v">' + pct(st.questionRate) + '</div></div><div class="kvc"><div class="k">爱感叹</div><div class="v">' + pct(st.exclaimRate) + '</div></div><div class="kvc"><div class="k">客气程度</div><div class="v">' + pct(st.politeRate) + '</div></div><div class="kvc"><div class="k">用表情</div><div class="v">' + (st.usesEmoji ? '是' : '否') + '</div></div></div>';
+    $('personaBody').querySelectorAll('[data-pdel]').forEach((b) => b.addEventListener('click', () => personaPatch({ [b.dataset.pdel]: { [b.dataset.pi]: 0 } }, '已删除「' + b.dataset.pi + '」')));
+    $('personaBody').querySelectorAll('[data-psave]').forEach((b) => b.addEventListener('click', () => {
+      const inp = $('personaBody').querySelector('input[data-pk="' + b.dataset.psave + '"][data-pi="' + CSS.escape(b.dataset.pi) + '"]');
+      personaPatch({ [b.dataset.psave]: { [b.dataset.pi]: Math.max(1, Number(inp?.value) || 1) } }, '已更新「' + b.dataset.pi + '」');
+    }));
+  }
+  async function personaPatch(patch, okMsg) {
+    const { j } = await post('/api/user/persona', { patch });
+    $('personaTip').textContent = j.ok ? okMsg : '保存失败：' + (j.error || ''); loadPersona();
+  }
+  $('personaAddBtn').addEventListener('click', () => { const w = $('personaAddInput').value.trim(); if (!w) { $('personaTip').textContent = '先输入要添加的词'; return; } personaPatch({ [$('personaKind').value]: [w] }, '已添加「' + w + '」'); $('personaAddInput').value = ''; });
+  $('personaTeachBtn').addEventListener('click', async () => {
+    const t = $('personaTeachInput').value.trim(); if (!t) { $('personaTip').textContent = '先写一句话'; return; }
+    const { j } = await post('/api/user/persona', { utterance: t });
+    $('personaTip').textContent = !j.ok ? '学习失败：' + (j.error || '') : (j.learned ? '学到了：口癖 ' + ((j.catchphrases || []).join('、') || '无') + '；爱好 ' + ((j.hobbies || []).join('、') || '无') : '这句像纯发泄，没有记进画像'); $('personaTeachInput').value = ''; loadPersona();
+  });
+  $('personaClearBtn').addEventListener('click', async () => {
+    if (!confirm('确定清空整个画像？此操作不可撤销。')) return;
+    const { j } = await jf('/api/user/persona', { method: 'DELETE' });
+    $('personaTip').textContent = j.ok ? '已清空' : '清空失败：' + (j.error || ''); loadPersona();
+  });
+
+  // ---- 🧩 多窗口分工 / 一键 DS·本机模型接管 / 保存与切换 Mode：真接 POST /api/workspace/mode-plan ----
+  let lastPlan = null;
+  function collectOverrides() { const o = {}; $('roleBody').querySelectorAll('input[data-wid]').forEach((i) => { if (i.value.trim()) o[i.dataset.wid] = i.value.trim(); }); return o; }
+  function renderPlan(p) {
+    lastPlan = p; modeState = { roleWindows: p.roleWindows, routing: p.routing, takeover: p.takeover };
+    const h = p.hostTools || {};
+    $('roleHost').textContent = '本机检测：' + (h.checked ? (h.availableIds || []).length + '/' + (h.totalProbed || 0) + ' 可用 · ollama ' + (h.ollamaAvailable ? '有' : '无') : '未能检测');
+    $('roleBody').innerHTML = '<div class="hint">' + esc(p.humanSummary || '') + '</div><div style="overflow:auto"><table class="tbl"><thead><tr><th>窗口</th><th>职责</th><th>当前路由</th><th>来源</th><th>改成（provider:model）</th></tr></thead><tbody>'
+      + (p.roleWindows || []).map((w) => '<tr><td><b>' + esc(w.label) + '</b></td><td>' + esc(w.role) + '</td><td class="num">' + esc(w.provider) + ' / ' + esc(w.model) + '</td><td><span class="tag2">' + esc(w.routedBy || 'default') + '</span></td><td><input type="text" data-wid="' + esc(w.id) + '" aria-label="' + esc(w.label) + ' 的模型" placeholder="deepseek:deepseek-chat" autocomplete="off" /></td></tr>').join('')
+      + '</tbody></table></div>' + ((p.notes || []).length ? '<div class="errText" role="status">' + ERR_ICON + '<span>' + esc(p.notes.join('；')) + '</span></div>' : '')
+      + ((p.addedPanels || []).length ? '<div class="hint">已挂载视窗：' + p.addedPanels.map((a) => esc(a.label)).join('、') + '</div>' : '');
+    (p.addedPanels || []).forEach((a) => mountPanel(a.id));
+  }
+  async function runPlan(promptText, save, name) {
+    $('roleBody').innerHTML = SKELETON; setBusy($('rolePanel'), true);
+    const { status, j } = await post('/api/workspace/mode-plan', { prompt: promptText, modelRouting: collectOverridesSafe(), prevSpec: spec, save: Boolean(save), name: name || '' });
+    setBusy($('rolePanel'), false);
+    if (!j.ok) { $('roleBody').innerHTML = '<div class="errText" role="alert">' + ERR_ICON + '<span>失败：' + esc(j.error || ('HTTP ' + status)) + '</span></div>'; return null; }
+    renderPlan(j); return j;
+  }
+  function collectOverridesSafe() { return lastPlan ? collectOverrides() : null; }
+  $('rolePlanBtn').addEventListener('click', () => runPlan($('roleInput').value, false));
+  $('roleInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) runPlan($('roleInput').value, false); });
+  $('roleDsBtn').addEventListener('click', () => { $('roleInput').value = '让 DS 接管路由'; runPlan('让 DS 接管路由', false); });
+  $('roleLocalBtn').addEventListener('click', () => { $('roleInput').value = '让本机电脑模型接管路由'; runPlan('让本机电脑模型接管路由', false); });
+  $('modeSaveBtn').addEventListener('click', async () => {
+    const name = $('modeNameInput').value.trim(); if (!name) { $('roleTip').textContent = '先给这个 Mode 起个名字'; $('modeNameInput').focus(); return; }
+    const j = await runPlan($('roleInput').value || (lastPlan ? '沿用当前分工' : ''), true, name);
+    $('roleTip').textContent = j && j.saved ? '已保存为 Mode：' + j.saved.name + '（' + j.saved.id + '）' : '保存失败'; if (j && j.saved) loadModes();
+  });
+  async function applyModePayload(p) {
+    if (!p || typeof p !== 'object') return;
+    if (p.spec) applySpec(p.spec);
+    if (Array.isArray(p.addedPanels)) p.addedPanels.forEach((a) => mountPanel(typeof a === 'string' ? a : a.id));
+    if (Array.isArray(p.roleWindows)) { renderPlan({ roleWindows: p.roleWindows, routing: p.routing, takeover: p.takeover, addedPanels: [], notes: [], humanSummary: '已载入保存的 Mode 分工', hostTools: {} }); }
+  }
+  async function loadModes() {
+    $('modeList').innerHTML = SKELETON;
+    const { j } = await jf('/api/artifacts?kind=workspace_spec&q=mode');
+    const items = (j.items || []).filter((a) => (a.tags || []).includes('mode'));
+    $('modeList').innerHTML = items.map((a) => '<div class="block"><div class="top"><span><b>' + esc(a.name) + '</b> <span class="hint">' + esc(a.savedAt) + '</span></span><span><button type="button" class="small" data-mload="' + esc(a.id) + '">⚡ 切换到此 Mode</button> <button type="button" class="small" data-mdel="' + esc(a.id) + '">删除</button></span></div></div>').join('') || '<div class="hint">还没有保存过 Mode</div>';
+    $('modeList').querySelectorAll('[data-mload]').forEach((b) => b.addEventListener('click', async () => {
+      const g = await jf('/api/artifacts/' + encodeURIComponent(b.dataset.mload));
+      if (g.j.ok) { await applyModePayload(g.j.artifact.payload); $('roleTip').textContent = '已切换到 Mode：' + g.j.artifact.name; openPanel('role_windows_panel'); } else $('roleTip').textContent = '载入失败：' + (g.j.error || '');
+    }));
+    $('modeList').querySelectorAll('[data-mdel]').forEach((b) => b.addEventListener('click', async () => { await jf('/api/artifacts/' + encodeURIComponent(b.dataset.mdel), { method: 'DELETE' }); loadModes(); }));
+  }
+  $('modeListRefresh').addEventListener('click', loadModes);
+
+  // ---- ❓ 经验质疑：真接 POST /api/experience/challenge；仓库搜索与质疑视窗共用 ----
+  const chalCache = new Map();
+  const hash36 = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  function toExperience(x) {
+    const e = x.raw || x; const base = e.scene || e.title || e.trigger || x.title || '';
+    const claim = e.claim || [base, e.howToSucceed || e.action || '', e.trap ? '（别：' + e.trap + '）' : ''].filter(Boolean).join(' → ');
+    return { id: String(e.id || 'exp_' + hash36(base + '|' + (e.howToSucceed || e.action || ''))), claim, confirmations: Number(e.confirmations ?? e.successes ?? e.hits ?? 0) || 0, failures: Number(e.failures ?? 0) || 0, createdAt: e.createdAt || e.at || e.time || e.ts || undefined, context: e.context && typeof e.context === 'object' ? e.context : undefined };
+  }
+  function chalHtml(r) {
+    return '<span class="verdict ' + esc(r.verdict) + '">' + esc(r.verdict) + '</span> <span class="hint">3 刀：语境漂移 ' + esc(pct(r.knives?.[0]?.contextDrift)) + ' · 反例命中 ' + esc(r.knives?.[1]?.hits?.length ?? 0) + ' · 失败率 ' + esc(pct(r.knives?.[2]?.failureRate)) + '</span><div><b>' + esc(r.actionSignal?.whatToDo || '') + '</b></div><div class="hint">工具：' + esc(r.actionSignal?.whichTool || '') + ' · 期望：' + esc(r.actionSignal?.expectedBehavior || '') + '</div><details><summary class="hint" style="min-height:44px;display:flex;align-items:center;cursor:pointer">actionSignal 原文</summary><pre class="raw">' + esc(pretty(r.actionSignal)) + '</pre></details>';
+  }
+  async function challengeInto(item, out) {
+    const exp = toExperience(item); out.innerHTML = SKELETON;
+    const { j } = await post('/api/experience/challenge', { experience: exp, currentContext: {} });
+    if (!j.ok) { out.innerHTML = '<div class="errText" role="alert">' + ERR_ICON + '<span>质疑失败：' + esc(j.error || '') + '</span></div>'; return; }
+    chalCache.set(exp.id, j); out.innerHTML = chalHtml(j);
+  }
+  async function loadSkeptic() {
+    $('skepticList').innerHTML = SKELETON;
+    const st = await jf('/api/status'); skepticItems = (st.j.experiencesList || []).slice().reverse().map((e) => ({ cat: 'exp', title: e.scene || e.title || '经验', sub: e.howToSucceed || '', raw: e }));
+    renderSkeptic();
+  }
+  let skepticItems = [];
+  function renderSkeptic() {
+    const q = $('skepticFilter').value.trim().toLowerCase();
+    const list = skepticItems.filter((x) => !q || (x.title + ' ' + x.sub).toLowerCase().includes(q));
+    $('skepticCount').textContent = '共 ' + list.length + ' 条';
+    $('skepticList').innerHTML = list.map((x, i) => '<div class="vwrap"><div class="vitem" style="padding:8px 12px"><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></div><div class="vact"><button type="button" class="small" data-sk="' + i + '">❓ 质疑</button><div class="chalOut" aria-live="polite">' + (chalCache.has(toExperience(x).id) ? chalHtml(chalCache.get(toExperience(x).id)) : '') + '</div></div></div>').join('') || '<div class="hint">没有可质疑的经验</div>';
+    $('skepticList').querySelectorAll('[data-sk]').forEach((b) => b.addEventListener('click', () => challengeInto(list[Number(b.dataset.sk)], b.parentElement.querySelector('.chalOut'))));
+  }
+  $('skepticFilter').addEventListener('input', renderSkeptic);
+
+  // ---- 💎 卡带导出视窗：真接 /api/cartridge/crystallize | list | boost-prompt ----
+  async function loadCartridges() {
+    const { j } = await jf('/api/cartridge/list'); const items = j.items || [];
+    $('cartCount').textContent = '共 ' + items.length + ' 个卡带';
+    $('cartList').innerHTML = items.map((c) => '<div class="block"><div class="top"><span><b>' + esc(c.name) + '</b> <span class="hint">' + c.rules + ' 规则 · ' + c.steps + ' 步</span></span><button type="button" class="small" data-cb="' + esc(c.id) + '" data-cn="' + esc(c.name) + '">📋 复制开智包</button></div><div class="hint" data-ctip role="status"></div></div>').join('') || '<div class="hint">还没有卡带。在对话里点“一键结晶升维卡带”，或在上面粘贴产出。</div>';
+    $('cartList').querySelectorAll('[data-cb]').forEach((b) => b.addEventListener('click', async () => {
+      const g = await jf('/api/cartridge/boost-prompt?ids=' + encodeURIComponent(b.dataset.cb) + '&goal=' + encodeURIComponent(b.dataset.cn));
+      const tip = b.closest('.block').querySelector('[data-ctip]'); tip.textContent = g.j.ok ? ((await copyText(g.j.prompt)) ? '已复制开智包' : '无法自动复制，请手动选取：' + g.j.prompt.slice(0, 200)) : '生成失败：' + (g.j.error || '');
+    }));
+  }
+  $('cartMakeBtn').addEventListener('click', async () => {
+    const out = $('cartOutInput').value; const { j } = await post('/api/cartridge/crystallize', { title: $('cartTitleInput').value.trim(), output: out, source: 'cartridge-panel' });
+    $('cartTip').textContent = j.ok ? '已结晶：' + j.cartridge.title : (j.error === 'OUTPUT_TOO_SHORT' ? '产出太短（至少 12 个字）' : '失败：' + (j.error || '')); if (j.ok) loadCartridges();
+  });
+
+  // ---- 📡 实时监控视窗 ----
+  async function loadMonitor() {
+    $('monKv').innerHTML = SKELETON;
+    const [st, tree] = await Promise.all([jf('/api/status'), jf('/api/governor/tree')]);
+    const o = { cageMode: st.j.cageMode ?? '未知', 经验条数: (st.j.experiencesList || []).length, 教训条数: (st.j.lessons || []).length, 层级摘要: tree.j.summary ?? '未知', HTTP状态: st.status };
+    $('monKv').innerHTML = renderKv(o);
+  }
+  $('monRefresh').addEventListener('click', loadMonitor);
+
   document.querySelectorAll('#tierSwitch button').forEach((b) => b.addEventListener('click', () => setTier(b.dataset.tier)));
   $('featureTreeFilter').addEventListener('input', renderFeatureTree);
   $('treeCollapseBtn').addEventListener('click', () => document.body.classList.toggle('treeHidden'));
   try { setTier(localStorage.getItem('newtype_ws_tier') || 'hard'); } catch { setTier('hard'); }
   loadFeatures();
+  try { JSON.parse(localStorage.getItem('newtype_ws_mounted') || '[]').forEach((id) => { if (PANEL_DOM[id] && !mounted.includes(id)) mounted.push(id); }); renderDock(); } catch { mounted = []; renderDock(); }
 
   // 初始化：默认 DeepSeek 极简；恢复上次形态与 URL hash 标签页
   try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); applySpec(saved && typeof saved === 'object' ? saved : {}); } catch { applySpec({}); }

@@ -63,11 +63,15 @@ import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Bo
 import { detectYonedaObstruction, enforceThinkingBeforeTool } from '../core/dimension_emergence.mjs';
 import { createUniversalBehaviorComposer } from './universal_behavior_composer.mjs'; // 通用行为编排与自生长
 import { getFullFeatureTree } from './feature_catalog.mjs'; // 左侧功能树目录（免口令只读）
-import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
+import { compileWorkspaceSpec, runGovernorLiveReply, buildRoleWindowPlan } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
 import { noteFault } from '../core/safe_io.mjs';
 import { searchProjectByShape } from './shape_search_engine.mjs'; // 全项目好视图形状查找
 import { inferImplicature, enforceElevationGate } from '../core/commonsense_frame.mjs'; // 常识框 + 上升思维门禁
 import { createArtifactStore, ARTIFACT_KINDS } from './artifact_store.mjs'; // 全仓统一持久化保存中心
+import { createGoodViewOperatorsHub } from './goodview_operators_hub.mjs'; // 8 大好视图算子 + 边界定位枢纽
+import { createUserPersonaStore } from './user_persona_store.mjs'; // 本地用户画像（永久禁打包）
+import { createCartridgeCrystallizer } from './cartridge_crystallizer.mjs'; // 产出结晶卡带
+import { createExperienceSkeptic } from './experience_skeptic.mjs'; // 经验 3 刀质疑器
 import { createHierarchicalGovernor } from './hierarchical_governor.mjs'; // 递归分层统御官
 import { createCapabilityRadar, PROBES as RADAR_PROBES } from './capability_radar.mjs'; // 5 维能力雷达
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
@@ -325,6 +329,10 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const activeViewLoop = createActiveViewLoop({ dataDir, getBaseViews: () => buildLiveViews() }); // buildLiveViews 在下方定义，惰性调用
   const humanCockpit = createHumanCockpit({ dataDir, policyPlane, evalPlane, statePlane, bus: planeBus, activeViewLoop });
   const artifactStore = createArtifactStore(dataDir);
+  const goodViewHub = createGoodViewOperatorsHub();
+  const userPersonaStore = createUserPersonaStore(dataDir);
+  const cartridgeCrystallizer = createCartridgeCrystallizer({ artifactStore });
+  const experienceSkeptic = createExperienceSkeptic({ dataDir });
   const capabilityRadar = createCapabilityRadar({ artifactStore });
   const behaviorComposer = createUniversalBehaviorComposer({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, artifactStore });
   const hierGovernor = createHierarchicalGovernor({ rootDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir, prodGov, policyPlane, statePlane, activeViewLoop, artifactStore });
@@ -525,6 +533,37 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       }
       return { body };
     } },
+    // 好视图 8 算子 + 边界定位（免口令）：不给 opName = 机会主义按需唤醒；给 opName = 点名单个算子；返回汇总 actionSignals 与可注入 injectPrompt
+    { method: 'POST', path: '/api/world/goodview-ops', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      const r = goodViewHub.evaluateSituation({ boundary: v.boundary, state: v.state, situation: v.situation, opName: v.opName, opArgs: v.opArgs, nowMs: v.nowMs, observedAtMs: v.observedAtMs });
+      return { status: r.ok ? 200 : 400, body: r };
+    } },
+    // 本地用户画像（免口令）：口癖/爱好/沟通风格 + 双层熟悉度；DELETE 一键清空
+    { method: 'GET', path: '/api/user/persona', auth: 'public', handler: () => ({ body: userPersonaStore.getPersona() }) },
+    { method: 'POST', path: '/api/user/persona', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {};
+      if (typeof v.utterance === 'string') { const r = userPersonaStore.observeUtterance(v.utterance); return { status: r.ok ? 200 : 400, body: r }; }
+      const r = userPersonaStore.updatePersona(v.patch ?? v); return { status: r.ok ? 200 : 500, body: r };
+    } },
+    { method: 'DELETE', path: '/api/user/persona', auth: 'public', handler: () => { const r = userPersonaStore.clearPersona(); return { status: r.ok ? 200 : 500, body: r }; } },
+    // 产出结晶卡带（免口令）
+    { method: 'POST', path: '/api/cartridge/crystallize', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const r = cartridgeCrystallizer.crystallize({ title: v.title, output: v.output, tags: v.tags, source: v.source });
+      return { status: r.ok ? 200 : 400, body: r };
+    } },
+    { method: 'GET', path: '/api/cartridge/list', auth: 'public', handler: (ctx) => ({ body: cartridgeCrystallizer.listCartridges({ q: String(ctx?.url?.searchParams?.get('q') || '') }) }) },
+    { method: 'GET', path: '/api/cartridge/boost-prompt', auth: 'public', handler: (ctx) => { const q = ctx?.url?.searchParams; return { body: cartridgeCrystallizer.buildWeakAiBoostPrompt({ goal: String(q?.get('goal') || ''), ids: String(q?.get('ids') || '').split(',').filter(Boolean) }) }; } },
+    // 经验 3 刀质疑（免口令）
+    { method: 'POST', path: '/api/experience/challenge', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const r = experienceSkeptic.challengeExperience({ experience: v.experience, currentContext: v.currentContext, counterexamples: v.counterexamples });
+      return { status: r.ok ? 200 : 400, body: r };
+    } },
+    { method: 'GET', path: '/api/experience/challenges', auth: 'public', handler: (ctx) => { const q = ctx?.url?.searchParams; return { body: { ...experienceSkeptic.listChallenges({ experienceId: String(q?.get('experienceId') || ''), verdict: String(q?.get('verdict') || '') }), status: experienceSkeptic.getStatus() } }; } },
     { method: 'GET', path: '/api/behavior/skills', auth: 'public', handler: () => ({ body: behaviorComposer.listSkills() }) },
     { method: 'GET', path: '/api/exploration/status', auth: 'public', handler: () => ({ body: activeViewLoop.getExplorationStatus() }) },
     { method: 'GET', path: '/api/cockpit/active-probe', auth: 'public', handler: () => ({ body: activeViewLoop.getStatus() }) },
@@ -546,9 +585,26 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: compileWorkspaceSpec(String(b.value?.prompt || ''), b.value?.prevSpec || null) };
     } },
+    // 多窗口分工 / 一键 DS·本机模型接管路由 / 一句话挂载视窗：免口令；save:true 时直接存成命名 Mode（workspace_spec）
+    { method: 'POST', path: '/api/workspace/mode-plan', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const v = b.value || {}; const prompt = String(v.prompt || '').slice(0, 500);
+      const plan = buildRoleWindowPlan({ prompt, modelRouting: v.modelRouting ?? null, windows: Array.isArray(v.windows) ? v.windows : null, deps: { skipHostDetect: v.probeHost === false } });
+      // 视窗新增 / 模型接管类分句交给 buildRoleWindowPlan；其余分句才是外观定制（避免“经验”“ds”误触发整体换形态）
+      const looks = prompt.split(/[，,；;。\n]/).filter((c) => !/(加一个|加上|加个|新增|添加|挂载|挂一个|开一个|开个|增加|接管|路由|本机|本地|电脑模型|ollama|deepseek|模型|窗口)/i.test(c)).join('，');
+      const spec = compileWorkspaceSpec(looks, v.prevSpec || null);
+      const body = { ...plan, spec: spec.spec, specSummary: spec.humanSummary, saved: null };
+      if (v.save === true) {
+        const name = String(v.name || '').trim().slice(0, 60) || ('Mode · ' + (prompt.slice(0, 24) || '多窗口分工'));
+        const r = artifactStore.saveArtifact({ kind: 'workspace_spec', name, payload: { spec: spec.spec, roleWindows: plan.roleWindows, routing: plan.routing, addedPanels: plan.addedPanels, takeover: plan.takeover, prompt, source: 'mode-plan' }, tags: ['workspace', 'mode'] });
+        if (!r.ok) return { status: r.error === 'PAYLOAD_TOO_LARGE' ? 413 : (r.error === 'WRITE_FAILED' ? 500 : 400), body: { ...body, ok: false, error: r.error, saved: r } };
+        body.saved = { id: r.id, name: r.name, kind: r.kind };
+      }
+      return { body };
+    } },
     { method: 'POST', path: '/api/governor/reply', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-      const r = await runGovernorLiveReply({ text: String(b.value?.text || ''), level: String(b.value?.level || 'L0'), deps: { humanCockpit, activeViewLoop, statePlane, dataDir, capabilityRadar, currentModelId: String(b.value?.modelId || '') } });
+      const r = await runGovernorLiveReply({ text: String(b.value?.text || ''), level: String(b.value?.level || 'L0'), deps: { humanCockpit, activeViewLoop, statePlane, dataDir, capabilityRadar, userPersonaStore, currentModelId: String(b.value?.modelId || '') } });
       return r.ok ? { body: r } : { status: 400, body: r };
     } },
     // 统一保存中心：免口令；/api/artifacts/:id 在 handle() 里改写成 ?id=
