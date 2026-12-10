@@ -9,10 +9,10 @@ const LAMP = { green: '🟢', yellow: '🟡', red: '🔴' };
 
 const LAYER_DEFS = [
   { id: 'gateway_dataflow', name: '网关与生产数据流层', files: ['cage-app/proxy.mjs', 'cage-app/production_governor.mjs', 'cage-app/idempotency.mjs', 'cage-app/drain.mjs', 'tools/batch.mjs'] },
-  { id: 'control_planes', name: '四大控制平面层', files: ['cage-app/plane_bus.mjs', 'cage-app/policy_plane.mjs', 'cage-app/eval_plane.mjs', 'cage-app/state_plane.mjs', 'cage-app/agent_plane.mjs'] },
+  { id: 'control_planes', name: '四大控制平面层', files: ['cage-app/plane_bus.mjs', 'cage-app/policy_plane.mjs', 'cage-app/eval_plane.mjs', 'cage-app/state_plane.mjs', 'cage-app/agent_plane.mjs', 'cage-app/artifact_store.mjs'] },
   { id: 'views_and_cognition', name: '好视图神经拓扑与开放自定位层', files: ['cage-app/view_sense_engine.mjs', 'cage-app/active_view_loop.mjs', 'cage-app/capability_radar.mjs', 'core/mediator_governor.mjs', 'core/self_calibration.mjs'] },
   { id: 'core_library', name: '零依赖核心库与测试层', files: [] },
-  { id: 'human_surfaces', name: '人类透明工作台层', files: ['cage-app/workspace_ui.html', 'cage-app/studio_ui.html', 'cage-app/metrics_ui.html', 'cage-app/panel.html'] },
+  { id: 'human_surfaces', name: '人类透明工作台层', files: ['cage-app/workspace_ui.html', 'cage-app/workspace_engine.mjs', 'cage-app/studio_ui.html', 'cage-app/studio_catalog.mjs', 'cage-app/metrics_ui.html', 'cage-app/user_ui.html', 'cage-app/panel.html'] },
 ];
 const SURFACE_ROUTE = { 'workspace_ui.html': '/workspace', 'studio_ui.html': '/studio', 'metrics_ui.html': '/metrics', 'panel.html': '/warden' };
 export const LAYER_IDS = Object.freeze(LAYER_DEFS.map((l) => l.id));

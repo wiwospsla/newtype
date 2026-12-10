@@ -227,7 +227,11 @@
     $('studioSavedBody').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { await fetch('/api/artifacts/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); openSaved(); }));
   }
   $('studioSavedBtn').addEventListener('click', openSaved);
-  $('studioSavedClose').addEventListener('click', () => { $('studioSavedModal').hidden = true; $('studioSavedModal').style.display = 'none'; });
+  const closeStudioSaved = () => { $('studioSavedModal').hidden = true; $('studioSavedModal').style.display = 'none'; };
+  $('studioSavedClose').addEventListener('click', closeStudioSaved);
+  $('studioSavedModal').addEventListener('click', (e) => { if (e.target === $('studioSavedModal')) closeStudioSaved(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStudioSaved(); });
+  if (new URLSearchParams(location.search).get('embed') === '1') { const top = $('studioTop'); if (top) top.style.display = 'none'; }
   (async () => {
     try { catalog = await (await fetch('/api/studio/catalog')).json(); } catch (e) { $('nodeName').textContent = '目录加载失败：' + e.message; return; }
     renderList(); selectNode(catalog.nodes[0].id); loadLamps();
