@@ -170,7 +170,7 @@ export function createTaskRunner({ projectRegistry, dataDir, planeBus = null } =
       setStatus(rec, 'completed');
     } catch (e) {
       task.finishedAt = new Date().toISOString();
-      if (isAbortLike(e)) {
+      if (isAbortLike(e) || signal.aborted) {
         task.abortReason = String(signal.reason || e?.message || 'aborted');
         for (const s of task.steps) if (s.status === 'pending') s.status = 'skipped';
         setStatus(rec, 'aborted', { reason: task.abortReason });

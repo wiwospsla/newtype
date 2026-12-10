@@ -97,6 +97,8 @@ const lastReceiptLine = (file) => {
     return buf.toString('utf8').split(/\r?\n/).filter(Boolean).at(-1) ?? '';
   } catch (e) { if (e?.code === 'ENOENT') return ''; throw e; } finally { if (fd !== null) fs.closeSync(fd); }
 };
+/** 按 UTF-8 字节截断，不切坏多字节字符 */
+export const clipUtf8 = (s, maxBytes) => { let o = ''; let n = 0; for (const ch of String(s)) { const b = Buffer.byteLength(ch); if (n + b > maxBytes) break; o += ch; n += b; } return o; };
 /** 网关执行收据（防篡改哈希链）：hash = sha256(prevHash|payload)，由网关自己签发写 dataDir/execution_receipts.jsonl；模型拿不到写权限、也算不出下一条 hash */
 export function appendExecutionReceipt(dataDir, { traceId, upstream, model, status, bytes, bodySha12 = '', kind = 'gateway_forward' } = {}) {
   const file = path.join(path.resolve(String(dataDir)), 'execution_receipts.jsonl');
@@ -108,7 +110,7 @@ export function appendExecutionReceipt(dataDir, { traceId, upstream, model, stat
     prevHash = typeof r?.hash === 'string' ? r.hash : sha256Hex(last);
     seq = Number.isInteger(r?.seq) ? r.seq + 1 : 0;
   }
-  const payload = { seq, ts: new Date().toISOString(), traceId: String(traceId ?? '').slice(0, 128), kind: String(kind).slice(0, 64), upstream: String(upstream ?? '').slice(0, 256), model: String(model ?? '').slice(0, 128),
+  const payload = { seq, ts: new Date().toISOString(), traceId: clipUtf8(traceId ?? '', 128), kind: String(kind).slice(0, 64), upstream: String(upstream ?? '').slice(0, 256), model: String(model ?? '').slice(0, 128),
     status: Number(status) || 0, bytes: Number(bytes) || 0, bodySha12: String(bodySha12 ?? '').slice(0, 32) };
   const receipt = { ...payload, prevHash, hash: sha256Hex(`${prevHash}|${JSON.stringify(payload)}`) };
   let prefix = '';

@@ -119,7 +119,7 @@ export function createSecurityControlPlane({ dataDir, taskRunner = null, planeBu
   if (fs.existsSync(killFile)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(killFile, 'utf8'));
-      if (parsed && typeof parsed === 'object') kill = { ...idleKill, ...parsed };
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof parsed.halted === 'boolean') kill = { ...idleKill, ...parsed };
       else kill = { ...idleKill, halted: true, reason: 'KILL_FILE_CORRUPTED', actor: 'system', since: new Date().toISOString() };
     } catch (e) {
       noteFault('security.kill.read', e, null);

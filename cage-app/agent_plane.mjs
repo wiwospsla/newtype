@@ -98,6 +98,7 @@ export function createAgentPlane({ dataDir, bus = null, dlqStore = null, maxNode
     const memRun = runs.get(runId);
     if (memRun && memRun.status === 'running') return { ok: false, error: 'RUN_IN_FLIGHT', runId };
     const known = memRun || getRun(runId);
+    if (known && known.status === 'running') return { ok: false, error: 'RUN_INTERRUPTED', runId, status: 'running', recovered: true }; // 磁盘回放见 running：上次进程在 run_end 前崩溃，不静默重跑副作用节点
     if (known && known.status !== 'running') return { ...known, replayed: true }; // 同 runId 重放：不重复执行
     const timeoutMs = Number(spec.timeoutMs) > 0 ? Number(spec.timeoutMs) : defaultTimeoutMs;
     const run = { runId, status: 'running', timeoutMs, outputs: {}, completion: [], nodes: spec.nodes.map((n) => ({ id: n.id, worker: String(n.worker), deps: n.deps || [], input: n.input, compensate: n.compensate, state: 'pending' })) };

@@ -67,7 +67,7 @@ export function createIdempotencyStore({ dataDir, ttlMs = 24 * 3600 * 1000, now 
         const at = now();
         const record = { status: Number(status) || 200, headers, bodyBase64: toBuf(resBody).toString('base64'), completedAt: new Date(at).toISOString() };
         const expiresAt = at + ttlMs;
-        appendLine(file, { op: 'complete', key: k, fp, expiresAt, record });
+        try { appendLine(file, { op: 'complete', key: k, fp, expiresAt, record }); } catch (e) { inflight.delete(k); settled = false; throw e; }
         done.set(k, { fp, expiresAt, record });
         inflight.delete(k);
         return record;
@@ -110,7 +110,7 @@ export function createDlqStore({ dataDir } = {}) {
   function list({ onlyPending = true } = {}) {
     const items = new Map();
     for (const e of readJsonl(file, 'dlq')) {
-      if (e?.op === 'enqueue' && e.id) { const { op, ...rec } = e; void op; items.set(e.id, { ...rec, replayed: false, replayStatus: null }); }
+      if (e?.op === 'enqueue' && e.id) { const { op, ...rec } = e; void op; const old = items.get(e.id); items.set(e.id, old ? { ...rec, attempts: Math.max(Number(old.attempts || 1), Number(rec.attempts || 1)), replayed: old.replayed === true, replayStatus: old.replayed === true ? old.replayStatus : null, ...(old.lastReplayAt ? { lastReplayAt: old.lastReplayAt } : {}) } : { ...rec, replayed: false, replayStatus: null }); }
       else if (e?.op === 'replay' && items.has(e.id)) {
         const it = items.get(e.id); it.attempts = Number(it.attempts || 1) + 1; it.replayStatus = e.status; it.lastReplayAt = e.ts;
         if (e.ok) it.replayed = true;

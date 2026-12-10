@@ -50,15 +50,19 @@ export function createBloomGate(keys = []) {
   };
 }
 
+const _nsCache = new Map(); // file -> { mtimeMs, size, json }
+/** 按 mtimeMs+size 缓存原文解析；每次返回浅拷贝数组，调用方 push 不会污染缓存 */
 export function readNegativeSpace(dataDir) {
   const file = path.join(String(dataDir), NEGATIVE_FILE);
   try {
-    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return {
-      antiChains: asArray(d?.antiChains),
-      taboos: asArray(d?.taboos),
-    };
-  } catch { return { antiChains: [], taboos: [] }; }
+    const st = fs.statSync(file);
+    let hit = _nsCache.get(file);
+    if (!hit || hit.mtimeMs !== st.mtimeMs || hit.size !== st.size) {
+      hit = { mtimeMs: st.mtimeMs, size: st.size, json: JSON.parse(fs.readFileSync(file, 'utf8')) };
+      _nsCache.set(file, hit);
+    }
+    return { antiChains: [...asArray(hit.json?.antiChains)], taboos: [...asArray(hit.json?.taboos)] };
+  } catch { _nsCache.delete(file); return { antiChains: [], taboos: [] }; }
 }
 
 /** 只读：取持久化禁忌文本（taboos 里的字符串，或对象的 pattern）；文件缺失/损坏返回空数组，绝不抛错、绝不写盘。 */
@@ -72,6 +76,7 @@ function writeNegativeSpace(dataDir, ns) {
   const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(ns, null, 2), 'utf8');
   fs.renameSync(tmp, file);
+  _nsCache.delete(file);
   _bloomCache.delete(file); // Windows 文件系统 mtime 粒度粗，写完必须主动清缓存防读到旧快照
 }
 

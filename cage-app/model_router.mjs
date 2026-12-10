@@ -111,6 +111,10 @@ function toolCallsOf(blocks) {
   return out;
 }
 
+const STOP_REASON_MAP = { end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls' };
+/** 已知 stop_reason 按表映射；其他非空未知值（refusal / pause_turn 等）原样透传，空值兜底 'stop' */
+function mapStopReason(r) { const s = String(r || ''); return s ? (STOP_REASON_MAP[s] || s) : 'stop'; }
+
 /** Anthropic /v1/messages 回包 → OpenAI chat.completion（网页只认 choices[0].message.content，转回后前端零改动）
  *  ★ 工具调用也不丢：content 数组里的 tool_use 块整块转成 OpenAI message.tool_calls，有问题就 finish_reason: "tool_calls" */
 export function anthropicToOpenaiJson(anthJson = {}, model = '') {
@@ -119,7 +123,7 @@ export function anthropicToOpenaiJson(anthJson = {}, model = '') {
   const toolCalls = toolCallsOf(blocks);
   const finish = toolCalls.length
     ? 'tool_calls'
-    : (({ end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls' })[String(anthJson?.stop_reason || '')] || 'stop');
+    : mapStopReason(anthJson?.stop_reason);
   const prompt = Number(anthJson?.usage?.input_tokens) || 0;
   const completion = Number(anthJson?.usage?.output_tokens) || 0;
   const message = { role: 'assistant', content };
@@ -182,7 +186,7 @@ export function anthropicSseChunkToOpenaiLines(eventType, dataObj, model = '', i
     const reason = String(obj?.delta?.stop_reason || '');
     const au = obj?.usage && typeof obj.usage === 'object' ? obj.usage : null;
     if (!reason && !au) return '';
-    const fin = reason ? (({ end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', tool_use: 'tool_calls' })[reason] || 'stop') : null;
+    const fin = reason ? mapStopReason(reason) : null;
     const inTok = Number(au?.input_tokens) || (state && typeof state === 'object' ? Number(state.inputTokens) || 0 : 0);
     const outTok = Number(au?.output_tokens) || 0;
     return sseChunk(outId, model, {}, fin, au ? { prompt_tokens: inTok, completion_tokens: outTok, total_tokens: inTok + outTok } : null); // usage 透传给 OpenAI SDK

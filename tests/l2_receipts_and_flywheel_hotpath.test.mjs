@@ -64,7 +64,8 @@ test('① runCageTool 真实执行 → 网关自动签发 mcp_tool_exec 收据�
   const rows = readLines(file).map((l) => JSON.parse(l));
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((r) => r.kind), ['mcp_tool_exec', 'mcp_tool_exec']);
-  assert.deepEqual(rows.map((r) => r.traceId), ['mcp:query_experience_tree', 'mcp:verify_pao_bridge']);
+  assert.match(rows[0].traceId, /^mcp:query_experience_tree:[a-z0-9]+:[a-f0-9]+$/);
+  assert.match(rows[1].traceId, /^mcp:verify_pao_bridge:[a-z0-9]+:[a-f0-9]+$/);
   for (const r of rows) { assert.equal(r.upstream, 'local_mcp'); assert.equal(r.model, 'tool_runtime'); assert.equal(r.status, 200); assert.ok(r.bytes > 0); assert.match(r.bodySha12, /^[0-9a-f]{12}$/); }
   assert.deepEqual(verifyReceiptChain(file), { ok: true, count: 2 });
   const ghost = path.join(dir, 'not_created_yet');

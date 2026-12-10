@@ -81,7 +81,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts USING fts5(text);`);
         if (!it || typeof it !== 'object') continue;
         const id = str(it.id); const text = str(it.text || it.title);
         if (!id || !text) continue;
-        const hash = sha(text); const hits = Math.max(0, Number(it.hits) || 0);
+        const hash = sha(text + '\u0000' + str(it.title)); const hits = Math.max(0, Number(it.hits) || 0);
         const cur = sel.get(str(kind), id);
         if (!cur) { const r = ins.run(str(kind), id, hash, str(it.title || text).slice(0, 200), hits, str(it.ts)); ftsIns.run(r.lastInsertRowid, text); stat.added += 1; }
         else if (cur.hash !== hash) { upd.run(hash, str(it.title || text).slice(0, 200), hits, str(it.ts), cur.rowid); ftsDel.run(cur.rowid); ftsIns.run(cur.rowid, text); stat.updated += 1; }

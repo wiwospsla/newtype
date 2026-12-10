@@ -18,7 +18,7 @@ const rcpt = (r) => {
   return { action: String(x.action ?? x.tool ?? x.name ?? ''), ok: typeof x.ok === 'boolean' ? x.ok : st !== null ? st < 400 : !strFail && x.success !== false && !x.error };
 };
 
-/** ① 目的势面裁剪：给世界形状戴上目的 P 的眼镜。potential=1/到目标的因果深度；inHorizon=前置全被 knownFacts 覆盖且非 sorry；residualR=没照到的显式剩余 */
+/** ① 目的势面裁剪：给世界形状戴上目的 P 的眼镜。potential=1/到目标的因果深度；inHorizon=【直接可执行】前置全被初始 knownFacts 覆盖且非 sorry（missing 即 directMissing）；closureReachable=【闭包可达】前置被 knownFacts 或前序节点产出的 post 覆盖（closureMissing 只列闭包后仍缺的）；residualR=没照到的显式剩余（按直接缺失） */
 export function projectPurposePotential({ worldNodes = [], goalPosts = [], knownFacts = [] } = {}) {
   const ns = nodesOf(worldNodes); const goals = new Set(strs(goalPosts)); const facts = new Set(strs(knownFacts));
   const producers = new Map();
@@ -33,13 +33,13 @@ export function projectPurposePotential({ worldNodes = [], goalPosts = [], known
   const have = new Set(facts); const fired = new Set();
   for (let again = true; again;) { again = false; for (const n of ns) if (!fired.has(n.id) && !n.isSorry && n.pre.every((p) => have.has(p))) { fired.add(n.id); n.post.forEach((p) => have.add(p)); again = true; } }
   const nodes = ns.map((n) => {
-    const missing = n.pre.filter((p) => !facts.has(p)); const d = depth.get(n.id);
-    return { id: n.id, potential: d ? r6(1 / d) : 0, inHorizon: missing.length === 0 && !n.isSorry, residualR: [...missing.map((p) => `missing:${p}`), ...(n.isSorry ? [`sorry:${n.id}`] : [])] };
+    const missing = n.pre.filter((p) => !facts.has(p)); const closureMissing = n.pre.filter((p) => !have.has(p)); const d = depth.get(n.id);
+    return { id: n.id, potential: d ? r6(1 / d) : 0, inHorizon: missing.length === 0 && !n.isSorry, directMissing: missing, closureMissing, closureReachable: closureMissing.length === 0 && !n.isSorry, residualR: [...missing.map((p) => `missing:${p}`), ...(n.isSorry ? [`sorry:${n.id}`] : [])] };
   });
   const graphConnected = nodes.some((x) => x.potential > 0);
   const reachableGoal = ns.some((n) => fired.has(n.id) && n.post.some((p) => goals.has(p)));
   const frontierIds = nodes.filter((x) => x.inHorizon && x.potential > 0).sort((a, b) => b.potential - a.potential || a.id.localeCompare(b.id)).map((x) => x.id);
-  return { ok: true, nodes, horizon: nodes.filter((x) => x.inHorizon).map((x) => x.id), frontier: frontierIds, residualR: [...new Set(nodes.flatMap((x) => x.residualR))],
+  return { ok: true, nodes, horizon: nodes.filter((x) => x.inHorizon).map((x) => x.id), closureHorizon: nodes.filter((x) => x.closureReachable).map((x) => x.id), reachableNodes: [...fired], frontier: frontierIds, residualR: [...new Set(nodes.flatMap((x) => x.residualR))],
     graphConnected, reachableGoal, missingHardPre: graphConnected && !reachableGoal ? [...new Set(ns.filter((n) => depth.has(n.id)).flatMap((n) => n.pre).filter((p) => !have.has(p)))] : [] };
 }
 

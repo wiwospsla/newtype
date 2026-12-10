@@ -158,3 +158,225 @@ test('批5/6/7(P1/P2) 回归：policy_plane NaN 配额拦截+dims clamp、agent_
   const fut = locateInBoundary(b, { x: 5 }, { nowMs: 1000, observedAtMs: 9_000_000 });
   assert.equal(fut.zone, 'STALE_EXPIRED', '未来时间戳观测绝不能判为 CORE_INSIDE');
 });
+
+// ───── 批 8/9/10 回归（idempotency / dynamic_storage / mcp_bridge / model_router / quota_guard） ─────
+test('B8-1 回归：idempotency.complete() 落盘抛错后释放 inflight，客户端可重试', async () => {
+  const { createIdempotencyStore } = await import('../cage-app/idempotency.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idem-'));
+  const store = createIdempotencyStore({ dataDir: dir });
+  const a = store.acquire({ key: 'k1', body: 'x' });
+  fs.mkdirSync(store.file, { recursive: true }); // 让 appendFileSync 因 EISDIR 抛错
+  assert.throws(() => a.complete({ status: 200, body: 'ok' }));
+  assert.equal(store.stats().inflight, 0, 'inflight 必须被释放');
+  fs.rmSync(store.file, { recursive: true });
+  const b = store.acquire({ key: 'k1', body: 'x' });
+  assert.equal(b.state, 'acquired', '重试必须能重新拿到占位而不是永久 inflight');
+});
+
+test('B9-2 回归：dynamic_storage.syncItems 同 id 同 text 仅 title 变化必须判 updated', async () => {
+  const { openDynamicStore } = await import('../cage-app/dynamic_storage.mjs');
+  const st = openDynamicStore(':memory:');
+  assert.equal(st.syncItems('k', [{ id: 'a', text: 'same text', title: 'T1' }]).added, 1);
+  const r = st.syncItems('k', [{ id: 'a', text: 'same text', title: 'T2' }]);
+  assert.equal(r.updated, 1);
+  assert.equal(r.unchanged, 0);
+  st.close();
+});
+
+test('B9-3 回归：mcp serveStdio 批次请求返回单个数组一行；全是通知不输出', async () => {
+  const { serveStdio } = await import('../cage-app/mcp_bridge.mjs');
+  const { PassThrough } = await import('node:stream');
+  const input = new PassThrough(); const output = new PassThrough();
+  let buf = ''; output.on('data', (d) => { buf += d; });
+  serveStdio({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-')), allowedRoot: os.tmpdir(), input, output });
+  input.write(`${JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }])}\n`);
+  input.write(`${JSON.stringify([{ jsonrpc: '2.0', method: 'notifications/initialized' }])}\n`);
+  await new Promise((r) => setTimeout(r, 100));
+  const lines = buf.split('\n').filter(Boolean);
+  assert.equal(lines.length, 1, '一个批次只能一行，全通知批次不输出');
+  const arr = JSON.parse(lines[0]);
+  assert.ok(Array.isArray(arr));
+  assert.deepEqual(arr.map((x) => x.id), [1, 2]);
+});
+
+test('B9-3b 回归：真实调用 runCageTool 两次，写入的两条收据 traceId 互不相同', async () => {
+  const { runCageTool } = await import('../cage-app/mcp_bridge.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b93b-'));
+  try {
+    runCageTool(dir, dir, 'query_experience_tree', { query: '同一个查询' });
+    runCageTool(dir, dir, 'query_experience_tree', { query: '同一个查询' });
+    const file = path.join(dir, 'execution_receipts.jsonl');
+    const rows = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.equal(rows.length, 2);
+    for (const r of rows) assert.match(r.traceId, /^mcp:query_experience_tree:[a-z0-9]+:[a-f0-9]+$/);
+    assert.notEqual(rows[0].traceId, rows[1].traceId);
+    assert.deepEqual(verifyReceiptChain(file), { ok: true, count: 2 });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('D1 回归：同 id 再次 enqueue 不得把已 markReplayed(ok) 的记录翻回未投递，attempts 取较大值', async () => {
+  const { createDlqStore } = await import('../cage-app/idempotency.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'd1-'));
+  try {
+    const q = createDlqStore({ dataDir: dir });
+    q.enqueue({ id: 'same', path: '/v1/x', status: 502, error: 'boom' });
+    q.markReplayed('same', { status: 200, ok: true });
+    q.enqueue({ id: 'same', path: '/v1/x', status: 502, error: 'boom again' });
+    assert.equal(q.list({ onlyPending: true }).length, 0, '已投递记录不得回到待处理');
+    const [it] = q.list({ onlyPending: false });
+    assert.equal(it.replayed, true);
+    assert.equal(it.replayStatus, 200);
+    assert.ok(it.lastReplayAt);
+    assert.equal(it.attempts, 2, 'attempts 取 max(旧累计 2, 新 1)');
+    // 未投递的同 id 再入队：仍为待处理，attempts 取较大值
+    q.enqueue({ id: 'p', attempts: 3 });
+    q.enqueue({ id: 'p', attempts: 1 });
+    const p = q.list().find((x) => x.id === 'p');
+    assert.equal(p.replayed, false);
+    assert.equal(p.attempts, 3);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('B10-4 回归：model_router 未知 stop_reason 原样透传，空值兜底 stop', async () => {
+  const { anthropicToOpenaiJson, anthropicSseChunkToOpenaiLines } = await import('../cage-app/model_router.mjs');
+  const mk = (r) => anthropicToOpenaiJson({ content: [{ type: 'text', text: 'x' }], stop_reason: r, usage: {} }, 'm').choices[0].finish_reason;
+  assert.equal(mk('refusal'), 'refusal');
+  assert.equal(mk('pause_turn'), 'pause_turn');
+  assert.equal(mk('end_turn'), 'stop');
+  assert.equal(mk('max_tokens'), 'length');
+  assert.equal(mk('tool_use'), 'tool_calls');
+  assert.equal(mk(''), 'stop');
+  const sse = anthropicSseChunkToOpenaiLines('message_delta', { delta: { stop_reason: 'refusal' } }, 'm', 'id1');
+  assert.match(sse, /"finish_reason":"refusal"/);
+});
+
+test('B10-5 回归：quota_guard.checkAndReserveQuota 原子预留，并发循环不超发', async () => {
+  const q = await import('../cage-app/quota_guard.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quota-'));
+  q.writeQuota(dir, { dailyMaxRequests: 3, dailyMaxTokens: 0 });
+  const results = await Promise.all(Array.from({ length: 10 }, async () => q.checkAndReserveQuota(dir, { model: 'm', totalTokens: 1 })));
+  assert.equal(results.filter((r) => r.allowed).length, 3);
+  assert.equal(q.readQuota(dir).usage.requests, 3);
+  assert.equal(results.find((r) => !r.allowed).reason, q.DAILY_QUOTA_EXCEEDED);
+  assert.equal(typeof q.checkQuotaAllowed, 'function');
+  assert.equal(typeof q.recordQuotaUsage, 'function');
+});
+
+// ───────────────────────── N1–N5 + P1-3 / P2-4 回归 ─────────────────────────
+const mkTmp = (t, p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)); t.after(() => fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })); return d; };
+
+test('N1 回归：pack_release 打包清单含三个规则文件', () => {
+  const src = fs.readFileSync(new URL('../tools/pack_release.mjs', import.meta.url), 'utf8');
+  for (const f of ['AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md']) assert.ok(src.includes(`'${f}'`), `${f} 必须在打包清单`);
+});
+
+test('N2 回归：磁盘回放发现 running（崩溃中断）的 run，重启后返回 RUN_INTERRUPTED，不重跑节点', async (t) => {
+  const dir = mkTmp(t, 'nt-n2-');
+  fs.mkdirSync(path.join(dir, 'agent'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'agent', 'runs.jsonl'), `${JSON.stringify({ runId: 'crash-1', kind: 'run_start', ts: new Date().toISOString(), nodes: [{ id: 'n1', worker: 'w', deps: [] }] })}\n`);
+  const ap = createAgentPlane({ dataDir: dir });
+  let calls = 0;
+  ap.registerWorker('w', async () => { calls += 1; return 'x'; });
+  const r = await ap.runDag({ runId: 'crash-1', nodes: [{ id: 'n1', worker: 'w' }] });
+  assert.deepEqual({ ok: r.ok, error: r.error, runId: r.runId, status: r.status, recovered: r.recovered }, { ok: false, error: 'RUN_INTERRUPTED', runId: 'crash-1', status: 'running', recovered: true });
+  assert.equal(calls, 0, '副作用节点绝不能被重跑');
+});
+
+test('N3 回归：kill_switch.json 的 halted 类型错 / 数组 / 非对象 一律按损坏上锁', (t) => {
+  for (const body of ['{"halted":"false"}', '{"halted":1}', '{"halted":null}', '[]', '"x"', '{}']) {
+    const dir = mkTmp(t, 'nt-n3-');
+    fs.writeFileSync(path.join(dir, 'kill_switch.json'), body, 'utf8');
+    const sec = createSecurityControlPlane({ dataDir: dir });
+    assert.equal(sec.isHalted(), true, `${body} 不得解除急停`);
+    assert.equal(sec.getStatus().reason, 'KILL_FILE_CORRUPTED');
+  }
+  const ok = mkTmp(t, 'nt-n3-ok-');
+  fs.writeFileSync(path.join(ok, 'kill_switch.json'), '{"halted":false}', 'utf8');
+  assert.equal(createSecurityControlPlane({ dataDir: ok }).isHalted(), false, '合法 halted:false 正常放行');
+});
+
+test('N4 回归：traceId 按 UTF-8 字节截断 <=128，不切坏多字节字符，且 storage_runtime <=220 行', (t) => {
+  const dir = mkTmp(t, 'nt-n4-');
+  const r = appendExecutionReceipt(dir, { traceId: '中'.repeat(100), upstream: 'u', model: 'm', status: 200, bytes: 1 });
+  assert.ok(Buffer.byteLength(r.traceId) <= 128, `got ${Buffer.byteLength(r.traceId)}`);
+  assert.equal(r.traceId, '中'.repeat(42), '128/3=42 个汉字，无半个字符');
+  assert.ok(!r.traceId.includes('�'));
+  const emoji = appendExecutionReceipt(dir, { traceId: '😀'.repeat(50), upstream: 'u', model: 'm', status: 200, bytes: 1 });
+  assert.equal(emoji.traceId, '😀'.repeat(32));
+  assert.equal(appendExecutionReceipt(dir, { traceId: 'abc', status: 1, bytes: 1 }).traceId, 'abc');
+  assert.equal(verifyReceiptChain(path.join(dir, 'execution_receipts.jsonl')).ok, true);
+  assert.ok(fs.readFileSync(new URL('../core/storage_runtime.mjs', import.meta.url), 'utf8').split('\n').length <= 221);
+});
+
+test('N5 回归：signal 已中止后外层 catch 抛非 AbortError，任务记 aborted 而非 failed', async (t) => {
+  const { createTaskRunner } = await import('../cage-app/task_runner.mjs');
+  const { createProjectRegistry } = await import('../cage-app/project_workspace.mjs');
+  const dataDir = mkTmp(t, 'nt-n5-'); const proj = mkTmp(t, 'nt-n5p-');
+  fs.writeFileSync(path.join(proj, 'package.json'), '{"name":"p"}');
+  const reg = createProjectRegistry(dataDir);
+  const p = reg.openProject({ projectDir: proj });
+  let runner; let taskId = null; let calls = 0;
+  const proxy = new Proxy(reg, { get(target, k) {
+    if (k !== 'getProject') return typeof target[k] === 'function' ? target[k].bind(target) : target[k];
+    return (id) => { calls += 1; if (calls === 2) { runner.abortTask(taskId, 'mid'); throw new Error('plain boom'); } return target.getProject(id); };
+  } });
+  runner = createTaskRunner({ projectRegistry: proxy, dataDir });
+  taskId = runner.startTask({ projectId: p.projectId, steps: [{ name: 's', run: async () => 1 }] }).taskId;
+  for (let i = 0; i < 100 && !['aborted', 'failed', 'completed'].includes(runner.getTask(taskId).status); i += 1) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(runner.getTask(taskId).status, 'aborted');
+});
+
+test('P1-3 回归：快照 rowCount 大于窗口行数时，窗口内新 chainId 仍触发 NEW_CANDIDATE', async (t) => {
+  const { runReviewB, DECISIONS_FILE, SNAPSHOT_FILE } = await import('../core/ab_loop.mjs');
+  const dir = mkTmp(t, 'nt-p13-');
+  fs.writeFileSync(path.join(dir, DECISIONS_FILE), `${JSON.stringify({ bucket: 'b', chainId: 'brand-new', success: true, reward: 1, ts: Date.now() })}\n`);
+  fs.writeFileSync(path.join(dir, SNAPSHOT_FILE), JSON.stringify({ generatedAt: new Date().toISOString(), rowCount: 5000, failRate: 0, buckets: { b: [{ id: 'old' }] }, shortChains: [] }));
+  const r = runReviewB(dir, { now: Date.now() });
+  assert.ok(r.signals.includes('NEW_CANDIDATE'), `signals=${r.signals}`);
+});
+
+test('P2-4 回归：euler_growth seq 连续递增（缓存/重启/坏尾行）', async (t) => {
+  const { recordGrowthStep } = await import('../core/euler_growth.mjs');
+  const dir = mkTmp(t, 'nt-p24-');
+  const seqs = [];
+  for (let i = 0; i < 5; i += 1) seqs.push(recordGrowthStep(dir, { runId: `r${i}`, bucket: 'b' }).row.seq);
+  assert.deepEqual(seqs, [0, 1, 2, 3, 4]);
+  fs.appendFileSync(path.join(dir, 'growth_steps.jsonl'), `${JSON.stringify({ seq: 5, runId: 'ext', bucket: 'b' })}\n`);
+  assert.equal(recordGrowthStep(dir, { runId: 'r6', bucket: 'b' }).row.seq, 6, '外部追加后缓存失效，读尾行');
+});
+
+test('P2-1 回归：readNegativeSpace 缓存命中且写后立即可见，返回值改动不污染缓存', async (t) => {
+  const ns = await import('../core/negative_space.mjs');
+  const dir = mkTmp(t, 'nt-p21-');
+  ns.addTaboo(dir, { pattern: 'rm -rf', reason: 'x' });
+  const a = ns.readNegativeSpace(dir); a.taboos.push({ pattern: 'junk' });
+  assert.equal(ns.readNegativeSpace(dir).taboos.length, 1);
+  ns.addTaboo(dir, { pattern: 'drop table', reason: 'y' });
+  assert.equal(ns.readNegativeSpace(dir).taboos.length, 2);
+});
+
+// ───────── 补充 v1 B1/B2/B3 回归 ─────────
+import { projectPurposePotential as _ppp } from '../core/mental_simulator.mjs';
+import { recordDecisionA as _rec, runReviewB as _rb } from '../core/ab_loop.mjs';
+import fsX from 'node:fs'; import osX from 'node:os'; import pathX from 'node:path';
+
+test('P1-6：多步链第二步前置由第一步产出 → closureReachable=true / closureMissing=[]，直接语义 inHorizon 不变', () => {
+  const r = _ppp({ worldNodes: [{ id: 'A', pre: [], post: ['x'] }, { id: 'B', pre: ['x'], post: ['goal'] }], goalPosts: ['goal'], knownFacts: [] });
+  const b = r.nodes.find((n) => n.id === 'B');
+  assert.equal(b.inHorizon, false); assert.deepEqual(b.directMissing, ['x']);
+  assert.equal(b.closureReachable, true); assert.deepEqual(b.closureMissing, []);
+  assert.deepEqual(r.closureHorizon.sort(), ['A', 'B']); assert.equal(r.reachableGoal, true);
+});
+
+test('P1-2/D3：晋升短链用真实 pre/post；缺省时由 combo 首尾派生，绝不落 domain:ab_loop 占位符', () => {
+  const d = fsX.mkdtempSync(pathX.join(osX.tmpdir(), 'abp-'));
+  try {
+    for (let i = 0; i < 3; i++) _rec(d, { chainId: 'c', success: true, combo: ['s1', 's2'], pre: ['has_messages'], post: ['http_2xx'] });
+    for (let i = 0; i < 3; i++) _rec(d, { chainId: 'c', success: true, combo: ['t1', 't2'] });
+    const { promoted } = _rb(d, { force: true });
+    const real = promoted.find((e) => e.steps[0] === 's1'); const derived = promoted.find((e) => e.steps[0] === 't1');
+    assert.deepEqual(real.pre, ['has_messages']); assert.deepEqual(real.post, ['http_2xx']);
+    assert.deepEqual(derived.pre, ['step:t1']); assert.deepEqual(derived.post, ['done:t2']);
+    assert.ok(!JSON.stringify(promoted).includes('domain:ab_loop'));
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});

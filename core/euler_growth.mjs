@@ -52,6 +52,21 @@ export function recordEulerField(dataDir, entry = {}) {
   return { ok: true, entry: row, slotCount: Object.keys(field.slots).length };
 }
 
+const _seqCache = new Map(); // file -> { size, next }
+/** O(1) 取下一个 seq：文件大小未变则用缓存，否则只读尾行 */
+function nextSeq(file) {
+  let size = 0; try { size = fs.statSync(file).size; } catch { return 0; }
+  const hit = _seqCache.get(file);
+  if (hit && hit.size === size) return hit.next;
+  if (size === 0) return 0;
+  const fd = fs.openSync(file, 'r');
+  try {
+    const len = Math.min(size, 65536); const buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean);
+    for (let i = lines.length - 1; i >= 0; i--) { try { const r = JSON.parse(lines[i]); if (Number.isInteger(r?.seq)) return r.seq + 1; } catch { /* 坏行 */ } }
+  } finally { fs.closeSync(fd); }
+  return readJsonl(file).length;
+}
 /** 追加一步成长轨迹。seq 由落盘顺序决定，调用方不能自报时序。 */
 export function recordGrowthStep(dataDir, step = {}) {
   const runId = str(step.runId);
@@ -61,11 +76,12 @@ export function recordGrowthStep(dataDir, step = {}) {
   if (!Number.isFinite(conflictCount) || conflictCount < 0) return { ok: false, reason: 'BAD_CONFLICT_COUNT' };
   const file = path.join(String(dataDir), STEP_FILE);
   const row = {
-    seq: readJsonl(file).length, ts: new Date().toISOString(), runId, bucket, conflictCount,
+    seq: nextSeq(file), ts: new Date().toISOString(), runId, bucket, conflictCount,
     birthStrategy: str(step.birthStrategy), usedStrategy: str(step.usedStrategy), passed: step.passed === true,
   };
   fs.mkdirSync(String(dataDir), { recursive: true });
   fs.appendFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
+  try { _seqCache.set(file, { size: fs.statSync(file).size, next: row.seq + 1 }); } catch { _seqCache.delete(file); }
   return { ok: true, row };
 }
 

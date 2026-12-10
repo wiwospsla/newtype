@@ -73,6 +73,15 @@ export function checkQuotaAllowed(dataDir) {
   };
 }
 
+/** 原子「校验 + 预留」：同步函数内串行完成 读-判-写（Node 单线程下不会被同进程并发打断），放行时立即记一次用量，防并发超发；超限不写 */
+export function checkAndReserveQuota(dataDir, opts = {}) {
+  const r = checkQuotaAllowed(dataDir);
+  if (!r.allowed) return r;
+  recordQuotaUsage(dataDir, opts);
+  const q = readQuota(dataDir);
+  return { ...r, usage: q.usage, reserved: true };
+}
+
 /** 记一次真实用量：按「今天 + 模型」累加 requests / promptTokens / completionTokens / totalTokens（只加不改，超 60 天自动丢最老一天） */
 export function recordQuotaUsage(dataDir, { model = '', promptTokens = 0, completionTokens = 0, totalTokens = 0 } = {}) {
   const prompt = n0(promptTokens);

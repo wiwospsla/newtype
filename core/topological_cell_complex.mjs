@@ -120,10 +120,11 @@ export function condenseFaceLossless(cx, faceId) {
   };
   const trial = clone({ cells0: cx.cells0, cells1: cx.cells1, cells2: cx.cells2 }); quotient(trial);
   const probe = computeTopologicalInvariants(trial);
-  if (!(probe.betti0 === before.betti0 && probe.betti1 === before.betti1)) return { ok: false, error: 'TOPOLOGY_DISTORTION_REJECTED' };
+  if (!(probe.betti0 === before.betti0 && probe.betti1 === before.betti1 && probe.eulerChar === before.eulerChar)) return { ok: false, error: 'TOPOLOGY_DISTORTION_REJECTED' };
   const rewired = quotient(cx);
   const after = computeTopologicalInvariants(cx); const distortion = gap(before, after);
   cx.condensed[faceId] = { repId, before, after, distortion, removed, rewired };
+  if (distortion !== 0) { expandFaceLossless(cx, faceId); return { ok: false, error: 'TOPOLOGY_DISTORTION_REJECTED', distortion }; } // Δbetti/Δeuler 任一非 0 即回滚，兑现“不失真”承诺
   return { ok: true, repId, before, after, distortion };
 }
 

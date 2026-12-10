@@ -67,7 +67,7 @@ function reviewSignals(rows, snap, now, cfg) {
   if (!snap) return rows.length ? ['STALE_SNAPSHOT'] : [];
   if (now - Date.parse(snap.generatedAt || 0) > cfg.ttlMs && rows.length > (snap.rowCount ?? 0)) signals.push('STALE_SNAPSHOT');
   const known = new Set(Object.values(snap.buckets ?? {}).flat().map((r) => r.id));
-  if (rows.slice(snap.rowCount ?? 0).some((r) => r.chainId && !known.has(r.chainId))) signals.push('NEW_CANDIDATE');
+  if (rows.some((r) => r.chainId && !known.has(r.chainId))) signals.push('NEW_CANDIDATE');
   const recent = rows.slice(-cfg.window);
   const rate = recent.length ? recent.filter((r) => !r.success).length / recent.length : 0;
   if (rate >= cfg.spikeAbs && rate - (snap.failRate ?? 0) >= cfg.spikeDelta) signals.push('FAIL_SPIKE');
@@ -87,7 +87,7 @@ export function runReviewB(dataDir, { now = Date.now(), force = false, ...over }
   const streaks = new Map(); // combo key -> { combo, streak }
   for (const r of rows) {
     if (r.chainId) { const x = ((stats[r.bucket] ??= {})[r.chainId] ??= { n: 0, sum: 0 }); x.n += 1; x.sum += Number(r.reward) || 0; }
-    if (Array.isArray(r.combo)) {
+    if (Array.isArray(r.combo) && r.combo.length) {
       const key = r.combo.join('>');
       const s = streaks.get(key) ?? { combo: r.combo, streak: 0 };
       s.streak = r.success ? s.streak + 1 : 0;
@@ -113,8 +113,8 @@ export function runReviewB(dataDir, { now = Date.now(), force = false, ...over }
     const contentHash = crypto.createHash('sha256').update(JSON.stringify({ combo: s.combo })).digest('hex').slice(0, 12);
     if (s.streak >= PROMOTE_STREAK && !shortChains.some((c) => c.key === key || c.contentHash === contentHash)) {
       const entry = {
-        id: `sc-ab-${contentHash.slice(0, 10)}`, name: key.slice(0, 60), pre: s.pre ?? ['domain:ab_loop'], steps: s.combo,
-        post: s.post ?? [`solved:${contentHash.slice(0, 8)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],
+        id: `sc-ab-${contentHash.slice(0, 10)}`, name: key.slice(0, 60), pre: s.pre ?? [`step:${s.combo[0]}`], steps: s.combo,
+        post: s.post ?? [`done:${s.combo.at(-1)}`], fallback: '晋升自连续成功组合；失败回退人工复核', purposeHints: ['ab_loop'],
         source: 'ab_loop:promote', contentHash, key, chain: s.combo, streak: s.streak, promotedAt: new Date(now).toISOString(),
       };
       shortChains.push(entry); promoted.push(entry);

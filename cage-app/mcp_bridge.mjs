@@ -254,7 +254,7 @@ export function runCageTool(dataDir, allowedRoot, name, args = {}) {
   try {
     if (dataDir && fs.existsSync(String(dataDir))) {
       const raw = JSON.stringify(out) || '';
-      appendExecutionReceipt(dataDir, { traceId: `mcp:${name}`, upstream: 'local_mcp', model: 'tool_runtime', status: 200, bytes: Buffer.byteLength(raw), bodySha12: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12), kind: 'mcp_tool_exec' });
+      appendExecutionReceipt(dataDir, { traceId: `mcp:${name}:${Date.now().toString(36)}:${crypto.randomBytes(3).toString('hex')}`, upstream: 'local_mcp', model: 'tool_runtime', status: 200, bytes: Buffer.byteLength(raw), bodySha12: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12), kind: 'mcp_tool_exec' });
     }
   } catch (e) { process.stderr.write(`[mcp_bridge] execution_receipt_failed: ${String(e?.message || e)}\n`); }
   return out;
@@ -303,7 +303,8 @@ export function serveStdio({ dataDir, allowedRoot = '', input = process.stdin, o
   rl.on('line', (line) => {
     const t = line.trim(); if (!t) return;
     let msg; try { msg = JSON.parse(t); } catch { return; } // 连 JSON 都不是的半包/脏行：没有 id 可回填，直接跳过，绝不崩
-    for (const m of Array.isArray(msg) ? msg : [msg]) { const r = handler(m); if (r) output.write(`${JSON.stringify(r)}\n`); }
+    if (Array.isArray(msg)) { const rs = msg.map((m) => handler(m)).filter(Boolean); if (rs.length) output.write(`${JSON.stringify(rs)}\n`); return; } // JSON-RPC 2.0 批次：单个数组一行返回，通知不回，全是通知则不输出
+    const r = handler(msg); if (r) output.write(`${JSON.stringify(r)}\n`);
   });
   rl.on('close', () => { try { process.exit(0); } catch { /* 已在退出 */ } });
   return handler;
