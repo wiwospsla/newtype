@@ -237,5 +237,35 @@
    - 已真接进 `tools/coder_microkernel_sources.mjs`（`blueprint_flow_sensor` 经 `INJECT_STEP` 实时喂给 AI）、`tools/caged_coder.mjs`（<= 755 行）、`tools/cold_start_repo.mjs`（<= 125 行多模态冷启动）、`cage-app/proxy.mjs`（18900 主网关）与 `cage-app/admin_api.mjs`（`GET /api/world/field-bridge`）；外部重型边车经 `tools/multimodal_runtime_adapter.mjs` 热插拔（Ollama 向量 / ComfyUI+LoRA 扩散 / 便宜 LLM）。
 
 3. 固定研发协同红线（五角色绝对隔离 + 双轮数理交锋）：
-   - 凡涉及上层公式/不变量，必须执行「Gemini × GPT-6.2-Sol 纯数理双轮针锋相对」（严禁吹捧、严禁向 GPT 问工程架构），打透全部奇点再由无笼 Claude 落盘，随后由无紧箍咒 DeepSeek 定向单部件搜真 Bug + 独立干净临时目录全量验真（`806/806` pass、`0 fail`、`0 skip`、`bench:ab` & `audit:arch` exit 0），再同步 `D:\newtype_github_pub` `v1.0.0`。
+   - 凡涉及上层公式/不变量，必须执行「Gemini × GPT-6.2-Sol 纯数理双轮针锋相对」（严禁吹捧、严禁向 GPT 问工程架构），打透全部奇点再由无笼 Claude 落盘，随后由无紧箍咒 DeepSeek 定向单部件搜真 Bug + 独立干净临时目录全量验真，再同步 `D:\newtype_github_pub` `v1.0.0`。
+
+================================================================================
+【十一、2026-12-10 生产化、数据流组件、四大控制平面与好视图神经拓扑总补录（#804–#894）】
+--------------------------------------------------------------------------------
+1. 生产网关与企业级数据流部件（从“能跑”升级为“可扛线上流量与流水线编排”）：
+   - `cage-app/production_governor.mjs`：TTFT 与总耗时滑窗 P50/P95/P99、按上游分桶并发舱壁（429 + `Retry-After` + TTL 防泄漏回收）、灰度分流与自动熔断回滚、W3C `traceparent` 透传、非阻塞 OTLP JSON 与零依赖 Sentry Envelope 上报；
+   - `cage-app/idempotency.mjs` + `tools/dlq_cli.mjs`：`Idempotency-Key` + 请求体 SHA-256 指纹回放（流式带幂等键明确拒 400、处理中 409、同键异体 422、重启自动恢复）、死信队列 `dlq.jsonl`（入队强制字段级敏感脱敏 `***REDACTED***`，支持 `newtype dlq list|replay`）；
+   - `cage-app/drain.mjs`：真优雅排水（收到停机信号先将 `/api/readyz` 翻 503、新请求 503 + `Retry-After`，等在途流式响应排空或超时再强断）；
+   - `tools/batch.mjs`：JSONL 批处理 + 断点续跑 + 固定退出码（0 全成功 / 2 部分失败 / 1 系统错）+ HMAC-SHA256 签名 Webhook（5xx 指数退避，最终失败入 DLQ）；
+   - 容器化与多平台 CI：`Dockerfile`（`node:24-alpine` 非 root + `HEALTHCHECK`）、`docker-compose.yml`、`.env.example`、`.coderabbit.yaml`、`tools/claude-local.cmd`、`tools/codex-local.cmd`、`tools/load_test_gateway.mjs`（`npm run bench:load`），MIT License。
+
+2. 四大生产架构平面（防 76 核孤岛化的统一骨架）：
+   - `cage-app/plane_bus.mjs`：统一 `PlaneEvent` 进程内与 `plane_events.jsonl` 持久化总线；
+   - `cage-app/policy_plane.mjs`：声明式 `policy.json` + 五维非补偿 PDP（`dry-run` / `enforce` + `decision_log.jsonl`）；
+   - `cage-app/eval_plane.mjs`：强制脱敏零密钥泄漏采集（`data/eval/cases.jsonl`）+ 离线回放打分；
+   - `cage-app/state_plane.mjs`：纯只读不持写锁的三本账快照镜像（`snapshots.jsonl`）+ `diff` + `alignCheck`；
+   - `cage-app/agent_plane.mjs`：3-Agent 运行时 DAG + Kahn 环检测 + 单向状态机 + 幂等 Saga 逆序补偿回滚（防死循环）。
+
+3. 好视图神经拓扑 × 谦卑试探循环 × 反黑箱三栏透明工作台：
+   - **元统一**：世界 = 异质多性质交织的立体流形；好视图 = 性质 × 行为（广义泡壁 × 泡内），直接定维；多张好视图的交叠构成神经拓扑（Nerve Theorem）且内部递归嵌套子视图；
+   - `cage-app/view_sense_engine.mjs`：5 个同源感官算子（重合注意力 $A(e)$、无稀释双落差 $(\Delta, D)$、神经复形 $\beta_1$ 环洞与层粘合、动作前后漂移、带 $M=0$ 停止与最小编号破平局的 VoI 探针），直接调用 7 个既有 `core/` 核心；
+   - `cage-app/active_view_loop.mjs` + `core/mediator_governor.mjs`（`sourceFromViewSense`、`routeFuzzyIntent`）+ `tools/probe_cli.mjs`：打通 `detect_host_tools` 与 `multimodal_runtime_adapter`，落实「谦卑假设卡」（置信上限 0.95、超额改善不误判失败、噪声带连停 5 步或退化严格换工具/跨刻度跃迁）与有界主观动势能 $K < 1$、非补偿 4 维进度条；
+   - **人话化三界面**：
+     * `/`（`user_ui.html`）：Spotlight 一句话模糊唤起 + `Ctrl+K` 4 维分类综合搜索（`cockpit_search.mjs`）+ 常驻退路灯（`human_cockpit.mjs` 三态可撤销确认五元组）；
+     * `/studio`（`studio_ui.html` + `studio_catalog.mjs` + `DESIGN.md`）：`n8n × ComfyUI` 反黑箱三栏透明工作台（左输入 / 中可调开关与滑块 / 右实时结果，全人话界面）；
+     * `/metrics`（`metrics_ui.html`）：零黑话实时运行监控页 + `/api/metrics?format=prometheus` 原始运维文本。
+
+4. 永久固化流程与最新验真基线：
+   - 流程固化文档：`NEWTYPE_4ROLE_WORKFLOW.md`（SOP v2：宽搜理论 → 搜架构与双轮纯数理对抗 → 全项目与大包对账 → 4 角色落地与谦卑试探 → 架构师与 `strict-bug-hunter` 排 Bug → 混沌压测/多模态大工程验收与干净目录 CI）；
+   - 最新干净目录基线：76 个 `core/` 轻核，`npm test` **915/915 全绿（0 fail, 0 skip）** + `audit:arch` + `bench:load` + `bench:ab` 全 exit 0，含 6 关全仓混沌压测（`tests/full_repo_chaos_stress.test.mjs`）与多模态大工程施工前全链路实测（`tests/multimodal_mega_project_e2e.test.mjs`）。
 ================================================================================

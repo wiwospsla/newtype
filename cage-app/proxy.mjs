@@ -260,7 +260,7 @@ const cookieHeader = (sid, secure = false) => `${COOKIE_NAME}=${sid}; HttpOnly; 
 const isSecureReq = (req) => Boolean(req.socket?.encrypted) || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
 const NO_STORE = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 /** 页面路由：全部纯静态 HTML，响应体里绝不含口令 —— 带全套浏览器头 curl 也只能拿到这份静态文件 */
-const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/studio': 'studio_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
+const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/studio': 'studio_ui.html', '/metrics': 'metrics_ui.html', '/monitor': 'metrics_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
 function resolveTarget(upstream, reqUrl) {
   const target = new URL(upstream);
   const base = target.pathname.replace(/\/+$/, '');

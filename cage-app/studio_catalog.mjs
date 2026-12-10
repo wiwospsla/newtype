@@ -4,7 +4,7 @@ import { evaluateViewSense } from './view_sense_engine.mjs';
 import { searchAndClassify } from './cockpit_search.mjs';
 import { detectHostTools } from '../tools/detect_host_tools.mjs';
 
-export const GROUPS = ['输入与读取', '认知平面', '主动探测工具', '输出与检索'];
+export const GROUPS = ['我有什么与要做什么', '检查与把关', '自动探测', '查询与结果'];
 
 const rng = (key, label, min, max, step, def, hint = '') => ({ key, label, type: 'range', min, max, step, default: def, hint });
 const sw = (key, label, def, hint = '') => ({ key, label, type: 'switch', default: def, hint });
@@ -19,27 +19,27 @@ const SAMPLE_VIEWS = [
 ];
 
 export const STUDIO_NODES = [
-  { id: 'active_probe', group: '主动探测工具', name: '主动谦卑试探与 4 感循环', desc: '跑一轮试探：假设 → 探测本机工具 → 更新信心，输出距离/刻度/进度/退路 4 感。',
+  { id: 'active_probe', group: '自动探测', name: '自动试探与进度测速', desc: '让系统自己试探一轮：看看离目标还差多远、推进快不快、有没有卡住，需不需要换工具。',
     input: { purpose: '把经验检索页做成三栏透明工作台', desiredEntities: ['studio', 'catalog'], actualEntities: ['catalog'] },
-    params: [rng('expectedDrop', '预期距离下降 expectedDrop', 0, 1, 0.01, 0.1, '本轮假设能把距离 D 压低多少，越大越激进')] },
-  { id: 'view_sense', group: '认知平面', name: '递归好视图神经拓扑与 β1 环洞', desc: '多视图一致性推演：注意力、视差、高置信冲突告警、β1 环洞。',
+    params: [rng('expectedDrop', '预期这一轮能缩近多少距离', 0, 1, 0.01, 0.1, '数值越大表示期望这一步进步越大')] },
+  { id: 'view_sense', group: '检查与把关', name: '多角度交叉查冲突与盲区', desc: '把不同来源的信息放一起比对：找出互相打架的地方和还没盖住的盲区。',
     input: { views: SAMPLE_VIEWS, probes: [], targets: [], bridges: [] },
-    params: [rng('tau', '高置信阈值 tau', 0.1, 1, 0.05, 0.7, '置信度 ≥ tau 才参与冲突判定'), rng('c0', '先验置信 c0', 0.05, 1, 0.05, 0.5)] },
-  { id: 'cockpit_search', group: '输出与检索', name: '经验/教训 4 维智能分类检索', desc: '只读检索经验/教训/规则，按 kind/scene/severity/lengthBucket 分类。',
+    params: [rng('tau', '多确信才算真冲突', 0.1, 1, 0.05, 0.7, '可信度高于这个值才会拉响冲突警报'), rng('c0', '基础起步成本', 0.05, 1, 0.05, 0.5, '防止免费工具无限抢跑的最小固定成本')] },
+  { id: 'cockpit_search', group: '查询与结果', name: '经验与教训分类搜索', desc: '按类型、场景、重要程度和长短，快速搜历史经验和踩过的坑。',
     input: { q: '' },
-    params: [sel('kind', '类别 kind', ['', 'experience', 'lesson', 'rule'], ''), sel('severity', '严重度 severity', ['', 'high', 'medium', 'low'], ''), sel('sort', '排序 sort', ['recent', 'hits', 'severity', 'shortest'], 'recent'), sw('cleanOnly', '仅干净条目 cleanOnly', true, '过滤自动采集的噪音'), numb('pageSize', '每页条数 pageSize', 1, 100, 10)] },
-  { id: 'purpose_loop', group: '输入与读取', name: '双向目的编译与 Policy 预检', desc: '把一句目的编译成约束，并用策略平面预检红线（只预览，不入库）。',
+    params: [sel('kind', '查哪一类', ['', 'experience', 'lesson', 'rule'], ''), sel('severity', '重要程度', ['', 'high', 'medium', 'low'], ''), sel('sort', '怎么排序', ['recent', 'hits', 'severity', 'shortest'], 'recent'), sw('cleanOnly', '只看清爽人话（隐藏系统噪音）', true, '自动隐藏程序抓进来的长串报错堆栈'), numb('pageSize', '每页显示几条', 1, 100, 10)] },
+  { id: 'purpose_loop', group: '我有什么与要做什么', name: '目标翻译与红线预检', desc: '把你的一句大白话翻译成清晰要求，提前检查有没有撞红线（只预览，绝不乱改数据）。',
     input: { purpose: '帮我整理经验库，但不要删除任何文件' },
-    params: [sel('mode', '模式 mode', ['preview'], 'preview', '工作台只允许 preview，确认入库需口令')] },
-  { id: 'policy_plane', group: '认知平面', name: '五维非补偿策略 PDP 仿真', desc: '五维罗盘 P/C/O/L/I 各自独立对照阈值，任一维不达标即否决。',
+    params: [sel('mode', '运行方式', ['preview'], 'preview', '工作台默认只预览不落盘，安全无副作用')] },
+  { id: 'policy_plane', group: '检查与把关', name: '五项红线逐条把关', desc: '目的、证据、操作、退路、主动权五项各自独立检查，任何一项不达标就拦下来，不能拿别的项凑数。',
     input: { model: 'claude-sonnet', compass: { P: 0.8, C: 0.7, O: 0.6, L: 0.9, I: 0.5 } },
-    params: [rng('overrideI', '覆盖 I 维分数', 0, 1, 0.05, 0.5, '临时改写 compass.I，观察非补偿否决'), sw('applyOverride', '启用 I 维覆盖', false)] },
-  { id: 'state_plane', group: '认知平面', name: '三本账只读快照与对账', desc: '收据 / 信念 / 闭环三本账的只读快照与对齐检查。',
+    params: [rng('overrideI', '临时调整第 5 项（主动权）分数', 0, 1, 0.05, 0.5, '拉低到 0.3 以下试试看会不会立刻被拦下'), sw('applyOverride', '启用临时调整', false)] },
+  { id: 'state_plane', group: '检查与把关', name: '三本账只读对账', desc: '只看不改，把执行记录、已确认事实和待办收口三本账核对一遍，看看有没有对不上或损坏的行。',
     input: {},
-    params: [sw('includeSnapshot', '附带完整快照', true)] },
-  { id: 'host_tools', group: '输入与读取', name: '本机可用工具能力边界雷达', desc: '探测本机 node/git/python 等是否可用（只读版本探针）。',
+    params: [sw('includeSnapshot', '同时显示详细快照', true)] },
+  { id: 'host_tools', group: '我有什么与要做什么', name: '检查电脑上有哪些工具可用', desc: '只读检查本机装没装 node、git、python、docker 等常用命令行工具。',
     input: { probes: null },
-    params: [numb('timeoutMs', '单探针超时 timeoutMs', 200, 5000, 2000)] },
+    params: [numb('timeoutMs', '单个工具检查超时（毫秒）', 200, 5000, 2000)] },
 ];
 
 export const studioCatalog = () => ({ ok: true, groups: GROUPS, nodes: STUDIO_NODES });

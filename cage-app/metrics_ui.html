@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NewType · 实时运行监控</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --line:#e2e8f0; --fg:#0f172a; --muted:#64748b; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --brand:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:12px 18px; background:var(--card); border-bottom:1px solid var(--line); }
+  header b { font-size:16px; }
+  header a { color:var(--brand); text-decoration:none; }
+  header .sp { margin-left:auto; display:flex; gap:12px; align-items:center; }
+  main { max-width:1040px; margin:18px auto; padding:0 16px; display:grid; gap:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .k { color:var(--muted); font-size:12.5px; }
+  .card .v { font-size:24px; font-weight:700; margin:4px 0; }
+  .card .s { color:var(--muted); font-size:12px; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--brand); color:var(--brand); }
+  pre { margin:0; white-space:pre-wrap; word-break:break-all; font:12.5px/1.5 ui-monospace,Consolas,monospace; background:#f1f5f9; padding:10px; border-radius:8px; max-height:320px; overflow:auto; }
+</style>
+</head>
+<body>
+<header>
+  <b>📊 实时运行监控（人话版）</b>
+  <span id="statusBadge" class="ok">● 连接中…</span>
+  <div class="sp">
+    <button type="button" onclick="refresh()">🔄 立即刷新</button>
+    <a href="/studio">🎛️ 三栏工作台</a>
+    <a href="/">← 返回首页</a>
+  </div>
+</header>
+<main>
+  <div class="grid">
+    <div class="card"><div class="k">系统状态</div><div class="v" id="mHealth">—</div><div class="s" id="mUp">刷新中…</div></div>
+    <div class="card"><div class="k">总共处理请求</div><div class="v" id="mReqs">—</div><div class="s" id="mRej">并发保护拦下 — 次</div></div>
+    <div class="card"><div class="k">首次响应速度（多数 / 慢时）</div><div class="v" id="mTtft">—</div><div class="s" id="mTotal">完整回答耗时 —</div></div>
+    <div class="card"><div class="k">灰度切流保护</div><div class="v" id="mCanary">—</div><div class="s" id="mSentry">错误上报 —</div></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b>原始监控文本（给 Grafana / 运维工具抓取用）</b>
+      <a href="/api/metrics?format=prometheus" target="_blank">打开纯文本接口 ↗</a>
+    </div>
+    <pre id="rawProm">正在拉取…</pre>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function refresh() {
+  try {
+    const [h, m, p] = await Promise.all([
+      fetch('/api/healthz').then((r) => r.json()),
+      fetch('/api/metrics').then((r) => r.json()),
+      fetch('/api/metrics?format=prometheus').then((r) => r.text()),
+    ]);
+    const prod = m.production || {};
+    const lat = prod.latency || {};
+    const bh = prod.bulkhead || {};
+    const cn = prod.canary || {};
+    $('statusBadge').textContent = h.ok ? '● 正常运行（每 3 秒自动刷新）' : '● 异常';
+    $('statusBadge').className = h.ok ? 'ok' : 'bad';
+    $('mHealth').textContent = h.ok ? '正常' : '异常';
+    $('mHealth').className = 'v ' + (h.ok ? 'ok' : 'bad');
+    $('mUp').textContent = '最近刷新：' + new Date().toLocaleTimeString();
+    const totalReqs = (bh.admittedTotal || 0) + (bh.rejectedTotal || 0);
+    $('mReqs').textContent = String(totalReqs) + ' 次';
+    $('mRej').textContent = '并发超载保护拦下 ' + (bh.rejectedTotal || 0) + ' 次，当前正在跑 ' + (bh.activeTotal || 0) + ' 个';
+    const t50 = lat.ttft?.p50 ?? 0, t95 = lat.ttft?.p95 ?? 0;
+    const all50 = lat.total?.p50 ?? 0, all95 = lat.total?.p95 ?? 0;
+    $('mTtft').textContent = t50 + 'ms / ' + t95 + 'ms';
+    $('mTotal').textContent = '完整耗时：多数 ' + all50 + 'ms，较慢 ' + all95 + 'ms';
+    $('mCanary').textContent = cn.rolledBack ? '已自动退回' : (cn.enabled ? '灰度开启' : '全量稳定');
+    $('mCanary').className = 'v ' + (cn.rolledBack ? 'warn' : 'ok');
+    $('mSentry').textContent = '链路追踪上报 ' + (prod.otelExported || 0) + ' 条 · 报错上报 ' + (prod.sentryExported || 0) + ' 条';
+    $('rawProm').textContent = p;
+  } catch (e) {
+    $('statusBadge').textContent = '● 暂时连不上监控接口';
+    $('statusBadge').className = 'bad';
+    $('rawProm').textContent = '拉取失败：' + (e?.message || e);
+  }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

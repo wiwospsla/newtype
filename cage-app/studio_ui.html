@@ -58,38 +58,39 @@
 <body>
 <header id="studioTop">
   <span class="logo">🎛️ NewType 透明工作台</span>
-  <input id="studioLocateInput" type="search" autocomplete="off" placeholder="聚光灯定位：输入 经验 / 进度 / 策略 / 视图 / 主动探测 …" aria-label="快速定位模块" />
+  <input id="studioLocateInput" type="search" autocomplete="off" placeholder="想找啥直接输人话：经验 / 进度 / 红线 / 冲突 / 对账 / 工具 …" aria-label="快速定位模块" />
   <div id="senseLights" aria-live="polite">
-    <span class="lamp" id="lampD"><i></i>距离 D <b>—</b></span>
-    <span class="lamp" id="lampScale"><i></i>刻度 <b>—</b></span>
-    <span class="lamp" id="lampProgress"><i></i>进度 <b>—</b></span>
-    <span class="lamp" id="lampRetreat"><i></i>退路 <b>—</b></span>
+    <span class="lamp" id="lampD"><i></i>离目标差距 <b>—</b></span>
+    <span class="lamp" id="lampScale"><i></i>当前范围 <b>—</b></span>
+    <span class="lamp" id="lampProgress"><i></i>完成度 <b>—</b></span>
+    <span class="lamp" id="lampRetreat"><i></i>能否撤回 <b>—</b></span>
   </div>
+  <a class="back" href="/metrics">📊 实时监控</a>
   <a class="back" href="/">← 返回简版</a>
 </header>
 <div id="studioBody">
   <nav id="studioSidebar" aria-label="可调模块目录">
-    <input id="moduleFilter" type="search" autocomplete="off" placeholder="过滤模块…" aria-label="过滤模块" />
+    <input id="moduleFilter" type="search" autocomplete="off" placeholder="搜一下左侧功能…" aria-label="过滤模块" />
     <div id="moduleList"></div>
   </nav>
   <main id="studioMain">
     <div id="nodeHead"><b id="nodeName">加载中…</b><span id="nodeDesc"></span></div>
     <div id="triPane">
-      <section class="panel" id="panelInput" aria-label="INPUT 输入">
-        <h3>INPUT · 输入（可直接编辑）<button class="act" id="resetInputBtn" type="button">还原示例</button></h3>
+      <section class="panel" id="panelInput" aria-label="输入内容">
+        <h3>输入内容（可以直接改）<button class="act" id="resetInputBtn" type="button">恢复示例</button></h3>
         <div class="body"><textarea id="inputArea" spellcheck="false"></textarea><div id="inputErr"></div></div>
       </section>
-      <section class="panel" id="panelParams" aria-label="PARAMS 参数">
-        <h3>PARAMS · 可调参数<button class="act" id="resetParamsBtn" type="button">默认值</button></h3>
+      <section class="panel" id="panelParams" aria-label="可调开关与滑块">
+        <h3>可调开关与数值<button class="act" id="resetParamsBtn" type="button">恢复默认</button></h3>
         <div class="body" id="paramsBody"></div>
       </section>
-      <section class="panel" id="panelOutput" aria-label="OUTPUT 输出">
-        <h3>OUTPUT · 输出<span><button class="act primary" id="runNodeBtn" type="button">▶ 单步透明执行</button> <button class="act" id="copyOutBtn" type="button">📋 复制输出 JSON</button></span></h3>
+      <section class="panel" id="panelOutput" aria-label="运行结果">
+        <h3>运行结果<span><button class="act primary" id="runNodeBtn" type="button">▶ 跑一下看结果</button> <button class="act" id="copyOutBtn" type="button">📋 复制结果</button></span></h3>
         <div class="body">
-          <div id="metaRow"><span id="metaNode">节点 —</span><span id="metaDur">耗时 —</span><span id="metaHash">SHA-256 —</span></div>
+          <div id="metaRow"><span id="metaNode">当前功能 —</span><span id="metaDur">用时 —</span><span id="metaHash">防篡改指纹 —</span></div>
           <div id="senseBars"></div>
           <div id="alerts"></div>
-          <pre id="outputJson" class="empty">点击「▶ 单步透明执行」查看结构化输出。</pre>
+          <pre id="outputJson" class="empty">点右上角「▶ 跑一下看结果」立刻看到实时结果。</pre>
         </div>
       </section>
     </div>

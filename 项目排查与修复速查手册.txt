@@ -1,6 +1,6 @@
 ================================================================================
 《NewType 项目排查、维护与修 Bug 速查手册》（方便任意 AI / 工程师直接上手修）
-更新时间：2026-12-09 | 基线：75 个 core/ 轻核，独立干净临时目录 `npm test` 806/806 全绿（0 fail, 0 skip）+ `bench:ab` & `audit:arch` exit 0 | 零外部 npm 依赖
+更新时间：2026-12-10 | 基线：76 个 core/ 轻核，独立干净临时目录 `npm test` 915/915 全绿（0 fail, 0 skip）+ `audit:arch` / `bench:load` / `bench:ab` 全 exit 0 | 零外部 npm 依赖 | MIT License
 ================================================================================
 
 【一、不可触碰的 6 条硬红线（动手前先读）】
@@ -106,7 +106,23 @@
 - [坑6] `cage-app/user_ui.html` 新增器官打破 `WORLD_JSON` 末尾正则测试
   -> 规矩：新增只读器官一律插在 `WORLD_JSON` 中 `'refinery', 'atlas']` 之前，并同步加入 `ORGANS` 与 `admin_api.mjs`。
 - [坑7] `tools/act_guard.mjs` 或 `tools/self_evolving_loop.mjs` 行数超单测上限
-  -> 规矩：保持 `act_guard.mjs <= 145` 行、`self_evolving_loop.mjs <= 165` 行，大功能外置到独立 `core/*.mjs`。
+  -> 规矩：保持 `act_guard.mjs <= 145` 行、`self_evolving_loop.mjs <= 165` 行、`core/mediator_governor.mjs <= 175` 行、`tools/cli.mjs <= 170` 行、`tools/mcp_server.mjs <= 205` 行，大功能外置到独立模块。
+- [坑8] 云端 Linux/Windows CI 中使用 `fs.statSync().mtimeMs` 断言文件未改，导致 `git checkout` 同秒签出随机翻车
+  -> 规矩：测试严禁用 `mtimeMs` 判文件是否被改动，改用内容正则与行数上限断言；Windows 下 `core/negative_space.mjs` 写盘后必须主动 `_bloomCache.delete(file)`。
+- [坑9] `proxy.mjs` 命名路由处理器返回纯文本（如 Prometheus 指标）被统一 `JSON.stringify` 吞成 `{}`
+  -> 已修：`proxy.mjs` 在 `dispatchRoute` 后优先检查 `typeof routed.text === 'string'` 并按 `routed.contentType` 输出；浏览器可读监控页挂在 `/metrics`（`cage-app/metrics_ui.html`）。
+
+【四·附、最新全仓生产与工作台入口速查（2026-12-10）】
+--------------------------------------------------------------------------------
+- 网页端入口（启动网关后默认 18900 或体验端口 18910）：
+  * `/`               Spotlight 一句话唤起 + Ctrl+K 四维分类综合搜索 + 常驻退路灯（`cage-app/user_ui.html`）
+  * `/studio`         三栏反黑箱透明工作台（左输入 | 中可调开关与数值 | 右实时结果，`cage-app/studio_ui.html` + `studio_catalog.mjs`）
+  * `/metrics`        人话版实时运行监控页（每 3 秒自动刷新，`cage-app/metrics_ui.html`），原始文本在 `/api/metrics?format=prometheus`
+  * `/warden`         管理与实时 Diff 面板（`cage-app/panel.html`）
+  * `/api/openapi.json` 标准 OpenAPI 3.0.3 接口描述
+- 命令行入口：`node tools/cli.mjs doctor | graymodel | guard | probe | handoff | dlq | batch`
+- 压测与验收：`npm test`（915+ 项） / `npm run audit:arch`（含 `callGraphAudit`） / `npm run bench:load` / `npm run bench:ab`
+- 关键新测试：`tests/full_repo_chaos_stress.test.mjs`（6 关全仓混沌压测）、`tests/multimodal_mega_project_e2e.test.mjs`（多模态大工程施工前全链路）、`tests/studio_glassbox_ui.test.mjs`、`tests/active_view_humble_loop.test.mjs`、`tests/view_sense_topology.test.mjs`。
 
 ================================================================================
 【五、当前遗留微调项（诚实标注，方便后续一刀切）】
