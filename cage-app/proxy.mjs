@@ -60,6 +60,7 @@ import { searchAndClassify } from './cockpit_search.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Box Studio 三栏透明工作台
+import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
 import { createHumanCockpit } from './human_cockpit.mjs'; // 人类驾驶舱：五维罗盘 + 白模地形 + 退路灯
 import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
@@ -260,7 +261,7 @@ const cookieHeader = (sid, secure = false) => `${COOKIE_NAME}=${sid}; HttpOnly; 
 const isSecureReq = (req) => Boolean(req.socket?.encrypted) || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
 const NO_STORE = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 /** 页面路由：全部纯静态 HTML，响应体里绝不含口令 —— 带全套浏览器头 curl 也只能拿到这份静态文件 */
-const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/studio': 'studio_ui.html', '/metrics': 'metrics_ui.html', '/monitor': 'metrics_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
+const PAGES = { '/': 'user_ui.html', '/user': 'user_ui.html', '/studio': 'studio_ui.html', '/workspace': 'workspace_ui.html', '/metrics': 'metrics_ui.html', '/monitor': 'metrics_ui.html', '/warden': 'panel.html', '/panel': 'panel.html' };
 function resolveTarget(upstream, reqUrl) {
   const target = new URL(upstream);
   const base = target.pathname.replace(/\/+$/, '');
@@ -480,6 +481,15 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     { method: 'POST', path: '/api/cockpit/summon', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: humanCockpit.summonWidget({ text: String(b.value?.text || ''), lastAction: b.value?.lastAction || null, desiredEntities: b.value?.desiredEntities, actualEntities: b.value?.actualEntities, locks: b.value?.locks }) };
+    } },
+    { method: 'POST', path: '/api/workspace/customize', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      return { body: compileWorkspaceSpec(String(b.value?.prompt || ''), b.value?.prevSpec || null) };
+    } },
+    { method: 'POST', path: '/api/governor/reply', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      const r = await runGovernorLiveReply({ text: String(b.value?.text || ''), level: String(b.value?.level || 'L0'), deps: { humanCockpit, activeViewLoop, statePlane, dataDir } });
+      return r.ok ? { body: r } : { status: 400, body: r };
     } },
     // Glass-Box Studio：目录只读；run-node 单步透明执行 7 个模块（免口令，不写本体）
     { method: 'GET', path: '/api/studio/catalog', auth: 'public', handler: () => ({ body: studioCatalog() }) },

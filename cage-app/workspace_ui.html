@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="warm">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>人感定制工作台 · NewType</title>
+<style>
+:root{--fs:16px;--bg:#faf8f5;--card:#fffdf9;--line:#ebe5dc;--ink:#3b3631;--mute:#8a8178;--accent:#c2410c;--soft:#f3eee6;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--shadow:0 1px 2px rgba(80,60,30,.06),0 6px 18px rgba(80,60,30,.07)}
+html[data-theme=light]{--bg:#f8fafc;--card:#ffffff;--line:#e2e8f0;--ink:#1e293b;--mute:#64748b;--accent:#2563eb;--soft:#f1f5f9;--shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.06)}
+html[data-theme=dark]{--bg:#0f172a;--card:#16213a;--line:#263350;--ink:#e2e8f0;--mute:#94a3b8;--accent:#60a5fa;--soft:#1c2946;--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.75 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background .25s,color .25s}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--bg);border-bottom:1px solid var(--line)}
+.left,.right{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:1.1em;margin:0;font-weight:650}
+input[type=text],input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+#customizeInput{width:min(360px,60vw)}
+button,.btn{font:inherit;font-size:.9em;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer;text-decoration:none;transition:background .2s,transform .1s}
+button:hover,.btn:hover{background:var(--soft)}button:active{transform:scale(.97)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.hint{color:var(--mute);font-size:.85em}
+main{max-width:1200px;margin:0 auto;padding:22px 24px 90px;display:grid;gap:20px;grid-template-columns:1fr}
+main.split{grid-template-columns:1fr 1fr}
+@media(max-width:860px){main.split{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px 20px;min-width:0}
+.card h2{font-size:1em;margin:0 0 10px;font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hl{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+/* 聊天 */
+#chatLog{display:flex;flex-direction:column;gap:12px;max-height:520px;overflow:auto;padding:4px 2px}
+.msg{max-width:92%;padding:10px 14px;border-radius:16px;background:var(--soft)}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.gov{align-self:flex-start;border-bottom-left-radius:4px;width:92%}
+.lvbar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.lvbar button{padding:3px 12px;font-size:.82em}.lvbar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.lvbody{margin-top:8px;font-size:.92em;animation:fade .25s}
+.lvbody .it{padding:6px 0;border-top:1px dashed var(--line)}
+@keyframes fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.askrow{display:flex;gap:10px;margin-top:14px}.askrow input{flex:1}
+.breath{height:4px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:200% 100%;animation:slide 1.4s ease-in-out infinite;margin:8px 0}
+@keyframes slide{0%{background-position:200% 0}100%{background-position:-200% 0}}
+/* 瀑布流 */
+.block{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
+.block .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--ok)}
+.dot.risk{background:var(--warn)}.dot.failed,.dot.conflict{background:var(--bad)}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.bar{position:relative;height:8px;border-radius:6px;background:var(--soft);margin:8px 0}
+.bar i{position:absolute;top:0;height:100%;border-radius:6px;background:var(--ok);opacity:.85}
+.bar i.risk{background:var(--warn)}.bar i.failed{background:var(--bad)}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:2px 12px;font-size:.88em}.kv b{color:var(--mute);font-weight:500}
+pre.raw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--ink);font:12px/1.5 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.small{padding:2px 10px;font-size:.78em}
+/* 积木 */
+.widgets{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.note{padding:8px 12px;border-radius:12px;background:var(--soft);margin-bottom:8px;font-size:.9em}
+.meter{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:.9em}.meter .bar{flex:1;margin:0}
+.knob{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:.9em}.knob input{flex:1}
+#safeLamp{position:fixed;right:18px;bottom:16px;z-index:9;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow);font-size:.85em}
+#safeLamp i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:6px;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="left">
+    <h1>✨ 人感定制工作台</h1>
+    <input type="text" id="customizeInput" placeholder="🎨 一句话定制界面，例：大字号暖色极简，去掉参数" autocomplete="off" aria-label="一句话定制界面" />
+    <button class="primary" id="customizeBtn">🎨 一句话定制界面</button>
+    <button data-preset="暖心简版，暖色舒适">暖心简版</button>
+    <button data-preset="工程师 Hard 瀑布流，看监控和细节">工程师 Hard 瀑布流</button>
+    <button data-preset="护眼暗色">护眼暗色</button>
+    <span class="hint" id="customizeTip"></span>
+  </div>
+  <div class="right">
+    <a class="btn" href="/studio">🎛️ 三栏透明台</a>
+    <a class="btn" href="/metrics">📊 实时监控</a>
+    <a class="btn" href="/">🏠 原首页</a>
+  </div>
+</header>
+<main id="mainGrid">
+  <section class="card" id="govChatPanel" data-widget="governor_chat">
+    <h2>💬 统御官实时对话 <span class="hint">问一句，结论先行，想看细节点一下</span></h2>
+    <div id="chatLog" aria-live="polite"><div class="msg gov"><span>你好，直接说你想做什么或想弄清什么。我会先给结论，你想看原因、细节或原始数据，点气泡下面的按钮就行。</span></div></div>
+    <div id="chatBusy" hidden><div class="breath"></div><span class="hint">统御官正在逐步核对…</span></div>
+    <div class="askrow"><input type="text" id="govAskInput" placeholder="发一句需求或疑问…" autocomplete="off" aria-label="问统御官" /><button class="primary" id="govAskBtn">发送</button></div>
+  </section>
+  <section class="card" id="waterfallPanel" data-widget="waterfall_trace">
+    <h2>🌊 技术瀑布流 <span class="hint num" id="wfTotal">还没有运行记录</span></h2>
+    <div id="wfBody" class="hint">在左侧向统御官提一个问题，每一步的真实耗时会按毫秒比例画在这里。</div>
+  </section>
+</main>
+<section class="widgets" id="widgetArea" style="max-width:1200px;margin:0 auto;padding:0 24px"></section>
+<div id="safeLamp" title="每一步都可撤回"><i></i>我还退得回去 <span class="num" id="retreatNum"></span></div>
+<!--SCRIPT-->
+</body>
+</html>
