@@ -23,7 +23,7 @@ input[type=text]:focus{border-color:var(--accent)}
 header#appShellTop{flex:none;height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg);border-bottom:1px solid var(--line);z-index:20}
 header .iconBtn{border:0;font-size:1.25em;padding:2px 8px;line-height:1}
 .brand{font-weight:650;letter-spacing:.2px;white-space:nowrap}
-#archSwitch{display:flex;gap:2px;margin:0 auto;background:var(--soft);border-radius:999px;padding:3px}
+#archSwitch{display:flex;gap:2px;margin:0 auto 0 0;background:var(--soft);border-radius:999px;padding:3px}
 #archSwitch button{border:0;padding:3px 12px;font-size:.82em;color:var(--mute)}
 #archSwitch button.active{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .topRight{display:flex;gap:6px;align-items:center}
@@ -108,6 +108,33 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
 .modalBox{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px 20px;width:min(640px,95vw);max-height:82vh;overflow:auto}
 .modalHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}.modalHead h3{margin:0;font-size:1.02em}
 #safeLamp{position:fixed;right:14px;top:56px;z-index:15;font-size:.76em;color:var(--mute);cursor:pointer}#safeLamp i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px}
+/* 左侧功能树 + 三档 + 主区单项展开 */
+#tierSwitch{display:flex;gap:2px;background:var(--soft);border-radius:999px;padding:3px}
+#tierSwitch button{border:0;padding:3px 11px;font-size:.8em;color:var(--mute)}#tierSwitch button.active{background:var(--accent);color:#fff;font-weight:600}
+#pane-workspace{display:flex;height:100%}
+#featureSide{flex:none;width:280px;height:100%;overflow:auto;border-right:1px solid var(--line);padding:10px 8px 40px;background:var(--bg)}
+#featureSide input[type=text]{width:100%;margin-bottom:8px;padding:6px 12px}
+body.treeHidden #featureSide{display:none}
+#pane-workspace #archRoot{flex:1;min-width:0;height:100%;overflow:auto;margin:0}
+html[data-arch=ds_minimal] #pane-workspace #archRoot,html[data-arch=executive_board] #pane-workspace #archRoot,html[data-arch=note_desk] #pane-workspace #archRoot{margin:0 auto}
+#featureTreeNav details{margin-bottom:4px}#featureTreeNav summary{cursor:pointer;font-weight:650;font-size:.88em;padding:5px 6px;border-radius:8px;list-style:none}
+#featureTreeNav summary:hover{background:var(--soft)}
+#featureTreeNav button.leaf{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:4px 10px 4px 16px;font-size:.82em;line-height:1.4;white-space:normal}
+#featureTreeNav button.leaf.active{background:var(--soft);color:var(--accent);font-weight:650}
+#featureTreeNav .tag{font-size:.72em;color:var(--mute);margin-left:4px}
+@media(max-width:720px){#pane-workspace{flex-direction:column}#featureSide{width:100%;height:auto;max-height:42vh;border-right:0;border-bottom:1px solid var(--line)}#pane-workspace #archRoot{height:auto;flex:1}}
+#vaultPanel,#singleFeaturePanel{display:none}
+html[data-main=vault] #vaultPanel,html[data-main=single] #singleFeaturePanel{display:block!important}
+html[data-main=chat] #archRoot>:not(#govChatPanel),html[data-main=layers] #archRoot>:not(#layerTreePanel),html[data-main=waterfall] #archRoot>:not(#waterfallPanel),html[data-main=vault] #archRoot>:not(#vaultPanel),html[data-main=single] #archRoot>:not(#singleFeaturePanel){display:none!important}
+html[data-main=chat] #govChatPanel,html[data-main=layers] #layerTreePanel,html[data-main=waterfall] #waterfallPanel{display:block!important}
+html[data-main=chat] #govChatPanel{display:flex!important;flex-direction:column}
+html[data-main]:not([data-main=arch]) #archRoot{display:block;max-width:900px;margin:0 auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.kvc{border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0;background:var(--soft)}.kvc .k{color:var(--mute);font-size:.78em}.kvc .v{word-break:break-all;font-size:.9em}
+.kvc details summary{cursor:pointer;color:var(--accent);font-size:.85em}
+textarea.jsonIn{width:100%;min-height:90px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px}
+.vitem{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}.vitem summary{cursor:pointer}.vitem .cat{font-size:.75em;color:var(--accent);margin-right:6px}
 </style>
 </head>
 <body>
@@ -120,7 +147,9 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
     <button type="button" data-arch="engineer_studio">工程排雷</button>
     <button type="button" data-arch="note_desk">经验便签</button>
   </nav>
+  <nav id="tierSwitch" aria-label="难度档位"><button type="button" id="tierEasy" data-tier="easy">Easy</button><button type="button" id="tierNormal" data-tier="normal">Normal</button><button type="button" id="tierHard" data-tier="hard">Hard</button></nav>
   <div class="topRight">
+    <button type="button" id="treeCollapseBtn" title="展开/收起左侧功能树">🌲<span class="lbl"> 功能树</span></button>
     <button type="button" id="backPrevBtn" hidden title="返回上一页">←</button>
     <button type="button" id="customizeOpenBtn" title="一句话定制界面">✨<span class="lbl"> 一句话定制</span></button>
     <button type="button" id="saveBtn" title="保存当前布局">💾<span class="lbl"> 保存</span></button>
@@ -129,6 +158,7 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
 
 <div id="shellBody">
   <div class="viewPane" id="pane-workspace">
+    <aside id="featureSide" aria-label="全功能目录"><input type="text" id="featureTreeFilter" placeholder="🔍 过滤功能（名称 / 路径）" autocomplete="off" aria-label="过滤功能树" /><nav id="featureTreeNav"><div class="hint">正在读取功能目录…</div></nav></aside>
     <div id="archRoot">
       <section class="card" id="govChatPanel" data-widget="governor_chat">
         <h2>💬 统御官对话 <span class="hint">先给结论，点 L0–L3 展开</span></h2>
@@ -150,6 +180,21 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
         <h2>🗂️ 全项目 5 层 <span><button type="button" class="small" id="layerTreeRefresh">刷新</button></span></h2>
         <div class="hint" id="layerTreeSummary">正在读取…</div>
         <div id="layerTreeBody" class="layerList"></div>
+      </section>
+      <section class="card" id="vaultPanel">
+        <h2>📦 全仓储存浏览器 <span class="hint" id="vaultCount"></span></h2>
+        <div class="chips" id="vaultChips"></div>
+        <input type="text" id="vaultSearch" style="width:100%" placeholder="🔍 关键字实时搜索（也会检索历史原话）" autocomplete="off" aria-label="搜索仓库" />
+        <div id="vaultList" style="margin-top:10px"></div>
+      </section>
+      <section class="card" id="singleFeaturePanel">
+        <h2><span id="sfTitle">请从左侧选择一个功能</span><span class="hint" id="sfMeta"></span></h2>
+        <div class="hint" id="sfDesc"></div>
+        <div id="sfInputRow" style="margin:10px 0"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="primary" id="sfRun">⟳ 刷新 / 发送</button><button type="button" id="sfRawBtn">[ { } 原文 ]</button><button type="button" id="sfSave">💾 保存为档案</button></div>
+        <div id="sfStatus" class="hint" style="margin-top:8px"></div>
+        <div class="kv" id="sfKv"></div>
+        <pre class="raw" id="sfRaw" hidden></pre>
       </section>
       <section id="execBoard">
         <div id="kpis"></div>
@@ -271,7 +316,7 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
 
   // ---- 四种形态：一键切换（整体重排 DOM 布局，不只是换色） ----
   function applySpec(sp) {
-    spec = { ...spec, ...sp };
+    spec = { ...spec, ...sp }; setMain('arch');
     if (!ARCHS.includes(spec.archetype)) spec.archetype = 'ds_minimal';
     const root = document.documentElement;
     root.dataset.theme = spec.theme || 'light'; root.dataset.arch = spec.archetype;
@@ -418,6 +463,122 @@ pre.raw{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft)
   $('saveBtn').addEventListener('click', save);
   $('savedBtn').addEventListener('click', openSaved);
   // 遮罩在已保存弹窗打开时也要保持可点（点遮罩=关）；弹窗关闭时由 closeAll 收起
+
+
+  // ---- 左侧功能树 + Easy/Normal/Hard：切档只过滤可见叶子，不动右侧当前状态 ----
+  const TIER_RANK = { easy: 0, normal: 1, hard: 2 };
+  let tier = 'hard'; let features = []; let groups = []; let curFeature = null; let lastResult = null;
+  function setMain(m) { document.documentElement.dataset.main = m; }
+  function setTier(t) {
+    if (!(t in TIER_RANK)) t = 'hard'; tier = t;
+    ['easy', 'normal', 'hard'].forEach((k) => $('tier' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === t));
+    try { localStorage.setItem('newtype_ws_tier', t); } catch {}
+    renderFeatureTree();
+  }
+  function renderFeatureTree() {
+    const q = $('featureTreeFilter').value.trim().toLowerCase();
+    const vis = features.filter((f) => TIER_RANK[f.tier] <= TIER_RANK[tier] && (!q || (f.label + f.path + f.desc).toLowerCase().includes(q)));
+    $('featureTreeNav').innerHTML = groups.map((g) => {
+      const items = vis.filter((f) => f.group === g.id); if (!items.length) return '';
+      return '<details open><summary>' + esc(g.label) + ' <span class="hint">' + items.length + '</span></summary>' + items.map((f) => '<button type="button" class="leaf' + (curFeature && curFeature.id === f.id ? ' active' : '') + '" data-fid="' + esc(f.id) + '" title="' + esc(f.desc) + '">' + esc(f.label) + '<span class="tag">' + f.tier + '</span></button>').join('') + '</details>';
+    }).join('') || '<div class="hint">这一档没有匹配的功能</div>';
+    $('featureTreeNav').querySelectorAll('[data-fid]').forEach((b) => b.addEventListener('click', () => openFeature(b.dataset.fid)));
+  }
+  async function loadFeatures() {
+    const { j } = await jf('/api/workspace/features');
+    if (!j.ok) { $('featureTreeNav').textContent = '功能目录加载失败：' + (j.error || ''); return; }
+    features = j.items || []; groups = j.groups || []; renderFeatureTree();
+  }
+  function openFeature(id) {
+    const f = features.find((x) => x.id === id); if (!f) return;
+    curFeature = f; renderFeatureTree();
+    if (f.view === 'chat') { setMain('chat'); return; }
+    if (f.view === 'layers') { setMain('layers'); $('layerTreePanel').hidden = false; if (!treeLoaded) loadTree(); return; }
+    if (f.view === 'waterfall') { setMain('waterfall'); $('waterfallPanel').hidden = false; return; }
+    if (f.view === 'vault') { setMain('vault'); openVault(); return; }
+    setMain('single'); showSingle(f);
+  }
+
+  // ---- 单一功能透明面板 ----
+  function pretty(v) { try { return JSON.stringify(v, null, 2); } catch { return String(v); } }
+  function renderKv(data) {
+    if (data === null || typeof data !== 'object') return '<div class="kvc"><div class="k">值</div><div class="v">' + esc(String(data)) + '</div></div>';
+    const entries = Array.isArray(data) ? data.map((v, i) => ['#' + (i + 1), v]) : Object.entries(data);
+    return entries.slice(0, 80).map(([k, v]) => {
+      if (v === null || typeof v !== 'object') return '<div class="kvc"><div class="k">' + esc(k) + '</div><div class="v">' + esc(String(v)) + '</div></div>';
+      const n = Array.isArray(v) ? v.length + ' 项' : Object.keys(v).length + ' 个字段';
+      return '<div class="kvc"><div class="k">' + esc(k) + '</div><div class="v"><details><summary>' + n + '（点开）</summary><pre class="raw">' + esc(pretty(v)) + '</pre></details></div></div>';
+    }).join('');
+  }
+  function showSingle(f) {
+    $('sfTitle').textContent = f.label; $('sfMeta').textContent = f.method + ' ' + f.path.split('?')[0]; $('sfDesc').textContent = f.desc;
+    $('sfKv').innerHTML = ''; $('sfRaw').hidden = true; $('sfRaw').textContent = ''; $('sfStatus').textContent = ''; lastResult = null;
+    $('sfInputRow').innerHTML = f.method === 'POST'
+      ? '<div class="hint">请求体（可编辑 JSON）</div><textarea class="jsonIn" id="sfBody" spellcheck="false">' + esc(pretty(f.sampleBody || {})) + '</textarea>'
+      : '<div class="hint">地址（可追加 ?参数）</div><input type="text" id="sfPath" style="width:100%" value="' + esc(f.path) + '" aria-label="接口地址" />';
+    if (f.method === 'GET') runSingle();
+  }
+  async function runSingle() {
+    const f = curFeature; if (!f) return; $('sfStatus').textContent = '请求中…';
+    let r;
+    if (f.method === 'POST') {
+      let body; try { body = JSON.parse($('sfBody').value || '{}'); } catch (e) { $('sfStatus').textContent = 'JSON 格式有误：' + e.message; return; }
+      r = await post(f.path, body);
+    } else r = await jf($('sfPath').value.trim() || f.path);
+    lastResult = r.j;
+    $('sfStatus').textContent = 'HTTP ' + r.status + (r.status === 403 ? '（这一项需要先在「管理与 Diff」里解锁授权）' : '');
+    $('sfKv').innerHTML = renderKv(r.j); $('sfRaw').textContent = pretty(r.j);
+  }
+  $('sfRun').addEventListener('click', runSingle);
+  $('sfRawBtn').addEventListener('click', () => { $('sfRaw').hidden = !$('sfRaw').hidden; });
+  $('sfSave').addEventListener('click', async () => {
+    if (!curFeature || lastResult === null) { $('sfStatus').textContent = '还没有结果可保存'; return; }
+    const { j } = await post('/api/artifacts', { kind: 'project_audit_report', name: curFeature.label, payload: { path: curFeature.path, result: lastResult }, tags: ['feature', curFeature.id] });
+    $('sfStatus').textContent = j.ok ? '已保存为档案：' + j.id : '保存失败：' + (j.error || '');
+  });
+
+  // ---- 全仓储存浏览器：经验 / 教训 / 规则 / 活作弊单 / 已保存档案 / 备份 / 原话 ----
+  const VCATS = [['all', '全部'], ['exp', '经验'], ['lesson', '教训'], ['rule', '规则'], ['playbook', '活作弊单'], ['artifact', '已保存档案'], ['backup', '备份'], ['quote', '原话']];
+  let vcat = 'all'; let vaultData = []; let vaultNote = ''; let quoteTimer = null; let quoteHits = [];
+  const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
+  async function openVault() {
+    $('vaultList').innerHTML = '<div class="hint">正在读取全仓储存…</div>';
+    const [st, pb, ar, bk] = await Promise.all([jf('/api/status'), jf('/api/playbook'), jf('/api/artifacts'), jf('/api/backups')]);
+    const out = [];
+    (st.j.experiencesList || []).forEach((e) => out.push({ cat: 'exp', title: e.scene || e.title || '经验', sub: e.howToSucceed || '', raw: e }));
+    (st.j.lessons || []).forEach((l) => out.push({ cat: 'lesson', title: l.triggeredRule || '教训', sub: l.userScold || '', raw: l }));
+    (st.j.rules || []).forEach((r) => out.push({ cat: 'rule', title: r.name || r.id || '规则', sub: r.pattern || r.desc || '', raw: r }));
+    (pb.j.entries || []).forEach((e) => out.push({ cat: 'playbook', title: e.trigger || e.id || '作弊单', sub: e.action || e.temptingTrap || '', raw: e }));
+    (ar.j.items || []).forEach((a) => out.push({ cat: 'artifact', title: a.name || a.id, sub: (a.kind || '') + ' · ' + (a.savedAt || ''), raw: a }));
+    (bk.j.backups || []).forEach((b) => out.push({ cat: 'backup', title: b.name, sub: (b.at || '') + ' · ' + (b.files ?? '?') + ' 个文件', raw: b }));
+    vaultNote = bk.status === 403 ? '备份清单需要管理授权，解锁后可见。' : '';
+    vaultData = out; renderVault();
+  }
+  function renderVault() {
+    const q = $('vaultSearch').value.trim().toLowerCase();
+    $('vaultChips').innerHTML = VCATS.map(([k, n]) => '<button type="button" data-vc="' + k + '" class="' + (k === vcat ? 'on' : '') + '">' + n + ' <span class="num">' + (k === 'all' ? vaultData.length : k === 'quote' ? quoteHits.length : vaultData.filter((x) => x.cat === k).length) + '</span></button>').join('');
+    $('vaultChips').querySelectorAll('[data-vc]').forEach((b) => b.addEventListener('click', () => { vcat = b.dataset.vc; renderVault(); }));
+    const all = [...vaultData, ...quoteHits];
+    const list = all.filter((x) => (vcat === 'all' || x.cat === vcat) && (!q || x.cat === 'quote' || (x.title + ' ' + x.sub + ' ' + JSON.stringify(x.raw)).toLowerCase().includes(q)));
+    $('vaultCount').textContent = '共 ' + list.length + ' 条';
+    const label = Object.fromEntries(VCATS);
+    $('vaultList').innerHTML = (vaultNote ? '<div class="hint">' + esc(vaultNote) + '</div>' : '') + (list.map((x) => '<details class="vitem"><summary><span class="cat">' + esc(label[x.cat]) + '</span><b>' + esc(clip(x.title, 80)) + '</b> <span class="hint">' + esc(clip(x.sub, 90)) + '</span></summary><pre class="raw">' + esc(pretty(x.raw)) + '</pre></details>').join('') || '<div class="hint">没有匹配的内容</div>');
+  }
+  $('vaultSearch').addEventListener('input', () => {
+    renderVault(); clearTimeout(quoteTimer);
+    const q = $('vaultSearch').value.trim();
+    if (!q) { quoteHits = []; renderVault(); return; }
+    quoteTimer = setTimeout(async () => {
+      const { j } = await jf('/api/quotes/search?q=' + encodeURIComponent(q));
+      quoteHits = (j.hits || []).map((h) => ({ cat: 'quote', title: h.quoteNo || '原话', sub: h.excerpt || '', raw: h })); renderVault();
+    }, 250);
+  });
+
+  document.querySelectorAll('#tierSwitch button').forEach((b) => b.addEventListener('click', () => setTier(b.dataset.tier)));
+  $('featureTreeFilter').addEventListener('input', renderFeatureTree);
+  $('treeCollapseBtn').addEventListener('click', () => document.body.classList.toggle('treeHidden'));
+  try { setTier(localStorage.getItem('newtype_ws_tier') || 'hard'); } catch { setTier('hard'); }
+  loadFeatures();
 
   // 初始化：默认 DeepSeek 极简；恢复上次形态与 URL hash 标签页
   try { const saved = JSON.parse(localStorage.getItem('newtype_ws_spec') || 'null'); applySpec(saved && typeof saved === 'object' ? saved : {}); } catch { applySpec({}); }

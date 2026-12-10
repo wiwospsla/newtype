@@ -60,6 +60,7 @@ import { searchAndClassify } from './cockpit_search.mjs';
 import { evaluateViewSense } from './view_sense_engine.mjs'; // 递归好视图神经拓扑感官引擎
 import { createActiveViewLoop } from './active_view_loop.mjs'; // 主动谦卑试探与多模态视图循环中枢
 import { studioCatalog, runStudioNode } from './studio_catalog.mjs'; // Glass-Box Studio 三栏透明工作台
+import { getFullFeatureTree } from './feature_catalog.mjs'; // 左侧功能树目录（免口令只读）
 import { compileWorkspaceSpec, runGovernorLiveReply } from './workspace_engine.mjs'; // 人感一句话定制工作台 + 统御官 L0–L3 实时回复
 import { noteFault } from '../core/safe_io.mjs';
 import { createArtifactStore, ARTIFACT_KINDS } from './artifact_store.mjs'; // 全仓统一持久化保存中心
@@ -489,6 +490,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: humanCockpit.summonWidget({ text: String(b.value?.text || ''), lastAction: b.value?.lastAction || null, desiredEntities: b.value?.desiredEntities, actualEntities: b.value?.actualEntities, locks: b.value?.locks }) };
     } },
+    { method: 'GET', path: '/api/workspace/features', auth: 'public', handler: () => ({ body: getFullFeatureTree() }) },
     { method: 'POST', path: '/api/workspace/customize', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
       return { body: compileWorkspaceSpec(String(b.value?.prompt || ''), b.value?.prevSpec || null) };

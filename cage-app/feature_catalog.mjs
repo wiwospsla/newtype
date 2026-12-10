@@ -1,0 +1,120 @@
+// cage-app/feature_catalog.mjs — 全仓功能目录（零依赖、纯内存常量）：左侧竖列树的唯一数据源
+// 每项 { id, group, label, desc, tier:'easy'|'normal'|'hard', method, path, sampleBody?, view? }
+// view 只在“有专属主区”的项出现（chat / layers / waterfall / vault），其余项一律走单一功能透明面板。
+export const FEATURE_GROUPS = [
+  { id: 'g1', label: '💬 日常办事与统御' },
+  { id: 'g2', label: '📦 仓库储存与分类搜索' },
+  { id: 'g3', label: '🛡️ 规则、拦截与实时监控' },
+  { id: 'g4', label: '🧭 四大控制平面' },
+  { id: 'g5', label: '🔬 底层世界模型与 76 核器官' },
+];
+
+const f = (id, group, tier, label, desc, method, path, extra = {}) => ({ id, group, label, desc, tier, method, path, ...extra });
+
+const G1 = [
+  f('chat', 'g1', 'easy', '统御官实时对话', '直接说需求，先给结论，点 L0–L3 逐层展开因果与原文。', 'POST', '/api/governor/reply', { view: 'chat', sampleBody: { text: '现在项目整体状态怎么样', level: 'L0' } }),
+  f('layers', 'g1', 'easy', '全项目 5 层总览', '5 层红黄绿灯与待处理事项，点开某层看子模块。', 'GET', '/api/governor/tree', { view: 'layers' }),
+  f('waterfall', 'g1', 'easy', '毫秒瀑布流', '最近一次统御官回复里每一步的耗时、状态与原文。', 'GET', '/api/governor/tree', { view: 'waterfall' }),
+  f('retreat', 'g1', 'easy', '我的退路与撤回', '看现在有哪些操作可以撤回。', 'GET', '/api/cockpit/overview'),
+  f('omni-run', 'g1', 'easy', '全流程一次跑通 /api/omni-run', '一句话触发完整流程，结果逐步展开。', 'POST', '/api/omni-run', { sampleBody: { text: '检查当前项目健康度' } }),
+  f('handoff', 'g1', 'normal', '任务交接 /api/handoff', '新接手者 1 秒看懂的交接包（禁忌/规则/经验/黑板）。', 'GET', '/api/handoff'),
+  f('active-probe', 'g1', 'normal', '主动谦卑试探 /api/cockpit/active-probe', '系统先试探自己哪里没把握，再请你确认。', 'POST', '/api/cockpit/active-probe', { sampleBody: { text: '帮我重构登录模块' } }),
+  f('views', 'g1', 'normal', '多角度冲突体检 /api/cockpit/views', '从多个视角检查目标之间有没有冲突。', 'GET', '/api/cockpit/views'),
+  f('radar-probe', 'g1', 'normal', 'AI 5 维能力雷达 /api/radar/probe', '探测当前模型在 5 个维度上的真实能力。', 'POST', '/api/radar/probe', { sampleBody: {} }),
+  f('plan-dag', 'g1', 'normal', '计划图 /api/plan-dag', '把任务拆成有依赖关系的计划图。', 'POST', '/api/plan-dag', { sampleBody: { goal: '上线新功能' } }),
+  f('cockpit-overview', 'g1', 'normal', '驾驶舱总览 /api/cockpit/overview', '实时驾驶舱整体概览。', 'GET', '/api/cockpit/overview'),
+  f('agents', 'g1', 'normal', '已有智能体一览 /api/agents', '列出所有可用的智能体。', 'GET', '/api/agents'),
+];
+
+const G2 = [
+  f('vault', 'g2', 'easy', '统一仓库分类搜索（经验/教训/规则/作弊单/已保存/备份/原话）', '一个面板浏览并筛选全仓所有储存，支持分类标签与关键字实时搜索。', 'GET', '/api/status', { view: 'vault' }),
+  f('artifacts', 'g2', 'easy', '已保存工作台与档案 /api/artifacts', '所有已保存的布局与档案。', 'GET', '/api/artifacts'),
+  f('exp-tree', 'g2', 'easy', '经验树 /api/exp-tree', '经验按场景组成的树，可加 ?q= 检索。', 'GET', '/api/exp-tree'),
+  f('backups', 'g2', 'easy', '备份列表 /api/backups', '定时备份清单与最近一次备份状态（需管理授权）。', 'GET', '/api/backups'),
+  f('playbook', 'g2', 'normal', '活作弊单账本 /api/playbook', '诱人错路 → 分叉点 → 正解动作的账本。', 'GET', '/api/playbook'),
+  f('quotes', 'g2', 'normal', '原话检索 /api/quotes/search', '按关键词精确查你历史上说过的原话（#编号）。', 'GET', '/api/quotes/search?q=规则'),
+];
+
+const G3 = [
+  f('traces', 'g3', 'normal', '实时请求 Diff 与追踪 /api/traces', '每次请求被笼子改写前后的差异与追踪。', 'GET', '/api/traces'),
+  f('plugins', 'g3', 'normal', '插件开关 /api/plugins', '查看全部插件及其开关状态。', 'GET', '/api/plugins'),
+  f('rules', 'g3', 'normal', '定制规则 /api/rules', '当前所有定制拦截规则。', 'GET', '/api/rules'),
+  f('allowed-models', 'g3', 'normal', '允许模型与白名单 /api/allowed-models', '允许使用的模型与上游白名单。', 'GET', '/api/allowed-models'),
+  f('metrics', 'g3', 'normal', '实时运行监控 /api/metrics', '网关运行指标。', 'GET', '/api/metrics'),
+  f('mcp-tools', 'g3', 'normal', 'MCP 工具清单 /api/mcp/tools', '已接入的 MCP 工具。', 'GET', '/api/mcp/tools'),
+  f('host-tools', 'g3', 'normal', '本机工具能力 /api/world/host-tools', '一键检测本机可用命令行工具。', 'GET', '/api/world/host-tools'),
+];
+
+const G4 = [
+  f('policy', 'g4', 'hard', '策略平面 /api/policy', '权限、配额、审计策略总览。', 'GET', '/api/policy'),
+  f('eval-cases', 'g4', 'hard', '评测样本与打分 /api/eval/cases', '评测平面的样本与得分。', 'GET', '/api/eval/cases'),
+  f('state-snapshot', 'g4', 'hard', '状态三本账快照 /api/state/snapshot', '状态平面三本账的当前快照。', 'GET', '/api/state/snapshot'),
+  f('state-align', 'g4', 'hard', '三本账对齐检查 /api/state/align', '检查三本账彼此是否一致。', 'GET', '/api/state/align'),
+  f('agent-runs', 'g4', 'hard', '多步编排记录 /api/agent/runs', '智能体平面的历史编排运行记录。', 'GET', '/api/agent/runs'),
+];
+
+// [path 尾段, 档位, 人话名, 说明]
+const WORLD = [
+  ['health', 'normal', '世界健康度', '实时架构体检：反向依赖、孤儿、假接入。'],
+  ['atlas', 'normal', '世界总貌（多世界联邦）', '多世界模型联邦只读摘要。'],
+  ['beliefs', 'hard', '信念库', '双时态 ATMS 信念库只读视图。'],
+  ['compass', 'normal', '五维定位罗盘', '五维定位与 What-If 推演。'],
+  ['manifold', 'hard', '认知纤维丛', '6 维认知纤维丛与跨维联络自检。'],
+  ['conduit-net', 'hard', '立体神经传导网', '传导网只读摘要与多层粗粒化。'],
+  ['field-bridge', 'hard', '场态→链态桥', '压缩映射、拓扑、物理世界等只读演示。'],
+  ['lean-meta', 'hard', '心智压舱', '元状态、溯因与 sorry 洞。'],
+  ['logic', 'hard', '逻辑再描述', '把链条归纳成规则并定位状态。'],
+  ['creative', 'hard', '创造桥', '破固着、跨界招募、4 道硬闸样例。'],
+  ['del', 'hard', '多主体 DEL', '信息差与越界自检样例。'],
+  ['repo-map', 'normal', '仓库结构地图', '跨文件 import 依赖图与导出签名。'],
+  ['calibration', 'normal', '自认知校准', '嘴吹置信度与有据置信度对照。'],
+  ['refinery', 'normal', '外部数据炼油厂', '炼油厂只读摘要。'],
+  ['lossless-lessons', 'normal', '无损经验结构', '无损经验仓只读摘要。'],
+  ['cognitive-flywheel', 'hard', '认知升维飞轮', '抽象飞轮只读摘要。'],
+  ['self-evolution', 'hard', '自迭代垫脚石档案', '自我进化档案只读摘要。'],
+  ['vsm', 'hard', 'VSM 五通道', '5 通道双向纵流自检。'],
+  ['microkernel', 'hard', '微内核黑板', '机会主义调度演示与 5 流走势。'],
+  ['effect-bus', 'hard', '效应总线', '统一类型效应总线自检。'],
+  ['shifts', 'hard', '并行班次板', '多节点并行班次板摘要。'],
+  ['umwelt-plan', 'hard', '规划层·找办法', '基于世界图谱的规划。'],
+  ['entrenchment', 'hard', '外部信念固化', '抗骂防滑跪的持久权重。'],
+  ['niche', 'hard', '认知生态位', '焦点窗活跃避坑项与健康度。'],
+  ['modes', 'normal', '世界模式叠加', '多 Mode 正交叠加。'],
+  ['zoom', 'normal', '5 级变焦视图', '从全局到细节的 5 级视图。'],
+  ['projection', 'normal', 'Easy/Hard 投影', '声明式投影的真实体检结果。'],
+  ['worked-examples', 'normal', '弱模型可抄例', '3 行可抄的避坑范例。'],
+  ['engineer', 'normal', '工程师个体快照', '自我模型、工作记忆与下一个空闲探索提案。'],
+  ['stripper', 'normal', '纯算力剥皮核', '6 个算子与示例分流。'],
+  ['scene-self', 'normal', '场景世界自我观察', '悬空毯口、无证据节点、视点覆盖率。'],
+  ['flows', 'normal', '三流闭环', 'ECAN / OpenUSD / SOAR 契约与演示。'],
+  ['compile-view', 'normal', '读时视图编译', '四元组五维 Pareto 编译。'],
+  ['translate', 'normal', '认知水位翻译', 'L0..L3 水位翻译。'],
+  ['self-diagnosis', 'hard', '自诊断', '读决策与死信账做诊断。'],
+  ['global-map', 'normal', '全局地图', 'C4 系统上下文与工具形态发现。'],
+  ['governor-brief', 'hard', '门卫简报', '四圈快照防漏汇报。'],
+  ['hub-state', 'normal', '认知调度中枢', '神经电流、偏差与 3T 仲裁自检。'],
+  ['cage-morph', 'hard', '可变形笼子', '按信号计算当前笼子形态。'],
+  ['self-loop', 'hard', '自我循环', '测试员与执行者双角色自转状态。'],
+  ['alignment-check', 'normal', '指令对齐检查', '反查指令的前提错误与爆炸半径。'],
+  ['tool-telemetry', 'hard', '工具遥测', '工具调用频次、失败率、耗时。'],
+  ['mental-sim', 'hard', '心理模拟', '路径反事实预演。'],
+  ['mouth-prompt', 'normal', '嘴巴提示词预览', '聪明嘴巴建议提示词。'],
+  ['conclusion-provenance', 'normal', '结论来源追溯', '按结论文本反查依据原话。'],
+  ['closure-ledger', 'hard', '未闭环账本', '防转移注意力的未闭环权重账本。'],
+  ['upload-status', 'hard', '上传状态', '用户数据上传配置与回执。'],
+  ['idle-status', 'normal', '空闲自代谢', '空闲 worker 契约与实时状态。'],
+];
+const G5 = WORLD.filter(([k]) => k !== 'host-tools').map(([k, tier, label, desc]) => f(`world-${k}`, 'g5', tier, `${label} /api/world/${k}`, desc, 'GET', `/api/world/${k}`));
+
+/** 返回整棵功能树（每次新对象，调用方随便改不影响常量） */
+export function getFullFeatureTree() {
+  const items = [...G1, ...G2, ...G3, ...G4, ...G5].map((x) => ({ ...x }));
+  const tiers = { easy: 0, normal: 0, hard: 0 };
+  for (const it of items) tiers[it.tier] += 1;
+  return {
+    ok: true,
+    groups: FEATURE_GROUPS.map((g) => ({ ...g, count: items.filter((i) => i.group === g.id).length })),
+    items,
+    counts: { total: items.length, byTier: tiers, worldOrgans: items.filter((i) => i.path.startsWith('/api/world/')).length },
+  };
+}

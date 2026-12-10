@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-0c7b28b0",
-    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:migrate_cli.test.mjs、MISSING_FILE:oc_world_app.test.mjs、MISSING_FILE:s",
-    "triggerPattern": "偏差|温度|仍差|missing_file|migrate_cli\\.test\\.mjs|oc_world_app\\.test\\.mjs",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"tools/pack_release.mjs\"}）踩雷：[tools/pack_release.mjs lines 1-110 of 110] 1: // tools/pack_release.m"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "0c7b28b05c67",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T13:56:42.652Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T13:57:00.621Z"
-  },
-  {
     "id": "tc-a8c8a378",
     "problemType": "同类问题：你现在物理关在【笼子1：端口18900】（Claude 专职维护 D:\\newtype 主项目），一次性干净落地外部深度代码评审指出的 **3 件最值钱的改进**（绝不碰 world_facade.m",
     "triggerPattern": "你现在物理关|笼子|端口|18900|claude|专职维护",
@@ -5681,5 +5652,34 @@
     "ts": "2026-12-10T04:11:01.184Z",
     "hits": 25,
     "lastHitAt": "2026-12-10T04:15:57.717Z"
+  },
+  {
+    "id": "tc-b48fb433",
+    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请先读一遍 DeepSeek 刚为全仓 130 个真实 API 设计的零阉割信息架",
+    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
+    "steps": [
+      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Grep 原路（{\"glob\":\"cage-app/proxy.mjs\",\"pattern\":\"workspace|studio|rou）踩雷：Found 1 file cage-app\\proxy.mjs 1 <!doctype html> 2 <html lang=\"zh-CN\""
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype 2>/dev/null || cd D:/newtype; grep -n \"workspace\\|'/studio'\\|'/warden'\\|'/metrics'\\|createRouteTable\\|owns",
+    "conclusionHash": "b3ed93777c06",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "b48fb433b051",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T04:27:44.736Z",
+    "hits": 12,
+    "lastHitAt": "2026-12-10T04:30:02.637Z"
   }
 ]
