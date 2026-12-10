@@ -226,6 +226,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     <button type="button" id="treeCollapseBtn" title="打开全功能目录 (#/more)">🌲<span class="lbl"> 功能树</span></button>
     <button type="button" id="backPrevBtn" hidden title="返回上一页" aria-label="返回上一页">← <span class="lbl">返回</span></button>
     <button type="button" id="customizeOpenBtn" title="一句话定制界面">✨<span class="lbl"> 一句话定制</span></button>
+    <button type="button" id="projectBtn" title="选择项目目录 / 切换项目">📁<span class="lbl"> 项目</span></button>
     <button type="button" id="saveBtn" title="保存当前布局">💾<span class="lbl"> 保存</span></button>
   </div>
 </header>
@@ -237,6 +238,16 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
     <div id="archRoot">
       <section class="card" id="govChatPanel" data-widget="governor_chat">
         <h2>💬 统御官对话 <span class="hint">先给结论，点 L0–L3 展开</span></h2>
+        <div id="projectPanel" hidden style="border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0">
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="projDirInput" style="flex:1;min-width:220px" placeholder="项目目录绝对路径，如 D:\code\myapp" autocomplete="off" aria-label="项目目录" /><button type="button" class="small" id="projOpenBtn">打开</button><select id="projSelect" aria-label="已打开的项目"></select></div>
+          <div class="hint" id="projStack">尚未打开项目</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input type="text" id="projBuildInput" placeholder="构建命令" autocomplete="off" aria-label="构建命令" style="flex:1;min-width:160px" /><input type="text" id="projTestInput" placeholder="测试命令" autocomplete="off" aria-label="测试命令" style="flex:1;min-width:160px" /><button type="button" class="small" id="projSaveBtn">保存</button></div>
+        </div>
+        <div id="taskBar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0" role="toolbar" aria-label="任务控制条">
+          <span id="taskLamp" class="pill" aria-live="polite">● idle</span>
+          <button type="button" class="small" id="taskStartBtn">▶ 启动示例任务</button><button type="button" class="small" id="taskPauseBtn">⏸ 暂停</button><button type="button" class="small" id="taskResumeBtn">⏯ 继续</button><button type="button" class="small" id="taskAbortBtn">⏹ 终止</button>
+          <span class="hint" id="taskInfo"></span>
+        </div>
         <div class="panelDock" id="panelDock" role="toolbar" aria-label="已挂载的视窗" hidden></div>
         <div id="chatLog" aria-live="polite"><div class="msg gov"><span>想做什么、想查什么，直接说。我先给结论，需要时再展开因果、细节和原文。</span></div></div>
         <div id="chatBusy" hidden><div class="skel" aria-hidden="true"><i></i><i></i><i></i></div><span class="hint">正在核对…</span></div>
@@ -1230,6 +1241,41 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
   if (!location.hash) { try { history.replaceState(null, '', '#/chat'); } catch (e) { noteStorage(e); } }
   booted = true; renderRoute(); loadFeatures(); loadTree();
   setInterval(() => { if (!document.hidden) loadTree(); }, 30000);
+})();
+
+// ===== 项目目录识别 + 任务闭环控制条 =====
+(() => {
+  const el = (id) => document.getElementById(id);
+  const post = async (p, body) => { const r = await fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); };
+  const get = async (p) => (await fetch(p)).json();
+  let curTask = '';
+  const renderProject = (pr) => {
+    if (!pr) { el('projStack').textContent = '尚未打开项目'; return; }
+    const st = pr.stack || {}; const cfg = pr.config || {};
+    el('projStack').textContent = '语言: ' + (st.languages || []).join(' / ') + '｜框架: ' + ((st.frameworks || []).join(' / ') || '无') + '｜ID: ' + pr.projectId;
+    el('projBuildInput').value = cfg.buildCommand || ''; el('projTestInput').value = cfg.testCommand || '';
+  };
+  const loadProjects = async () => {
+    const r = await get('/api/projects'); const sel = el('projSelect'); sel.textContent = '';
+    for (const p of r.projects || []) { const o = document.createElement('option'); o.value = p.projectId; o.textContent = p.name; if (p.projectId === r.active) o.selected = true; sel.appendChild(o); }
+    renderProject((r.projects || []).find((p) => p.projectId === r.active) || null);
+  };
+  const lamp = (st) => { const l = el('taskLamp'); l.textContent = '● ' + st; l.dataset.state = st; l.style.color = { running: '#2a9d4b', paused: '#d98e04', aborted: '#d1432f', completed: '#2f6fd1', failed: '#d1432f' }[st] || ''; };
+  const poll = async () => {
+    if (!curTask) return;
+    const r = await get('/api/tasks'); const t = (r.tasks || []).find((x) => x.taskId === curTask); if (!t) return;
+    lamp(t.status); el('taskInfo').textContent = t.title + ' ' + t.currentStep + '/' + t.steps.length;
+    if (!['completed', 'aborted', 'failed'].includes(t.status)) setTimeout(poll, 500);
+  };
+  const act = async (p) => { if (!curTask) { el('taskInfo').textContent = '请先启动任务'; return; } const r = await post(p, { taskId: curTask, reason: 'ui_abort' }); if (!r.ok) el('taskInfo').textContent = '失败: ' + r.error; poll(); };
+  el('projectBtn').addEventListener('click', () => { const p = el('projectPanel'); p.hidden = !p.hidden; if (!p.hidden) loadProjects().catch((e) => { el('projStack').textContent = String(e); }); });
+  el('projOpenBtn').addEventListener('click', async () => { const r = await post('/api/projects/open', { projectDir: el('projDirInput').value }); if (!r.ok) { el('projStack').textContent = '打开失败: ' + r.error; return; } await loadProjects(); });
+  el('projSelect').addEventListener('change', async () => { const r = await get('/api/projects'); const p = (r.projects || []).find((x) => x.projectId === el('projSelect').value); if (p) { const o = await post('/api/projects/open', { projectDir: p.projectDir }); if (o.ok) renderProject(o.project); } });
+  el('projSaveBtn').addEventListener('click', async () => { const r = await post('/api/projects/config', { projectId: el('projSelect').value, buildCommand: el('projBuildInput').value, testCommand: el('projTestInput').value }); el('projStack').textContent = r.ok ? '已保存' : '保存失败: ' + r.error; });
+  el('taskStartBtn').addEventListener('click', async () => { const r = await post('/api/tasks/start', { title: '示例闭环任务', steps: ['detect_stack', { action: 'delay_step', ms: 1500 }, { action: 'delay_step', ms: 1500 }, { action: 'delay_step', ms: 1500 }] }); if (!r.ok) { el('taskInfo').textContent = '启动失败: ' + r.error + '（请先打开项目）'; return; } curTask = r.task.taskId; lamp(r.task.status); poll(); });
+  el('taskPauseBtn').addEventListener('click', () => act('/api/tasks/pause'));
+  el('taskResumeBtn').addEventListener('click', () => act('/api/tasks/resume'));
+  el('taskAbortBtn').addEventListener('click', () => act('/api/tasks/abort'));
 })();
 </script>
 </body>

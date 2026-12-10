@@ -14,7 +14,8 @@ export function createRouteTable(routes = []) {
     if (map.has(key)) throw new Error(`route_table: 重复路由 ${key}`);
     map.set(key, { method: String(r.method).toUpperCase(), path: r.path, auth: r.auth, handler: r.handler });
   }
-  return { map, list: () => [...map.values()].map(({ method, path, auth }) => ({ method, path, auth })) };
+  const add = (more = []) => { for (const r of createRouteTable(more).map.values()) { const key = keyOf(r.method, r.path); if (map.has(key)) throw new Error('route_table: 重复路由 ' + key); map.set(key, r); } };
+  return { map, add, list: () => [...map.values()].map(({ method, path, auth }) => ({ method, path, auth })) };
 }
 
 /**

@@ -37,6 +37,8 @@ const G1 = [
   f('plan-dag', 'g1', 'normal', '计划图 /api/plan-dag', '把任务拆成有依赖关系的计划图。', 'POST', '/api/plan-dag', { sampleBody: { goal: '上线新功能' } }),
   f('cockpit-overview', 'g1', 'normal', '驾驶舱总览 /api/cockpit/overview', '实时驾驶舱整体概览。', 'GET', '/api/cockpit/overview'),
   f('agents', 'g1', 'normal', '已有智能体一览 /api/agents', '列出所有可用的智能体。', 'GET', '/api/agents'),
+  f('projects', 'g1', 'easy', '📁 项目目录识别与数据隔离 (/api/projects)', '选择项目目录，自动识别语言/框架并推断构建与测试命令；每个项目的配置、任务历史、笔记按目录物理隔离。', 'GET', '/api/projects'),
+  f('tasks', 'g1', 'easy', '⏯️ 任务闭环控制（暂停/恢复/终止）(/api/tasks)', '任务独立于 HTTP 请求运行：queued→running↔paused→completed|aborted|failed，可暂停、继续、终止。', 'GET', '/api/tasks'),
 ];
 
 const G2 = [
