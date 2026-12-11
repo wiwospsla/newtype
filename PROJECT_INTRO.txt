@@ -44,18 +44,21 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
    - 自我部件自知与派生（tools/self_repurpose.mjs）：通过 GET /api/self/manifest 输出全仓自描述部件清单，
      并支持结合专家卡带一键派生独立新软件骨架。
 
-4. 零外链网页工作台（开箱即用，无前端构建步骤）
-   - /workspace ：单入口 App Shell 终极工作台（暖/亮/暗三套主题 + #/chat #/vault #/tune #/more + Ctrl+K 速搜 +
-                  DSH 流程对话流 + Easy/Normal/Hard 三档 + 10 类仓库搜索篮 + 多窗口分工与 Mode 保存 + 5 种必关浮层）
-   - /studio    ：三栏透明工作台（左改输入 INPUT | 中调开关 PARAMS | 右看结果 OUTPUT）
-   - /          ：一句话模糊唤起 + Ctrl+K 四维分类经验搜索 + 常驻可撤销退路灯
-   - /metrics   ：人话版实时运行监控页（每 3 秒刷新）
-   - /warden    ：管理与实时 Diff 面板
+4. 零外链网页工作台（统一零割裂主题 + 6 导航顶栏 + 全站常驻悬浮统御官对话框，开箱即用，无前端构建步骤）
+   - /workspace   ：单入口 App Shell 终极工作台（冷灰/暖米主题同步 + 统一 6 导航 + Ctrl+K 速搜 + DSH 流程对话流 + 10 类仓库搜索篮）
+   - /metrics     ：波状态 SVG（相位/振幅/压差）+ 收集器 10 类节点覆盖检测 + 7 节点 24 API 认知流动管道监控中心
+   - /bug-engine  ：独立 Bug 排查引擎三栏工作台（全局罗生门张力 / 0D-3D 因果光锥涟漪 / 全子多步边界包络 / 单点中心调节）
+   - /governor    ：独立统御官控制台（6 档 Mode 切换 + 正常/四段论分栏 + 预测与连点圈面 + 棋手五心手谈盘面与改眼自迭代）
+   - /data-replay ：用户数据上传与读盘项目过程复盘优化中心（发生了什么过程展开树 / NewType 发生了什么 / 哪里可以优化 + 全节点收集器抽屉）
+   - /studio      ：三栏透明工作台（左改输入 INPUT | 中调开关 PARAMS | 右看结果 OUTPUT）
+   - /            ：一句话模糊唤起 + Ctrl+K 四维分类经验搜索 + 常驻可撤销退路灯
+   - /warden      ：管理与实时 Diff 面板
+   - 全站常驻悬浮 ：右下角可拖拽「统御官中枢对话框」（Alt+G 开合，覆盖 6 档 Mode 与 7 大中枢功能，零滑栏）
 
 5. 命令行、MCP 与底层核心库
    - CLI（tools/cli.mjs）：doctor / graymodel / guard / probe / handoff / dlq / batch；
    - MCP（tools/mcp_server.mjs）：通过标准 stdio JSON-RPC 暴露灰模、校验、交接与世界查询工具；
-   - core/ 目录：84 个零相对 import 的纯计算轻核（磁盘实测 core/*.mjs = 84；另含完整独立外骨骼包 D:\newtype_exoskeleton + 5-Mode 自翻译 + 6 视角复合好视图）（完整目录见 CORE_MODULES_MAP.md）。
+   - core/ 目录：85 个零相对 import 的纯计算轻核（磁盘实测 core/*.mjs = 85；含 core/cognitive_exoskeleton.mjs 与 core/go_player_loop.mjs，另含独立外骨骼包 D:\newtype_exoskeleton 16 MCP 工具）（完整目录见 CORE_MODULES_MAP.md）。
 
 三、30 秒上手命令
 -----------------
@@ -88,7 +91,7 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
 - README.md                ：英文/双语仓库主页与快速启动
 - PROJECT_TREE.md          ：人话舒心版 + 工程师技术版项目树形导览
 - DSH_STYLE_INTRO.md       ：DSH 插件风格架构与契约表
-- CORE_MODULES_MAP.md      ：84 个 core/ 核心模块自动生成清单
+- CORE_MODULES_MAP.md      ：85 个 core/ 核心模块自动生成清单
 - DESIGN.md                ：三栏透明工作台设计规范
 - NEWTYPE_4ROLE_WORKFLOW.md：多角色协作、数理对抗与 CI 验真流程
 - 项目排查与修复速查手册.txt ：排错与维护速查
