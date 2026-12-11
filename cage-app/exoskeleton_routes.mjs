@@ -2,16 +2,23 @@
 // POST /api/exoskeleton/translate  言语行为翻译 + 动作空间完整性体检（只读，绝不剪枝肢体）
 // POST /api/exoskeleton/self-check 4 槽反向翻译镜 + Empirica 置信度封顶（只读）
 // POST /api/governor/translate    统御官单独翻译：dispatchDownstreamCommand + 任一 Mode + 4 槽镜，正常输出与四段论分开返回（只读，不绑下游执行）
+// GET  /api/exoskeleton/global-view 全仓扫描 + 全局复合好视图（罗生门张力 + globalGoodViewZone，30s 缓存，只读）
 // GET  /api/limbs/catalog          本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
-import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode } from '../core/cognitive_exoskeleton.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
 import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { loadMcpServers } from './mcp_bridge.mjs';
+import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const CAPABILITY_CLASS = { runtime: 'execute', test: 'execute', shell: 'execute', vcs: 'recover', search: 'perceive', grep: 'perceive', http: 'connect', github: 'connect', sandbox: 'execute', archive: 'modify' };
 
 // 模块级缓存：detectHostTools 是同步 spawn，60s 内跨请求/跨 buildExoskeletonRoutes 调用复用（原先放在函数里，每次重建路由就失效）
 const hostCache = { at: 0, tools: [] };
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const viewCache = { at: 0, value: null }; // 全局好视图 30s 模块级缓存：全仓同步扫描不阻塞每个请求
+const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
@@ -35,16 +42,24 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs, registry });
       return { contract };
     }),
+    { method: 'GET', path: '/api/exoskeleton/contract', auth: 'public', handler: () => ({ body: { ok: true, readOnly: true, contract: CONTRACT } }) },
+    post('/api/exoskeleton/audit', (v) => ({ audit: auditActionAgainstContract({ contract: v.contract, toolCalls: Array.isArray(v.toolCalls) ? v.toolCalls : [], filesChanged: strs(v.filesChanged), testExitCode: v.testExitCode ?? null, registry }) })),
     post('/api/exoskeleton/self-check', (v) => ({ mirror: translateSelfState({ proposal: v.proposal, readFiles: strs(v.readFiles), unreadFiles: strs(v.unreadFiles), ranCommands: cmds(v.ranCommands), impactFiles: strs(v.impactFiles), verbalConfidence: v.verbalConfidence ?? 0.85 }) })),
     post('/api/governor/translate', (v) => {
-      const text = String(v.text ?? '').trim(); const mode = String(v.mode ?? 'intent').trim() || 'intent'; const userTaboos = strs(v.userTaboos);
+      const text = String(v.text ?? '').trim(); const mode = String(v.mode ?? 'all').trim() || 'all'; const userTaboos = strs(v.userTaboos);
       const gov = dispatchDownstreamCommand(text, { userTaboos }); if (!gov.ok) throw new Error(gov.error);
       const availableLimbs = Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs; const self = { readFiles: strs(v.readFiles), unreadFiles: strs(v.unreadFiles), ranCommands: cmds(v.ranCommands), impactFiles: strs(v.impactFiles) };
-      const { output } = runTranslationMode(mode, { ...v, ...self, text, userTaboos, availableLimbs }, registry);
+      const input = { ...v, ...self, text, userTaboos, availableLimbs };
+      const output = mode === 'all' ? Object.fromEntries(MODE_IDS.map((id) => [id, runTranslationMode(id, input, registry).output])) : runTranslationMode(mode, input, registry).output; // all = 一次跑完 5 Mode，按 Mode 名分键
       const mirror = translateSelfState({ proposal: text, ...self, verbalConfidence: v.verbalConfidence ?? 0.85 });
       const separate = v.separateFourSlot !== false;
       return { mode, normalOutput: separate ? output : { ...output, fourSlot: mirror }, fourSlotMirror: separate ? mirror : null, governorCommitments: { ledgerId: gov.ledgerId, commitmentIds: gov.commitmentIds, subTasks: gov.subTasks, attachedTaboos: gov.attachedTaboos, needConfirm: gov.needConfirm, confirmQuestion: gov.confirmQuestion } };
     }),
+    { method: 'GET', path: '/api/exoskeleton/global-view', auth: 'public', handler: () => {
+      if (!viewCache.value || Date.now() - viewCache.at > 30000) { const facts = scanRepoFacts(REPO_ROOT); viewCache.value = { filesScanned: facts.filesScanned, view: composeGlobalGoodView(facts, registry) }; viewCache.at = Date.now(); }
+      const { filesScanned, view } = viewCache.value;
+      return { body: { ok: true, readOnly: true, filesScanned, totalIssues: view.totalIssues, perspectiveCounts: view.perspectiveCounts, globalTensions: view.globalTensions, globalGoodViewZone: view.globalGoodViewZone, normalReport: view.normalReport, fourSlotAudit: view.fourSlotAudit, perspectiveErrors: view.perspectiveErrors } };
+    } },
     { method: 'GET', path: '/api/limbs/catalog', auth: 'public', handler: () => {
       const { limbs, sourceErrors } = collectLimbs(); const covered = [...new Set(limbs.flatMap((l) => l.classes ?? []))];
       const missingClasses = registry.classes().map((c) => c.id).filter((c) => !covered.includes(c));

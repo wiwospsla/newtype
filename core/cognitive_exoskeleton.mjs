@@ -59,7 +59,8 @@ const actHit = (m, text) => (typeof m === 'function' ? !!m(text) : m.test(text))
 export function translateUtteranceToContract({ utterance = '', userTaboos = [], availableLimbs = [], registry = null } = {}) {
   const reg = registry ?? createExoskeletonRegistry(); const text = str(utterance); const parts = clauses(text);
   const speechActs = reg.speechActs().filter(([, m]) => actHit(m, text)).map(([id]) => id);
-  const explicitCommitments = parts.filter((c) => ACTS.commitment.test(c) && !NEG.test(c)); const prohibitions = parts.filter((c) => NEG.test(c));
+  const actsOf = (k) => reg.speechActs().filter(([id]) => id.includes(k)).map(([, m]) => m); const commitActs = actsOf('commit'); const prohibitActs = actsOf('prohibit'); // 查注册表：含 commit/prohibit 的自定义规则同样生效
+  const explicitCommitments = parts.filter((c) => commitActs.some((m) => actHit(m, c)) && !NEG.test(c)); const prohibitions = parts.filter((c) => NEG.test(c) || prohibitActs.some((m) => actHit(m, c)));
   const mustPreserve = [...new Set([...parts.filter((c) => PRESERVE.test(c) || (NEG.test(c) && ACTS.commitment.test(c))), ...arr(userTaboos).map(str).filter(Boolean)])];
   const presuppositions = [];
   if (/这个|那个|它|上面|刚才/.test(text)) presuppositions.push('指代对象（这个/那个/它）未点名，需从上下文确认');
@@ -82,12 +83,14 @@ export function translateSelfState({ proposal = '', readFiles = [], unreadFiles 
   const ranOk = ran.some((c) => c.ok || (c.exitCode != null && Number(c.exitCode) === 0)); // 只有真实 exit 0 / 显式 ok 才算跑过；纯字符串、非 0 退出码不解封
   const unread = arr(unreadFiles).map(str).filter(Boolean); const impact = arr(impactFiles).map(str).filter(Boolean); const read = arr(readFiles).map(str).filter(Boolean);
   const verbal = Math.max(0, Math.min(1, Number(verbalConfidence) || 0));
-  const cap = Math.min(unread.length ? CONTRACT.caps.unreadFiles : 1, ranOk ? 1 : CONTRACT.caps.noCommand, impact.length ? 1 : CONTRACT.caps.noImpact);
+  const readSet = new Set(read); const impactVerified = impact.length > 0 && impact.every((f) => readSet.has(f)); // 只列文件名不算：每个影响文件都必须真读过
+  const cap = Math.min(unread.length ? CONTRACT.caps.unreadFiles : 1, ranOk ? 1 : CONTRACT.caps.noCommand, impactVerified ? 1 : CONTRACT.caps.noImpact);
+  const goodViewZone = unread.length > 0 ? 'OUT_OF_DOMAIN' : !ranOk || !impactVerified ? 'NEAR_BOUNDARY' : 'CORE_INSIDE'; // 对齐 view_boundary 四区语义
   const calibratedConfidence = Math.round(Math.min(verbal, cap) * 100) / 100; const overconfidenceGap = Math.round((verbal - calibratedConfidence) * 100) / 100;
-  const epistemicVerdict = unread.length ? 'READ_MORE_FIRST' : !ranOk || !impact.length ? 'PROBE_BEFORE_WRITE' : 'READY_TO_ACT';
+  const epistemicVerdict = unread.length ? 'READ_MORE_FIRST' : !ranOk || !impactVerified ? 'PROBE_BEFORE_WRITE' : 'READY_TO_ACT';
   const slots = {
     explicitCommitments: clauses(proposal).filter((c) => /将|会|要|必须|改|新增|删|写/.test(c)),
-    hiddenAssumptions: [...unread.map((f) => `假设未读的 ${f} 与我的想象一致`), ...(ranOk ? [] : ['假设没跑成功（exit 0）过命令的结论在真实环境也成立'])],
+    hiddenAssumptions: [...unread.map((f) => `假设未读的 ${f} 与我的想象一致`), ...(ranOk ? [] : ['假设没跑成功（exit 0）过命令的结论在真实环境也成立']), ...(impact.length && !impactVerified ? ['列了影响文件但未读源码'] : [])],
     secondOrderConsequences: impact.length ? impact.map((f) => `改动会波及 ${f}`) : ['影响面还没查，连带后果未知'],
     blindSpots: [...unread.map((f) => `未读：${f}`), ...(ranOk ? [] : [ran.length ? '命令未以 exit 0 验证' : '未运行任何命令']), ...(impact.length ? [] : ['未核对影响面'])],
   };
@@ -96,13 +99,13 @@ export function translateSelfState({ proposal = '', readFiles = [], unreadFiles 
   const md = (t, l) => `**${t}**\n${l.length ? l.map((x) => `- ${x}`).join('\n') : '- （无）'}`;
   const mirrorMarkdown = [`置信度 口头 ${verbal} → 校准 ${calibratedConfidence}（${epistemicVerdict}）`, md('我明说要做的', slots.explicitCommitments), md('我悄悄假设的', slots.hiddenAssumptions), md('二阶后果', slots.secondOrderConsequences), md('我的盲区', slots.blindSpots),
     ...Object.entries(custom).map(([k, v]) => md(k, arr(v).map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))))].join('\n\n');
-  return deepFreeze({ extensible: true, ...slots, customSlots: custom, calibratedConfidence, overconfidenceGap, epistemicVerdict, mirrorMarkdown });
+  return deepFreeze({ extensible: true, ...slots, customSlots: custom, calibratedConfidence, overconfidenceGap, epistemicVerdict, goodViewZone, mirrorMarkdown });
 }
 
 /** 事后对账：真实偏离 driftReasons 与检测器自身故障 detectorErrors 分开；回滚只由严重偏离或测试非 0 触发，检测器抛错绝不触发回滚。 */
 export function auditActionAgainstContract({ contract, toolCalls = [], filesChanged = [], testExitCode = null, registry = null } = {}) {
   const reg = registry ?? createExoskeletonRegistry(); const driftReasons = []; const severe = []; const detectorErrors = []; const calls = arr(toolCalls).map((c) => (typeof c === 'string' ? { name: c } : c ?? {}));
-  const destructive = calls.filter((c) => DESTRUCTIVE.test(str(c.name)));
+  const destructive = calls.filter((c) => DESTRUCTIVE.test(`${str(c.name)} ${JSON.stringify(c.args ?? c.params ?? c.input ?? '')}`)); // 名字 + 参数都查
   if (contract?.mustPreserve?.length && destructive.length) severe.push(`契约有红线（${contract.mustPreserve[0]}），却调用了破坏性工具：${destructive.map((c) => c.name).join(',')}`);
   if (contract?.actionSpace?.removedLimbs?.length) severe.push('动作空间被剪枝：removedLimbs 非空');
   const testFailed = testExitCode !== null && Number(testExitCode) !== 0; if (testFailed) driftReasons.push(`测试退出码 ${testExitCode} ≠ 0`);
@@ -117,7 +120,7 @@ const MODES = {
   intent: (i, reg) => translateUtteranceToContract({ utterance: i.text ?? i.utterance, userTaboos: i.userTaboos, availableLimbs: i.availableLimbs, registry: reg }),
   consequence: (i) => { const s = ss(i); return { secondOrderConsequences: s.secondOrderConsequences, blindSpots: s.blindSpots }; },
   epistemic: (i) => { const s = ss(i); return { calibratedConfidence: s.calibratedConfidence, overconfidenceGap: s.overconfidenceGap, epistemicVerdict: s.epistemicVerdict, hiddenAssumptions: s.hiddenAssumptions }; },
-  perspective: (i, reg) => crossCheckPerspectives(i.facts ?? {}, reg),
+  perspective: (i, reg) => composeGlobalGoodView(i.facts ?? {}, reg),
   rectify: (i, reg) => auditActionAgainstContract({ ...i, contract: i.contract ?? translateUtteranceToContract({ utterance: i.text, userTaboos: i.userTaboos, registry: reg }), registry: reg }),
 };
 export function runTranslationMode(modeId, input = {}, registry = null) {
@@ -144,7 +147,19 @@ export function crossCheckPerspectives(facts = {}, registry = null) {
   const byFile = {}; for (const x of all) if (x.file) (byFile[x.file] ??= new Set()).add(x.perspective);
   const crossConflicts = Object.entries(byFile).filter(([, s]) => s.size >= 2).map(([file, s]) => ({ file, perspectives: [...s] }));
   const normalReport = all.length ? all.map((x) => `- [${x.perspective}] ${at(x)} ${x.issue}`).join('\n') : '（所有视角均未发现问题）';
-  const fourSlotAudit = { realDefects: all.slice(0, 20).map((x) => `${at(x)} ${x.issue}`), hiddenPremises: ['静态正则只认字面模式：漏报不等于没问题', '视角只看 facts 里给出的类别：没给的类别按「未检查」而非「无问题」'],
+  const fourSlotAudit = { omittedDefectCount: Math.max(0, all.length - 20), realDefects: [...all].sort((a, b) => (byFile[b.file]?.size ?? 0) - (byFile[a.file]?.size ?? 0)).slice(0, 20).map((x) => `${at(x)} ${x.issue}`), hiddenPremises: ['静态正则只认字面模式：漏报不等于没问题', '视角只看 facts 里给出的类别：没给的类别按「未检查」而非「无问题」'],
     secondOrderConsequences: crossConflicts.map((c) => `${c.file} 同时触发 ${c.perspectives.join('+')}，只修一处可能牵动另一处`), blindSpots: [...perspectiveErrors.map((e) => `视角 ${e.id} 抛错：${e.error}`), '运行时行为、动态 import、跨进程调用未覆盖'] };
   return deepFreeze({ ok: all.length === 0 && !perspectiveErrors.length, totalIssues: all.length, byPerspective, perspectiveErrors, crossConflicts, normalReport, fourSlotAudit });
+}
+
+/** 全局复合好视图：每个视角本身就是一张好视图（Property×Behavior 投影）。同文件命中 ≥2 视角 → 按 ISO/IEC/IEEE 42010 对应规则识别罗生门张力并按优先级排序。 */
+const TENSIONS = [['FREEDOM_VS_GUARD_TENSION', 4, (s) => s.has('user_freedom')], ['CLAIM_VS_REALITY_TENSION', 3, (s) => s.has('doc_honesty')], ['DEAD_BLOAT_TENSION', 2, (s) => s.has('real_consumer') && s.has('bloat_dup')]];
+export function composeGlobalGoodView(facts = {}, registry = null) {
+  const base = crossCheckPerspectives(facts, registry);
+  const globalTensions = base.crossConflicts.map(({ file, perspectives }) => { const s = new Set(perspectives); const [type, priority] = TENSIONS.find(([, , hit]) => hit(s)) ?? ['MULTI_VIEW_TENSION', 1]; return { file, type, priority, perspectives }; }).sort((a, b) => b.priority - a.priority || a.file.localeCompare(b.file));
+  const freedomCut = (base.byPerspective.user_freedom ?? []).length > 0;
+  const globalGoodViewZone = freedomCut || globalTensions.some((t) => t.priority >= 3) ? 'OUT_OF_DOMAIN' : base.totalIssues > 0 || base.perspectiveErrors.length ? 'NEAR_BOUNDARY' : 'CORE_INSIDE';
+  const perspectiveCounts = Object.fromEntries(Object.entries(base.byPerspective).map(([p, xs]) => [p, xs.length]));
+  const fourSlotAudit = { ...base.fourSlotAudit, secondOrderConsequences: [...globalTensions.map((t) => `${t.type}：${t.file} 同时命中 ${t.perspectives.join('+')}`), ...base.fourSlotAudit.secondOrderConsequences.filter((x) => !globalTensions.length || !/同时触发/.test(x))] };
+  return deepFreeze({ ...base, perspectiveCounts, globalTensions, globalGoodViewZone, fourSlotAudit });
 }

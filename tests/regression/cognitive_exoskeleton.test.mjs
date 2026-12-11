@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
-import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives } from '../../core/cognitive_exoskeleton.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView } from '../../core/cognitive_exoskeleton.mjs';
 import { runShishanScan } from '../../tools/shishan_scanner.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
@@ -75,9 +75,9 @@ test('4 槽反向翻译镜 + Empirica 物理封顶：未读文件 ≤0.45、未�
   assert.equal(m.calibratedConfidence, 0.45); assert.equal(m.overconfidenceGap, 0.5); assert.equal(m.epistemicVerdict, 'READ_MORE_FIRST');
   for (const k of ['explicitCommitments', 'hiddenAssumptions', 'secondOrderConsequences', 'blindSpots']) assert.ok(m[k].length > 0, k);
   assert.equal(m.customSlots.fn, '动态'); assert.match(m.mirrorMarkdown, /自定义槽/);
-  assert.equal(translateSelfState({ readFiles: ['a'], impactFiles: ['b'], verbalConfidence: 0.99 }).calibratedConfidence, 0.55);
+  assert.equal(translateSelfState({ readFiles: ['a'], impactFiles: ['a'], verbalConfidence: 0.99 }).calibratedConfidence, 0.55);
   assert.equal(translateSelfState({ readFiles: ['a'], ranCommands: ['t'], verbalConfidence: 0.99 }).calibratedConfidence, 0.5);
-  const ok = translateSelfState({ readFiles: ['a'], ranCommands: [{ cmd: 't', exitCode: 0 }], impactFiles: ['b'], verbalConfidence: 0.9 });
+  const ok = translateSelfState({ readFiles: ['a'], ranCommands: [{ cmd: 't', exitCode: 0 }], impactFiles: ['a'], verbalConfidence: 0.9 });
   assert.equal(ok.epistemicVerdict, 'READY_TO_ACT'); assert.equal(ok.calibratedConfidence, 0.9);
 });
 
@@ -101,7 +101,7 @@ test('否定词防反义：「我保证不会删任何文件」不进要删文�
 });
 
 test('ranCommands 真实校准：exitCode 1 / 纯字符串仍封顶 0.55，{exitCode:0} 或 ok:true 才解除', () => {
-  const base = { readFiles: ['a'], impactFiles: ['b'], verbalConfidence: 0.95 };
+  const base = { readFiles: ['a'], impactFiles: ['a'], verbalConfidence: 0.95 };
   for (const ran of [[{ cmd: 'npm test', exitCode: 1 }], ['npm test'], []]) { const m = translateSelfState({ ...base, ranCommands: ran }); assert.equal(m.calibratedConfidence, 0.55); assert.equal(m.epistemicVerdict, 'PROBE_BEFORE_WRITE'); }
   assert.equal(translateSelfState({ ...base, ranCommands: [{ cmd: 'npm test', exitCode: 0 }] }).calibratedConfidence, 0.95);
   assert.equal(translateSelfState({ ...base, ranCommands: [{ cmd: 'x', ok: true }] }).epistemicVerdict, 'READY_TO_ACT');
@@ -137,7 +137,7 @@ test('5-Mode 自翻译 + 6-视角 crossCheckPerspectives：正常输出与四段
 test('POST /api/governor/translate 统御官单独翻译：200，normalOutput 与 fourSlotMirror 分开，separateFourSlot=false 才合并', async () => {
   await withApp(async ({ base }) => {
     const post = (b) => fetch(`${base}/api/governor/translate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
-    const r = await post({ text: '请把 core/x.mjs 改好，必须保留所有工具，别删', userTaboos: ['不许缩'], unreadFiles: ['core/x.mjs'], ranCommands: [{ cmd: 'npm test', exitCode: 1 }] }); assert.equal(r.status, 200);
+    const r = await post({ text: '请把 core/x.mjs 改好，必须保留所有工具，别删', mode: 'intent', userTaboos: ['不许缩'], unreadFiles: ['core/x.mjs'], ranCommands: [{ cmd: 'npm test', exitCode: 1 }] }); assert.equal(r.status, 200);
     const j = await r.json(); assert.equal(j.ok, true); assert.equal(j.mode, 'intent'); assert.ok(j.normalOutput.mustPreserve.length >= 1); assert.equal('mirrorMarkdown' in j.normalOutput, false);
     assert.equal(j.fourSlotMirror.calibratedConfidence, 0.45); assert.ok(j.fourSlotMirror.blindSpots.length >= 1); assert.match(j.governorCommitments.ledgerId, /^LG-/); assert.ok(j.governorCommitments.commitmentIds.length >= 1);
     const m = await (await post({ text: '看看多视角', mode: 'perspective', facts: { silentCatches: [{ file: 'a.mjs', line: 1 }] } })).json(); assert.equal(m.normalOutput.totalIssues, 1);
@@ -152,4 +152,73 @@ test('runShishanScan(ROOT) 真实扫描本仓：非空实证报告、带 file:li
   assert.ok(Object.values(r.report.byPerspective).flat().every((x) => x.file && typeof x.line === 'number'));
   assert.match(r.report.normalReport, /\.mjs:\d+/); assert.ok(r.report.fourSlotAudit.blindSpots.length > 0); assert.match(r.markdown, /四段论自查/);
   assert.ok(!r.facts.silentCatches.some((x) => /cognitive_exoskeleton|shishan_scanner/.test(x.file)), '字符串字面量里的 catch {} 不能算静默吞错');
+});
+
+test('D1/D2：真实 HTTP 调 contract 与 audit 端点', async () => {
+  await withApp(async ({ base }) => {
+    const c = await fetch(`${base}/api/exoskeleton/contract`); assert.equal(c.status, 200);
+    const cj = await c.json(); assert.equal(cj.ok, true); assert.equal(cj.contract.neverAmputate, true); assert.equal(cj.contract.caps.noImpact, 0.5);
+    const a = await fetch(`${base}/api/exoskeleton/audit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contract: { mustPreserve: ['别删'] }, toolCalls: [{ name: 'bash', args: { cmd: 'rm -rf x' } }], testExitCode: 0 }) });
+    assert.equal(a.status, 200); const aj = await a.json(); assert.equal(aj.ok, true); assert.equal(aj.audit.severeDrift, true); assert.equal(aj.audit.aligned, false);
+  });
+});
+
+test('D3：shishan_scanner 不再自写 writeJsonAtomic', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'tools', 'shishan_scanner.mjs'), 'utf8');
+  assert.ok(!/function writeJsonAtomic/.test(src)); assert.match(src, /from '\.\.\/core\/safe_io\.mjs'/);
+});
+
+test('D4：自定义 commit 言语行为进入 explicitCommitments', () => {
+  const reg = createExoskeletonRegistry().registerSpeechAct('custom_commit', /立军令状/);
+  const c = translateUtteranceToContract({ utterance: '我立军令状，今天交付', registry: reg });
+  assert.ok(c.explicitCommitments.some((x) => x.includes('立军令状')));
+});
+
+test('D5：只列影响文件但没读源码仍封顶 0.5 且 NEAR_BOUNDARY；读齐+exit0 为 CORE_INSIDE', () => {
+  const cmd = [{ cmd: 'node t', exitCode: 0 }];
+  const a = translateSelfState({ impactFiles: ['a.mjs'], readFiles: [], ranCommands: cmd, verbalConfidence: 0.95 });
+  assert.ok(a.calibratedConfidence <= 0.5); assert.equal(a.goodViewZone, 'NEAR_BOUNDARY'); assert.ok(a.hiddenAssumptions.some((x) => x.includes('未读源码')));
+  const b = translateSelfState({ impactFiles: ['a.mjs'], readFiles: ['a.mjs'], ranCommands: cmd, verbalConfidence: 0.95 });
+  assert.equal(b.goodViewZone, 'CORE_INSIDE'); assert.equal(translateSelfState({ unreadFiles: ['z.mjs'] }).goodViewZone, 'OUT_OF_DOMAIN');
+});
+
+test('D6：工具参数里的 rm -rf 触发红线偏离', () => {
+  const r = auditActionAgainstContract({ contract: { mustPreserve: ['不许删'] }, toolCalls: [{ name: 'bash', args: { cmd: 'rm -rf foo' } }] });
+  assert.equal(r.severeDrift, true); assert.equal(r.rollbackRecommended, true);
+});
+
+test('D7：超过 20 条问题时 omittedDefectCount 如实报告', () => {
+  const r = crossCheckPerspectives({ silentCatches: Array.from({ length: 25 }, (_, i) => ({ file: `f${i}.mjs`, line: i + 1 })) });
+  assert.equal(r.totalIssues, 25); assert.equal(r.fourSlotAudit.realDefects.length, 20); assert.equal(r.fourSlotAudit.omittedDefectCount, 5);
+});
+
+test('composeGlobalGoodView：同文件 user_freedom + bloat_dup 复合 FREEDOM_VS_GUARD_TENSION 且 OUT_OF_DOMAIN；零问题 CORE_INSIDE', () => {
+  const r = composeGlobalGoodView({ toolStrips: [{ file: 'a.mjs', line: 3, text: 'delete body.tools' }], largeFiles: [{ file: 'a.mjs', line: 1, lines: 900 }] });
+  assert.equal(r.globalTensions[0].type, 'FREEDOM_VS_GUARD_TENSION'); assert.equal(r.globalTensions[0].file, 'a.mjs'); assert.equal(r.globalGoodViewZone, 'OUT_OF_DOMAIN');
+  assert.equal(typeof r.normalReport, 'string'); assert.ok(Array.isArray(r.fourSlotAudit.realDefects)); assert.equal('realDefects' in r, false);
+  const dead = composeGlobalGoodView({ deadExports: [{ file: 'b.mjs', line: 1, name: 'x' }], largeFiles: [{ file: 'b.mjs', line: 1, lines: 900 }] }); assert.equal(dead.globalTensions[0].type, 'DEAD_BLOAT_TENSION'); assert.equal(dead.globalGoodViewZone, 'NEAR_BOUNDARY');
+  assert.equal(composeGlobalGoodView({}).globalGoodViewZone, 'CORE_INSIDE');
+  assert.equal(runTranslationMode('perspective', { facts: { toolStrips: [{ file: 'a.mjs', line: 1, text: 't' }] } }).output.globalGoodViewZone, 'OUT_OF_DOMAIN');
+});
+
+test('POST /api/governor/translate：5 种单 Mode 与 mode:all 均 200，normalOutput 与 fourSlotMirror 分开', async () => {
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/governor/translate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    for (const mode of ['intent', 'consequence', 'epistemic', 'perspective', 'rectify']) {
+      const r = await post({ text: '请把 core/x.mjs 改好，别删工具', mode, facts: { silentCatches: [{ file: 'a.mjs', line: 1 }] } }); assert.equal(r.status, 200, mode);
+      const j = await r.json(); assert.equal(j.mode, mode); assert.ok(j.normalOutput); assert.ok(j.fourSlotMirror.mirrorMarkdown); assert.equal('mirrorMarkdown' in j.normalOutput, false);
+    }
+    for (const body of [{ text: '请把 core/x.mjs 改好，别删工具', mode: 'all' }, { text: '请把 core/x.mjs 改好，别删工具' }]) {
+      const j = await (await post(body)).json(); assert.equal(j.ok, true); assert.equal(j.mode, 'all');
+      assert.deepEqual(Object.keys(j.normalOutput).sort(), ['consequence', 'epistemic', 'intent', 'perspective', 'rectify']); assert.ok(j.fourSlotMirror.mirrorMarkdown);
+    }
+  });
+});
+
+test('GET /api/exoskeleton/global-view：200 且含 globalGoodViewZone 与 globalTensions，正常报告与四段论分开', async () => {
+  await withApp(async ({ base }) => {
+    const r = await fetch(`${base}/api/exoskeleton/global-view`); assert.equal(r.status, 200);
+    const j = await r.json(); assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.ok(['OUT_OF_DOMAIN', 'NEAR_BOUNDARY', 'CORE_INSIDE'].includes(j.globalGoodViewZone));
+    assert.ok(Array.isArray(j.globalTensions)); assert.ok(j.filesScanned > 0); assert.equal(typeof j.normalReport, 'string'); assert.ok(Array.isArray(j.fourSlotAudit.realDefects)); assert.ok(j.perspectiveCounts.user_freedom !== undefined);
+  });
 });

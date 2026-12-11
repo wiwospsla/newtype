@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-863f5d2c",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说 [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":93,\"rel_path\":\"core/niche_restructurer.）踩雷：[core/niche_restructurer.mjs lines 93-137 of 137] 93: if (!Number.isFi"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "913a7d3608f1",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "863f5d2c5bb6",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:12:33.894Z",
-    "hits": 28,
-    "lastHitAt": "2026-12-09T08:51:57.569Z"
-  },
-  {
-    "id": "tc-7a1f984a",
-    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:core/mental_simulator.mjs、MISSING_FILE:tests/mental_simulator.test.m",
-    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|core",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "9424fe9a93c0",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "7a1f984a8c6b",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:14:47.121Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T16:15:41.486Z"
-  },
-  {
     "id": "tc-e57eeccd",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/mental_simulator.test.mjs、TEST_NOT_GREEN",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5701,5 +5643,63 @@
     "ts": "2026-12-11T03:26:46.990Z",
     "hits": 21,
     "lastHitAt": "2026-12-11T03:31:25.004Z"
+  },
+  {
+    "id": "tc-530e07d8",
+    "problemType": "同类问题：请直接读取 data/claude_task_exo_d1_d7_goodview.md，严格按全部 4 项要求修清 D1-D7 并合体好视图 4 区边界，补齐回归测试并跑通全部 5 条验收命令确认",
+    "triggerPattern": "请直接读取|data|claude_task_exo_d1_d7_goodview\\.md|严格按全部|项要求修清|并合体好视图",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat -n core/cognitive_exoskeleton.mjs; cat cage-）踩雷：1 // core/cognitive_exoskeleton.mjs — 认知外骨骼纯核（零外部依赖 · 零相对 import · <=1"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -i \"8a import { writeJsonAtomic } from '../core/safe_io.mjs';\" tools/shishan_scanner.mjs cat >> tests/regression/cog",
+    "conclusionHash": "fc82bda7e77e",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "530e07d8d41e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T03:47:41.232Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-11T03:48:36.604Z"
+  },
+  {
+    "id": "tc-dd5254a4",
+    "problemType": "同类问题：请直接读取 data/claude_task_composite_goodview_and_extract.md，严格按全部 4 步完成：1) 在 core/cognitive_exoskeleton",
+    "triggerPattern": "请直接读取|data|claude_task_composite_goodview_and_extract\\.md|严格按全部|步完成|core",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_composite_goodview_）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_composite_goodview_and_ex"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "5fb1349e82e3",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "dd5254a4e4dd",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T03:50:27.518Z",
+    "hits": 15,
+    "lastHitAt": "2026-12-11T03:53:02.359Z"
   }
 ]

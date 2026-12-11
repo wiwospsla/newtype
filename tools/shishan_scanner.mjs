@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { crossCheckPerspectives } from '../core/cognitive_exoskeleton.mjs';
+import { composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
+import { writeJsonAtomic } from '../core/safe_io.mjs';
 
 const SELF = 'tools/shishan_scanner.mjs';
 const DIRS = ['core', 'cage-app', 'tools', 'gates'];
@@ -67,21 +68,16 @@ export function scanRepoFacts(rootDir) {
 }
 
 const md = (r, facts) => {
-  const head = `# 屎山排查报告\n\n扫描 ${facts.filesScanned} 个 .mjs · 问题 ${r.totalIssues} 条 · 跨视角冲突文件 ${r.crossConflicts.length} 个\n`;
+  const head = `# 屎山排查报告\n\n扫描 ${facts.filesScanned} 个 .mjs · 问题 ${r.totalIssues} 条 · 跨视角冲突文件 ${r.crossConflicts.length} 个 · 好视图区 ${r.globalGoodViewZone}\n\n## 全局张力（罗生门复合）\n${r.globalTensions.slice(0, 30).map((t) => `- [${t.type}] ${t.file} ← ${t.perspectives.join('+')}`).join('\n') || '- （无）'}\n`;
   const body = Object.entries(r.byPerspective).map(([p, xs]) => `\n## ${p}（${xs.length}）\n${xs.slice(0, 30).map((x) => `- ${x.file}${x.line ? `:${x.line}` : ''} ${x.issue}`).join('\n') || '- （无）'}${xs.length > 30 ? `\n- …另 ${xs.length - 30} 条见 JSON` : ''}`).join('\n');
   const f = r.fourSlotAudit; const sec = (t, l) => `\n### ${t}\n${l.length ? l.map((x) => `- ${x}`).join('\n') : '- （无）'}`;
   return `${head}${body}\n\n## 四段论自查（与上面的正常报告分开）${sec('1.真实缺陷（前 20）', f.realDefects)}${sec('2.隐藏前提', f.hiddenPremises)}${sec('3.二阶后果', f.secondOrderConsequences)}${sec('4.盲区', f.blindSpots)}\n`;
 };
 
-/** 扫描 + 多视角对撞。返回 { facts, report, markdown }；report 即 crossCheckPerspectives 的结果 */
+/** 扫描 + 多视角对撞。返回 { facts, report, markdown }；report 即 composeGlobalGoodView 的结果（含 globalGoodViewZone / globalTensions） */
 export function runShishanScan(rootDir) {
-  const facts = scanRepoFacts(rootDir); const report = crossCheckPerspectives(facts);
+  const facts = scanRepoFacts(rootDir); const report = composeGlobalGoodView(facts);
   return { facts, report, markdown: md(report, facts) };
-}
-
-function writeJsonAtomic(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8'); fs.renameSync(tmp, file);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
