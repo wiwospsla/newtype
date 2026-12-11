@@ -474,3 +474,44 @@ test('工业级 DoS 防护：POST /api/governor/translate 发 20000 字符 text 
     assert.equal(r.status, 413); const j = await r.json(); assert.equal(j.ok, false); assert.equal(j.error, 'INPUT_TOO_LARGE'); assert.equal(j.maxChars, 16384);
   });
 });
+
+test('全息 11 类视野：env/route/data_stream 3 类动态节点 > 0 且边真实连向代码/UI', () => {
+  const g = scanAllMovableNodes(ROOT);
+  for (const k of ['env', 'route', 'data_stream']) assert.ok(g.byKind[k] > 0, `${k} 为 0`);
+  assert.deepEqual(g.dynamicSummary, { envCount: g.byKind.env, routeCount: g.byKind.route, dataStreamCount: g.byKind.data_stream });
+  assert.equal(g.nodes.length, g.totalMovableNodes);
+  const kind = new Map(g.nodes.map((n) => [n.id, n.kind]));
+  for (const [dyn, from] of [['env', ['code']], ['route', ['code', 'ui']], ['data_stream', ['code']]]) {
+    const es = g.edges.filter((e) => kind.get(e.to) === dyn);
+    assert.ok(es.length > 0, `${dyn} 没有入边`); assert.ok(es.every((e) => from.includes(kind.get(e.from))), `${dyn} 边起点必须是 ${from}`);
+  }
+  assert.ok(g.edges.some((e) => kind.get(e.to) === 'route' && kind.get(e.from) === 'ui'), '前端 .html 必须连到 route');
+});
+
+test('真时序轨迹：连续两次 detectMotionTrends，第 2 次 trajectory.frames >= 2 且 trendState 合法', () => {
+  const dd = mk('traj-'); try {
+    detectMotionTrends(ROOT, { dataDir: dd, tensionFiles: [], coChange: { available: false, pair: () => 0 } });
+    const t = detectMotionTrends(ROOT, { dataDir: dd, tensionFiles: [], coChange: { available: false, pair: () => 0 } }).trajectory;
+    assert.ok(t.frames >= 2); assert.ok(['ACCELERATING', 'DEGRADED', 'CONVERGING', 'STEADY'].includes(t.trendState), t.trendState);
+    for (const k of ['deltaActive', 'deltaErrors', 'deltaTensions']) assert.equal(typeof t[k], 'number');
+  } finally { fs.rmSync(dd, { recursive: true, force: true }); }
+});
+
+test('全仓 nonAtomicJsonWrites === 0', () => {
+  assert.equal(scanRepoFacts(ROOT).nonAtomicJsonWrites.length, 0);
+});
+
+test('production_governor：环形缓冲回绕后 values() 严格保序', async () => {
+  const { createRing } = await import('../../cage-app/production_governor.mjs');
+  const r = createRing(4); for (let i = 1; i <= 10; i++) r.push(i);
+  assert.deepEqual(r.values(), [7, 8, 9, 10]);
+});
+
+test('model_whitelist：非字符串 model（null/123/{}）安全拒绝不抛错', async () => {
+  const { writeWhitelist, checkModelAllowed } = await import('../../cage-app/model_whitelist.mjs');
+  const dd = mk('wl-'); try {
+    writeWhitelist(dd, { enforced: true, allowedModels: ['gpt-x'] });
+    for (const model of [null, 123, {}, [], '']) { const r = checkModelAllowed(dd, { model }); assert.equal(r.allowed, false, JSON.stringify(model)); }
+    assert.equal(checkModelAllowed(dd, { model: 'gpt-x' }).allowed, true);
+  } finally { fs.rmSync(dd, { recursive: true, force: true }); }
+});

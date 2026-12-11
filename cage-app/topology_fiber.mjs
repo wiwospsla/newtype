@@ -183,11 +183,32 @@ function scanAllMovableNodesUncached(root) {
       const p = movNorm(m).replace(/^\/+/, ''); if (set.has(p)) add(f, p, 'ref'); else if (!p.includes('/')) for (const c of files) if (c === p) add(f, c, 'ref');
     }
   }
-  const byKind = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, 0])); for (const k of kinds.values()) byKind[k]++;
-  return { totalMovableNodes: files.length, byKind, nodes: files.map((id) => ({ id, kind: kinds.get(id) })), edges };
+  const dyn = scanDynamicNodes(files, kinds, text); edges.push(...dyn.edges);
+  const byKind = Object.fromEntries([...MOVABLE_KINDS, ...DYNAMIC_KINDS].map((k) => [k, 0])); for (const k of kinds.values()) byKind[k]++;
+  for (const n of dyn.nodes) byKind[n.kind]++;
+  const nodes = [...files.map((id) => ({ id, kind: kinds.get(id) })), ...dyn.nodes];
+  return { totalMovableNodes: nodes.length, byKind, nodes, edges, dynamicSummary: { envCount: byKind.env, routeCount: byKind.route, dataStreamCount: byKind.data_stream } };
+}
+// 3 类动态运行时节点：env（环境变量开关）/ route（HTTP 端点）/ data_stream（运行时状态文件）。边方向：读写/定义/调用它的文件 -> 动态节点。
+export const DYNAMIC_KINDS = ['env', 'route', 'data_stream'];
+const DYN_ENV = /process\.env(?:\.([A-Z0-9_]{3,})\b|\[\s*['"]([A-Z0-9_]{3,})['"]\s*\])/g;
+const DYN_ROUTE = /['"`](\/(?:api|v1)\/[A-Za-z0-9_\-./:]*[A-Za-z0-9_]|\/metrics|\/workspace|\/studio|\/warden)(?![A-Za-z0-9_])/g;
+const DYN_STREAM = /\b[A-Za-z0-9_\-]+\.(?:jsonl|sqlite)\b|\b(?:policy_snapshot|short_chains)\.json\b/g;
+function scanDynamicNodes(files, kinds, text) {
+  const nodes = new Map(); const edges = []; const seen = new Set();
+  const link = (from, kind, id, edgeKind) => { if (!nodes.has(id)) nodes.set(id, { id, kind }); const k = `${from}\0${id}`; if (!seen.has(k)) { seen.add(k); edges.push({ from, to: id, kind: edgeKind }); } };
+  for (const f of files) {
+    const k = kinds.get(f); const t = text.get(f); const isCode = k === 'code'; const isUi = k === 'ui';
+    if (isCode) {
+      for (const m of t.matchAll(DYN_ENV)) link(f, 'env', `env:${m[1] || m[2]}`, 'env');
+      for (const m of t.matchAll(DYN_STREAM)) link(f, 'data_stream', `stream:${m[0]}`, 'stream');
+    }
+    if ((isCode && f.startsWith('cage-app/')) || isUi) for (const m of t.matchAll(DYN_ROUTE)) link(f, 'route', `route:${m[1]}`, 'route');
+  }
+  return { nodes: [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id)), edges };
 }
 
-const movGroup = (ids, kindOf) => { const o = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, []])); for (const id of [...ids].sort()) o[kindOf.get(id)].push(id); return o; };
+const movGroup = (ids, kindOf) => { const o = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, []])); for (const id of [...ids].sort()) (o[kindOf.get(id)] ??= []).push(id); return o; };
 function movFrozen(root) {
   try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v)) v.forEach(walkJ); else if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) { out.add(movNorm(k)); walkJ(x); } } }; walkJ(JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8'))); return out; } catch (e) { if (e?.code === 'ENOENT') return new Set(); return noteFault('topology_fiber.frozen', e, new Set()); }
 }
@@ -224,7 +245,7 @@ export function centralAdjustFromNode(rootDir, node, { changeIntent = '' } = {})
 
 // ───────── 泡内/泡壁拓扑区分 + 蛛网外侧测流速（参考 Nature Communications 2025 侧线流速梯度感知 + 主动推理马尔可夫毯）─────────
 // wall = 直接接触外部世界的边界层；interior = 内部计算/核/状态。流速全部来自真实可观测量（mtime、日志尾部），只读，不写盘。
-const WALL_KINDS = new Set(['ui', 'ci', 'script', 'config']);
+const WALL_KINDS = new Set(['ui', 'ci', 'script', 'config', 'route']);
 const WALL_CODE_RE = /(?:^|\/)(?:proxy|mcp_bridge|mcp_server|cli)\.mjs$|_routes\.mjs$/;
 const FLUX_LOGS = ['execution_receipts.jsonl', 'decisions.jsonl', 'plane_events.jsonl'];
 const FLUX_TAIL_BYTES = 65536;

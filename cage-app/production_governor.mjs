@@ -18,9 +18,9 @@ export function percentile(values, p) {
 }
 const pcts = (vals) => ({ p50: percentile(vals, 50), p95: percentile(vals, 95), p99: percentile(vals, 99) });
 // 有界环形缓冲：满了覆盖最老的，内存永远 <= cap
-function createRing(cap) {
+export function createRing(cap) {
   const buf = []; let head = 0;
-  return { push(v) { if (buf.length < cap) buf.push(v); else { buf[head] = v; head = (head + 1) % cap; } }, values: () => buf.slice(), size: () => buf.length };
+  return { push(v) { if (buf.length < cap) buf.push(v); else { buf[head] = v; head = (head + 1) % cap; } }, values: () => [...buf.slice(head), ...buf.slice(0, head)], size: () => buf.length };
 }
 // 确定性哈希（FNV-1a + 雪崩）→ [0,1)：同一个 seed 永远落同一条车道
 function unitHash(str) {
@@ -55,7 +55,7 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
   const buckets = new Map();
   // 每个活跃槽位带 expiresAt：异常路径漏调 release 也会在 ttlMs 后被自动回收，不会永久 429
   const sweepBucket = (s, now) => {
-    for (const [tok, expiresAt] of s.slots) if (expiresAt <= now) { s.slots.delete(tok); s.active -= 1; s.expired += 1; }
+    for (const [tok, expiresAt] of s.slots) if (expiresAt <= now) { s.slots.delete(tok); s.active = Math.max(0, s.active - 1); s.expired += 1; }
   };
   function acquireBulkhead(bucket = 'default', maxConcurrent = defaultMax, { ttlMs = 120000 } = {}) {
     const name = String(bucket || 'default');
@@ -69,7 +69,7 @@ export function createProductionGovernor({ maxConcurrentPerUpstream = 32, otlpUr
     const token = Symbol('slot'); s.slots.set(token, now + Math.max(1, num(ttlMs, 120000)));
     s.active += 1; s.admitted += 1;
     let released = false;
-    return { ok: true, active: s.active, maxConcurrent: max, release() { if (released) return false; released = true; if (!s.slots.delete(token)) return false; s.active -= 1; return true; } };
+    return { ok: true, active: s.active, maxConcurrent: max, release() { if (released) return false; released = true; if (!s.slots.delete(token)) return false; s.active = Math.max(0, s.active - 1); return true; } };
   }
 
   // ③ 灰度分流 + 自动熔断回滚

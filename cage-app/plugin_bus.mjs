@@ -145,6 +145,7 @@ export function createBus(dataDir = '') {
     for (const [file, names] of fileOwns) {
       if (!files.includes(file)) { names.forEach(unregister); fileOwns.delete(file); fileMtime.delete(file); }
     }
+    for (const file of [...fileMtime.keys()]) if (!files.includes(file)) fileMtime.delete(file); // 加载失败的文件不在 fileOwns 里，删除后也不留僵尸 mtime
     for (const file of files) {
       let m; try { m = fs.statSync(file).mtimeMs; } catch { continue; }
       if (fileMtime.get(file) === m) continue;

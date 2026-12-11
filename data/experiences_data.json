@@ -31581,5 +31581,77 @@
     "contentHash": "8e2b32d14ce5",
     "schemaVersion": 1,
     "ts": "2026-12-11T06:22:57.697Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (fs.existsSync(target) && fs.readdirSync(target).length) return { ok: false, error: 'TARGET_NOT_EMPTY' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "72919ce1d653",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T06:34:08.929Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：192- try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v))",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f9ee43e8b230",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T06:36:21.411Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：75 function gitCoChangeOf(root) { // 只读 git log，1500ms 超时；非 git 目录 / git 缺失 / 超时 -> available:false，不报错",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "af0357b70e79",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T06:36:57.489Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：335:function tensionFilesOf(root, dataDir = null) { // 跨视角冲突涉及的文件（30s 缓存，扫描失败只登记故障不拦趋势",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "76b178a66df9",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T06:37:11.562Z"
   }
 ]

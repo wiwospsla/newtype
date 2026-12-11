@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { scanAllMovableNodes, measureBoundaryFlow, membraneLayerOf } from './topology_fiber.mjs';
+import { scanAllMovableNodes, measureBoundaryFlow, membraneLayerOf, DYNAMIC_KINDS } from './topology_fiber.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
 import { noteFault } from '../core/safe_io.mjs';
@@ -78,6 +78,17 @@ function gitCoChangeOf(root) { // 只读 git log，1500ms 超时；非 git 目�
   if (gitCache.size >= 16) gitCache.delete(gitCache.keys().next().value); gitCache.set(root, { at: Date.now(), v }); return v;
 }
 
+// 真时序轨迹：按 root|dataDir 保留最近 12 帧，每次调用与上一帧比对（模块级有界，只存数字）
+const trendHistory = new Map(); const TREND_FRAMES = 12;
+function trajectoryOf(key, frame) {
+  const hist = trendHistory.get(key) ?? []; const prev = hist[hist.length - 1]; hist.push(frame); while (hist.length > TREND_FRAMES) hist.shift();
+  trendHistory.delete(key); trendHistory.set(key, hist); while (trendHistory.size > 16) trendHistory.delete(trendHistory.keys().next().value);
+  if (!prev) return { frames: hist.length, deltaActive: 0, deltaErrors: 0, deltaTensions: 0, trendState: 'INITIAL_FRAME' };
+  const deltaActive = frame.activeCount - prev.activeCount; const deltaErrors = r3(frame.errorRate - prev.errorRate); const deltaTensions = frame.tensionCount - prev.tensionCount;
+  const trendState = deltaErrors > 0 || deltaTensions > 0 ? 'DEGRADED' : deltaActive > 0 ? 'ACCELERATING' : deltaActive < 0 || deltaErrors < 0 || deltaTensions < 0 ? 'CONVERGING' : 'STEADY';
+  return { frames: hist.length, deltaActive, deltaErrors, deltaTensions, trendState };
+}
+
 /** 动的趋势：返回 { activeMovers, latentTargets, trendVectors, narrowVisionWarning, ... }；只读不写盘。 */
 export function detectMotionTrends(rootDir, { dataDir = null, windowMs = 3600000, now = Date.now(), tensionFiles = null, coChange = null } = {}) {
   const root = path.resolve(rootDir ?? '.'); const win = Number(windowMs) > 0 ? Number(windowMs) : 3600000;
@@ -85,7 +96,7 @@ export function detectMotionTrends(rootDir, { dataDir = null, windowMs = 3600000
   const kindOf = new Map(g.nodes.map((n) => [n.id, n.kind])); const adj = new Map(g.nodes.map((n) => [n.id, new Set()]));
   for (const e of g.edges) { adj.get(e.from)?.add(e.to); adj.get(e.to)?.add(e.from); }
   const rec = new Map(); // ① 近期变更动量：越新越高
-  for (const n of g.nodes) { let m = 0; try { m = fs.statSync(path.join(root, n.id)).mtimeMs; } catch (e) { noteFault('spiderweb_host.stat', e, null); continue; } const age = now - m; if (age >= 0 && age <= win) rec.set(n.id, r3(1 - age / win)); }
+  for (const n of g.nodes) { let m = 0; if (DYNAMIC_KINDS.includes(n.kind)) continue; try { m = fs.statSync(path.join(root, n.id)).mtimeMs; } catch (e) { noteFault('spiderweb_host.stat', e, null); continue; } const age = now - m; if (age >= 0 && age <= win) rec.set(n.id, r3(1 - age / win)); }
   const tension = tensionFiles ? new Set(tensionFiles) : tensionFilesOf(root, dataDir);
   const co = coChange ?? gitCoChangeOf(root); // ⑤ 历史共变：高频共变但尚未修改的潜在对象额外动量（最多 +0.35）
   const ev = flow.runtimeFlux; const pressure = ev.recentEvents > 0 ? 0.3 * (0.5 + ev.errorRate) : 0;
@@ -115,5 +126,6 @@ export function detectMotionTrends(rootDir, { dataDir = null, windowMs = 3600000
   const trendVectors = [...vec].map(([from, v]) => { const toward = [...v.toward].sort((x, y) => y[1] - x[1]); return { fromCluster: from, towardKinds: toward.map(([k]) => k), strength: r3(Math.min(1, v.strength / 3)), nextExtensionStep: `从 ${from} 簇沿 ${toward[0][0]} 延伸：先看 ${v.first.get(toward[0][0])}` }; }).sort((a, b) => b.strength - a.strength);
   const kinds = [...new Set(rec.size ? [...rec.keys()].map((id) => kindOf.get(id)) : [])];
   const narrowVisionWarning = kinds.length === 1 ? `狭隘视野：动量集中在单一类 ${kinds[0]}，注意潜在跨类延伸对象！（test/rule_doc/ui 等零动）` : null;
-  return { ok: true, readOnly: true, rootDir: root, windowMs: win, totalMovableNodes: g.totalMovableNodes, activeKinds: kinds, gitCoChange: { available: !!co.available, commits: co.commits ?? 0 }, flowRegime: flow.worldLocalization.flowRegime, activeMovers, latentTargets, trendVectors, narrowVisionWarning };
+  const trajectory = trajectoryOf(`${root}|${dataDir ?? ''}`, { ts: now, activeCount: rec.size, errorRate: ev.errorRate, tensionCount: tension.size, latentCount: latentAll.length });
+  return { ok: true, readOnly: true, rootDir: root, windowMs: win, trajectory, dynamicSummary: g.dynamicSummary, totalMovableNodes: g.totalMovableNodes, activeKinds: kinds, gitCoChange: { available: !!co.available, commits: co.commits ?? 0 }, flowRegime: flow.worldLocalization.flowRegime, activeMovers, latentTargets, trendVectors, narrowVisionWarning };
 }

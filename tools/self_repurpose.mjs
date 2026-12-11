@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { noteFault } from '../core/safe_io.mjs';
+import { noteFault, writeJsonAtomic } from '../core/safe_io.mjs';
 import { createHierarchicalGovernor } from '../cage-app/hierarchical_governor.mjs';
 import { getFullFeatureTree } from '../cage-app/feature_catalog.mjs';
 
@@ -64,8 +64,8 @@ export function repurposeToApp({ rootDir = DEFAULT_ROOT, targetDir, appName = 'd
   fs.mkdirSync(path.join(target, 'core'), { recursive: true });
   for (const c of cores) fs.copyFileSync(path.join(root, 'core', `${c}.mjs`), path.join(target, 'core', `${c}.mjs`));
   const hasCartridge = !!cartridge;
-  if (hasCartridge) fs.writeFileSync(path.join(target, 'cartridge.json'), JSON.stringify(cartridge, null, 2));
-  fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({ name: safeName, version: '0.1.0', type: 'module', license: 'MIT', main: 'index.mjs', dependencies: {} }, null, 2));
+  if (hasCartridge) writeJsonAtomic(path.join(target, 'cartridge.json'), cartridge);
+  writeJsonAtomic(path.join(target, 'package.json'), { name: safeName, version: '0.1.0', type: 'module', license: 'MIT', main: 'index.mjs', dependencies: {} });
   const lines = [`// ${safeName} — 由 NewType tools/self_repurpose.mjs 派生（零依赖）`, "import fs from 'node:fs';", "import path from 'node:path';", "import { fileURLToPath } from 'node:url';"];
   cores.forEach((c, i) => lines.push(`import * as core${i} from './core/${c}.mjs';`));
   lines.push("const here = path.dirname(fileURLToPath(import.meta.url));", "const cartFile = path.join(here, 'cartridge.json');", 'const cartridge = fs.existsSync(cartFile) ? JSON.parse(fs.readFileSync(cartFile, \'utf8\')) : null;',
