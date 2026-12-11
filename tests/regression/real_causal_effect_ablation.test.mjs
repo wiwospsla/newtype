@@ -165,7 +165,7 @@ test('6 题基准 · 纯注释骗分全 0 分，mock A/B 6/6', async () => {
   assert.deepEqual([r.bare.passed, r.cage.passed], [0, 6]);
 });
 
-test('GET /metrics · 200 HTML，含 6 节点流动管道全部接口，零外链 CDN', async () => {
+test('GET /metrics · 200 HTML，exoskeleton_routes 全部 24 个 API 零遗漏接入 7 节点流动管道，零外链 CDN 零 innerHTML', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'metrics-ui-'));
   const up = http.createServer((q, s) => { s.writeHead(200); s.end('{}'); });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
@@ -173,9 +173,16 @@ test('GET /metrics · 200 HTML，含 6 节点流动管道全部接口，零外�
   try {
     const { port } = await app.start(); const res = await fetch(`http://127.0.0.1:${port}/metrics`); const html = await res.text();
     assert.equal(res.status, 200); assert.match(res.headers.get('content-type') || '', /text\/html/);
-    for (const k of ['/api/go/step', '/api/go/board', '/api/correspondence/align', '/api/topology/flow', '/api/topology/trends', '/api/governor/forecast', '/api/governor/lasso', 'mHealth', 'mReqs', 'mTtft', 'mCanary', 'rawProm']) assert.ok(html.includes(k), `缺 ${k}`);
-    for (const id of ['flow', 'trends', 'go', 'forecast', 'align', 'raw']) assert.ok(html.includes(`id="tab-${id}"`), `缺管道节点 ${id}`);
-    assert.equal(/(src|href)\s*=\s*["']https?:\/\//i.test(html), false, '不得有外链'); assert.equal(/https?:\/\/[^"'\s)]*\.(js|css|woff2?)/i.test(html), false); assert.equal(html.includes('innerHTML'), false, '零 XSS：禁用 innerHTML');
+    const routesSrc = fs.readFileSync(path.join(ROOT, 'cage-app', 'exoskeleton_routes.mjs'), 'utf8');
+    const apis = [...new Set([...routesSrc.matchAll(/(?:path:\s*|post\()'(\/api\/[a-z0-9/_-]+)'/g)].map((m) => m[1]))];
+    const missing = apis.filter((a) => !html.includes(a));
+    assert.equal(apis.length, 24, `exoskeleton_routes 应有 24 个功能 API，实际 ${apis.length}`); assert.equal(missing.length, 0, `metrics_ui 漏接 API：${missing.join(', ')}`);
+    for (const k of ['mHealth', 'mReqs', 'mTtft', 'mCanary', 'rawProm']) assert.ok(html.includes(k), `缺 ${k}`);
+    for (const id of ['flow', 'trends', 'go', 'forecast', 'exo', 'ripple', 'raw']) assert.ok(html.includes(`id="tab-${id}"`), `缺管道节点 ${id}`);
+    for (const m of ['all', 'intent', 'consequence', 'epistemic', 'perspective', 'rectify']) assert.ok(html.includes(`['${m}', '${m}`), `缺统御官 Mode 胶囊 ${m}`);
+    for (const k of ['normalOutput', 'governorCommitments', 'fourSlotMirror', 'allLimbsOpen', 'actionDiff.changed', 'REPEAT_ISSUE_NO_MORE_RULES']) assert.ok(html.includes(k), `缺 ${k}`);
+    const hasExternalCdn = /(src|href)\s*=\s*["']https?:\/\//i.test(html) || /https?:\/\/[^"'\s)]*\.(js|css|woff2?)/i.test(html); const hasInnerHtml = /innerHTML|outerHTML|insertAdjacentHTML/.test(html);
+    assert.equal(hasExternalCdn, false, '不得有外链'); assert.equal(hasInnerHtml, false, '零 XSS：禁用 innerHTML');
   } finally { await app.stop(); up.close(); up.closeAllConnections?.(); fs.rmSync(d, { recursive: true, force: true }); }
 });
 

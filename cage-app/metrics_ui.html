@@ -62,6 +62,13 @@
   .col-h { font-size:12px; letter-spacing:.06em; color:var(--muted); font-weight:700; display:flex; align-items:center; gap:8px; }
   .stack { display:grid; gap:16px; min-width:0; }
   [role=tabpanel] { display:grid; gap:16px; }
+  /* 分模式胶囊 Segmented Control */
+  .seg { display:flex; flex-wrap:wrap; gap:4px; padding:4px; border:1px solid var(--line); border-radius:999px; background:#f1f5f9; width:fit-content; max-width:100%; }
+  .seg button { min-height:44px; border:0; border-radius:999px; background:transparent; padding:4px 16px; color:var(--muted); }
+  .seg button[aria-pressed=true] { background:var(--brand); color:#fff; }
+  textarea { font:12.5px/1.5 ui-monospace,Consolas,monospace; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--fg); min-width:0; width:100%; resize:vertical; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .hd { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   @media (max-width:1100px) { #tabs { flex-wrap:wrap; gap:8px; } #tabs .link { display:none; } #tabs [role=tab] { flex:1 1 140px; } }
   @media (max-width:820px) { .insp { grid-template-columns:minmax(0,1fr); } }
   @media (prefers-reduced-motion:no-preference) { .bar > i { transition:width .3s; } #tabs .link::after { animation:flowdot 1.6s linear infinite; } .lamp.ok, .lamp.warn, .lamp.bad { animation:pulse 2s ease-in-out infinite; } @keyframes flowdot { from { transform:translateX(-8px); } to { transform:translateX(24px); } } @keyframes pulse { 50% { opacity:.45; } } }
@@ -86,6 +93,7 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h13l-3 4 3 4H5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-exo" viewBox="0 0 24 24"><path d="M12 3v5M8 8h8l2 5-3 1v6M9 14l-3-1 2-5M9 14v6"/><circle cx="12" cy="5" r="2"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></symbol>
 </defs></svg>
 <template id="icoTpl"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></template>
@@ -100,16 +108,18 @@
   </div>
 </header>
 <main>
-  <div role="tablist" aria-label="认知流动管道：外部流速 → 蛛网趋势 → 棋手自省 → 统御预测 → 多维对照 → 涟漪全子 → 监控指标" id="tabs">
+  <div role="tablist" aria-label="认知流动管道：外部流速 → 蛛网趋势 → 棋手自省 → 统御翻译预测 → 认知外骨骼 → 对照涟漪全子 → 监控指标" id="tabs">
     <button role="tab" type="button" id="tab-flow" aria-controls="panel-flow" aria-selected="true"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg><span class="no">1</span>外侧流速<i class="lamp" id="lamp-flow"></i></span><span class="live"><b id="kFlow">—</b> · <span id="kPressure">压差 —</span></span></button><span class="link" role="presentation"></span>
     <button role="tab" type="button" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg><span class="no">2</span>蛛网趋势<i class="lamp" id="lamp-trends"></i></span><span class="live">潜在延伸 <b id="kLatent">—</b> · <span id="kNarrow">狭隘视野：—</span></span></button><span class="link" role="presentation"></span>
     <button role="tab" type="button" id="tab-go" aria-controls="panel-go" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-go"/></svg><span class="no">3</span>棋手手谈<i class="lamp" id="lamp-go"></i></span><span class="live" id="kGo">落子前五心自省</span></button><span class="link" role="presentation"></span>
     <button role="tab" type="button" id="tab-forecast" aria-controls="panel-forecast" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-forecast"/></svg><span class="no">4</span>统御预测<i class="lamp" id="lamp-forecast"></i></span><span class="live"><b id="kTop">—</b> <span id="kTopSub">—</span></span></button><span class="link" role="presentation"></span>
-    <button role="tab" type="button" id="tab-align" aria-controls="panel-align" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-align"/></svg><span class="no">5</span>语义×形状<i class="lamp" id="lamp-align"></i></span><span class="live" id="kAlign">分桶放大缩小</span></button><span class="link" role="presentation"></span>
-    <button role="tab" type="button" id="tab-ripple" aria-controls="panel-ripple" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-ripple"/></svg><span class="no">6</span>涟漪全子<i class="lamp" id="lamp-ripple"></i></span><span class="live" id="kRipple">0D→3D 光锥</span></button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-exo" aria-controls="panel-exo" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-exo"/></svg><span class="no">5</span>认知外骨骼<i class="lamp" id="lamp-exo"></i></span><span class="live" id="kExo">翻译 · 自检 · 对账 · 肢体</span></button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-ripple" aria-controls="panel-ripple" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-ripple"/></svg><span class="no">6</span>对照涟漪<i class="lamp" id="lamp-ripple"></i><i class="lamp" id="lamp-align" hidden></i></span><span class="live"><span id="kAlign">语义×形状</span> · <span id="kRipple">0D→3D 光锥</span></span></button><span class="link" role="presentation"></span>
     <button role="tab" type="button" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-raw"/></svg><span class="no">7</span>监控指标<i class="lamp" id="lamp-raw"></i></span><span class="live"><b id="mHealth">—</b> · <span id="mReqs">—</span></span></button>
   </div>
   <section role="tabpanel" id="panel-flow" aria-labelledby="tab-flow">
+  <div class="seg" role="group" aria-label="外侧流速子模式" data-seg="flow"><button type="button" data-sub-btn="flow" aria-pressed="true">流速分界</button><button type="button" data-sub-btn="web" aria-pressed="false">蛛网铺满</button><button type="button" data-sub-btn="nodes" aria-pressed="false">全息节点</button><button type="button" data-sub-btn="hyper" aria-pressed="false">超图晶格</button><button type="button" data-sub-btn="pyramid" aria-pressed="false">金字塔</button></div>
+  <div data-sub="flow">
     <div class="insp">
       <div class="card"><div class="col-h">INPUT · 输入与参数</div>
         <div class="s">来源：GET /api/topology/flow（只读，每 20 秒自动刷新）</div>
@@ -126,8 +136,15 @@
           <table><thead><tr><th>节点</th><th>类型</th><th>层</th><th>距今</th></tr></thead><tbody id="fRows"></tbody></table><div class="s" id="fEmpty"></div></div>
       </div>
     </div>
+  </div>
+  <div data-sub="web" id="host-web" hidden></div>
+  <div data-sub="nodes" id="host-nodes" hidden></div>
+  <div data-sub="hyper" id="host-hyper" hidden></div>
+  <div data-sub="pyramid" id="host-pyramid" hidden></div>
   </section>
   <section role="tabpanel" id="panel-trends" aria-labelledby="tab-trends" hidden>
+  <div class="seg" role="group" aria-label="蛛网趋势子模式" data-seg="trends"><button type="button" data-sub-btn="trends" aria-pressed="true">趋势</button><button type="button" data-sub-btn="adjust" aria-pressed="false">中心调节</button><button type="button" data-sub-btn="point" aria-pressed="false">任意点触觉</button><button type="button" data-sub-btn="navigate" aria-pressed="false">V-Cycle 导航</button></div>
+  <div data-sub="trends">
     <div class="insp">
       <div class="card"><div class="col-h">INPUT · 输入与参数</div>
         <div class="s">来源：GET /api/topology/trends（最近 12 帧时序）</div>
@@ -141,8 +158,14 @@
         <div class="card"><h3>趋势向量（trendVectors）</h3><div id="tVectors" class="list"></div></div>
       </div>
     </div>
+  </div>
+  <div data-sub="adjust" id="host-adjust" hidden></div>
+  <div data-sub="point" id="host-point" hidden></div>
+  <div data-sub="navigate" id="host-navigate" hidden></div>
   </section>
   <section role="tabpanel" id="panel-go" aria-labelledby="tab-go" hidden>
+  <div class="seg" role="group" aria-label="棋手子模式" data-seg="go"><button type="button" data-sub-btn="step" aria-pressed="true">落子五心</button><button type="button" data-sub-btn="iterate" aria-pressed="false">改眼自迭代</button></div>
+  <div data-sub="step">
     <div class="insp">
       <div class="card"><div class="col-h">INPUT · 输入与参数</div>
         <div class="s">POST /api/go/step · /api/go/board</div>
@@ -158,8 +181,13 @@
         <div class="card"><h3>事件溯源盘面（已落子 vs 空点与气）</h3><div id="gBoard"></div></div>
       </div>
     </div>
+  </div>
+  <div data-sub="iterate" id="host-iterate" hidden></div>
   </section>
   <section role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast" hidden>
+  <div class="seg" role="group" aria-label="统御官分模式" data-seg="forecast"><button type="button" data-sub-btn="translate" aria-pressed="true">统御翻译</button><button type="button" data-sub-btn="forecast" aria-pressed="false">预测分支</button><button type="button" data-sub-btn="lasso" aria-pressed="false">连点圈面</button></div>
+  <div data-sub="translate" id="host-translate"></div>
+  <div data-sub="forecast" hidden>
     <div class="insp">
       <div class="stack">
         <div class="card"><div class="col-h">INPUT · 意图推演</div>
@@ -167,24 +195,47 @@
           <label class="f" for="uText">新意图 / 计划<input type="text" id="uText" maxlength="500" placeholder="例如：重构 proxy 路由，然后补测试" /></label>
           <button type="button" class="primary" id="btnForecast"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>推演可能性</span></button>
           <label class="f" for="fcFilter">分支过滤<input type="search" id="fcFilter" placeholder="按标题 / 节点 / 建议过滤" /></label></div>
-        <div class="card"><div class="col-h">INPUT · 连点圈面（POST /api/governor/lasso）</div>
-          <label class="f" for="lPoints">连点节点（逗号分隔）<input type="text" id="lPoints" maxlength="800" value="cage-app/proxy.mjs,core/cognitive_exoskeleton.mjs" /></label>
-          <label class="f" for="lZoom">缩放档位<select id="lZoom"><option value="local">local 局部放大</option><option value="focus" selected>focus 聚焦带上下文</option><option value="global">global 全局拉远</option></select></label>
-          <button type="button" class="primary" id="btnLasso"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><span>连点圈面</span></button></div>
+
       </div>
       <div class="stack">
         <div class="card"><div class="col-h">OUTPUT · 可能性分支</div><div class="s" id="fcMeta">概率为启发式先验，未经历史回测，仅用于排序与风险提示。</div><div id="fcList" class="list"></div></div>
         <div class="grid"><div class="card"><h3>最可能改动 / 出事的节点</h3><div id="fcHot" class="list"></div></div>
           <div class="card"><h3>最可能的故障模式</h3><div id="fcModes" class="list"></div></div></div>
         <div class="card"><h3>5 层混合搜 Bug 蓝图</h3><div id="fcBlue" class="list"></div></div>
+
+      </div>
+    </div>
+  
+  </div>
+  <div data-sub="lasso" hidden>
+    <div class="insp">
+      <div class="stack">
+        <div class="card"><div class="col-h">INPUT · 连点圈面（POST /api/governor/lasso）</div>
+          <label class="f" for="lPoints">连点节点（逗号分隔）<input type="text" id="lPoints" maxlength="800" value="cage-app/proxy.mjs,core/cognitive_exoskeleton.mjs" /></label>
+          <label class="f" for="lZoom">缩放档位<select id="lZoom"><option value="local">local 局部放大</option><option value="focus" selected>focus 聚焦带上下文</option><option value="global">global 全局拉远</option></select></label>
+          <button type="button" class="primary" id="btnLasso"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><span>连点圈面</span></button></div>
+      </div>
+      <div class="stack">
         <div class="card"><div class="col-h">OUTPUT · 圈面（标红 · 暂停 · 进度）</div>
           <div class="s" id="lMeta">输入 1 个或多个节点后点「连点圈面」。暂停 = 高危红标前停下核对，不是停工。</div>
           <div class="bar" id="lBarWrap" role="img" aria-label="圈面进度 0%"><i id="lBar" style="width:0%"></i></div>
           <div id="lPause" class="list"></div><div id="lFlags" class="list"></div></div>
       </div>
     </div>
+  </div>
+</section>
+  <section role="tabpanel" id="panel-exo" aria-labelledby="tab-exo" hidden>
+  <div class="seg" role="group" aria-label="认知外骨骼子模式" data-seg="exo"><button type="button" data-sub-btn="xtranslate" aria-pressed="true">言语翻译</button><button type="button" data-sub-btn="selfcheck" aria-pressed="false">4 槽自检</button><button type="button" data-sub-btn="audit" aria-pressed="false">事后对账</button><button type="button" data-sub-btn="global" aria-pressed="false">全局好视图</button><button type="button" data-sub-btn="contract" aria-pressed="false">契约常量</button><button type="button" data-sub-btn="limbs" aria-pressed="false">自由肢体</button></div>
+  <div data-sub="xtranslate" id="host-xtranslate"></div>
+  <div data-sub="selfcheck" id="host-selfcheck" hidden></div>
+  <div data-sub="audit" id="host-audit" hidden></div>
+  <div data-sub="global" id="host-global" hidden></div>
+  <div data-sub="contract" id="host-contract" hidden></div>
+  <div data-sub="limbs" id="host-limbs" hidden></div>
   </section>
-  <section role="tabpanel" id="panel-align" aria-labelledby="tab-align" hidden>
+  <section role="tabpanel" id="panel-ripple" aria-labelledby="tab-ripple" hidden>
+  <div class="seg" role="group" aria-label="多维对照与涟漪子模式" data-seg="ripple"><button type="button" data-sub-btn="align" aria-pressed="true">语义×形状</button><button type="button" data-sub-btn="ripple" aria-pressed="false">涟漪×全子</button></div>
+  <div data-sub="align">
     <div class="insp">
       <div class="card"><div class="col-h">INPUT · 输入与参数</div>
         <div class="s">POST /api/correspondence/align</div>
@@ -200,8 +251,8 @@
         <div class="card"><h3>最相关节点（in 档显示 1 跳邻居）</h3><div id="aTop" class="list"></div></div>
       </div>
     </div>
-  </section>
-  <section role="tabpanel" id="panel-ripple" aria-labelledby="tab-ripple" hidden>
+    </div>
+  <div data-sub="ripple" hidden>
     <div class="insp">
       <div class="card"><div class="col-h">INPUT · 输入与参数</div>
         <div class="s">POST /api/topology/ripple · /api/topology/holon</div>
@@ -225,6 +276,7 @@
           <div class="grid"><div><h3>未走走廊</h3><div id="hCorr" class="list"></div></div><div><h3>咽喉点</h3><div id="hChoke" class="list"></div></div></div></div>
       </div>
     </div>
+  </div>
   </section>
   <section role="tabpanel" id="panel-raw" aria-labelledby="tab-raw" hidden>
     <div class="grid" aria-label="核心指标">
@@ -433,7 +485,7 @@ async function runForecast() {
     catch (e) { $('fcMeta').textContent = '推演失败：' + (e?.message || e); }
   });
 }
-const TABS = ['flow', 'trends', 'go', 'forecast', 'align', 'ripple', 'raw'];
+const TABS = ['flow', 'trends', 'go', 'forecast', 'exo', 'ripple', 'raw'];
 function selectTab(name, focus) {
   for (const t of document.querySelectorAll('[role=tab]')) { const on = t.id === 'tab-' + name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); }
   for (const p of document.querySelectorAll('[role=tabpanel]')) p.hidden = p.id !== 'panel-' + name;
@@ -448,6 +500,194 @@ for (const [id, out] of [['rHops', 'rHopsV'], ['rDecay', 'rDecayV'], ['rHorizon'
 $('fFilter').addEventListener('input', renderFlow); $('tFilter').addEventListener('input', renderTrends); $('fcFilter').addEventListener('input', renderForecast); $('rFilter').addEventListener('input', renderRipple);
 refreshMetrics(); refreshTopo();
 setInterval(refreshMetrics, 3000); setInterval(refreshTopo, 20000);
+</script>
+<script>
+'use strict';
+// 玻璃盒工具引擎：每个接口 = INPUT（可编辑原始入参）+ PARAMS（滑块/开关/模式胶囊）+ OUTPUT（结构化结果 · 原始 JSON · 重放 · 撤回 · 复制）。
+// 所有数据只经 textContent / setAttribute 进入 DOM；零外链、零框架。
+const TOOL = {}, LOADED = new Set(), LAST = { contract: null };
+const splitList = (s) => String(s || '').split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
+const lb2 = (x) => typeof x === 'string' ? x : x?.file ? x.file + (x.via ? ' ← ' + x.via : '') + (x.hop ? '（第 ' + x.hop + ' 跳）' : '') : x?.perspective ? x.perspective + '：' + (x.issue || '') : lbl(x);
+const chipBox = (arr, cls, empty) => { const b = el('div'); chips(b, arr || [], cls, empty); return b; };
+const kv = (k, v, cls) => el('div', 'mini', null, el('span', '', k), el('b', cls || '', v));
+const sec = (title, ...kids) => el('div', 'item', null, el('h4', '', title), ...kids);
+const barRows = (obj, cls, total) => { const es = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]), mx = total || Math.max(1, ...es.map((e) => e[1])); return es.map(([k, v]) => el('div', 'item', null, el('h4', '', k, el('b', '', v)), bar(v / mx, cls))); };
+const listBox = (arr, fn, empty) => { const b = el('div', 'list'); fill(b, (arr || []).map(fn), empty); return b; };
+const tree = (v, d = 0) => {
+  if (v == null || typeof v !== 'object') return el('span', '', v == null ? '—' : String(v));
+  if (Array.isArray(v)) return v.every((x) => x == null || typeof x !== 'object') ? chipBox(v, '', '（空）') : el('div', 'list', null, ...v.slice(0, 40).map((x) => d > 3 ? el('pre', '', JSON.stringify(x).slice(0, 300)) : tree(x, d + 1)));
+  const es = Object.entries(v); if (!es.length) return el('span', 'muted', '（空）');
+  return el('div', 'list', null, ...es.slice(0, 60).map(([k, x]) => (x != null && typeof x === 'object' && d > 3) ? el('div', 'mini', null, el('span', '', k), el('code', 's', JSON.stringify(x).slice(0, 200))) : (x != null && typeof x === 'object') ? el('details', '', null, el('summary', '', k + (Array.isArray(x) ? '（' + x.length + '）' : '')), tree(x, d + 1)) : kv(k, String(x ?? '—'))));
+};
+function mkField(f, key) {
+  const lab = el('label', f.t === 'check' ? 't' : 'f'); let ctl;
+  if (f.t === 'select') { ctl = el('select'); for (const [v, t] of f.opts) { const o = el('option', '', t); o.value = v; ctl.appendChild(o); } ctl.value = f.def; }
+  else if (f.t === 'area' || f.t === 'json') { ctl = el('textarea'); ctl.rows = f.rows || 3; ctl.value = f.def ?? ''; }
+  else if (f.t === 'range') { ctl = el('input'); ctl.type = 'range'; ctl.min = f.min; ctl.max = f.max; ctl.step = f.step || 1; ctl.value = f.def; }
+  else if (f.t === 'check') { ctl = el('input'); ctl.type = 'checkbox'; ctl.checked = !!f.def; }
+  else if (f.t === 'pills') { ctl = el('div', 'seg'); ctl.setAttribute('role', 'group'); ctl.dataset.v = f.def; for (const [v, t] of f.opts) { const b = el('button', '', t); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === f.def)); ctl.appendChild(b); } ctl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ctl.dataset.v = b.dataset.v; for (const x of ctl.children) x.setAttribute('aria-pressed', String(x === b)); ctl.dispatchEvent(new Event('input', { bubbles: true })); }); }
+  else { ctl = el('input'); ctl.type = 'text'; ctl.value = f.def ?? ''; if (f.ph) ctl.placeholder = f.ph; }
+  ctl.id = 'x-' + key + '-' + f.k; if (f.max) ctl.maxLength = f.max;
+  const val = el('b', '', f.t === 'range' ? ctl.value : ''); if (f.t === 'range') ctl.addEventListener('input', () => { val.textContent = ctl.value; });
+  if (f.t === 'check') lab.append(ctl, document.createTextNode(f.label)); else if (f.t === 'range') lab.append(document.createTextNode(f.label + '：'), val, ctl); else lab.append(document.createTextNode(f.label), ctl);
+  const read = () => {
+    if (f.t === 'check') return ctl.checked; if (f.t === 'range') return Number(ctl.value); if (f.t === 'pills') return ctl.dataset.v;
+    const raw = (ctl.value || '').trim();
+    if (f.t === 'json') { if (!raw) return undefined; try { return JSON.parse(raw); } catch { throw new Error('「' + f.label + '」不是合法 JSON'); } }
+    if (f.list) { const l = splitList(raw); return l.length || !f.opt ? l : undefined; }
+    if (f.num) return raw === '' ? undefined : Number(raw);
+    return raw === '' && f.opt ? undefined : raw;
+  };
+  return { lab, ctl, read, f };
+}
+function mountTool(spec) {
+  const host = $('host-' + spec.key); if (!host) return; const get = spec.method === 'GET', hist = []; let q = '';
+  const inF = (spec.inputs || []).map((f) => mkField(f, spec.key)), pmF = (spec.params || []).map((f) => mkField(f, spec.key)), all = [...inF, ...pmF];
+  const filt = spec.filter ? el('input') : null; if (filt) { filt.type = 'search'; filt.placeholder = spec.filter; filt.setAttribute('aria-label', '列表过滤'); }
+  const run = el('button', 'primary', null, icon('play'), el('span', '', get ? '刷新' : '单步试跑')); run.type = 'button';
+  const undo = el('button', '', '撤回上一次'); undo.type = 'button'; const copy = el('button', '', '复制 JSON'); copy.type = 'button';
+  const status = el('div', 's', get ? '只读接口，首次打开自动拉取。' : '修改左侧入参后点「单步试跑」。'), out = el('div', 'stack'), raw = el('pre', '', '—'), prev = el('pre', '', '—');
+  const body = () => { const b = {}; for (const x of all) { const v = x.read(); if (v !== undefined) b[x.f.k] = v; } return spec.build ? spec.build(b) : b; };
+  const preview = () => { try { prev.textContent = get ? 'GET ' + spec.path : 'POST ' + spec.path + '\n' + JSON.stringify(body(), null, 2); } catch (e) { prev.textContent = String(e.message); } };
+  const show = (r) => { raw.textContent = JSON.stringify(r, null, 2).slice(0, 20000); out.replaceChildren(...[].concat(spec.render(r, q) || []).flat().filter(Boolean)); };
+  const cols = [el('div', 'card', null, el('div', 'col-h', 'INPUT · ' + spec.path), el('div', 's', spec.hint), ...inF.map((x) => x.lab), filt && el('label', 'f', null, filt))];
+  if (pmF.length) cols.push(el('div', 'card', null, el('div', 'col-h', 'PARAMS · 参数与模式'), ...pmF.map((x) => x.lab)));
+  for (const x of spec.extra || []) { const b = el('button', '', x.label); b.type = 'button'; b.addEventListener('click', () => { x.fn(Object.fromEntries(all.map((a) => [a.f.k, a.ctl]))); preview(); }); cols[0].appendChild(b); }
+  cols.push(el('div', 'card', null, el('details', '', null, el('summary', '', '将发送的请求体（可审计）'), prev)));
+  host.replaceChildren(el('div', 'insp', null, el('div', 'stack', null, ...cols),
+    el('div', 'stack', null, el('div', 'card', null, el('div', 'col-h', 'OUTPUT · ' + spec.title), el('div', 'hd', null, run, undo, copy), status), out, el('div', 'card', null, el('details', '', null, el('summary', '', '原始 JSON'), raw)))));
+  const exec = async () => {
+    let b; try { b = body(); } catch (e) { status.textContent = String(e.message); status.className = 's bad'; return; }
+    run.disabled = true; const t0 = performance.now();
+    try {
+      const r = get ? await getJson(spec.path) : spec.tolerate ? await fetch(spec.path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.json()) : await postJson(spec.path, b);
+      hist.push(r); if (hist.length > 20) hist.shift(); show(r); status.className = 's ok'; status.textContent = '完成 · ' + Math.round(performance.now() - t0) + 'ms · 第 ' + hist.length + ' 次结果';
+      if (spec.lamp) lamp(spec.lamp.tab, spec.lamp.of(r)); if (spec.live) $(spec.live.id).textContent = spec.live.of(r);
+    } catch (e) { status.className = 's bad'; status.textContent = '失败：' + (e?.message || e); if (spec.lamp) lamp(spec.lamp.tab, 'bad'); } finally { run.disabled = false; }
+  };
+  run.addEventListener('click', exec); host.addEventListener('input', preview); host.addEventListener('change', preview);
+  undo.addEventListener('click', () => { if (hist.length < 2) { status.textContent = '没有更早的结果可撤回'; return; } hist.pop(); show(hist.at(-1)); status.className = 's'; status.textContent = '已撤回到第 ' + hist.length + ' 次结果'; });
+  copy.addEventListener('click', () => { const t = raw.textContent; (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => { status.textContent = '已复制 JSON（' + t.length + ' 字符）'; }, () => { status.textContent = '浏览器拒绝剪贴板，请展开「原始 JSON」手动复制'; }); });
+  if (filt) filt.addEventListener('input', () => { q = filt.value; if (hist.length) show(hist.at(-1)); });
+  preview(); TOOL[spec.key] = { exec, get, loaded: false };
+}
+function initSegs() {
+  for (const sg of document.querySelectorAll('.seg[data-seg]')) {
+    const panel = sg.closest('[role=tabpanel]');
+    sg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sub-btn]'); if (!b) return; const k = b.dataset.subBtn;
+      for (const x of sg.children) x.setAttribute('aria-pressed', String(x === b));
+      for (const s of panel.querySelectorAll(':scope > [data-sub]')) s.hidden = s.dataset.sub !== k;
+      const t = TOOL[k]; if (t && t.get && !t.loaded) { t.loaded = true; LOADED.add(k); t.exec(); }
+    });
+  }
+}
+const RINGS = { code: '代码', ui: '界面', config: '配置', ci: 'CI', rule_doc: '规则文档', agent_skill: '技能', script: '脚本', test: '测试', env: '环境', route: '路由', data_stream: '数据流' };
+const ringChips = (o) => { const b = el('div'); b.replaceChildren(...Object.entries(o || {}).map(([k, a]) => el('span', 'chip ' + (a.length ? 'on' : ''), (RINGS[k] || k) + ' ' + a.length))); return b; };
+const SPECS = [
+  { key: 'web', method: 'GET', path: '/api/topology/web', title: '100% 观察哨蛛网铺满率', hint: '只读 · 观察哨覆盖率与真孤岛检查。', filter: '按入口 / 未覆盖节点过滤',
+    lamp: { tab: 'flow', of: (r) => r.trueIslands?.length || r.uncovered?.length ? 'warn' : 'ok' },
+    render: (r, q) => [sec('铺满率', bar(r.coveredRatio, r.coveredRatio >= 1 ? 'ok' : 'warn'), kv('观察哨覆盖', pct(r.coveredRatio) + '%'), kv('播种率', pct(r.seededRatio) + '%'), kv('观察哨 / 节点 / 边', r.sentinelCount + ' / ' + r.totalNodes + ' / ' + r.edgeCount)),
+      sec('真孤岛检查（' + (r.trueIslands || []).length + '）', chipBox(r.trueIslands, 'hot', '没有真孤岛')),
+      sec('合法入口（' + (r.legitEntries || []).length + '）', chipBox((r.legitEntries || []).filter((x) => hit(q, x)), 'on', '没有匹配的入口')),
+      sec('未覆盖节点（' + (r.uncovered || []).length + '）', chipBox((r.uncovered || []).filter((x) => hit(q, lb2(x))), 'hot', '没有未覆盖节点'))] },
+  { key: 'nodes', method: 'GET', path: '/api/topology/all-nodes', title: '11 类全息动静节点分布', hint: '只读 · 全仓异构可动节点按类型分布。',
+    render: (r) => [sec('总量', kv('可动节点', r.totalMovableNodes), kv('边总数', r.edgeCount), kv('动态节点', Object.entries(r.dynamicSummary || {}).map(([k, v]) => k + ' ' + v).join(' · '))), sec('按类型分布', ...barRows(Object.fromEntries(Object.entries(r.byKind || {}).map(([k, v]) => [(RINGS[k] || k) + ' (' + k + ')', v])), 'ok', r.totalMovableNodes))] },
+  { key: 'hyper', method: 'GET', path: '/api/topology/hypergraph', title: '5 层 N 元立体超图晶格', hint: '只读 · 超边样本最多 20 条（15 秒缓存）。', filter: '按核心节点 / 层过滤',
+    lamp: { tab: 'flow', of: (r) => r.zeroIslands ? 'ok' : 'warn' },
+    render: (r, q) => [sec('晶格总览', kv('生产节点', r.totalProdNodes), kv('超边', r.hyperedgeCount), kv('零孤岛', r.zeroIslands ? '是' : '否', r.zeroIslands ? 'ok' : 'bad'), bar(r.connectedRatio, 'ok'), el('div', 's', '连通率 ' + pct(r.connectedRatio) + '%')),
+      sec('5 层分布', ...barRows(r.layers, 'ok')), sec('真孤岛（' + (r.trueIslands || []).length + '）', chipBox(r.trueIslands, 'hot', '没有真孤岛')),
+      sec('超边样本', listBox((r.hyperedgeSample || []).filter((e) => hit(q, e.core, e.layer)), (e) => el('div', 'mini', null, el('span', '', e.core), el('b', '', e.layer + ' · ' + e.arity + ' 元')), '没有匹配的超边'))] },
+  { key: 'pyramid', method: 'GET', path: '/api/topology/pyramid', title: 'HNSW L0/L1/L2 金字塔', hint: '只读 · 三层计数与跨层高速边（15 秒缓存）。', filter: '按地标过滤',
+    render: (r, q) => [sec('三层计数', ...barRows({ L0: r.counts?.l0 || 0, L1: r.counts?.l1 || 0, L2: r.counts?.l2 || 0 }, 'ok'), kv('跨层高速边', r.expressEdgeCount)), el('div', 'banner', null, icon('compass'), el('span', '', r.summary || '—')),
+      sec('L2 全局地标', listBox((r.l2Landmarks || []).filter((l) => hit(q, l.id, l.kind)), (l) => el('div', 'mini', null, el('span', '', l.id + ' · ' + l.kind), el('b', '', '度 ' + l.degree)), '没有匹配的地标'))] },
+  { key: 'adjust', method: 'POST', path: '/api/topology/adjust', title: '单点中心调节', hint: '任意节点 → 1 跳 / 2 跳跨类牵连 + 验真命令 + ≤3 条调节动作。',
+    inputs: [{ k: 'node', label: '任意节点（文件路径）', def: 'cage-app/proxy.mjs', max: 300 }, { k: 'changeIntent', label: '改动意图（可空）', def: '', opt: true, max: 300 }],
+    render: (r) => { const a = r.adjust || {}; return [!a.found ? el('div', 'banner', null, icon('alert'), el('span', '', '节点不在蛛网内：' + a.node)) : null, sec(a.node + ' · ' + a.kind, el('div', 'muted', '意图：' + (a.changeIntent || '—'))),
+      sec('1 跳直接牵连', ringChips(a.directRing)), sec('2 跳间接牵连', ringChips(a.secondaryRing)),
+      sec('验真命令（' + (a.requiredVerifyCommands || []).length + '）', listBox(a.requiredVerifyCommands, (c) => el('code', 's', c), '无')),
+      el('div', 'banner', null, icon('compass'), el('span', '', '防越想越傻：最多 ' + (a.antiOverthinkGuard?.maxGroundedSteps ?? 3) + ' 步。' + (a.antiOverthinkGuard?.rule || ''))),
+      sec('调节动作（≤3）', listBox(a.rebalanceActions, (x) => { const rk = riskOf(x.risk); return el('div', 'item', null, el('h4', '', x.action, el('span', 'tag ' + rk[0], rk[1])), el('div', 'muted', (x.files || []).join('、'))); }, '无调节动作'))]; } },
+  { key: 'point', method: 'POST', path: '/api/topology/point', title: '任意点 × 过程阶段 · 4 向触觉', hint: '拓扑纤维：膜层 + 4 向触觉 + 认知 + 自由肢体。',
+    inputs: [{ k: 'point', label: '任意点（节点 / 路径）', def: 'cage-app/proxy.mjs', max: 300 }, { k: 'utterance', label: '一句话意图（可空）', def: '', opt: true, max: 500 }, { k: 'readFiles', label: '已读文件（逗号分隔，可空）', def: '', list: true, opt: true }],
+    params: [{ k: 'processPhase', t: 'pills', label: '过程阶段', def: 'observe', opts: [['observe', '观察'], ['plan', '计划'], ['execute', '执行'], ['verify', '验证'], ['audit', '审计']] }],
+    render: (r) => { const t = r.topology || {}, m = t.membrane || {}, k = t.tactile || {}, c = t.cognition || {}, l = t.limbs || {};
+      return [sec(t.point + ' · ' + t.pointKind + ' · ' + t.processPhase, el('div', 'row', null, el('span', 'chip ' + (m.layer === 'wall' ? 'hot' : 'on'), m.layer === 'wall' ? '泡壁' : '泡内'), el('span', 'chip', '流态 ' + m.flowRegime), el('span', 'chip', '压差 ' + m.pressureGradient))),
+        el('div', 'two', null, sec('泡壁邻居 ' + (m.wallNeighbors || []).length, chipBox((m.wallNeighbors || []).slice(0, 12), '', '无')), sec('泡内邻居 ' + (m.interiorNeighbors || []).length, chipBox((m.interiorNeighbors || []).slice(0, 12), 'on', '无'))),
+        el('div', 'two', null, sec('触觉 ↑ 上游调用 ' + (k.upstreamCallers || []).length, chipBox((k.upstreamCallers || []).slice(0, 10), '', '无')), sec('触觉 ↓ 下游依赖 ' + (k.downstreamDeps || []).length, chipBox((k.downstreamDeps || []).slice(0, 10), '', '无')),
+          sec('触觉 ✓ 绑定测试 ' + (k.boundTests || []).length, chipBox((k.boundTests || []).slice(0, 10), 'on', '无测试')), sec('触觉 ◎ 视角命中 / 二阶后果', chipBox([...(k.perspectiveHits || []), ...(k.secondOrderConsequences || [])].map(lb2), 'hot', '无'))),
+        sec('认知', kv('好视图区', c.goodViewZone || '—'), kv('Mode 数', (c.modes || []).length), chipBox((c.mirror?.hiddenAssumptions || []), 'hot', '无隐含假设')),
+        sec('自由肢体 ' + (l.total ?? 0), el('span', 'chip ' + (l.allLimbsOpen ? 'on' : 'hot'), l.allLimbsOpen ? 'allLimbsOpen' : '有肢体被截'), chipBox(l.available, 'on', '无'))]; } },
+  { key: 'navigate', method: 'POST', path: '/api/topology/navigate', title: 'V-Cycle 立体直达', hint: '小 → 大 → 远：from 必填，to 留空则自动选最远地标。',
+    inputs: [{ k: 'from', label: '起点 from', def: 'core/ucb_ranker.mjs', max: 300 }, { k: 'to', label: '终点 to（可空）', def: '', opt: true, max: 300 }],
+    render: (r) => [sec('V-Cycle ' + r.vCycleHops + ' 跳 vs 平铺 BFS ' + (r.flatBfsHops ?? '无'), el('span', 'tag ' + (r.reachableViaPyramid ? 'ok' : 'bad'), r.reachableViaPyramid ? '金字塔可达' : '不可达'), chipBox((r.vCyclePath || []).map((x, i) => (i ? '→ ' : '') + x), 'on', '无路径')),
+      sec('经过的高点', chipBox(r.highPointsVisited, '', '无')), sec('起点方位', el('div', 'muted', r.bearingFrom?.bearingSummary || '—')), sec('终点方位', el('div', 'muted', r.bearingTo?.bearingSummary || '—'))] },
+  { key: 'iterate', method: 'POST', path: '/api/go/iterate', tolerate: true, title: '改眼不改词 · 棋手自迭代', hint: '一局只改 1 只眼：选单眼键 / 新阈值 / 弃子目标，实时看 actionDiff.changed；同一 issueKey 重复会被防刷规则拦截。',
+    inputs: [{ k: 'issueKey', label: '问题指纹 issueKey', def: 'ui-probe-1', max: 120 }, { k: 'priorIssueHistory', label: '已迭代过的 issueKey（逗号分隔，填入同 key 可演示防刷拦截）', def: '', list: true, opt: true },
+      { k: 'proposedAction', t: 'json', label: '拟议动作 proposedAction（JSON）', def: '{"tool":"edit_file","target":"a.mjs"}' }, { k: 'traceBefore', t: 'json', label: '迭代前轨迹 traceBefore（JSON 数组）', rows: 4, def: '[{"type":"read","target":"a.mjs","ok":true,"ts":0},{"type":"edit","target":"a.mjs","ok":true,"ts":0},{"type":"edit","target":"a.mjs","ok":true,"ts":0}]' }],
+    params: [{ k: 'candidateEyeKey', t: 'select', label: '单眼键', def: 'hasteEditsWithoutRun', opts: [['hasteEditsWithoutRun', '急心 hasteEditsWithoutRun'], ['fearRepeatReads', '怕心 fearRepeatReads'], ['stubbornRepeatErrors', '轴心 stubbornRepeatErrors'], ['glideConsecutiveAgrees', '滑心 glideConsecutiveAgrees'], ['greedScopeMultiplier', '贪心 greedScopeMultiplier']] },
+      { k: 'newValue', t: 'range', label: '新阈值 newValue', min: 1, max: 8, def: 4 }, { k: 'pruneTarget', label: '弃子目标 pruneTarget（可空）', def: '', opt: true, max: 200 }],
+    lamp: { tab: 'go', of: (r) => r.ok ? 'ok' : 'warn' },
+    render: (r) => { const ERR = { REPEAT_ISSUE_NO_MORE_RULES: '防刷规则拦截：同一问题已迭代过，不再加新规则，只允许改眼。', ISSUE_KEY_REQUIRED: '必须给出 issueKey。', ONE_EYE_PER_GAME: '一局只能改 1 只眼。', EYE_KEY_REQUIRED: '眼键无效。', INVALID_EYE_VALUE: '新阈值必须是 ≥1 的整数且不同于当前值。' };
+      if (!r.ok) return [el('div', 'banner', null, icon('alert'), el('span', '', (r.error || '未知错误') + ' · ' + (ERR[r.error] || '')))];
+      const mv = (m) => m ? (m.actionType || m.tool || '—') + (m.target ? ':' + m.target : '') + (m.altered ? '（已改道）' : '') : '—';
+      return [sec('改眼：' + r.mutated?.key, kv('阈值', r.mutated?.from + ' → ' + r.mutated?.to), kv('actionDiff.changed', String(r.actionDiff?.changed), r.actionDiff?.changed ? 'ok' : 'warn'), kv('有效 effective', String(r.effective), r.effective ? 'ok' : 'warn'), kv('重复问题 repeat', String(r.repeat), r.repeat ? 'warn' : 'ok')),
+        el('div', 'two', null, sec('改前下一手', el('b', '', mv(r.actionDiff?.beforeMove))), sec('改后下一手', el('b', r.actionDiff?.changed ? 'ok' : 'warn', mv(r.actionDiff?.afterMove)))),
+        sec('弃子', chipBox(r.pruned, 'hot', '无弃子')), sec('新眼配置', tree(r.eyes))]; } },
+  { key: 'translate', method: 'POST', path: '/api/governor/translate', title: '统御官分 Mode 翻译台', hint: '自然语言 + 红线禁忌 + 已读 / 未读文件 → 正常输出与四段论反向翻译镜严格分区。',
+    inputs: [{ k: 'text', t: 'area', label: '自然语言指令', rows: 3, def: '重构 proxy 路由并补测试，别删文件', max: 2000 }, { k: 'userTaboos', label: '红线禁忌（逗号分隔，可空）', def: '', list: true, opt: true }, { k: 'readFiles', label: '已读文件（可空）', def: '', list: true, opt: true }, { k: 'unreadFiles', label: '未读文件（可空）', def: 'cage-app/proxy.mjs', list: true, opt: true }],
+    params: [{ k: 'mode', t: 'pills', label: 'Mode', def: 'all', opts: [['all', 'all 全部 5 Mode'], ['intent', 'intent 意图译码'], ['consequence', 'consequence 二阶后果'], ['epistemic', 'epistemic 实证校准'], ['perspective', 'perspective 多视角对撞'], ['rectify', 'rectify 复盘纠偏']] },
+      { k: 'separateFourSlot', t: 'check', label: '四段论镜与正常输出分栏返回', def: true }, { k: 'verbalConfidence', t: 'range', label: '口头置信度', min: 0.1, max: 1, step: 0.05, def: 0.85 }],
+    lamp: { tab: 'forecast', of: (r) => r.governorCommitments?.needConfirm ? 'warn' : 'ok' },
+    render: (r) => { const g = r.governorCommitments || {}, n = r.normalOutput || {}, all = r.mode === 'all', fm = r.fourSlotMirror || n.fourSlot;
+      return [el('div', 'row', null, el('span', 'tag info', 'Mode：' + r.mode), el('span', 'tag ' + (g.needConfirm ? 'warn' : 'ok'), g.needConfirm ? '需用户确认' : '无需确认')),
+        el('div', 'two', null,
+          el('div', 'card', null, el('div', 'col-h', '正常输出 · normalOutput + governorCommitments'),
+            ...(all ? Object.entries(n).map(([k, v]) => el('details', '', null, el('summary', '', k), tree(v))) : [tree(n)]),
+            sec('统御承诺 ' + (g.ledgerId || ''), g.confirmQuestion ? el('div', 'banner', null, icon('alert'), el('span', '', g.confirmQuestion)) : null, kv('承诺 ID', (g.commitmentIds || []).join('、') || '—'), chipBox(g.attachedTaboos, 'hot', '无附带禁忌'),
+              listBox(g.subTasks, (s) => el('div', 'mini', null, el('span', '', '#' + s.seq + ' ' + s.text), el('b', s.tabooHit?.length ? 'bad' : 'ok', s.tabooHit?.length ? '命中禁忌' : '通过')), '无子任务'))),
+          el('div', 'card', null, el('div', 'col-h', '四段论反向翻译镜 · fourSlotMirror'),
+            ...(fm ? [el('div', 'row', null, el('span', 'tag info', fm.epistemicVerdict), el('span', 'tag info', fm.goodViewZone)), kv('口头 → 校准置信度', pct(fm.calibratedConfidence + fm.overconfidenceGap) + '% → ' + pct(fm.calibratedConfidence) + '%'), bar(fm.calibratedConfidence, fm.overconfidenceGap > 0.3 ? 'warn' : 'ok'),
+              sec('我明说要做的', chipBox(fm.explicitCommitments, 'on', '（无）')), sec('我悄悄假设的', chipBox(fm.hiddenAssumptions, 'hot', '（无）')), sec('二阶后果', chipBox(fm.secondOrderConsequences, 'warn', '（无）')), sec('我的盲区', chipBox(fm.blindSpots, 'hot', '（无）')),
+              el('details', '', null, el('summary', '', 'mirrorMarkdown 原文'), el('pre', '', fm.mirrorMarkdown || ''))] : [el('div', 'muted', '未返回四段论镜')]))) ]; } },
+  { key: 'xtranslate', method: 'POST', path: '/api/exoskeleton/translate', title: '言语行为翻译 · 动作空间体检', hint: '把一句话译成契约：明说承诺 / 禁止 / 预设 / 必须保留，并体检肢体动作空间（只读，绝不剪枝肢体）。',
+    inputs: [{ k: 'utterance', t: 'area', label: '一句话', rows: 3, def: '把 proxy 路由改成 403 守卫，别删文件', max: 2000 }, { k: 'userTaboos', label: '用户禁忌（逗号分隔，可空）', def: '', list: true, opt: true }],
+    lamp: { tab: 'exo', of: (r) => r.contract?.actionSpace?.missingCapabilities?.length ? 'warn' : 'ok' }, live: { id: 'kExo', of: (r) => '契约：禁止 ' + (r.contract?.prohibitions || []).length + ' · 缺能力 ' + (r.contract?.actionSpace?.missingCapabilities || []).length },
+    render: (r) => { const c = r.contract || {}, a = c.actionSpace || {}; LAST.contract = c; return [sec('言语行为', chipBox(c.speechActs, 'on', '未识别言语行为')), el('div', 'two', null, sec('明说承诺', chipBox(c.explicitCommitments, 'on', '（无）')), sec('禁止项', chipBox(c.prohibitions, 'hot', '（无）')), sec('默认预设', chipBox(c.presuppositions, '', '（无）')), sec('必须保留', chipBox(c.mustPreserve, 'on', '（无）'))),
+      sec('动作空间体检', el('span', 'chip ' + (a.allLimbsOpen ? 'on' : 'hot'), a.allLimbsOpen ? 'allLimbsOpen' : '有肢体被截'), kv('肢体总数', a.totalLimbs), kv('需要的类', (a.neededClasses || []).join('、') || '—'), kv('已覆盖类', (a.coveredClasses || []).join('、') || '—'), sec('命中肢体', chipBox(a.matchedLimbs, 'on', '无')),
+        a.missingCapabilities?.length ? el('div', 'banner', null, icon('alert'), el('span', '', '缺失能力：' + a.missingCapabilities.join('、') + '。' + (a.expansionHints || []).join('；'))) : null)]; } },
+  { key: 'selfcheck', method: 'POST', path: '/api/exoskeleton/self-check', title: '4 槽反向翻译镜 · Empirica 置信度封顶', hint: '把自己的方案翻成 4 槽：明说 / 假设 / 二阶后果 / 盲区，口头置信度会被未读文件封顶。',
+    inputs: [{ k: 'proposal', t: 'area', label: '我的方案', rows: 3, def: '改 proxy 路由并补 403 守卫', max: 2000 }, { k: 'readFiles', label: '已读文件', def: '', list: true, opt: true }, { k: 'unreadFiles', label: '未读文件', def: 'cage-app/proxy.mjs', list: true, opt: true }, { k: 'impactFiles', label: '影响文件', def: '', list: true, opt: true }, { k: 'ranCommands', t: 'json', label: '已跑命令 ranCommands（JSON：[{"cmd":"…","exitCode":0}]）', def: '', rows: 2 }],
+    params: [{ k: 'verbalConfidence', t: 'range', label: '口头置信度', min: 0.1, max: 1, step: 0.05, def: 0.85 }],
+    lamp: { tab: 'exo', of: (r) => r.mirror?.overconfidenceGap > 0.3 ? 'warn' : 'ok' }, live: { id: 'kExo', of: (r) => '自检：' + (r.mirror?.epistemicVerdict || '—') },
+    render: (r) => { const m = r.mirror || {}, v = (m.calibratedConfidence || 0) + (m.overconfidenceGap || 0); return [el('div', 'row', null, el('span', 'tag info', m.epistemicVerdict), el('span', 'tag info', '好视图 ' + m.goodViewZone)),
+      sec('置信度封顶', kv('口头', pct(v) + '%'), bar(v, 'warn'), kv('校准后', pct(m.calibratedConfidence) + '%', m.overconfidenceGap > 0.3 ? 'warn' : 'ok'), bar(m.calibratedConfidence, 'ok'), kv('过度自信差', pct(m.overconfidenceGap) + '%')),
+      el('div', 'two', null, sec('明说要做的', chipBox(m.explicitCommitments, 'on', '（无）')), sec('悄悄假设的', chipBox(m.hiddenAssumptions, 'hot', '（无）')), sec('二阶后果', chipBox(m.secondOrderConsequences, 'warn', '（无）')), sec('盲区', chipBox(m.blindSpots, 'hot', '（无）'))),
+      el('details', '', null, el('summary', '', 'mirrorMarkdown 原文'), el('pre', '', m.mirrorMarkdown || ''))]; } },
+  { key: 'audit', method: 'POST', path: '/api/exoskeleton/audit', title: '事后意图对账 · 破坏性参数穿透', hint: '拿契约对账实际工具调用 / 改动文件 / 测试退出码，抓漂移并建议回滚。',
+    inputs: [{ k: 'contract', t: 'json', label: '契约 contract（JSON，可由「言语翻译」载入）', rows: 4, def: '' }, { k: 'toolCalls', t: 'json', label: '工具调用 toolCalls（JSON 数组）', rows: 3, def: '[{"tool":"delete_file","args":{"path":"x"}}]' }, { k: 'filesChanged', label: '改动文件（逗号分隔）', def: 'x', list: true, opt: true }, { k: 'testExitCode', label: '测试退出码（可空）', def: '1', num: true, opt: true }],
+    extra: [{ label: '载入言语翻译契约', fn: (c) => { c.contract.value = LAST.contract ? JSON.stringify(LAST.contract, null, 1) : ''; } }],
+    lamp: { tab: 'exo', of: (r) => r.audit?.severeDrift ? 'bad' : r.audit?.aligned ? 'ok' : 'warn' }, live: { id: 'kExo', of: (r) => '对账：' + (r.audit?.aligned ? '对齐' : '有漂移') },
+    render: (r) => { const a = r.audit || {}; return [el('div', 'row', null, el('span', 'tag ' + (a.aligned ? 'ok' : 'warn'), a.aligned ? '与契约对齐' : '与契约漂移'), el('span', 'tag ' + (a.severeDrift ? 'bad' : 'ok'), a.severeDrift ? '严重漂移' : '无严重漂移')),
+      a.rollbackRecommended ? el('div', 'banner', null, icon('alert'), el('span', '', '建议回滚：对账发现可回退的漂移。')) : null, sec('漂移原因', chipBox(a.driftReasons, 'hot', '没有漂移')), sec('检测器错误', chipBox(a.detectorErrors, 'hot', '无'))]; } },
+  { key: 'global', method: 'GET', path: '/api/exoskeleton/global-view', title: '6 视角罗生门 · 全局复合好视图', hint: '只读 · 全仓扫描（30 秒缓存）。', filter: '按文件 / 类型 / 缺陷过滤',
+    lamp: { tab: 'exo', of: (r) => r.totalIssues ? 'warn' : 'ok' }, live: { id: 'kExo', of: (r) => '全局：' + r.totalIssues + ' 个问题 · ' + (r.globalGoodViewZone || '') },
+    render: (r, q) => { const f = r.fourSlotAudit || {}; return [sec('扫描概况', kv('扫描文件', r.filesScanned), kv('问题总数', r.totalIssues, r.totalIssues ? 'warn' : 'ok'), kv('全局好视图区', r.globalGoodViewZone || '—'), kv('视角错误', (r.perspectiveErrors || []).length)), sec('6 视角问题数', ...barRows(r.perspectiveCounts, 'warn')),
+      sec('全局张力 ' + (r.globalTensions || []).length, listBox((r.globalTensions || []).filter((t) => hit(q, t.file, t.type, (t.perspectives || []).join(' '))), (t) => el('div', 'item', null, el('h4', '', t.file, el('span', 'tag warn', t.type), el('span', 'muted', '优先级 ' + t.priority)), el('div', 'muted', (t.perspectives || []).join(' × '))), '没有匹配的张力')),
+      sec('四段论审计 · 遗漏缺陷 ' + (f.omittedDefectCount ?? 0), el('details', '', null, el('summary', '', '真缺陷 ' + (f.realDefects || []).length), listBox((f.realDefects || []).filter((x) => hit(q, x)), (x) => el('div', 'muted', x), '无')), sec('隐含前提', chipBox(f.hiddenPremises, 'hot', '无')), sec('二阶后果', chipBox((f.secondOrderConsequences || []).filter((x) => hit(q, lb2(x))).map(lb2), 'warn', '无')), sec('盲区', chipBox(f.blindSpots, 'hot', '无'))),
+      el('details', '', null, el('summary', '', 'normalReport 原文'), el('pre', '', r.normalReport || ''))]; } },
+  { key: 'contract', method: 'GET', path: '/api/exoskeleton/contract', title: '外骨骼封顶与契约常量透视', hint: '只读 · 置信度封顶常量；neverAmputate = 永不剪枝肢体。',
+    render: (r) => { const c = r.contract || {}; return [el('div', 'row', null, el('span', 'chip ' + (c.neverAmputate ? 'on' : 'hot'), c.neverAmputate ? 'neverAmputate 永不剪肢' : '可剪肢'), el('span', 'chip ' + (c.extensible ? 'on' : 'hot'), c.extensible ? 'extensible 可扩展' : '不可扩展')), sec('置信度封顶 caps', ...barRows(c.caps, 'warn', 1)), sec('完整契约', tree(c))]; } },
+  { key: 'limbs', method: 'GET', path: '/api/limbs/catalog', title: '自由外接肢体目录', hint: '只读 · 本机 CLI / 项目空间 / MCP / 检索全量肢体与覆盖缺口。', filter: '按肢体 ID / 来源 / 类过滤',
+    lamp: { tab: 'exo', of: (r) => r.missingClasses?.length || r.sourceErrors?.length ? 'warn' : 'ok' }, live: { id: 'kExo', of: (r) => '肢体 ' + r.total + ' · 缺口 ' + (r.missingClasses || []).length },
+    render: (r, q) => [el('div', 'banner', null, icon(r.allLimbsOpen ? 'check' : 'alert'), el('span', '', (r.allLimbsOpen ? 'allLimbsOpen: true · 全部肢体开放' : '有肢体被关闭') + ' · 共 ' + r.total + ' 个' + (r.extensible ? ' · 可 registerLimb 扩张' : ''))),
+      sec('覆盖类', chipBox(r.coveredClasses, 'on', '无'), sec('缺口类 ' + (r.missingClasses || []).length, chipBox(r.missingClasses, 'hot', '没有覆盖缺口'), ...(r.expansionHints || []).map((x) => el('div', 'banner', null, icon('compass'), el('span', '', x))))),
+      sec('肢体清单', el('table', '', null, el('thead', '', null, el('tr', '', null, ...['ID', '来源', '版本', '能力类'].map((t) => el('th', '', t)))), el('tbody', '', null, ...(r.limbs || []).filter((l) => hit(q, l.id, l.source, (l.classes || []).join(' '))).map((l) => el('tr', '', null, el('td', '', l.id), el('td', '', l.source), el('td', '', l.version || '—'), el('td', '', (l.classes || []).join('、'))))))),
+      sec('来源错误', chipBox(r.sourceErrors, 'hot', '各来源均采集成功')), el('details', '', null, el('summary', '', '注册表快照 registry'), tree(r.registry))] },
+];
+for (const s of SPECS) mountTool(s);
+initSegs();
+$('btnRefresh').addEventListener('click', () => { for (const k of LOADED) TOOL[k]?.exec(); });
 </script>
 </body>
 </html>
