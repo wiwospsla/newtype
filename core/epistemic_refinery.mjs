@@ -48,7 +48,7 @@ function ensureSource(store, sid) {
 /** 三角验证定级：冲突(有支持又有反例)=DISPUTED 上抛不平均；>=3 独立源或 physical_test=升格；否则 UNREPRODUCED(置信封顶 0.55)。 */
 function judge(store, e) {
   const ids = Object.keys(e.tiers);
-  if (e.counterExamples.length > 0 && ids.length > 0) {
+  if (e.counterExamples.length > 0) { // 有反例即争议（含「只有反例、尚无支持」），不得被归入 UNREPRODUCED 吞掉警示
     Object.assign(e, { status: 'DISPUTED', confidence: null, baseConfidence: null, uncertainty: 1, escalate: true });
     return;
   }
@@ -95,8 +95,10 @@ export function refineExternalItem(store, item = {}) {
   if (item.counterExample === true) {
     if (!e.counterExamples.some((c) => c.sourceId === sid)) e.counterExamples.push({ sourceId: sid, sourceRef, claim });
   } else {
-    const tier = origin === 'ai_generated' ? Math.max(...endorse.map((o) => ORIGIN_TIERS[o])) : ORIGIN_TIERS[origin];
-    e.tiers[sid] = Math.max(e.tiers[sid] ?? 0, tier);
+    if (origin === 'ai_generated') {
+      // AI 转述者自身不计独立源；只登记其背书的一手来源（按来源类别 'endorse:<类>' 去重），多个 AI 转述同一类一手来源不会凑出三角验证
+      for (const o of new Set(endorse)) { const k = 'endorse:' + o; e.tiers[k] = Math.max(e.tiers[k] ?? 0, ORIGIN_TIERS[o]); }
+    } else e.tiers[sid] = Math.max(e.tiers[sid] ?? 0, ORIGIN_TIERS[origin]);
     if (origin === 'physical_test') e.physical = true;
   }
   for (const t of Array.isArray(item.fiberTags) ? item.fiberTags : []) if (typeof t === 'string' && t && !e.fiberTags.includes(t)) e.fiberTags.push(t);
@@ -128,7 +130,10 @@ export function applySourceDecay(store, { now = Date.now(), halfLifeMs = 30 * 86
   for (const [key, e] of Object.entries(store.refined)) {
     const age = Math.max(0, now - (Number.isFinite(e.lastVerifiedAt) ? e.lastVerifiedAt : now));
     if (age >= halfLifeMs) staleKeys.push(key);
-    if (e.status !== 'DISPUTED' && Number.isFinite(e.baseConfidence)) e.uncertainty = round(1 - e.baseConfidence * Math.max(0.25, 0.5 ** (age / halfLifeMs)));
+    if (e.status !== 'DISPUTED' && Number.isFinite(e.baseConfidence)) {
+      e.confidence = round(e.baseConfidence * Math.max(0.25, 0.5 ** (age / halfLifeMs)));
+      e.uncertainty = round(1 - e.confidence);
+    }
   }
   return { ok: true, staleKeys };
 }
@@ -136,11 +141,13 @@ export function applySourceDecay(store, { now = Date.now(), halfLifeMs = 30 * 86
 /** 纯只读摘要（API / MCP / UI 共用），不改传入的 store。 */
 export function refinerySnapshot(store) {
   const refined = Object.entries(store.refined);
+  const PRIO = { DISPUTED: 0, TRIANGULATED_VERIFIED: 1, UNREPRODUCED: 2 };
+  const shown = [...refined].sort((a, b) => (PRIO[a[1].status] ?? 3) - (PRIO[b[1].status] ?? 3)).slice(0, 50); // 稳定排序：最该警示的先上，截断可见
   const byStatus = { UNREPRODUCED: 0, TRIANGULATED_VERIFIED: 0, DISPUTED: 0 };
   for (const [, e] of refined) byStatus[e.status] = (byStatus[e.status] ?? 0) + 1;
   return {
-    readOnly: true, version: store.version, stats: { ...store.stats }, byStatus,
-    entries: refined.slice(0, 50).map(([key, e]) => ({ key, status: e.status, confidence: e.confidence, uncertainty: e.uncertainty, independentSources: Object.keys(e.tiers).length, counterExamples: e.counterExamples.length, level: e.level, fiberTags: [...e.fiberTags] })),
+    readOnly: true, version: store.version, total: refined.length, truncated: refined.length > shown.length, stats: { ...store.stats }, byStatus,
+    entries: shown.map(([key, e]) => ({ key, status: e.status, confidence: e.confidence, uncertainty: e.uncertainty, independentSources: Object.keys(e.tiers).length, counterExamples: e.counterExamples.length, level: e.level, fiberTags: [...e.fiberTags] })),
     quarantine: { count: store.quarantine.length, recent: store.quarantine.slice(-5).map((q) => ({ ...q })) },
     sources: Object.entries(store.sources).map(([sourceId, s]) => ({ sourceId, hits: s.hits, misses: s.misses, reputation: s.reputation })),
     originTiers: ORIGIN_TIERS, licenseTiers: LICENSE_TIERS,

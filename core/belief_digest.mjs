@@ -138,7 +138,7 @@ export function loadBeliefStore(filePath) {
   try { s = JSON.parse(text); } catch (e) { throw new Error(`BELIEF_STORE_CORRUPT: ${e.message}`); }
   if (!shaped(s)) throw new Error('BELIEF_STORE_BAD_SHAPE');
   for (const [scope, b] of Object.entries(s.active)) {
-    if (!isRec(b) || !str(b.id)) throw new Error('BELIEF_STORE_BAD_SHAPE');
+    if (!isRec(b) || !str(b.id) || b.scope !== scope) throw new Error('BELIEF_STORE_BAD_SHAPE');
     if (isRec(s.beliefs[b.id])) s.active[scope] = s.beliefs[b.id]; else s.beliefs[b.id] = b;
   }
   return s;

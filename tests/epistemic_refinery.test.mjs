@@ -79,7 +79,7 @@ test('③ 三角验证：1 源 UNREPRODUCED / 3 独立源 VERIFIED / 反例 DISP
   assert.deepEqual([phys.status, phys.independentSources], ['TRIANGULATED_VERIFIED', 1]);
   assert.ok(phys.confidence >= 0.75);
   const lone = refineExternalItem(s, item({ sourceId: 'x', topicKey: 'lonely-counter', counterExample: true }));
-  assert.equal(lone.status, 'UNREPRODUCED', '只有反例没有支持，不判争议');
+  assert.equal(lone.status, 'DISPUTED', '只有反例也必须显示为争议，警示信号不被吞');
   assert.equal(refineExternalItem(s, item({ topicKey: '  Atomic   WRITE ' })).key, 'atomic write', '主题键标准化归并（大小写折叠、空白压成单空格）');
 });
 

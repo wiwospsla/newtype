@@ -27,14 +27,16 @@ function loadFrozen(rootDir) {
  * 顺序：① 清单可读 ② BUGLOG 可读 ③ 冻结债（status:open + severity:P1|P2 + file 指向冻结文件）：P1 恒红，P2 在非 FROZEN_UPDATE 模式红 ④ 逐文件校验 sha256；
  * 不匹配时仅当 env.FROZEN_UPDATE==='1' 且 BUGLOG 有 status:open 且 file: 指向该文件的条目才更新清单哈希并 { ok:true, updated:true }。
  */
-export function runL2FrozenCheck(rootDir, { env = process.env } = {}) {
+export function runL2FrozenCheck(rootDir, { env = process.env, allowWrite = true } = {}) {
   const fr = loadFrozen(rootDir);
   if (fr.error) return { ok: false, error: fr.error, file: fr.file };
   const bugs = readBuglog(rootDir);
   if (bugs === null) return { ok: false, error: 'BUGLOG_MISSING' };
   const names = Object.keys(fr.data.files).map(norm);
-  const open = bugs.filter((b) => b.status === 'open' && (b.severity === 'P1' || b.severity === 'P2') && names.includes(norm(b.file ?? '')));
-  const p1 = open.filter((b) => b.severity === 'P1');
+  const st = (b) => String(b?.status ?? '').trim().toLowerCase();
+  const sv = (b) => String(b?.severity ?? '').trim().toUpperCase();
+  const open = bugs.filter((b) => st(b) === 'open' && (sv(b) === 'P1' || sv(b) === 'P2') && names.includes(norm(b.file ?? '')));
+  const p1 = open.filter((b) => sv(b) === 'P1');
   if (p1.length) return { ok: false, error: 'FROZEN_P1_DEBT_BLOCKED', bugIds: p1.map((b) => b.id), message: '冻结文件上挂着未修的 P1 缺陷，不许用冻结保护它' };
   if (open.length && env.FROZEN_UPDATE !== '1') return { ok: false, error: 'FROZEN_P2_DEBT_BLOCKED', bugIds: open.map((b) => b.id), message: '冻结文件上挂着未修的 P2 缺陷：普通发布一律阻断，只能经 FROZEN_UPDATE=1 逃生后置 fixed' };
   const mismatched = [];
@@ -45,9 +47,10 @@ export function runL2FrozenCheck(rootDir, { env = process.env } = {}) {
   }
   if (!mismatched.length) return { ok: true, updated: false, checked: names.length };
   if (env.FROZEN_UPDATE !== '1') return { ok: false, error: 'FROZEN_HASH_MISMATCH', mismatched };
+  if (!allowWrite) return { ok: false, error: 'FROZEN_UPDATE_BLOCKED_BY_LINE_LIMIT', mismatched, message: '受控文件行数上限已破，禁止用 FROZEN_UPDATE=1 洗白哈希' };
   const missing = mismatched.filter((m) => m.actual === null);
   if (missing.length) return { ok: false, error: 'FROZEN_FILE_MISSING', mismatched: missing };
-  const unlinked = mismatched.filter((m) => !bugs.some((b) => b.status === 'open' && (b.severity === 'P1' || b.severity === 'P2') && norm(b.file ?? '') === norm(m.file)));
+  const unlinked = mismatched.filter((m) => !bugs.some((b) => st(b) === 'open' && (sv(b) === 'P1' || sv(b) === 'P2') && norm(b.file ?? '') === norm(m.file)));
   if (unlinked.length) return { ok: false, error: 'FROZEN_UPDATE_NO_OPEN_BUGLOG_ENTRY', mismatched, unlinked: unlinked.map((m) => m.file) };
   for (const m of mismatched) fr.data.files[m.file].sha256 = m.actual;
   const tmp = `${fr.file}.${process.pid}.tmp`;
@@ -65,15 +68,18 @@ function lineCount(f) { const t = fs.readFileSync(f, 'utf8'); return t === '' ? 
 
 /** 汇总：冻结检查 + 行数上限。返回 { ok, problems, frozen, lines } */
 export function runL2Checks(rootDir, opts = {}) {
-  const frozen = runL2FrozenCheck(rootDir, opts);
-  const lines = []; const problems = [];
-  if (!frozen.ok) problems.push(`冻结检查失败：${frozen.error}${frozen.mismatched ? ' ' + frozen.mismatched.map((m) => `${m.file}(exp=${String(m.expected ?? '').slice(0, 12)},act=${String(m.actual ?? '').slice(0, 12)})`).join(',') : ''}${frozen.bugIds ? ' ' + frozen.bugIds.join(',') : ''}`);
+  const lines = []; const lineProblems = [];
   for (const [rel, okFn, rule] of LINE_LIMITS) {
     let n = null; try { n = lineCount(path.join(rootDir, rel)); } catch { /* 缺失 */ }
     lines.push({ file: rel, lines: n, rule });
-    if (n === null) problems.push(`${rel} 不存在，无法核对行数上限`);
-    else if (!okFn(n)) problems.push(`${rel} 行数 ${n} 违反上限 ${rule}`);
+    if (n === null) lineProblems.push(`${rel} 不存在，无法核对行数上限`);
+    else if (!okFn(n)) lineProblems.push(`${rel} 行数 ${n} 违反上限 ${rule}`);
   }
+  // 行数先于冻结写盘：超限时禁止 FROZEN_UPDATE 改写 frozen.json（防哈希洗白）
+  const frozen = runL2FrozenCheck(rootDir, { ...opts, allowWrite: lineProblems.length === 0 });
+  const problems = [];
+  if (!frozen.ok) problems.push(`冻结检查失败：${frozen.error}${frozen.mismatched ? ' ' + frozen.mismatched.map((m) => `${m.file}(exp=${String(m.expected ?? '').slice(0, 12)},act=${String(m.actual ?? '').slice(0, 12)})`).join(',') : ''}${frozen.bugIds ? ' ' + frozen.bugIds.join(',') : ''}`);
+  problems.push(...lineProblems);
   return { ok: problems.length === 0, problems, frozen, lines };
 }
 

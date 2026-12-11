@@ -1,8 +1,8 @@
-# NewType 4-Role × 全高压审计官联合门禁研发流水线（固化 SOP v4）
+# NewType 4-Role × 控制论防复发研发流水线（固化 SOP v5）
 
-> 本流程永久固定用于 NewType 全部演进与升级。核心铁律：**禁止一开始自认绝对正确**，每一层都走「进度条式谦卑试探 → 预期与实测形状比对 → 证伪自动扩搜/换工具/跨刻度跃迁 → 合上再进下一层」，且**必须过全套 6 位专业审计官 + 确定性铁锤联合高压门禁**。
-> **全体 AI 最高反古德哈特铁则**：所有参与角色（Gemini / Claude Code / GPT / DeepSeek / 全部 `.claude/agents/` 审查官）必须严格遵守 **`ANTI_GOODHART_LAWS.md`**（禁 Regressional / Extremal / Causal / Adversarial 四类 Goodhart；80% 逐行读函数体与构造可执行反例、20% 写报告；强制维护已读/未读账本；异常优先不搞结论先行；绝不把报告长度、表格或自检绿灯当真完成）！
-> **绝对角色红线**：DeepSeek 不参与项目内容整理、架构设计或代码修改（只负责安装软件、打包上传类纯杂活与极简三步循环独立审计）；项目整理、研究与统筹由 Gemini 或 Claude Code 亲自负责。
+> 本流程永久固定用于 NewType 全部演进与升级。核心铁律：**规则不是文章，是进默认门禁的可执行世界状态断言**（`rules/RULES.md` + `rules/CONTROL_THEORY_RULES.md` + `BUGLOG.yaml` + `gates/{l0,l1,l2}`）；**公式必须构成「观测 → 估计 → 控制律 → 执行器 → 反馈 → 回写」闭环**，无执行器的一律标“估计器/视图”，不得宣称让 AI 长出手脚。
+> **全体 AI 最高反古德哈特铁则**：所有参与角色（Gemini / Claude Code / GPT / DeepSeek / `.claude/agents/`）必须严格遵守 **`ANTI_GOODHART_LAWS.md`** 与 **`PROGRAMMER_IRON_LAWS.md`**（禁 Regressional / Extremal / Causal / Adversarial 四类 Goodhart；消灭七个盲区：存在性幻觉、因果盲、代理指标崇拜、局部性、增量偏执、他者缺位、批评即规格）。
+> **绝对角色红线**：Claude Code CLI 是 `D:\newtype` 唯一代码与测试实现官；DeepSeek 不参与项目整理、设计或改代码（只做纯杂活 + 无长提示词的短句对抗审查）；Gemini 只负责搜理论/拆任务单/扮演用户与测试员发短问/世界状态验真。
 
 ---
 
@@ -26,29 +26,24 @@
 - 每一步执行「谦卑试探卡（Hypothesis Card）」：先立预期形状变化与证伪条件（禁止默认置信度 1.0）→ 实跑外部工具/测试/HTTP 拿真实回波 → 进度条严格比对（合上则推进，被证伪/停滞则立刻换路或跨刻度跃迁）；
 - 死守 5 条红线：不改 `core/world_facade.mjs`、零外部 npm 依赖、`core/mediator_governor.mjs <= 175` / `core/self_calibration.mjs <= 195` / `tools/cli.mjs <= 170` / `tools/mcp_server.mjs <= 205`、`.split(/\r?\n/)`、`SWALLOWED_CATCH === 0`、测试严禁 `mtimeMs`。
 
-## 阶段 5｜全套 6 位高压审计官联合过堂（确定性铁锤 + 专业审查 Agent，缺一不可！）
-1. **确定性机器审计官（0 幻觉，绝不靠嘴说）**：
-   - `npm run audit:arch`（含 `callGraphAudit` 抓孤儿模块、反向依赖、静默吞错、硬编码路径）；
-   - `npx --yes knip --directory D:\newtype`（零依赖外置扫描未使用文件与死导出，严防“写了一堆却接不上”）；
-2. **AWS AI-DLC 架构师与架构审查官（2 位）**：`.claude/agents/aidlc-architect-agent.md` + `.claude/agents/aidlc-architecture-reviewer-agent.md`；
-3. **专业 UI/UX 设计师审查官（涉及前端必过）**：`.claude/agents/ui-ux-designer.md` + `.claude/skills/ui-ux-pro-max/SKILL.md`；
-4. **开源对抗排 Bug 审计官（`codexstar69/bug-hunter`）**：`.claude/agents/adversarial-bug-hunter.md`；
-5. **部件实效与变异审计官（专查各部分真起作用、防假接线与空壳）**：`.claude/agents/component-effect-auditor.md`；
-6. **零情面地基排 Bug 师 + 独立无笼 DeepSeek 刻薄审查官**：`.claude/agents/strict-bug-hunter.md` + 无笼 DeepSeek（按 `.coderabbit.yaml` assertive 规则）双路挑刺，**强制核查每项新认知/世界模型能力是否输出明确可执行动作信号（`whatToDo / whichTool / expectedBehavior / injectPrompt`）并真喂进 AI 热路径（`coder_microkernel_sources.mjs` `INJECT_STEP`），只吐数字不驱动 AI 行为一律判高危退回修彻底**！
-   - **DeepSeek 审计自进化循环流程（永久固化）**：
-     1. **清爽起手**：清空除铁则（`AUDITOR_CHARTER_V1.md`）之外的一切提示词，**分析全部代码，每次都读全部代码，然后按照功能分类和模块分类指定各自最全面的角度查**；
-     2. **强制自省**：审完后立刻追问 DS——“反思你这一轮审计哪里做错了”；
-     3. **双边立规**：让 DS 分别给自己（审计官）和给开发者（Gemini/Claude）提新规则，并入 `AUDITOR_CHARTER_V1.md` / `PROGRAMMER_IRON_LAWS.md` 与 `data/experiences_data.json`；
-     4. **清空重来**：按揪出的确定函数级 Bug 全部修彻底并补“修前必红、修后必绿”回归测试，下一轮**彻底清空上下文，只带更新后的铁则**再次开审，循环直到真正无 Bug！
-   - **审查沉淀铁律**：每次 DeepSeek 审计官揪出的真实缺点、Bug 与审计步骤，修彻底的同时**必须蒸馏为结构化经验写入 `data/experiences_data.json`**，防止同类架构债复发！
-   - **审计直至无 Bug 闭环铁律（Audit-Until-Zero-Bugs，严禁问用户“要不要修”、严禁滑轨压线敷衍！）**：只要任意审计官（无笼 DeepSeek 三步循环审计官 / 部件实效审计官 / `audit:arch` / `tools/playbook_audit.mjs`）揪出 P0、高危或中危真 Bug / 假通电 / 盲区，**必须自动进入「修彻底 → 补对抗测试 → 记入经验 → 重新原样复审」循环，直到真正无 Bug 才允许结单汇报！**
-7. **云端 PR 自动审查**：GitHub 侧由 `.coderabbit.yaml`（CodeRabbit）兜底复核。
+## 阶段 5｜防复发门禁 + DeepSeek 短句对抗性审查（无长提示词，不预设立场）
+1. **确定性世界状态门禁（0 幻觉，绝不靠嘴说）**：
+   - `node gates/l0_precommit.mjs`（幽灵文档含 Markdown/YAML/JSON 与锚点、占位符、去注释白名单）；
+   - `node gates/l2_release.mjs`（冻结哈希 + `FROZEN_UPDATE=1` 逃生口强绑 `open` P1/P2 BUGLOG + 冻结 P1/P2 债无条件/普通模式拦截 + 行数上限）；
+   - `node gates/l1_ci.mjs`（L0 + L2 + 递归 `tests/regression/**/*.test.mjs`）；
+   - `npm run audit:arch` + `npx --yes knip --directory D:\newtype`；
+2. **DeepSeek 短句对抗性审查环节（`tools/ds_audit_cycle.mjs` · 删除长提示词，只扮演用户与测试员，不预设立场）**：
+   - **前置清空**：不传任何 `system prompt` 长文，绝不预设结论、绝不命令 DS 怎么修 Bug；**DS 只接受短的、明确的话**；
+   - **第 1 问（扮演测试员 · 全量查真问题）**：`读全部代码，按功能和模块分类，从最全面的角度查出真实问题。`
+   - **第 2 问（扮演用户 · 追问控制律与执行器）**：`哪些公式真连到了执行器（改工具/参数/拦截），哪些只是输出文本或打分？`
+   - **第 3 问（扮演用户 · 揭露开发者 AI 毛病 + 自省立规）**：`刚才你哪里查漏了或没听懂？开发者 AI 暴露了什么毛病？给自己和开发者各立 1 条短规则。`
+   - **自动闭环（`tools/auto_audit_fix_loop.mjs`）**：把 DS 揪出的真问题交回 **Claude Code CLI** 专职修彻底、写「父提交红 / 修后绿」回归测试、更新 `BUGLOG.yaml` 与铁则，下一轮**彻底清空上下文**继续短句对抗，直到零确定 Bug！
+3. **专业审查 Agent 辅助（按需触发）**：`.claude/agents/aidlc-architect-agent.md`、`.claude/agents/aidlc-architecture-reviewer-agent.md`、`.claude/agents/ui-ux-designer.md`（前端配 `.claude/skills/ui-ux-pro-max/SKILL.md`）、`.claude/agents/adversarial-bug-hunter.md`、`.claude/agents/component-effect-auditor.md`、`.claude/agents/strict-bug-hunter.md`；
+4. **云端 PR 自动审查**：GitHub 侧由 `.coderabbit.yaml`（CodeRabbit）兜底复核。
 
-## 阶段 6｜真实黑盒与混沌压测 + 独立干净目录全量验真 + 推送 GitHub
-- 跑通 6 关全仓混沌压测（`tests/full_repo_chaos_stress.test.mjs`）、多模态大工程施工前全链路实测（`tests/multimodal_mega_project_e2e.test.mjs`）与在线活端口 `18910` 实测全部端点 `HTTP 200 OK`；
-- 打包 `D:\newtype_release.tar.gz`，解压到全新随机临时目录跑通全部 4 道卡点：
-  1. `npm test`（`0 fail`, `0 skip`）
-  2. `npm run audit:arch`（`exit 0`）
-  3. `npm run bench:load`（`exit 0`）
-  4. `npm run bench:ab`（`exit 0`）
-- 零红线泄漏同步至 `D:\newtype_github_pub` 并推送 `main` 与 `v1.0.0` 到 GitHub `wiwospsla/newtype`，实查云端 GitHub Actions CI 状态确认转绿。
+## 阶段 6｜全自动发布门禁验真（`tools/release_gate.mjs --push`）+ 双仓同步
+- 严禁手动拼命令推送，统一执行 `node tools/release_gate.mjs --push --commit-msg "..."` 自动完成：
+  1. 打包 `D:\newtype_release.tar.gz` → 解压到全新随机空目录；
+  2. 世界状态强检（`AUDITOR_CHARTER_V1.md`、`PROGRAMMER_IRON_LAWS.md`、`ANTI_GOODHART_LAWS.md`、`BUGLOG.yaml`、`package.json`、`gates/*` 全部存在非空）；
+  3. 依次跑通：`node gates/l0_precommit.mjs` → `node gates/l2_release.mjs` → `npm run audit:arch` → `npm run bench:load` → `npm test`（`0 fail`）→ `npm run bench:ab`；
+  4. 校验 `git ls-files` 后推送 `D:\newtype_github_pub` 到 GitHub `wiwospsla/newtype`（`main` + `v1.0.0`），并同步词级清理刷新纯净版 `D:\newtype_clean_release\newtype`（保护三大规则文档完整）。

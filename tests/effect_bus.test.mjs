@@ -147,3 +147,13 @@ test('⑤ 空串 / 纯空白的 section、text、key、toolNames 一律拒收进
   assert.equal(busAuditReport(bus).unroutedCount, 6);
   assert.equal(bus.bySource.blank.emitted, 0);
 });
+
+test('busAuditReport：emitted>0 且 consumed==0 且有 pending 时 unconsumedWarning=true，并透出 pendingCount', () => {
+  const bus = createEffectBus();
+  emitEffects(bus, 'src', { effects: [{ kind: 'INJECT_STEP', section: 's', text: 'hi' }] });
+  const rep = busAuditReport(bus);
+  assert.equal(rep.pendingCount, 1); assert.equal(rep.unconsumedWarning, true);
+  drainStepEffects(bus);
+  const after = busAuditReport(bus);
+  assert.equal(after.pendingCount, 0); assert.equal(after.unconsumedWarning, undefined);
+});

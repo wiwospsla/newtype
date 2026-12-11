@@ -94,5 +94,8 @@ export function drainBlockEffects(bus) {
 /** 纯只读审计：unrouted 非空 = 有器官输出没人接。 */
 export function busAuditReport(bus) {
   const sum = (f) => Object.values(bus.bySource).reduce((n, s) => n + (s[f] || 0), 0);
-  return { ok: bus.unrouted.length === 0, totalEmitted: sum('emitted'), totalConsumed: bus.consumed.length, unroutedCount: bus.unrouted.length, unrouted: bus.unrouted, bySource: bus.bySource };
+  const pendingCount = Object.values(bus.pending).reduce((n, q) => n + q.length, 0);
+  const totalEmitted = sum('emitted');
+  const unconsumedWarning = totalEmitted > 0 && bus.consumed.length === 0 && pendingCount > 0;
+  return { ok: bus.unrouted.length === 0, totalEmitted, totalConsumed: bus.consumed.length, pendingCount, ...(unconsumedWarning ? { unconsumedWarning: true } : {}), unroutedCount: bus.unrouted.length, unrouted: bus.unrouted, bySource: bus.bySource };
 }

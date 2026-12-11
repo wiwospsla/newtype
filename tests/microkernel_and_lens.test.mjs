@@ -122,3 +122,15 @@ test('⑤ GET /api/world/microkernel 免口令只读可调且不写 dataDir；�
   const DONE = { ok: true, reverseDeps: [], orphans: [], fakeWired: [] };
   assert.deepEqual(checkArchitectureHealth(root), DONE); assert.deepEqual(checkArchitectureHealth(root), DONE);
 });
+
+test('microkernel 原型污染键：patchFacets 与 registerKnowledgeSource 拦截 __proto__/constructor/prototype', async () => {
+  const m = await import('../core/microkernel_board.mjs');
+  const b = m.createMicrokernelBoard();
+  const patch = JSON.parse('{"env":{"__proto__":{"polluted":1},"constructor":"x","prototype":"y","ok":1}}');
+  m.recordSituationDelta(b, { phase: 'act', signal: 's', prevMag: 1, nextMag: 0, cognitionPatch: patch });
+  assert.equal({}.polluted, undefined);
+  assert.equal(Object.hasOwn(b.cognition.env, 'constructor'), false);
+  assert.equal(Object.hasOwn(b.cognition.env, 'prototype'), false);
+  assert.equal(b.cognition.env.ok, 1);
+  for (const id of ['__proto__', 'constructor', 'prototype']) assert.equal(m.registerKnowledgeSource(b, { id, canTrigger: () => true, run: () => 1 }).ok, false);
+});

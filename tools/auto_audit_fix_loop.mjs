@@ -84,6 +84,23 @@ export function readLmuaiKey(env = process.env, files = CRED_FILES) {
   return '';
 }
 
+/** 去掉首尾引号与全部换行/空白，避免 key 带杂质导致 401 */
+const cleanVal = (s) => String(s ?? '').replace(/[\r\n]/g, '').trim().replace(/^["']+|["']+$/g, '').trim();
+
+/** 构造 claude-local.cmd 子进程 env：同一把 LMUAI key 同时注入 AUTH_TOKEN 与 API_KEY（cmd 内默认占位 token 不会再生效） */
+export function buildClaudeEnv(key, baseEnv = process.env) {
+  const k = cleanVal(key);
+  if (!k) throw new Error('缺少 LMUAI_API_KEY（环境变量或 .credentials.yaml）');
+  return {
+    ...baseEnv,
+    LMUAI_API_KEY: k,
+    ANTHROPIC_AUTH_TOKEN: k,
+    ANTHROPIC_API_KEY: k,
+    ANTHROPIC_BASE_URL: 'http://127.0.0.1:18900',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  };
+}
+
 /** 不走 shell:true 的子进程封装；.cmd 在 Windows 上经 cmd.exe /d /s /c 启动（参数已限定为无 shell 元字符） */
 function run(cmd, args, { env, cwd = ROOT } = {}) {
   let c = cmd; let a = args;
@@ -117,7 +134,7 @@ export function runLoop(opts, { runner = run, log = console.log, readFile = (f) 
     const key = readLmuaiKey();
     if (!key) throw new Error('缺少 LMUAI_API_KEY（环境变量或 .credentials.yaml）');
     const prompt = safeText(`读取 ${taskFile.replace(/\\/g, '/')} 严格按 PROGRAMMER_IRON_LAWS.md 修复其中全部缺陷并补回归测试 然后运行 node gates/l1_ci.mjs 确认 exit 0`);
-    const c = runner(path.join(ROOT, 'tools', 'claude-local.cmd'), ['--model', 'claude-sonnet-5-5', '-p', prompt, '--permission-mode', 'bypassPermissions', '--output-format', 'text'], { env: { ...process.env, LMUAI_API_KEY: key } });
+    const c = runner(path.join(ROOT, 'tools', 'claude-local.cmd'), ['--model', 'claude-sonnet-5-5', '-p', prompt, '--permission-mode', 'bypassPermissions', '--output-format', 'text'], { env: buildClaudeEnv(key) });
     if (c.status !== 0) throw new Error(`Claude Code 修复失败（exit ${c.status}）：${(c.stderr || c.stdout || String(c.error ?? '')).slice(-500)}`);
     const g = runner(node, ['gates/l1_ci.mjs']);
     round.fixed = true; round.l1 = g.status;

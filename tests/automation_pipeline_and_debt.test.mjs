@@ -5,10 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildAuditPayload, runDsAuditCycle, readApiKey, parseArgs } from '../tools/ds_audit_cycle.mjs';
+import { buildAuditPayload, runDsAuditCycle, SHORT_ADVERSARIAL_QUESTIONS, readApiKey, parseArgs } from '../tools/ds_audit_cycle.mjs';
 import { verifyExtractedRelease, RULE_DOCS, GATE_FILES, parseArgs as gateArgs } from '../tools/release_gate.mjs';
 import { projectPurposePotential } from '../core/mental_simulator.mjs';
-import { extractActionableBugs, runLoop, parseArgs as parseArgs2 } from '../tools/auto_audit_fix_loop.mjs';
+import { extractActionableBugs, runLoop, buildClaudeEnv, parseArgs as parseArgs2 } from '../tools/auto_audit_fix_loop.mjs';
 import { recordDecisionA, runReviewB } from '../core/ab_loop.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,35 +28,41 @@ const mockFetch = (calls, replies) => async (url, init) => {
   return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: text } }] }), text: async () => text };
 };
 
-test('① buildAuditPayload：system 只有章程原文，user 带全部源码；缺文件/空列表直接抛错', () => {
+test('① buildAuditPayload：system 为空，user 只有第 1 条短问 + 全部源码；缺文件/空列表直接抛错', () => {
   const root = fixtureRoot();
   const p = buildAuditPayload(root, ['core/a.mjs', 'core/b.mjs']);
-  assert.equal(p.system, 'CHARTER-ONLY-SYSTEM');
+  assert.equal(p.system, '');
+  assert.deepEqual(p.questions, SHORT_ADVERSARIAL_QUESTIONS);
   assert.ok(p.user.includes('export const a = 1;') && p.user.includes('export const b = 2;') && p.user.includes('FILE: core/a.mjs'));
   assert.throws(() => buildAuditPayload(root, ['core/nope.mjs']));
   assert.throws(() => buildAuditPayload(root, []), /没有指定/);
 });
 
-test('② runDsAuditCycle：reflect 双轮——第 1 轮 system 仅章程，第 2 轮追问自省，两份文件落盘', async () => {
+test('② runDsAuditCycle：reflect 三问——同会话无 system，依次发 3 条短问，两份文件落盘', async () => {
   const root = fixtureRoot(); const calls = [];
-  const r = await runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], outDir: 'out', reflect: true, apiKey: 'k', fetchImpl: mockFetch(calls, ['AUDIT-RESULT', 'REFLECT-RESULT']) });
-  assert.equal(calls.length, 2);
+  const r = await runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], outDir: 'out', reflect: true, apiKey: 'k', fetchImpl: mockFetch(calls, ['A1', 'A2', 'A3']) });
+  assert.equal(calls.length, 3);
   assert.equal(calls[0].model, 'deepseek-chat');
-  assert.deepEqual(calls[0].messages.map((m) => m.role), ['system', 'user']);
-  assert.equal(calls[0].messages[0].content, 'CHARTER-ONLY-SYSTEM');
-  assert.match(calls[1].messages.at(-1).content, /反思你刚才这轮审计哪里做错了/);
-  assert.equal(calls[1].messages[0].content, 'CHARTER-ONLY-SYSTEM');
-  assert.equal(fs.readFileSync(r.auditFile, 'utf8'), 'AUDIT-RESULT');
-  assert.equal(fs.readFileSync(r.reflectFile, 'utf8'), 'REFLECT-RESULT');
+  for (const c of calls) assert.ok(!c.messages.some((m) => m.role === 'system'), '不得传 system');
+  assert.deepEqual(calls[0].messages.map((m) => m.role), ['user']);
+  assert.ok(calls[0].messages[0].content.startsWith(SHORT_ADVERSARIAL_QUESTIONS[0]));
+  assert.deepEqual(calls[1].messages.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.equal(calls[1].messages.at(-1).content, SHORT_ADVERSARIAL_QUESTIONS[1]);
+  assert.equal(calls[1].messages[1].content, 'A1');
+  assert.equal(calls[2].messages.at(-1).content, SHORT_ADVERSARIAL_QUESTIONS[2]);
+  assert.equal(calls[2].messages[3].content, 'A2');
+  const audit = fs.readFileSync(r.auditFile, 'utf8');
+  assert.ok(audit.includes('A1') && audit.includes('A2') && audit.includes(SHORT_ADVERSARIAL_QUESTIONS[1]));
+  assert.equal(fs.readFileSync(r.reflectFile, 'utf8'), 'A3');
   assert.match(path.basename(r.auditFile), /^ds_cycle_audit_\d+\.md$/); assert.match(path.basename(r.reflectFile), /^ds_cycle_reflect_\d+\.md$/);
 });
 
-test('③ reflect=false 只发 1 轮；无 Key 抛错不发网；HTTP 非 2xx 抛错', async () => {
+test('③ reflect=false 只发 2 问；无 Key 抛错不发网；HTTP 非 2xx 抛错', async () => {
   const root = fixtureRoot(); const calls = [];
-  const r = await runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], reflect: false, apiKey: 'k', fetchImpl: mockFetch(calls, ['A']) });
-  assert.equal(calls.length, 1); assert.equal(r.reflectFile, null);
+  const r = await runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], reflect: false, apiKey: 'k', fetchImpl: mockFetch(calls, ['A', 'B']) });
+  assert.equal(calls.length, 2); assert.equal(r.reflectFile, null);
   await assert.rejects(runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], apiKey: '', fetchImpl: mockFetch(calls, []) }), /DEEPSEEK_API_KEY/);
-  assert.equal(calls.length, 1, '没 Key 不许发请求');
+  assert.equal(calls.length, 2, '没 Key 不许发请求');
   const bad = async () => ({ ok: false, status: 401, text: async () => 'nope' });
   await assert.rejects(runDsAuditCycle({ rootDir: root, files: ['core/a.mjs'], apiKey: 'k', fetchImpl: bad }), /HTTP 401/);
 });
@@ -165,15 +171,15 @@ test('⑫ mental_simulator：10 级前置链被截断时 unresolved 非空', asy
 
 import { parseReflectRules, applyReflectRules, REQUIRED_SECTIONS_PROMPT } from '../tools/ds_audit_cycle.mjs';
 
-test('⑦ buildAuditPayload 的 user 强制要求必要三节；system 仍仅章程', () => {
+test('⑦ buildAuditPayload：无长提示词，user 简短明确含第 1 条测试员短问；3 条短问不预设立场', () => {
   const p = buildAuditPayload(fixtureRoot(), ['core/a.mjs']);
-  assert.equal(p.system, 'CHARTER-ONLY-SYSTEM');
-  for (const s of ['一、逐行评测代码/项目', '二、说出来开发者 AI 的问题', '三、设计/迭代审计流程']) assert.ok(p.user.includes(s), s);
+  assert.equal(p.system, '');
+  assert.ok(p.user.includes('读全部代码，按功能和模块分类，从最全面的角度查出真实问题'));
   assert.ok(p.user.includes('export const a = 1;'));
-});
-
-test('REQUIRED_SECTIONS_PROMPT 含"读全部代码并按功能/模块分类选最全面角度"这句', () => {
-  assert.ok(REQUIRED_SECTIONS_PROMPT.includes('请分析全部代码，每次都读全部代码，然后按照功能分类和模块分类指定各自最全面的角度查。'));
+  assert.ok(p.user.split('\n\n')[0].length < 60, '问句部分必须是短句');
+  assert.equal(SHORT_ADVERSARIAL_QUESTIONS.length, 3);
+  for (const q of SHORT_ADVERSARIAL_QUESTIONS) assert.ok(q.length < 60 && !/必须|不得|严格/.test(q), q);
+  assert.equal(REQUIRED_SECTIONS_PROMPT, SHORT_ADVERSARIAL_QUESTIONS[0]);
 });
 
 test('⑧ --apply-rules：解析自省两条规则并不重复地追加进两份铁则文件', () => {
@@ -224,4 +230,15 @@ test('⑪ runLoop：dry-run 有缺陷不修；0 缺陷 converged；有缺陷则�
   assert.throws(() => runLoop({ files: [], maxRounds: 1 }, { runner: () => ({}), log }), /--files/);
   assert.deepEqual(parseArgs2(['--files', 'a,b', '--max-rounds', '2', '--dry-run', '--release', '--commit-msg', 'm']), { files: ['a', 'b'], maxRounds: 2, dryRun: true, release: true, commitMsg: 'm' });
   assert.ok(root);
+});
+
+test('⑫ buildClaudeEnv：同一 key 同时注入 AUTH_TOKEN/API_KEY，固定 BASE_URL 与 DISABLE_NONESSENTIAL_TRAFFIC，去引号换行', () => {
+  const e = buildClaudeEnv('"sk-abc123"\r\n', { PATH: 'x', ANTHROPIC_AUTH_TOKEN: 'old' });
+  assert.equal(e.LMUAI_API_KEY, 'sk-abc123');
+  assert.equal(e.ANTHROPIC_AUTH_TOKEN, 'sk-abc123');
+  assert.equal(e.ANTHROPIC_API_KEY, 'sk-abc123');
+  assert.equal(e.ANTHROPIC_BASE_URL, 'http://127.0.0.1:18900');
+  assert.equal(e.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
+  assert.equal(e.PATH, 'x');
+  assert.throws(() => buildClaudeEnv(' \n'), /LMUAI_API_KEY/);
 });

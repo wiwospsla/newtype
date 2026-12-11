@@ -1,4 +1,4 @@
-// tools/ds_audit_cycle.mjs — 全自动 DeepSeek 自进化审计循环（零外部依赖 · 清空上下文：system 只放章程）
+// tools/ds_audit_cycle.mjs — 全自动 DeepSeek 自进化审计循环（零外部依赖 · 无 system · 三条短问对抗审查）
 // 用法：node tools/ds_audit_cycle.mjs --files core/a.mjs,core/b.mjs [--out-dir data] [--reflect|--no-reflect] [--apply-rules]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,15 +7,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_URL = 'https://api.deepseek.com/chat/completions';
 const CRED_FILE = 'C:\\Users\\admin\\.dsh\\.credentials.yaml';
-const REFLECT_Q = '反思你刚才这轮审计哪里做错了，分别给自己和开发者各补 1 条硬规则，不超过 220 字';
 
-export const REQUIRED_SECTIONS_PROMPT = [
-  '【本轮输出必须完整包含以下必要三节，缺一不可，不得偷懒省略】',
-  '一、逐行评测代码/项目：严格按章程输出覆盖账本、确定缺陷表（含反例）、伪造检查表、未验证清单。',
-  '二、说出来开发者 AI 的问题：基于本批代码反推开发者 AI 的具体系统性毛病。',
-  '三、设计/迭代审计流程：针对本批暴露的新盲区，提出可执行的审计动作。',
-  '请分析全部代码，每次都读全部代码，然后按照功能分类和模块分类指定各自最全面的角度查。',
-].join('\n');
+/** 三条短问：无预设立场、不让 DS 修 Bug，只扮演测试员/用户提问 */
+export const SHORT_ADVERSARIAL_QUESTIONS = Object.freeze([
+  '读全部代码，按功能和模块分类，从最全面的角度查出真实问题。',
+  '哪些公式真连到了执行器（改工具/参数/拦截），哪些只是输出文本或打分？',
+  '刚才你哪里查漏了或没听懂？给自己和开发者各立 1 条短规则。',
+]);
+/** 向后兼容旧导出名：指向第 1 条短问 */
+export const REQUIRED_SECTIONS_PROMPT = SHORT_ADVERSARIAL_QUESTIONS[0];
 
 /** 读 Key：环境变量优先，回退 .credentials.yaml 里的 DEEPSEEK_API_KEY；都没有返回 ''（调用方负责报错） */
 export function readApiKey(env = process.env, credFile = CRED_FILE) {
@@ -26,15 +26,12 @@ export function readApiKey(env = process.env, credFile = CRED_FILE) {
   return m ? m[1].trim() : '';
 }
 
-/** 纯函数：system 只含 AUDITOR_CHARTER_V1.md 原文；user 是 --files 的完整源码（带文件名分隔）。任一文件读不到直接抛错，不静默跳过 */
+/** 纯函数：system 为空（不传）；user = 第 1 条测试员短问 + 完整源码（带文件名分隔）。任一文件读不到直接抛错，不静默跳过 */
 export function buildAuditPayload(rootDir, relFiles) {
   const files = (Array.isArray(relFiles) ? relFiles : String(relFiles || '').split(',')).map((s) => String(s).trim()).filter(Boolean);
   if (!files.length) throw new Error('buildAuditPayload: 没有指定任何文件（--files）');
-  const charter = fs.readFileSync(path.join(rootDir, 'AUDITOR_CHARTER_V1.md'), 'utf8');
-  if (!charter.trim()) throw new Error('buildAuditPayload: AUDITOR_CHARTER_V1.md 为空');
   const code = files.map((rel) => `===== FILE: ${rel.replaceAll('\\', '/')} =====\n${fs.readFileSync(path.join(rootDir, rel), 'utf8')}`).join('\n\n');
-  const user = `${REQUIRED_SECTIONS_PROMPT}\n\n${code}`;
-  return { system: charter, user, files };
+  return { system: '', user: `${SHORT_ADVERSARIAL_QUESTIONS[0]}\n\n${code}`, files, questions: SHORT_ADVERSARIAL_QUESTIONS };
 }
 
 async function chat(fetchImpl, apiKey, messages) {
@@ -75,23 +72,28 @@ export function applyReflectRules(rootDir, text) {
   };
 }
 
-/** 主流程：第 1 轮 [system=章程, user=源码]；reflect 时第 2 轮在同一对话后追加自省追问。返回落盘路径 */
+/** 主流程：同一会话、无 system，依次问 3 条短问（查问题 → 追问执行器 → 追问自省立规；reflect=false 停在第 2 问）。返回落盘路径 */
 export async function runDsAuditCycle({ rootDir = ROOT, files, outDir = 'data', reflect = true, fetchImpl = globalThis.fetch, apiKey = readApiKey(), now = Date.now, applyRules = false } = {}) {
   if (!apiKey) throw new Error('缺少 DEEPSEEK_API_KEY（环境变量或 .credentials.yaml）');
-  const { system, user } = buildAuditPayload(rootDir, files);
-  const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
-  const audit = await chat(fetchImpl, apiKey, messages);
+  const { user, questions } = buildAuditPayload(rootDir, files);
+  const messages = [{ role: 'user', content: user }];
+  const a1 = await chat(fetchImpl, apiKey, messages);
+  messages.push({ role: 'assistant', content: a1 }, { role: 'user', content: questions[1] });
+  const a2 = await chat(fetchImpl, apiKey, messages);
+  let a3 = null;
+  if (reflect) {
+    messages.push({ role: 'assistant', content: a2 }, { role: 'user', content: questions[2] });
+    a3 = await chat(fetchImpl, apiKey, messages);
+  }
   const dir = path.resolve(rootDir, outDir); fs.mkdirSync(dir, { recursive: true });
   const ts = new Date(now()).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
-  const auditFile = path.join(dir, `ds_cycle_audit_${ts}.md`); fs.writeFileSync(auditFile, audit, 'utf8');
+  const auditText = `${a1}\n\n## 追问（用户）：${questions[1]}\n\n${a2}\n`;
+  const auditFile = path.join(dir, `ds_cycle_audit_${ts}.md`); fs.writeFileSync(auditFile, auditText, 'utf8');
   let reflectFile = null;
-  if (reflect) {
-    const text = await chat(fetchImpl, apiKey, [...messages, { role: 'assistant', content: audit }, { role: 'user', content: REFLECT_Q }]);
-    reflectFile = path.join(dir, `ds_cycle_reflect_${ts}.md`); fs.writeFileSync(reflectFile, text, 'utf8');
-  }
+  if (a3 !== null) { reflectFile = path.join(dir, `ds_cycle_reflect_${ts}.md`); fs.writeFileSync(reflectFile, a3, 'utf8'); } // 只存回答：问句含"给自己/给开发者"会干扰 parseReflectRules
   let applied = null;
-  if (applyRules && reflectFile) applied = applyReflectRules(rootDir, fs.readFileSync(reflectFile, 'utf8'));
-  return { auditFile, reflectFile, auditText: audit, applied };
+  if (applyRules && reflectFile) applied = applyReflectRules(rootDir, a3);
+  return { auditFile, reflectFile, auditText, reflectText: a3, applied };
 }
 
 export function parseArgs(argv) {

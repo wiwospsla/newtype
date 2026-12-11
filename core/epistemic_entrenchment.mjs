@@ -23,14 +23,17 @@ export function createEntrenchmentStore() {
   return { version: 1, beliefs: [] };
 }
 
-/** 读盘：缺文件 / 坏 JSON / 形状不对都返回空库，绝不抛错 */
+/** 读盘：仅缺文件(ENOENT)=空库；坏 JSON / 形状不对 / 其他读错误一律抛错（fail-closed，与 belief_digest 一致，避免损坏账本被当空库后覆写） */
 export function loadEntrenchmentStore(file) {
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return validStore(s) ? s : createEntrenchmentStore();
-  } catch {
-    return createEntrenchmentStore();
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (e?.code === 'ENOENT') return createEntrenchmentStore();
+    throw e;
   }
+  let s;
+  try { s = JSON.parse(text); } catch (e) { throw new Error(`ENTRENCHMENT_STORE_CORRUPT: ${e.message}`); }
+  if (!validStore(s)) throw new Error('ENTRENCHMENT_STORE_BAD_SHAPE');
+  return s;
 }
 
 /** 原子写：先写同目录临时文件再 rename；失败清理临时文件 */
@@ -59,9 +62,11 @@ export function recordBeliefOutcome(store, outcome) {
     store.beliefs.push(b);
   }
   let w = b.weight;
-  if (verifiedByUser === true) w = clamp01(w + D_USER);
-  if (matchedExpectation === true) { w = clamp01(w + D_EXPECT); b.confirmCount += 1; }
-  if (counterExample === true) { w = clamp01(w + D_REFUTE); b.refuteCount += 1; }
+  if (counterExample === true) { w = clamp01(w + D_REFUTE); b.refuteCount += 1; } // 反例优先：同次调用里的确认信号作废，不得既确认又反驳
+  else {
+    if (verifiedByUser === true) w = clamp01(w + D_USER);
+    if (matchedExpectation === true) { w = clamp01(w + D_EXPECT); b.confirmCount += 1; }
+  }
   b.weight = w;
   b.tier = tierOf(w);
   b.updatedAt = now;
@@ -97,7 +102,12 @@ export function entrenchmentSnapshot(store) {
 
 /** 三个入口共用的只读状态：读 <dataDir>/entrenchment.json（缺文件=空库），绝不写盘 */
 export function entrenchmentStatus(dataDir) {
-  const file = path.join(String(dataDir ?? ''), 'entrenchment.json');
+  if (typeof dataDir !== 'string' || !dataDir.trim()) throw new TypeError('entrenchmentStatus: dataDir 必须是非空字符串');
+  const file = path.join(dataDir, 'entrenchment.json');
   const persisted = fs.existsSync(file);
-  return { persisted, ...entrenchmentSnapshot(persisted ? loadEntrenchmentStore(file) : createEntrenchmentStore()) };
+  if (!persisted) return { persisted, corrupt: false, ...entrenchmentSnapshot(createEntrenchmentStore()) };
+  try { return { persisted, corrupt: false, ...entrenchmentSnapshot(loadEntrenchmentStore(file)) }; } catch (e) {
+    if (typeof e?.message === 'string' && e.message.startsWith('ENTRENCHMENT_STORE_')) return { persisted, corrupt: true, error: e.message, ...entrenchmentSnapshot(createEntrenchmentStore()) }; // 只读入口：坏盘显式标 corrupt，不抛也不冒充正常空库
+    throw e;
+  }
 }

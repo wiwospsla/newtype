@@ -66,7 +66,7 @@ test('② recordBeliefOutcome：缺参拒收；判对+符合预期升级；反�
   assert.equal(saveEntrenchmentStore(file, s2).ok, true);
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ['entrenchment.json']); // 无 .tmp 残留
   assert.deepEqual(loadEntrenchmentStore(file), s2);
-  fs.writeFileSync(file, '{坏json'); assert.deepEqual(loadEntrenchmentStore(file), createEntrenchmentStore());
+  fs.writeFileSync(file, '{坏json'); assert.throws(() => loadEntrenchmentStore(file), /ENTRENCHMENT_STORE_CORRUPT/, '坏盘抛错，不当空库');
   assert.deepEqual(saveEntrenchmentStore(file, { nope: 1 }), { ok: false, error: 'INVALID_STORE' });
 });
 

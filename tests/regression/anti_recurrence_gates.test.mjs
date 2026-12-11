@@ -370,3 +370,36 @@ test('㉓ C5 反操纵：冻结文件挂 open+P2 时普通模式必红 FROZEN_P2
     assert.equal(runL2FrozenCheck(d, { env: {} }).ok, true);
   } finally { rm(d); }
 });
+
+test('㉔ Q5：BUGLOG 写小写 severity: p1 / 大写 status: OPEN 仍必触发 FROZEN_P1_DEBT_BLOCKED', () => {
+  for (const log of ['bugs:\n  - id: BUG-LC\n    status: open\n    severity: p1\n    file: core/world_facade.mjs\n', 'bugs:\n  - id: BUG-UC\n    status: OPEN\n    severity: P1\n    file: core/world_facade.mjs\n']) {
+    const d = fixture(log);
+    try {
+      for (const env of [{}, { FROZEN_UPDATE: '1' }]) {
+        const r = runL2FrozenCheck(d, { env });
+        assert.equal(r.ok, false); assert.equal(r.error, 'FROZEN_P1_DEBT_BLOCKED');
+      }
+    } finally { rm(d); }
+  }
+});
+
+test('㉕ Q6：行数超限时 FROZEN_UPDATE=1 也必红，且 gates/frozen.json 字节不变', () => {
+  const d = fixture();
+  try {
+    fs.mkdirSync(path.join(d, 'cage-app'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'cage-app', 'proxy.mjs'), 'x\n'.repeat(1800)); // 超 < 1730
+    fs.writeFileSync(path.join(d, 'core', 'storage_runtime.mjs'), 'x\n');
+    fs.writeFileSync(path.join(d, FACADE), 'export const v = 2;\n'); // 哈希不匹配，BUGLOG 有 open P2 可放行
+    const fj = path.join(d, 'gates', 'frozen.json');
+    const before = fs.readFileSync(fj);
+    const r = runL2Checks(d, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(r.ok, false);
+    assert.ok(r.problems.some((p) => p.includes('proxy.mjs') && p.includes('1800')), '必须报行数超限');
+    assert.equal(r.frozen.error, 'FROZEN_UPDATE_BLOCKED_BY_LINE_LIMIT');
+    assert.ok(Buffer.compare(before, fs.readFileSync(fj)) === 0, 'frozen.json 绝不被改写');
+    // 对照：行数合规时同样输入可正常更新
+    fs.writeFileSync(path.join(d, 'cage-app', 'proxy.mjs'), 'x\n'.repeat(10));
+    const ok = runL2Checks(d, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(ok.ok, true); assert.equal(ok.frozen.updated, true);
+  } finally { rm(d); }
+});

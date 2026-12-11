@@ -36,17 +36,19 @@ const point = (board, flow, extra) => {
 };
 
 /** 各认知分面独立合并：只动 patch 里点名的分面，其余原样；__proto__ 键一律不收 */
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const patchFacets = (board, patch) => {
   for (const f of FACETS) {
     const p = patch?.[f];
     if (p && typeof p === 'object' && !Array.isArray(p)) {
-      for (const [k, v] of Object.entries(p)) if (k !== '__proto__') board.cognition[f][k] = v;
+      for (const [k, v] of Object.entries(p)) if (!BAD_KEYS.has(k)) board.cognition[f][k] = v;
     }
   }
 };
 
 /** 注册一个独立能力（知识源）：自带触发谓词与紧迫度，绝不写死调用顺序；同 id 重注册 = 替换 */
 export function registerKnowledgeSource(board, { id, circle, canTrigger, urgency, run } = {}) {
+  if (BAD_KEYS.has(str(id))) return { ok: false, error: 'BAD_SOURCE' };
   if (!str(id) || typeof canTrigger !== 'function' || typeof run !== 'function') return { ok: false, error: 'BAD_SOURCE' };
   board.sources = board.sources.filter((s) => s.id !== str(id));
   board.sources.push({ id: str(id), circle: FACETS.includes(circle) ? circle : 'env', canTrigger, urgency: typeof urgency === 'function' ? urgency : () => 0, run });

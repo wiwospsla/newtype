@@ -45,3 +45,7 @@
 30. 凡手写词法/括号解析器（`stripJsComments`/`matchBracket`），必须附"正则字面量、模板字符串嵌套、注释内假结构"三类夹具测试，缺一即视为未完成。（来自 DS 自省自动立规）
 31. 任何 `*_UPDATE=1` 逃生门，必须校验「改动 diff 与 BUGLOG 条目的因果关联」（如条目含 `fix_commit` 或 `diff_hash` 字段），仅凭「有 open 条目」即洗白 = 后门。（来自 DS 自省自动立规）
 32. 任何“逃生通道”（如 `FROZEN_UPDATE`）必须附一条“自开条目洗白”的反向测试，测试挂不了 = 通道作废。（来自 DS 自省自动立规）
+33. 任何 `run*Check` 函数内禁止出现写盘（`writeFileSync`/`renameSync`/`rmSync`），写盘必须由调用方在 `ok===true` 后单独执行——门禁只判不写。（来自 DS 自省自动立规）
+34. `*SelfCheck` 的 `ok` 断言必须由独立 repro 脚本复算，禁止在自检函数内硬编码期望值（如 `reasons.length===3`）；自检失败须输出哪条断言挂。（来自 DS 自省自动立规）
+35. 每个门禁函数必须附一条“绕过该门禁的最小输入”作为必挂测试，测试不过不许合并。（来自 DS 自省自动立规）
+36. 同一仓库内 `load*Store` 对坏 JSON 必须统一策略（抛错或空库二选一），并在文件头注释写明；当前 refinery/entrenchment 静默空库、belief_digest 抛错，属跨模块契约分裂。（来自 DS 自省自动立规）
