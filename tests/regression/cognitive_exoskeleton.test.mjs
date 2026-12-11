@@ -8,7 +8,9 @@ import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView, expandPerspectiveSurface } from '../../core/cognitive_exoskeleton.mjs';
-import { runShishanScan } from '../../tools/shishan_scanner.mjs';
+import { createTopologyFiber } from '../../cage-app/topology_fiber.mjs';
+import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
+import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -237,4 +239,63 @@ test('registerTransition + expandPerspectiveSurface：1 个种子沿边与视角
   assert.ok(h2.coveredRatio > h0.coveredRatio && h2.coveredRatio < 1); assert.deepEqual(h2.frontier, ['d.mjs']);
   assert.match(h2.nextExpansionStep, /d\.mjs/); assert.equal(expandPerspectiveSurface({ seeds: ['a.mjs'], edges, facts, registry: reg, maxHops: 3 }).frontier.length, 0);
   assert.throws(() => reg.registerTransition('', 'x', () => []), TypeError);
+});
+
+test('拓扑纤维 plantSentinelWeb：对本仓 coveredRatio===1（0 盲区），哨兵≥1，插哨前覆盖率如实 <1，删掉补集逻辑的伪造样例必红', () => {
+  const w = createTopologyFiber({ rootDir: ROOT }).plantSentinelWeb(ROOT);
+  assert.equal(w.coveredRatio, 1); assert.equal(w.uncovered.length, 0); assert.ok(w.sentinelCount >= 1); assert.ok(w.seededRatio < 1 && w.seededRatio > 0); assert.ok(w.totalNodes > 300); assert.ok(Array.isArray(w.trueIslands));
+  const d = mk('fiber-'); try { fs.writeFileSync(path.join(d, 'a.mjs'), "import './b.mjs';\nif (process.argv[1]) {}\n"); fs.writeFileSync(path.join(d, 'b.mjs'), 'export const b = 1;\n'); fs.writeFileSync(path.join(d, 'lonely.mjs'), 'export const z = 1;\n');
+    const f = createTopologyFiber({ rootDir: d }).plantSentinelWeb(d); assert.equal(f.coveredRatio, 1); assert.deepEqual(f.trueIslands, ['lonely.mjs']); assert.ok(f.seededRatio < 1); assert.throws(() => createTopologyFiber({ rootDir: d }).plantSentinelWeb(ROOT), /一致/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('拓扑纤维 attachPoint：proxy.mjs × execute 有下游/绑定测试/全量肢体；换位置换过程肢体不减；改点输出必变；非法 phase 拒绝', () => {
+  const fiber = createTopologyFiber({ rootDir: ROOT, limbProvider: () => [{ id: 'cli:node' }, { id: 'mcp:x' }] });
+  const a = fiber.attachPoint({ point: 'cage-app/proxy.mjs', processPhase: 'execute' });
+  assert.ok(a.tactile.downstreamDeps.length > 0); assert.ok(a.tactile.boundTests.length > 0); assert.ok(a.tactile.boundTests.every((t) => /test/.test(t)));
+  assert.equal(a.limbs.allLimbsOpen, true); assert.deepEqual(a.limbs.removedLimbs, []); assert.equal(a.limbs.total, 2); assert.equal(typeof a.cognition.translate, 'function');
+  assert.ok(a.cognition.translate('intent', { text: '请改 x.mjs，别删' }).mustPreserve.length >= 1); assert.ok(a.cognition.selfCheck({}).mirrorMarkdown);
+  const b = fiber.attachPoint({ point: 'core/cognitive_exoskeleton.mjs', processPhase: 'audit' }); assert.equal(b.limbs.allLimbsOpen, true); assert.equal(b.limbs.total, a.limbs.total); assert.notDeepEqual(b.tactile.upstreamCallers, a.tactile.upstreamCallers); assert.ok(b.tactile.secondOrderConsequences.length > 0);
+  const v = fiber.attachPoint({ point: '/api/exoskeleton/translate' }); assert.equal(v.pointKind, 'virtual'); assert.ok(v.tactile.upstreamCallers.includes('cage-app/exoskeleton_routes.mjs'));
+  assert.throws(() => fiber.attachPoint({ point: 'x', processPhase: 'nope' }), /processPhase/); assert.throws(() => fiber.attachPoint({ point: '' }), /point/); assert.throws(() => a.limbs.invoke('cli:node', {}), /invoke/);
+});
+
+test('真实 HTTP：POST /api/topology/point 与 GET /api/topology/web 返回 200 且结构完整，坏 processPhase 返回 400', async () => {
+  await withApp(async ({ base }) => {
+    const p = await fetch(`${base}/api/topology/point`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ point: 'cage-app/proxy.mjs', processPhase: 'verify', utterance: '验收 proxy' }) }); assert.equal(p.status, 200);
+    const j = (await p.json()).topology; assert.equal(j.point, 'cage-app/proxy.mjs'); assert.equal(j.processPhase, 'verify'); assert.ok(j.tactile.downstreamDeps.length > 0 && j.tactile.boundTests.length > 0); assert.equal(j.limbs.allLimbsOpen, true); assert.ok(j.cognition.mirror.mirrorMarkdown); assert.ok(Array.isArray(j.cognition.modes));
+    const w = await fetch(`${base}/api/topology/web`); assert.equal(w.status, 200); const wj = await w.json(); assert.equal(wj.readOnly, true); assert.equal(wj.coveredRatio, 1); assert.ok(wj.sentinelCount >= 1); assert.ok(Array.isArray(wj.trueIslands)); assert.ok(wj.totalNodes > 300);
+    const bad = await fetch(`${base}/api/topology/point`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ point: 'cage-app/proxy.mjs', processPhase: 'zzz' }) }); assert.equal(bad.status, 400);
+  });
+});
+
+test('openShishanIndex 增量缓存：首轮全写入，立刻重跑 updated===0 && skipped>0；改一个文件只重解析它；删文件记 removed；缓存 facts 与全量扫描同形', () => {
+  const d = mk('idx-'); const root = path.join(d, 'repo'); fs.mkdirSync(path.join(root, 'core'), { recursive: true }); fs.mkdirSync(path.join(root, 'tools'));
+  fs.writeFileSync(path.join(root, 'core', 'a.mjs'), "import { b } from '../tools/b.mjs';\nexport const a = () => b;\n"); fs.writeFileSync(path.join(root, 'tools', 'b.mjs'), 'export const b = 1; try { 1; } catch (e) {}\n');
+  const idx = openShishanIndex(path.join(d, 'idx.sqlite'));
+  try {
+    const s1 = idx.syncRepoIndex(root); assert.equal(s1.totalFiles, 2); assert.equal(s1.updated, 2); assert.equal(s1.skipped, 0);
+    const s2 = idx.syncRepoIndex(root); assert.equal(s2.updated, 0); assert.ok(s2.skipped > 0); assert.equal(s2.skipped, 2);
+    fs.appendFileSync(path.join(root, 'tools', 'b.mjs'), '// changed\n'); const s3 = idx.syncRepoIndex(root); assert.deepEqual([s3.updated, s3.skipped], [1, 1]);
+    assert.deepEqual(idx.queryFileNeighbors('tools/b.mjs'), { upstream: ['core/a.mjs'], downstream: [], boundTests: [] }); assert.deepEqual(idx.queryFileNeighbors('core/a.mjs').downstream, ['tools/b.mjs']);
+    const cached = idx.loadCachedFactsAndEdges(); assert.equal(cached.facts.filesScanned, 2); assert.equal(cached.facts.silentCatches.length, 1); assert.deepEqual(cached.edges, [{ from: 'core/a.mjs', to: 'tools/b.mjs', kind: 'import' }]);
+    fs.rmSync(path.join(root, 'tools', 'b.mjs')); const s4 = idx.syncRepoIndex(root); assert.equal(s4.removed, 1); assert.equal(idx.loadCachedFactsAndEdges().edges.length, 0);
+  } finally { idx.close(); fs.rmSync(d, { recursive: true, force: true }); }
+  const live = runIndexedShishanScan(ROOT); const old = scanRepoFacts(ROOT); // 真仓：索引聚合的 facts 与旧全量扫描逐项一致
+  for (const k of ['toolStrips', 'silentCatches', 'nonAtomicJsonWrites', 'hardcodedPaths', 'unboundedAppends', 'largeFiles', 'deadExports', 'duplicateHelpers']) assert.equal(live.facts[k].length, old[k].length, k);
+  assert.equal(live.facts.filesScanned, old.filesScanned); assert.ok(live.edges.length > 0);
+});
+
+test('pluckWebStrings：D:\\newtype 6 个异质跳跃点，入口/核心/安全点次级推进；空孤岛文件精准进 deadStrings', () => {
+  const r = pluckWebStrings({ rootDir: ROOT }); assert.equal(r.jumpedCount, 6);
+  for (const p of ['cage-app/proxy.mjs', 'core/cognitive_exoskeleton.mjs', 'cage-app/security_control_plane.mjs']) { const j = r.jumps.find((x) => x.point === p); assert.ok(j, p); assert.equal(j.secondaryPropagationOk, true, p); assert.ok(j.hop1 > 0 && j.hop2 > 0, p); assert.equal(j.deadString, false); }
+  assert.equal(r.resonantCount, r.jumps.filter((j) => j.secondaryPropagationOk).length);
+  const d = mk('pluck-'); fs.mkdirSync(path.join(d, 'core')); fs.mkdirSync(path.join(d, 'tools'));
+  fs.writeFileSync(path.join(d, 'core', 'x.mjs'), "import { y } from '../tools/y.mjs';\nexport const x = y;\n"); fs.writeFileSync(path.join(d, 'tools', 'y.mjs'), 'export const y = 1;\n'); fs.writeFileSync(path.join(d, 'tools', 'island.mjs'), '// 空孤岛\n');
+  try {
+    const p = pluckWebStrings({ rootDir: d, jumpPoints: ['core/x.mjs', 'tools/island.mjs'], dbPath: path.join(d, 'i.sqlite') });
+    assert.deepEqual(p.deadStrings, ['tools/island.mjs']); assert.equal(p.ok, false); assert.equal(p.jumps[0].hop1, 1); assert.equal(p.overallResonanceRatio, 0.5);
+    assert.ok(pluckWebStrings({ rootDir: d }).deadStrings.includes('tools/island.mjs'), '自动选点必含度数最低的边缘节点');
+    assert.ok(pluckWebStrings({ rootDir: d, jumpPoints: ['nope.mjs'] }).deadStrings.includes('nope.mjs'));
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

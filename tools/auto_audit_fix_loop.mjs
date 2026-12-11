@@ -1,9 +1,10 @@
 // tools/auto_audit_fix_loop.mjs — 全自动无人值守「DS 审计 → Claude 修复 → L1 验真」闭环（零外部依赖 · 任何一步都不走 shell:true）
-// 用法：node tools/auto_audit_fix_loop.mjs --files a.mjs,b.mjs [--max-rounds 3] [--dry-run] [--release --commit-msg "..."]
+// 用法：node tools/auto_audit_fix_loop.mjs --files a.mjs,b.mjs [--max-rounds 3] [--follow-consequences] [--dry-run] [--release --commit-msg "..."]
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createTopologyFiber } from '../cage-app/topology_fiber.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CRED_FILES = [path.join(ROOT, '.credentials.yaml'), 'C:\\Users\\admin\\.dsh\\.credentials.yaml'];
@@ -61,13 +62,14 @@ export function extractActionableBugs(auditMarkdown) {
 }
 
 export function parseArgs(argv) {
-  const o = { files: [], maxRounds: 3, dryRun: false, release: false, commitMsg: '' };
+  const o = { files: [], maxRounds: 3, dryRun: false, release: false, commitMsg: '', followConsequences: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--files') o.files = String(argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--max-rounds') o.maxRounds = Math.max(1, parseInt(argv[++i], 10) || 3);
     else if (a === '--dry-run') o.dryRun = true;
     else if (a === '--release') o.release = true;
+    else if (a === '--follow-consequences') o.followConsequences = true;
     else if (a === '--commit-msg') o.commitMsg = String(argv[++i] ?? '');
   }
   return o;
@@ -111,21 +113,31 @@ function run(cmd, args, { env, cwd = ROOT } = {}) {
 
 const safeText = (s) => String(s).replace(/[&|<>^%"'`\r\n]/g, ' ');
 
+const QUEUE_CAP = 10;
+/** 二阶后果队列：对本轮目标文件 attachPoint，取 tactile.secondOrderConsequences，按「自身感知视角命中数」降序（高危优先），去重并排除已在目标内的文件。 */
+export function buildSecondOrderQueue(fiber, targets, cap = QUEUE_CAP) {
+  const own = new Set(targets.map((t) => t.replace(/\\/g, '/'))); const seen = new Map();
+  for (const t of own) for (const c of fiber.attachPoint({ point: t, processPhase: 'audit' }).tactile.secondOrderConsequences) if (!own.has(c.file) && !seen.has(c.file)) seen.set(c.file, { file: c.file, hop: c.hop, from: t });
+  return [...seen.values()].map((x) => ({ ...x, hits: fiber.attachPoint({ point: x.file, processPhase: 'audit' }).tactile.perspectiveHits.length })).sort((a, b) => b.hits - a.hits || a.hop - b.hop || a.file.localeCompare(b.file)).slice(0, cap);
+}
+
 /** 闭环主体。runner 可注入（测试用）：(cmd,args,opts) => { status, stdout, stderr, error } */
-export function runLoop(opts, { runner = run, log = console.log, readFile = (f) => fs.readFileSync(f, 'utf8') } = {}) {
+export function runLoop(opts, { runner = run, log = console.log, readFile = (f) => fs.readFileSync(f, 'utf8'), fiber = null } = {}) {
   if (!opts.files.length) throw new Error('缺少 --files');
   if (opts.release && !opts.commitMsg) throw new Error('--release 必须带 --commit-msg');
-  const node = process.execPath; const rounds = [];
+  const node = process.execPath; const rounds = []; let targets = [...opts.files]; let fib = fiber;
   let converged = false;
   for (let r = 1; r <= opts.maxRounds; r++) {
     log(`▶ 第 ${r} 轮：DS 审计（清空上下文，仅章程）`);
-    const a = runner(node, ['tools/ds_audit_cycle.mjs', '--files', opts.files.join(','), '--out-dir', 'data', '--reflect', '--apply-rules']);
+    const a = runner(node, ['tools/ds_audit_cycle.mjs', '--files', targets.join(','), '--out-dir', 'data', '--reflect', '--apply-rules']);
     if (a.status !== 0) throw new Error(`DS 审计失败（exit ${a.status}）：${(a.stderr || a.stdout || String(a.error ?? '')).slice(-500)}`);
     const auditFile = (a.stdout.match(/审计已落盘:\s*(.+)/) || [])[1]?.trim();
     if (!auditFile) throw new Error('未从 ds_audit_cycle 输出中取得审计文件路径');
     const bugs = extractActionableBugs(readFile(path.resolve(ROOT, auditFile)));
     const round = { round: r, auditFile, bugs: bugs.length, fixed: false };
     rounds.push(round);
+    try { fib ??= createTopologyFiber({ rootDir: ROOT }); round.secondOrderQueue = buildSecondOrderQueue(fib, targets); } catch (e) { round.secondOrderQueue = []; round.secondOrderError = String(e?.message ?? e); }
+    if (opts.followConsequences && round.secondOrderQueue.length) { round.followed = round.secondOrderQueue.map((q) => q.file); targets = [...new Set([...targets, ...round.followed])]; }
     log(`  未撤回 P1/P2 缺陷：${bugs.length}`);
     if (bugs.length === 0) { converged = true; break; }
     if (opts.dryRun) { log('  --dry-run：不修代码，停止'); break; }

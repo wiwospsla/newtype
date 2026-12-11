@@ -228,7 +228,8 @@ test('⑪ runLoop：dry-run 有缺陷不修；0 缺陷 converged；有缺陷则�
   const r2 = runLoop({ files: ['core/a.mjs'], maxRounds: 3, dryRun: false, release: false }, { runner: mkRunner([], calls2), log, readFile: () => (n++ === 0 ? clean : audit) });
   assert.equal(r2.converged, true); assert.equal(calls2.length, 1);
   assert.throws(() => runLoop({ files: [], maxRounds: 1 }, { runner: () => ({}), log }), /--files/);
-  assert.deepEqual(parseArgs2(['--files', 'a,b', '--max-rounds', '2', '--dry-run', '--release', '--commit-msg', 'm']), { files: ['a', 'b'], maxRounds: 2, dryRun: true, release: true, commitMsg: 'm' });
+  assert.deepEqual(parseArgs2(['--files', 'a,b', '--max-rounds', '2', '--dry-run', '--release', '--commit-msg', 'm']), { files: ['a', 'b'], maxRounds: 2, dryRun: true, release: true, commitMsg: 'm', followConsequences: false });
+  assert.equal(parseArgs2(['--files', 'a', '--follow-consequences']).followConsequences, true);
   assert.ok(root);
 });
 
@@ -252,4 +253,15 @@ test('⑨ --with-exoskeleton：parseArgs 识别；带外骨骼事实摘要时 sy
   const p = buildAuditPayload(REPO, ['core/cognitive_exoskeleton.mjs'], { exoskeletonContext: ctx });
   assert.equal(p.system, ''); assert.ok(p.user.includes(ctx) && p.user.includes('===== FILE: core/cognitive_exoskeleton.mjs'));
   assert.ok(!buildAuditPayload(REPO, ['core/cognitive_exoskeleton.mjs']).user.includes('外骨骼参考'));
+});
+
+test('⑫ runLoop --follow-consequences：二阶后果进 roundSummary.secondOrderQueue，并把牵连文件并入下一轮审计目标；不带参数则不并入', () => {
+  const audit = '## 缺陷表\n### D1 — x\n- **影响**：P1。\n- **状态**：已运行确认。\n'; const clean = '## 缺陷表\n\n无\n';
+  const fiber = { attachPoint: ({ point }) => (point === 'core/a.mjs' ? { tactile: { secondOrderConsequences: [{ file: 'cage-app/x.mjs', hop: 1 }, { file: 'core/a.mjs', hop: 1 }], perspectiveHits: [] } } : { tactile: { secondOrderConsequences: [], perspectiveHits: [{ issue: 'h' }] } }) };
+  const run = (follow) => { const audited = []; let n = 0;
+    const runner = (cmd, args) => { if (args[0] === 'tools/ds_audit_cycle.mjs') { audited.push(args[2]); return { status: 0, stdout: `审计已落盘: data/a${audited.length}.md\n`, stderr: '' }; } return { status: 0, stdout: '', stderr: '' }; };
+    const orig = process.env.LMUAI_API_KEY; process.env.LMUAI_API_KEY = 'k';
+    try { const r = runLoop({ files: ['core/a.mjs'], maxRounds: 3, dryRun: true, release: false, followConsequences: follow }, { runner, log: () => {}, readFile: () => (n++ === 0 ? audit : clean), fiber }); return { r, audited }; } finally { if (orig === undefined) delete process.env.LMUAI_API_KEY; else process.env.LMUAI_API_KEY = orig; } };
+  const on = run(true); assert.deepEqual(on.r.rounds[0].secondOrderQueue.map((q) => q.file), ['cage-app/x.mjs']); assert.deepEqual(on.r.rounds[0].followed, ['cage-app/x.mjs']);
+  const off = run(false); assert.equal(off.r.rounds[0].secondOrderQueue[0].file, 'cage-app/x.mjs'); assert.equal(off.r.rounds[0].followed, undefined);
 });

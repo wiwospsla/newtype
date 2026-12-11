@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
+import { composeGlobalGoodView, expandPerspectiveSurface } from '../core/cognitive_exoskeleton.mjs';
+import { openShishanIndex, readIntro } from './shishan_index_db.mjs';
 import { writeJsonAtomic } from '../core/safe_io.mjs';
 
-const SELF = 'tools/shishan_scanner.mjs';
+const SELF = new Set(['tools/shishan_scanner.mjs', 'tools/shishan_index_db.mjs']); // 两者的正则字面量都会自我命中
 const DIRS = ['core', 'cage-app', 'tools', 'gates'];
 const BIG = 800;
 const TOOL_STRIP = /stripWriteTools|delete\s+[\w.]*\btools\b|\.tools\s*=\s*(?:\[\]|undefined|null)\b/;
@@ -40,7 +41,7 @@ export function scanRepoFacts(rootDir) {
     const lines = text.split(/\r?\n/);
     if (lines.length > BIG) facts.largeFiles.push({ file, line: 1, lines: lines.length });
     for (const m of text.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([\w$]{6,})/gm)) if (!SKIP_HELPERS.has(m[1])) { const a = helpers.get(m[1]) ?? []; a.push({ file, line: lineOf(text, m.index) }); helpers.set(m[1], a); }
-    if (file === SELF) continue; // 扫描器自己的正则字面量会自我命中
+    if (SELF.has(file)) continue; // 扫描器自己的正则字面量会自我命中
     const hasRename = /renameSync|rename\(/.test(text); const capped = ROTATE.test(text);
     lines.forEach((l, i) => {
       if (isComment(l)) return; const at = { file, line: i + 1 };
@@ -80,10 +81,51 @@ export function runShishanScan(rootDir) {
   return { facts, report, markdown: md(report, facts) };
 }
 
+/** 增量索引版扫描：sha256 没变的文件不重解析（见 tools/shishan_index_db.mjs）。返回 { syncStats, facts, report, edges, markdown } */
+export function runIndexedShishanScan(rootDir, { dbPath = ':memory:' } = {}) {
+  const root = path.resolve(rootDir); const idx = openShishanIndex(dbPath ?? ':memory:');
+  try {
+    const syncStats = idx.syncRepoIndex(root); const { facts, edges } = idx.loadCachedFactsAndEdges(readIntro(root));
+    const report = composeGlobalGoodView(facts);
+    return { syncStats, facts, report, edges, markdown: md(report, facts) };
+  } finally { idx.close(); }
+}
+
+const PLUCK_POINTS = ['cage-app/proxy.mjs', 'core/cognitive_exoskeleton.mjs', 'cage-app/security_control_plane.mjs', 'gates/l2_release.mjs', 'tools/release_gate.mjs'];
+/** 蛛网琴弦多点跳跃震荡：每个跳跃点沿依赖边+视角通路外扩，量 hop0..hop3 与次级推进；hop1 无人且无通路触发 = 断弦。 */
+export function pluckWebStrings({ rootDir, jumpPoints = [], maxHops = 3, dbPath = null } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const hops = Math.max(1, Number(maxHops) || 3);
+  const { facts, edges, files } = (() => { const idx = openShishanIndex(dbPath ?? ':memory:'); try { idx.syncRepoIndex(root); return idx.loadCachedFactsAndEdges(readIntro(root)); } finally { idx.close(); } })();
+  const fileSet = new Set(files); const deg = new Map(files.map((f) => [f, 0]));
+  for (const e of edges) { deg.set(e.from, (deg.get(e.from) ?? 0) + 1); deg.set(e.to, (deg.get(e.to) ?? 0) + 1); }
+  let points = [...new Set((jumpPoints ?? []).map((p) => String(p).replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean))];
+  if (!points.length) {
+    const fixed = PLUCK_POINTS.filter((p) => fileSet.has(p));
+    const edge = files.filter((f) => !f.startsWith('tests/') && !fixed.includes(f)).sort((a, b) => deg.get(a) - deg.get(b) || a.localeCompare(b))[0];
+    points = [...fixed, ...(edge ? [edge] : [])];
+  }
+  const jumps = points.map((point) => {
+    if (!fileSet.has(point)) return { point, known: false, degree: 0, hop0: 0, hop1: 0, hop2: 0, hop3: 0, transitionsTriggered: 0, secondaryPropagationOk: false, resonanceScore: 0, deadString: true, note: '跳跃点不在索引内' };
+    const s = expandPerspectiveSurface({ seeds: [point], edges, facts, maxHops: hops }); const n = (h) => s.hops[h]?.files.length ?? 0; const t = s.transitionsTriggered.length;
+    const reached = Array.from({ length: hops }, (_, i) => n(i + 1) > 0).filter(Boolean).length;
+    return { point, known: true, degree: deg.get(point) ?? 0, hop0: n(0), hop1: n(1), hop2: n(2), hop3: n(3), transitionsTriggered: t, coveredRatio: s.coveredRatio, currentScale: s.currentScale,
+      secondaryPropagationOk: n(2) > 0 || t > 0, resonanceScore: Math.round((0.6 * (reached / hops) + 0.4 * Math.min(1, t / 2)) * 100) / 100, deadString: n(1) === 0 && t === 0 };
+  });
+  const resonantCount = jumps.filter((j) => j.secondaryPropagationOk).length; const deadStrings = jumps.filter((j) => j.deadString).map((j) => j.point);
+  const ok = jumps.length > 0 && deadStrings.length === 0; const overallResonanceRatio = jumps.length ? Math.round((resonantCount / jumps.length) * 100) / 100 : 0;
+  const verdict = !jumps.length ? '无跳跃点（索引为空）' : ok ? `全部 ${jumps.length} 个跳跃点都有震荡，无断弦` : `${deadStrings.length} 根断弦：${deadStrings.join(', ')}`;
+  return { ok, jumpedCount: jumps.length, resonantCount, deadStrings, overallResonanceRatio, jumps, verdict };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
   try {
     const root = path.resolve(opt('--root') ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+    if (a.includes('--pluck')) { // 只报告：有断弦也 exit 0，崩溃才 exit 1
+      const dbOpt = opt('--db'); const r = pluckWebStrings({ rootDir: root, maxHops: Number(opt('--hops') ?? 3), dbPath: dbOpt ? path.resolve(root, dbOpt) : null });
+      console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : `${r.verdict}\n${r.jumps.map((j) => `- ${j.point} hop0-3=${j.hop0}/${j.hop1}/${j.hop2}/${j.hop3} 通路 ${j.transitionsTriggered} 共振 ${j.resonanceScore}${j.deadString ? ' ⚠断弦' : ''}`).join('\n')}`);
+      process.exit(0);
+    }
     const r = runShishanScan(root); const out = opt('--out');
     if (out) { writeJsonAtomic(path.resolve(root, out), { facts: r.facts, report: r.report }); console.error(`报告已落盘: ${path.resolve(root, out)}`); }
     console.log(a.includes('--json') ? JSON.stringify({ facts: r.facts, report: r.report }, null, 2) : r.markdown);

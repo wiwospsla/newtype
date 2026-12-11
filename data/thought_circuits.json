@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-4468e5fa",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/mental_simulator.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "094b05afcfed",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "4468e5fa5cca",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:18:33.578Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T16:19:36.556Z"
-  },
-  {
-    "id": "tc-895940e6",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "895940e6053c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:20:12.491Z",
-    "hits": 0
-  },
-  {
     "id": "tc-ec011298",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5701,5 +5644,63 @@
     "ts": "2026-12-11T04:00:28.165Z",
     "hits": 20,
     "lastHitAt": "2026-12-11T04:03:35.118Z"
+  },
+  {
+    "id": "tc-7be705d4",
+    "problemType": "同类问题：请直接读取 data/claude_task_topology_fiber.md，严格按全部 4 步完成拓扑纤维底座（点延伸4向触觉 + 每个点x过程挂载全量肢体与认知 + 100%铺满观察哨蛛网 +",
+    "triggerPattern": "请直接读取|data|claude_task_topology_fiber\\.md|严格按全部|步完成拓扑纤|维底座",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_topology_fiber.md，严）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_topology_fiber.md，严格按全部 4"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; ls; for d in core cage-app tools gates tests src; do echo \"$d: $(find $d -name '*.mjs' 2>/dev/null | wc -",
+    "conclusionHash": "345a74c0b4ea",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "7be705d487fc",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:14:21.166Z",
+    "hits": 15,
+    "lastHitAt": "2026-12-11T04:17:03.936Z"
+  },
+  {
+    "id": "tc-5cd76046",
+    "problemType": "同类问题：请直接读取 data/claude_task_sqlite_pluck_web.md，严格按全部 4 项要求落地 node:sqlite WAL 增量代码图索引 tools/shishan_index",
+    "triggerPattern": "请直接读取|data|claude_task_sqlite_pluck_web\\.md|严格按全部|项要求落地|node",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_sqlite_pluck_web.md）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_sqlite_pluck_web.md，严格按全部"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; rm -f .tmp_ui_check.mjs; ls .tmp_ui_check.mjs 2>&1 | head -1; wc -l cage-app/topology_fiber.mjs; sed -n 1",
+    "conclusionHash": "a85b70cfc2f4",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "5cd76046de56",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:20:02.263Z",
+    "hits": 14,
+    "lastHitAt": "2026-12-11T04:22:31.959Z"
   }
 ]

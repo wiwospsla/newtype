@@ -3,12 +3,15 @@
 // POST /api/exoskeleton/self-check 4 槽反向翻译镜 + Empirica 置信度封顶（只读）
 // POST /api/governor/translate    统御官单独翻译：dispatchDownstreamCommand + 任一 Mode + 4 槽镜，正常输出与四段论分开返回（只读，不绑下游执行）
 // GET  /api/exoskeleton/global-view 全仓扫描 + 全局复合好视图（罗生门张力 + globalGoodViewZone，30s 缓存，只读）
-// GET  /api/limbs/catalog          本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
+// POST /api/topology/point   拓扑纤维：任意点×过程 → 4 向触觉 + 5-Mode 认知 + 全量肢体（只读）
+// GET  /api/topology/web     100% 铺满的观察哨蛛网摘要（只读）
+// GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
 import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
+import { createTopologyFiber } from './topology_fiber.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,7 +40,10 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     for (const l of registry.limbs()) limbs.push({ ...l, source: 'registry' }); // source 恒为 registry，不让 limb 自带字段覆盖来源
     return { limbs, sourceErrors };
   };
+  const fiber = createTopologyFiber({ rootDir: REPO_ROOT, dataDir, registry, limbProvider: () => collectLimbs().limbs });
   return [
+    post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
+    { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; } },
     post('/api/exoskeleton/translate', (v) => {
       const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs, registry });
       return { contract };
