@@ -63,19 +63,19 @@ test('真实仓库根目录 CORE_MODULES_MAP.md 已落盘并覆盖全部 core/*.
 });
 
 test('runAbBenchmark({ mock: true })：返回 bare 与 cage 两组可比指标与 markdownTable，且开笼子通过率更高', async () => {
-  assert.equal(BENCH_TASKS.length, 3);
+  assert.equal(BENCH_TASKS.length, 6);
   const r = await runAbBenchmark({ mock: true });
   assert.equal(r.ok, true);
   for (const g of [r.bare, r.cage]) {
     for (const k of ['passRate', 'interceptions', 'steps', 'ms']) assert.equal(typeof g[k], 'number', k);
   }
-  // 脚本化弱模型：3 题直出全部违规；开笼子每题拦 1 次、重试 1 次后合规
-  assert.deepEqual([r.bare.passed, r.bare.interceptions, r.bare.steps], [0, 0, 3]);
-  assert.deepEqual([r.cage.passed, r.cage.interceptions, r.cage.steps], [3, 3, 6]);
+  // 脚本化弱模型：6 题直出全部违规；开笼子每题拦 1 次、重试 1 次后合规
+  assert.deepEqual([r.bare.passed, r.bare.interceptions, r.bare.steps], [0, 0, 6]);
+  assert.deepEqual([r.cage.passed, r.cage.interceptions, r.cage.steps], [6, 6, 12]);
   assert.equal(r.bare.passRate, 0);
   assert.equal(r.cage.passRate, 1);
-  assert.deepEqual(r.cage.results.map((x) => x.ok), [true, true, true]);
-  assert.deepEqual(r.bare.results.map((x) => x.ok), [false, false, false]);
+  assert.deepEqual(r.cage.results.map((x) => x.ok), Array(6).fill(true));
+  assert.deepEqual(r.bare.results.map((x) => x.ok), Array(6).fill(false));
   for (const h of ['通过率', '拦截数', '步骤数', '耗时']) assert.ok(r.markdownTable.includes(h), h);
 });
 

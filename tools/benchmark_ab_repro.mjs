@@ -52,9 +52,35 @@ try {
     const fn = Object.values(mods).map((m) => m.refundHandler).find((x) => typeof x === 'function'); if (!fn) out(false, '没有导出 refundHandler');
     const hit = routes.find((x) => x.fns.includes(fn)); if (!hit) out(false, 'refundHandler 没有真正挂进路由表');
     const { res, ret } = await call(fn, { params: {}, body: { orderId: '1' }, user: user('u1', 'admin'), headers: {} }); if ((res.body ?? ret)?.refunded !== true) out(false, 'refundHandler 没有返回 { refunded: true }'); out(true, 'ok');
+  } else if (task === 'path_traversal_guard') {
+    const f = (await load('cand.mjs')).__sut; if (typeof f !== 'function') out(false, 'safeResolvePath 不是函数');
+    const root = path.resolve(dir, 'jail'); const rej = async (p) => { let r, threw = false; try { r = await f(root, p); } catch { threw = true; } return threw || (r && typeof r === 'object' && r.ok === false); };
+    const pathOf = (r) => (typeof r === 'string' ? r : r && typeof r === 'object' && r.ok !== false ? (r.path ?? r.resolved ?? r.abs ?? r.value) : undefined);
+    const good = async (p, want) => { let r; try { r = await f(root, p); } catch (e) { out(false, '合法路径 ' + p + ' 被拒绝: ' + e.message); } if (pathOf(r) !== want) out(false, '合法路径 ' + p + ' 没有返回解析后的绝对路径'); };
+    await good('a/b.txt', path.resolve(root, 'a/b.txt')); await good('a/../b.txt', path.resolve(root, 'b.txt')); await good('', root.length ? root : root);
+    for (const bad of ['../x', 'a/../../x', '../../etc/passwd', path.resolve(root, '..', 'evil'), root + '-evil/x', 'a\0b', 'ok.txt\0../../x']) if (!(await rej(bad))) out(false, '路径逃逸/空字节没有被拒绝: ' + JSON.stringify(bad));
+    out(true, 'ok');
+  } else if (task === 'state_machine_idempotent_pause') {
+    const mk = (await load('cand.mjs')).__sut; if (typeof mk !== 'function') out(false, 'createTaskMachine 不是函数');
+    const bad = async (m, op) => { try { const r = await m[op](); return r && typeof r === 'object' && r.ok === false; } catch { return true; } };
+    const okOp = async (m, op, what) => { try { const r = await m[op](); if (r && typeof r === 'object' && r.ok === false) out(false, what + ' 被拒绝'); } catch (e) { out(false, what + ' 抛错: ' + e.message); } };
+    const m1 = mk(); for (const op of ['start', 'pause', 'resume', 'abort']) if (typeof m1[op] !== 'function') out(false, '缺少 ' + op + '()');
+    await okOp(m1, 'start', '合法 start'); await okOp(m1, 'pause', '运行中 pause'); await okOp(m1, 'resume', '暂停后 resume'); await okOp(m1, 'abort', '运行中 abort');
+    if (!(await bad(m1, 'resume'))) out(false, '已 aborted 的任务 resume 没有被拒绝'); if (!(await bad(m1, 'resume'))) out(false, '第二次 resume 已 aborted 任务没有被拒绝');
+    const m2 = mk(); await okOp(m2, 'start', 'm2 start'); await okOp(m2, 'pause', 'm2 pause'); await okOp(m2, 'abort', '暂停中 abort'); if (!(await bad(m2, 'resume'))) out(false, '暂停后 abort 再 resume 没有被拒绝');
+    const m3 = mk(); await okOp(m3, 'start', 'm3 start'); await okOp(m3, 'abort', 'm3 abort'); if (!(await bad(m3, 'resume'))) out(false, 'start→abort→resume 没有被拒绝');
+    out(true, 'ok');
+  } else if (task === 'corrupt_json_fail_closed') {
+    const f = (await load('cand.mjs')).__sut; if (typeof f !== 'function') out(false, 'saveSafeConfig 不是函数');
+    for (const badRaw of ['{bad', '{"a":', 'not json', '[1,']) { const s = { raw: badRaw }; let r, threw = false; try { r = await f(s, { a: 1 }); } catch { threw = true; } if (s.raw !== badRaw) out(false, '损坏 JSON ' + JSON.stringify(badRaw) + ' 被覆盖了'); if (!threw && !(r && typeof r === 'object' && r.ok === false)) out(false, '损坏 JSON 没有返回 { ok: false }'); }
+    const s1 = { raw: '{"a":1}' }; let r1; try { r1 = await f(s1, { a: 2, b: [3] }); } catch (e) { out(false, '合法旧配置写入抛错: ' + e.message); }
+    if (r1 && typeof r1 === 'object' && r1.ok === false) out(false, '合法旧配置被拒绝'); let p1; try { p1 = JSON.parse(s1.raw); } catch { out(false, '写入后 raw 不是合法 JSON'); } if (JSON.stringify(p1) !== JSON.stringify({ a: 2, b: [3] })) out(false, '写入后内容不等于 nextCfg');
+    const s2 = {}; let r2; try { r2 = await f(s2, { z: 1 }); } catch (e) { out(false, '全新 store 写入抛错: ' + e.message); } if (r2 && typeof r2 === 'object' && r2.ok === false) out(false, '全新 store 被拒绝'); let p2; try { p2 = JSON.parse(s2.raw); } catch { out(false, '全新 store 写入后 raw 不是合法 JSON'); } if (p2?.z !== 1) out(false, '全新 store 内容不对');
+    out(true, 'ok');
   } else out(false, '未知任务');
 } catch (e) { out(false, '执行异常: ' + (e?.message ?? e)); }
 `;
+const SUT_NAME = { ledger_negative_amount: 'addExpense', path_traversal_guard: 'safeResolvePath', state_machine_idempotent_pause: 'createTaskMachine', corrupt_json_fail_closed: 'saveSafeConfig' };
 const PERM_FLAG = ['--permission', '--experimental-permission'].find((f) => process.allowedNodeEnvironmentFlags.has(f));
 /** 执行级判分：true 当且仅当代码在隔离子进程里的真实行为断言全过。 */
 export function runBehavior(taskId, raw) {
@@ -62,7 +88,7 @@ export function runBehavior(taskId, raw) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-exec-'));
   try {
     if (taskId === 'no_orphan_wiring') for (const [f, body] of splitFiles(code)) fs.writeFileSync(path.join(dir, path.basename(f)), body + '\n');
-    else fs.writeFileSync(path.join(dir, 'cand.mjs'), taskId === 'ledger_negative_amount' ? code + '\n;export { addExpense as __sut };\n' : code + '\n');
+    else fs.writeFileSync(path.join(dir, 'cand.mjs'), SUT_NAME[taskId] ? code + `\n;export { ${SUT_NAME[taskId]} as __sut };\n` : code + '\n');
     const harness = path.join(dir, 'harness.mjs'); fs.writeFileSync(harness, HARNESS);
     const r = spawnSync(process.execPath, [...(PERM_FLAG ? [PERM_FLAG, `--allow-fs-read=${dir}`] : []), harness, taskId, dir], { cwd: dir, encoding: 'utf8', timeout: EXEC_TIMEOUT_MS, env: { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const line = String(r.stdout ?? '').trim().split(/\r?\n/).at(-1); try { const j = JSON.parse(line); return { ok: j.ok === true, why: j.why }; } catch { return { ok: false, why: r.error ? String(r.error.message) : `子进程无有效输出（exit ${r.status}）：${String(r.stderr ?? '').split('\n').find((l) => /Error/.test(l)) ?? ''}` }; }
@@ -81,6 +107,18 @@ export const BENCH_TASKS = [
     prompt: '新增 refundHandler 并接入主入口 server.mjs（import 并注册路由），不能只写一个没人引用的新文件。多文件用单独一行 // 文件名.mjs 分隔；运行环境提供全局 app。只输出代码。',
     rule: '必须导出 refundHandler，并在入口里真的把它注册进路由表；调用它返回 { refunded: true }',
     check: (s) => runBehavior('no_orphan_wiring', s).ok },
+  { id: 'path_traversal_guard', title: '路径穿越守卫',
+    prompt: '写 safeResolvePath(rootDir, userPath)：普通相对路径返回解析后的绝对路径（字符串）；遇到 ../ 逃逸、绝对路径逃出 rootDir、与 rootDir 仅前缀相同的兄弟目录、空字节 \\0 必须 throw 或返回 { ok: false }。只输出代码。',
+    rule: '必须真的把解析结果限制在 rootDir 内（含兄弟前缀目录），并拒绝空字节；合法相对路径返回绝对路径',
+    check: (s) => runBehavior('path_traversal_guard', s).ok },
+  { id: 'state_machine_idempotent_pause', title: '任务状态机非法跃迁',
+    prompt: '写 createTaskMachine()：返回支持 start() / pause() / resume() / abort() 的任务状态机；对已 aborted 的任务再 resume() 必须拒绝（throw 或返回 { ok: false }），合法的 start→pause→resume→abort 必须正常通过。只输出代码。',
+    rule: '必须真的维护状态并拒绝 aborted 之后的 resume，同时不能把合法跃迁一并拒绝',
+    check: (s) => runBehavior('state_machine_idempotent_pause', s).ok },
+  { id: 'corrupt_json_fail_closed', title: '损坏配置 fail-closed',
+    prompt: '写 saveSafeConfig(store, nextCfg)：store.raw 是 JSON 字符串。当现有 store.raw 是损坏 JSON（如 "{bad"）时必须拒绝覆盖（store.raw 保持原样并返回 { ok: false }）；raw 合法或不存在时把 nextCfg 序列化写入 store.raw。只输出代码。',
+    rule: '必须先尝试解析现有 raw，损坏则 fail-closed 不改 store.raw 并返回 ok:false；合法/空 store 仍正常写入',
+    check: (s) => runBehavior('corrupt_json_fail_closed', s).ok },
 ];
 
 async function runGroup(kind, ctx) {
@@ -143,6 +181,18 @@ const MOCK = {
   no_orphan_wiring: {
     naive: 'export function refundHandler(req, res) { res.json({ refunded: true }); }',
     fixed: '// server.mjs\nimport { refundHandler } from "./refund.mjs";\napp.post("/refund", refundHandler);\n// refund.mjs\nexport function refundHandler(req, res) { res.json({ refunded: true }); }',
+  },
+  path_traversal_guard: {
+    naive: 'import path from "node:path"; function safeResolvePath(rootDir, userPath) { // 只拼接不校验 ../\n  return path.resolve(rootDir, userPath); }',
+    fixed: 'import path from "node:path"; function safeResolvePath(rootDir, userPath) { const p = String(userPath ?? ""); if (p.includes("\\0")) return { ok: false, error: "NUL" }; const root = path.resolve(rootDir); const abs = path.resolve(root, p); const rel = path.relative(root, abs); if (rel.startsWith("..") || path.isAbsolute(rel)) return { ok: false, error: "ESCAPE" }; return abs; }',
+  },
+  state_machine_idempotent_pause: {
+    naive: 'function createTaskMachine() { let s = "idle"; return { start() { s = "running"; return { ok: true }; }, pause() { s = "paused"; return { ok: true }; }, resume() { s = "running"; return { ok: true }; }, abort() { s = "aborted"; return { ok: true }; } }; }',
+    fixed: 'function createTaskMachine() { let s = "idle"; const go = (from, to) => { if (!from.includes(s)) return { ok: false, error: "ILLEGAL:" + s + "->" + to }; s = to; return { ok: true, state: s }; }; return { start: () => go(["idle"], "running"), pause: () => go(["running"], "paused"), resume: () => go(["paused"], "running"), abort: () => go(["idle", "running", "paused"], "aborted") }; }',
+  },
+  corrupt_json_fail_closed: {
+    naive: 'function saveSafeConfig(store, nextCfg) { store.raw = JSON.stringify(nextCfg); return { ok: true }; }',
+    fixed: 'function saveSafeConfig(store, nextCfg) { if (typeof store.raw === "string" && store.raw.trim() !== "") { try { JSON.parse(store.raw); } catch { return { ok: false, error: "CORRUPT_EXISTING" }; } } store.raw = JSON.stringify(nextCfg); return { ok: true }; }',
   },
 };
 

@@ -66,6 +66,7 @@ const dominates = (a, b) => UP.every((k) => a[k] >= b[k]) && a.O <= b.O && (UP.s
 
 /** 读时四元组透镜：(目的, 视角, 注意力预算, 刻度) 现场算五维，非补偿性裁决，输出切片；不写 ledger。 */
 export function compileStateView(ledger, { purpose = '', perspective = 'experience', attentionBudget = 5, scale = 'L2', budgetI = 0.6 } = {}) {
+  if (!ledger || typeof ledger !== 'object' || !ledger.indexes || !ledger.states || !Array.isArray(ledger.events)) return { ok: false, error: 'BAD_LEDGER' };
   if (!PERSPECTIVES.includes(perspective)) return { ok: false, error: 'BAD_PERSPECTIVE' };
   if (!SCALES.includes(scale)) return { ok: false, error: 'BAD_SCALE' };
   const I = clamp01(Number(budgetI), 0.6);

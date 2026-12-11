@@ -30,7 +30,7 @@ function writeJson(file, data) {
 }
 
 /** 定义一次计算的开集（scope：对象/维度/时间窗）+ 局部截面（values） */
-export function createLocalSection({ id = '', scope = [], values = {}, source = 'bubble', chart = 'default', objectId = '' } = {}) {
+export function createLocalSection(_o = {}) { const { id = '', scope = [], values = {}, source = 'bubble', chart = 'default', objectId = '' } = _o ?? {};
   const openSet = [...new Set((Array.isArray(scope) ? scope : Object.keys(values || {})).map(norm).filter(Boolean))].sort();
   const cleanVals = {};
   for (const k of openSet) if (values && Object.prototype.hasOwnProperty.call(values, k)) cleanVals[k] = values[k];

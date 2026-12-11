@@ -30,7 +30,7 @@ export function amplifyDownward(goal, { targetOutputs = [], capabilityScope = []
 }
 
 /** 通道 2 · 疏通与防震荡（VSM System 2）：只看末 3 项趋势与错误率，产出阻尼动作与允许并发数 */
-export function unclogSystem2({ stateHashes = [], magnitudes = [], errorRate = 0, maxParallel = 4 } = {}) {
+export function unclogSystem2(_o = {}) { const { stateHashes = [], magnitudes = [], errorRate = 0, maxParallel = 4 } = _o ?? {};
   const h = arr(stateHashes).map(str); const m = arr(magnitudes).map(Number); const n = h.length; const k = m.length;
   const reasons = []; const dampingActions = []; let allowedParallel = posInt(maxParallel, 4);
   if (n >= 3 && h[n - 1] === h[n - 3] && h[n - 1] !== h[n - 2]) { reasons.push('OSCILLATION_AB'); dampingActions.push(`FREEZE_STATE: 锁定 ${h[n - 1]} 不再来回切换，合并 A/B 两侧改动后再动手`); }
@@ -40,7 +40,7 @@ export function unclogSystem2({ stateHashes = [], magnitudes = [], errorRate = 0
 }
 
 /** 通道 3 · 独立黑盒抽检（System 3*）：绝不轻信自述，物理核验交付物 / 测试 / 变异 / 接线 */
-export function probeSystem3Star({ expectedFiles = [], presentFiles = [], testPassed = true, mutationVerdict = 'SKIPPED', requireMutation = false, wiringOk = true } = {}) {
+export function probeSystem3Star(_o = {}) { const { expectedFiles = [], presentFiles = [], testPassed = true, mutationVerdict = 'SKIPPED', requireMutation = false, wiringOk = true } = _o ?? {};
   const have = new Set(arr(presentFiles).map(slash));
   const failures = uniq(arr(expectedFiles).map(slash)).filter((f) => !have.has(f)).map((f) => `MISSING_OUTPUT:${f}`);
   if (testPassed !== true) failures.push('TEST_FAILED');
@@ -64,7 +64,7 @@ export function attenuateUpward(rawEvents = [], expectedCommitIds = []) {
 }
 
 /** 通道 5 · 痛觉直通线：任一硬信号命中立即上抛，不经任何中间缓冲 */
-export function evaluateAlgedonic({ redlineHit = false, oscillationUnresolved = false, auditFailed = false, confirmationC = 1 } = {}) {
+export function evaluateAlgedonic(_o = {}) { const { redlineHit = false, oscillationUnresolved = false, auditFailed = false, confirmationC = 1 } = _o ?? {};
   const signals = [];
   if (redlineHit) signals.push('REDLINE_HIT');
   if (oscillationUnresolved) signals.push('OSCILLATION_UNRESOLVED');

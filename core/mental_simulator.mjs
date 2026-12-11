@@ -19,7 +19,7 @@ const rcpt = (r) => {
 };
 
 /** ① 目的势面裁剪：给世界形状戴上目的 P 的眼镜。potential=1/到目标的因果深度；inHorizon=【直接可执行】前置全被初始 knownFacts 覆盖且非 sorry（missing 即 directMissing）；closureReachable=【闭包可达】前置被 knownFacts 或前序节点产出的 post 覆盖（closureMissing 只列闭包后仍缺的）；residualR=没照到的显式剩余（按直接缺失） */
-export function projectPurposePotential({ worldNodes = [], goalPosts = [], knownFacts = [] } = {}) {
+export function projectPurposePotential(_o = {}) { const { worldNodes = [], goalPosts = [], knownFacts = [] } = _o ?? {};
   const ns = nodesOf(worldNodes); const goals = new Set(strs(goalPosts)); const facts = new Set(strs(knownFacts));
   const producers = new Map();
   for (const n of ns) for (const p of n.post) (producers.get(p) ?? producers.set(p, []).get(p)).push(n);
@@ -44,7 +44,7 @@ export function projectPurposePotential({ worldNodes = [], goalPosts = [], known
 }
 
 /** ② 见微知著换坐标跃迁（换纤维图册 + 辅助引理）：常规路全堵才触发；找共享 post 且带正交维度（标签/领域不在死路里）的可借节点，最多 3 个 */
-export function proposeCoordinateJump({ blockedRoutes = [], worldNodes = [], goalPosts = [] } = {}) {
+export function proposeCoordinateJump(_o = {}) { const { blockedRoutes = [], worldNodes = [], goalPosts = [] } = _o ?? {};
   const blocked = arr(blockedRoutes).filter((b) => b && typeof b === 'object');
   if (!blocked.length) return { ok: true, triggered: false, jumpCandidates: [], exhausted: false };
   const goals = new Set(strs(goalPosts));
@@ -72,7 +72,7 @@ const hit = (pat, text) => { if (pat instanceof RegExp) { pat.lastIndex = 0; ret
 const stepRisk = (s, hist) => { if (!s.action) return r6(1 - clamp01(num(s.reliability, 0.8))); /* 空 action 无身份，绝不与同为空的无名回执串通 */ const h = hist.filter((r) => r.action === s.action); return r6((h.filter((r) => !r.ok).length + (1 - clamp01(num(s.reliability, 0.8))) * 2) / (h.length + 2)); };
 
 /** ③ Dyna-Mind 脑内反事实预演：不烧 token，用节点可靠度 + 历史回执失败率 + 负空间禁区快进推演每条候选路径 */
-export function simulatePathsCounterfactual({ candidatePaths = [], tabooPatterns = [], receiptHistory = [], maxRisk = 0.6 } = {}) {
+export function simulatePathsCounterfactual(_o = {}) { const { candidatePaths = [], tabooPatterns = [], receiptHistory = [], maxRisk = 0.6 } = _o ?? {};
   const hist = arr(receiptHistory).map(rcpt); const taboos = arr(tabooPatterns);
   const ranked = []; const prunedReasons = []; const needsPrereq = [];
   arr(candidatePaths).forEach((p, i) => {
@@ -120,7 +120,7 @@ export function calibrateSimulatorFromReceipt(prediction, actualReceipt) {
 }
 
 /** 从世界节点反推候选路径：对每个能产出目标 post 的节点，沿 pre 逐级拉最可靠的生产者成链；拉不到的前置记入 unresolved（预演时每缺一个成功率减半） */
-export function derivePathsFromWorld({ worldNodes = [], goalPosts = [], knownFacts = [], maxPaths = 6 } = {}) {
+export function derivePathsFromWorld(_o = {}) { const { worldNodes = [], goalPosts = [], knownFacts = [], maxPaths = 6 } = _o ?? {};
   const ns = nodesOf(worldNodes).filter((n) => !n.isSorry); const goals = new Set(strs(goalPosts));
   const best = (p, used) => ns.filter((n) => n.post.includes(p) && !used.has(n.id)).sort((a, b) => b.reliability - a.reliability || a.id.localeCompare(b.id))[0];
   const paths = [];

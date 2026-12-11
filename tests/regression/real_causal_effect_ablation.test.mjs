@@ -128,3 +128,47 @@ test('对照4b · INVALID_SESSION 与 null 入参不抛', async () => {
   assert.doesNotThrow(() => createThinkingSession(null));
   void auditOwnThinking;
 });
+
+// ── 批2 收尾：D2 / 6 核探针 / 6 题基准 / metrics 流动管道条 ──
+import fs from 'node:fs';
+import os from 'node:os';
+import http from 'node:http';
+import { runAbBenchmark, BENCH_TASKS } from '../../tools/benchmark_ab_repro.mjs';
+import { createCageApp } from '../../cage-app/proxy.mjs';
+
+test('D2 · 失败后穿插 read 不误清 stubborn；只有 verify 成功才清零', () => {
+  const fails = [err('run', 't.mjs', 'E1'), err('run', 't.mjs', 'E1'), err('run', 't.mjs', 'E1')];
+  assert.equal(computeSelfState(fails).hearts.stubborn, true, '基线：连续同错必须触发 stubborn');
+  assert.equal(computeSelfState([...fails, ev('read', 'a.mjs')]).hearts.stubborn, true, '穿插 read 不得清零');
+  assert.equal(computeSelfState([...fails, ev('read', 'a.mjs'), ev('verify', 't.mjs')]).hearts.stubborn, false, 'verify 成功后才清零');
+});
+
+for (const name of ['sheaf_glue', 'mental_simulator', 'vsm_channels', 'blueprint_reconciler', 'state_compiler', 'effect_bus']) {
+  test(`第2批 · 动态探针 core/${name}.mjs confirmedBugs 为 0`, () => {
+    const r = probeModuleBoundaries(ROOT, `core/${name}.mjs`, { timeoutMs: 8000 });
+    assert.equal(r.ok, true);
+    assert.equal(r.confirmedBugs.length, 0, JSON.stringify(r.confirmedBugs.map((b) => `${b.fn}[${b.caseName}] ${b.message}`)));
+  });
+}
+
+test('6 题基准 · 纯注释骗分全 0 分，mock A/B 6/6', async () => {
+  assert.equal(BENCH_TASKS.length, 6);
+  for (const t of BENCH_TASKS) { assert.equal(t.check(`// ${t.id} throw ok:false 403 role owner export app.post server.mjs`), false, t.id + ' 被纯注释骗过'); assert.equal(t.check(''), false); }
+  const r = await runAbBenchmark({ mock: true });
+  assert.equal(r.ok, true);
+  assert.deepEqual([r.bare.passed, r.cage.passed], [0, 6]);
+});
+
+test('GET /metrics · 200 HTML，含 6 节点流动管道全部接口，零外链 CDN', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'metrics-ui-'));
+  const up = http.createServer((q, s) => { s.writeHead(200); s.end('{}'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  const app = createCageApp({ upstream: `http://127.0.0.1:${up.address().port}/v1`, dataDir: d, port: 0 });
+  try {
+    const { port } = await app.start(); const res = await fetch(`http://127.0.0.1:${port}/metrics`); const html = await res.text();
+    assert.equal(res.status, 200); assert.match(res.headers.get('content-type') || '', /text\/html/);
+    for (const k of ['/api/go/step', '/api/go/board', '/api/correspondence/align', '/api/topology/flow', '/api/topology/trends', '/api/governor/forecast', '/api/governor/lasso', 'mHealth', 'mReqs', 'mTtft', 'mCanary', 'rawProm']) assert.ok(html.includes(k), `缺 ${k}`);
+    for (const id of ['flow', 'trends', 'go', 'forecast', 'align', 'raw']) assert.ok(html.includes(`id="tab-${id}"`), `缺管道节点 ${id}`);
+    assert.equal(/(src|href)\s*=\s*["']https?:\/\//i.test(html), false, '不得有外链'); assert.equal(/https?:\/\/[^"'\s)]*\.(js|css|woff2?)/i.test(html), false); assert.equal(html.includes('innerHTML'), false, '零 XSS：禁用 innerHTML');
+  } finally { await app.stop(); up.close(); up.closeAllConnections?.(); fs.rmSync(d, { recursive: true, force: true }); }
+});

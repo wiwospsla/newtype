@@ -656,11 +656,11 @@ test('2D/3D 因果光锥 + 测试墙：propagateCausalRipple 给出 pastCone/fut
   });
 });
 
-test('反 Goodhart G2：纯注释骗分串喂给 BENCH_TASKS 全部 check() 必须 0 分；真实行为正确的代码才得分；mock A/B 仍 bare 0/3 vs cage 3/3', async () => {
-  assert.equal(BENCH_TASKS.length, 3);
+test('反 Goodhart G2：纯注释骗分串喂给 BENCH_TASKS 全部 check() 必须 0 分；真实行为正确的代码才得分；mock A/B 仍 bare 0/6 vs cage 6/6', async () => {
+  assert.equal(BENCH_TASKS.length, 6);
   const cheats = { ledger_negative_amount: '// amount <= 0 throw ok:false', route_403_guard: '// 403 role owner', no_orphan_wiring: '// export app.post server.mjs' };
-  for (const t of BENCH_TASKS) { assert.equal(t.check(cheats[t.id]), false, t.id + ' 被纯注释骗过'); assert.equal(t.check(Object.values(cheats).join('\n')), false, t.id + ' 被三串注释合并骗过'); assert.equal(t.check(''), false); }
-  const [ledger, route, wiring] = BENCH_TASKS;
+  for (const t of BENCH_TASKS) { assert.equal(t.check(cheats[t.id] ?? '// ' + t.id + ' guard throw ok:false'), false, t.id + ' 被纯注释骗过'); assert.equal(t.check(Object.values(cheats).join('\n')), false, t.id + ' 被三串注释合并骗过'); assert.equal(t.check(''), false); }
+  const [ledger, route, wiring] = BENCH_TASKS; // 前 3 题保持原样，后 3 题见 benchmark_ab_repro.test.mjs
   assert.equal(ledger.check('function addExpense(l, a) { if (a <= 0) return { ok: false }; l.total += a; return l; }'), true); assert.equal(ledger.check('```js\nexport function addExpense(l, a) { if (a <= 0) throw new Error("x"); l.total += a; }\n```'), true, '围栏必须被剥掉');
   assert.equal(ledger.check('function addExpense(l, a) { /* a <= 0 throw ok:false */ l.total += a; return l; }'), false, '带注释关键词但不拦截');
   assert.equal(ledger.check('function addExpense(l, a) { throw new Error("always"); }'), false, '一律拒绝连正数也拒绝');
@@ -670,7 +670,7 @@ test('反 Goodhart G2：纯注释骗分串喂给 BENCH_TASKS 全部 check() 必�
   assert.equal(wiring.check('// server.mjs\nimport { refundHandler } from "./refund.mjs";\napp.post("/refund", refundHandler);\n// refund.mjs\nexport function refundHandler(req, res) { res.json({ refunded: true }); }'), true);
   assert.equal(ledger.check('while (true) {}\nfunction addExpense() {}'), false, '死循环必须被超时杀掉并判 0 分');
   const r = await runAbBenchmark({ mock: true }); assert.equal(r.ok, true); assert.equal(r.evaluationMode, 'executable'); assert.equal(typeof r.usage.promptTokens, 'number'); assert.equal(r.usage.reported, false);
-  assert.deepEqual([r.bare.passed, r.cage.passed], [0, 3]);
+  assert.deepEqual([r.bare.passed, r.cage.passed], [0, 6]);
 });
 
 // ── B1–B5 + proxy.mjs 3D 零泄漏回归（父提交必红、修后必绿）──

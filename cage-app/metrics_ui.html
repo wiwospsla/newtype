@@ -40,7 +40,16 @@
   .tag { font-size:11.5px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; }
   table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
   pre { margin:0; white-space:pre-wrap; word-break:break-all; font:12.5px/1.5 ui-monospace,Consolas,monospace; background:#f1f5f9; padding:10px; border-radius:8px; max-height:420px; overflow:auto; }
-  @media (prefers-reduced-motion:no-preference) { .bar > i { transition:width .3s; } }
+  #tabs { align-items:center; gap:0; padding-bottom:0; border-bottom:0; overflow-x:auto; }
+  #tabs [role=tab] { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; background:var(--card); padding:6px 14px; white-space:nowrap; }
+  #tabs [role=tab][aria-selected=true] { border-color:var(--brand); background:#eff6ff; }
+  #tabs .lamp { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
+  #tabs .lamp.ok { background:var(--ok); } #tabs .lamp.warn { background:var(--warn); } #tabs .lamp.bad { background:var(--bad); }
+  #tabs .link { position:relative; flex:0 0 32px; height:2px; background:var(--line); }
+  #tabs .link::after { content:""; position:absolute; top:-3px; left:0; width:8px; height:8px; border-radius:50%; background:var(--brand); }
+  .chip { display:inline-block; padding:1px 8px; margin:2px 4px 2px 0; border-radius:6px; border:1px solid var(--line); background:#f1f5f9; font-size:12px; }
+  .chip.on { background:#dcfce7; border-color:var(--ok); } .chip.hot { background:#fee2e2; border-color:var(--bad); }
+  @media (prefers-reduced-motion:no-preference) { .bar > i { transition:width .3s; } #tabs .link::after { animation:flowdot 1.6s linear infinite; } @keyframes flowdot { from { left:0; } to { left:calc(100% - 8px); } } }
 </style>
 </head>
 <body>
@@ -62,11 +71,13 @@
     <div class="card"><div class="k">③ 动的趋势 · 潜在延伸数</div><div class="v" id="kLatent">—</div><div class="s" id="kNarrow">狭隘视野：—</div></div>
     <div class="card"><div class="k">④ 统御官最高概率预测</div><div class="v" id="kTop">—</div><div class="s" id="kTopSub">—</div></div>
   </section>
-  <div role="tablist" aria-label="监控分区" id="tabs">
-    <button role="tab" type="button" id="tab-flow" aria-controls="panel-flow" aria-selected="true">🌊 过程与泡壁流速</button>
-    <button role="tab" type="button" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1">📈 趋势与潜在延伸</button>
-    <button role="tab" type="button" id="tab-forecast" aria-controls="panel-forecast" aria-selected="false" tabindex="-1">🔮 统御官可能性与预测</button>
-    <button role="tab" type="button" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1">📜 原始监控指标</button>
+  <div role="tablist" aria-label="实时认知管道条（点击节点切换工作区）" id="tabs">
+    <button role="tab" type="button" id="tab-flow" aria-controls="panel-flow" aria-selected="true"><i class="lamp" id="lamp-flow"></i>① 外侧流速</button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1"><i class="lamp" id="lamp-trends"></i>② 蛛网趋势</button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-go" aria-controls="panel-go" aria-selected="false" tabindex="-1"><i class="lamp" id="lamp-go"></i>③ 棋手手谈</button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-forecast" aria-controls="panel-forecast" aria-selected="false" tabindex="-1"><i class="lamp" id="lamp-forecast"></i>④ 统御官预测与圈面</button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-align" aria-controls="panel-align" aria-selected="false" tabindex="-1"><i class="lamp" id="lamp-align"></i>⑤ 多维语义×形状对照</button><span class="link" role="presentation"></span>
+    <button role="tab" type="button" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1"><i class="lamp" id="lamp-raw"></i>⑥ 原始监控</button>
   </div>
   <section role="tabpanel" id="panel-flow" aria-labelledby="tab-flow">
     <div class="card"><div class="k">泡壁（路由 / UI / 配置 / CI）vs 泡内（核心逻辑）占比</div>
@@ -81,9 +92,33 @@
   <section role="tabpanel" id="panel-trends" aria-labelledby="tab-trends" hidden>
     <div class="banner" id="tWarn" hidden></div>
     <div class="card"><div class="row"><b>趋势与潜在延伸</b><input type="search" id="tFilter" placeholder="按文件名 / 原因 / 建议过滤" aria-label="过滤趋势列表" /></div></div>
+    <div class="card"><b>时序轨迹（trajectory，最近 12 帧）</b><div class="s" id="tTraj">—</div></div>
     <div class="card"><b>正在动的节点（activeMovers）</b><div id="tMovers" class="grid"></div></div>
     <div class="card"><b>潜在延伸对象（latentTargets）</b><div id="tLatent" style="display:grid;gap:8px;margin-top:8px"></div></div>
     <div class="card"><b>趋势向量（trendVectors）</b><div id="tVectors" style="display:grid;gap:8px;margin-top:8px"></div></div>
+  </section>
+  <section role="tabpanel" id="panel-go" aria-labelledby="tab-go" hidden>
+    <div class="card"><b>♟ 棋手手谈（POST /api/go/step · /api/go/board）</b>
+      <div class="row" style="margin-top:8px"><input type="text" id="gFiles" maxlength="400" value="core/a.mjs" aria-label="目标文件（逗号分隔）" />
+        <select id="gAct" aria-label="拟议动作"><option value="edit_file">拟议：edit_file 改文件</option><option value="read_file">拟议：read_file 读文件</option><option value="run_node_test">拟议：run_node_test 跑测试</option></select>
+        <label class="row"><input type="checkbox" id="gIntro" checked /> 开启自省</label>
+        <button type="button" class="primary" id="btnGo">落子推演</button></div>
+      <div class="s" id="gMeta">事件轨迹为空（空棋盘）。点「落子推演」看五心与下一手。</div></div>
+    <div class="grid"><div class="card"><b>五心状态灯</b><div id="gHearts" style="margin-top:6px"></div></div>
+      <div class="card"><b>4 层思维见证者自省</b><div id="gLayers" style="display:grid;gap:6px;margin-top:6px"></div></div></div>
+    <div class="card"><b>事件溯源盘面（已落子 vs 空点）</b><div id="gBoard" style="margin-top:6px"></div></div>
+  </section>
+  <section role="tabpanel" id="panel-align" aria-labelledby="tab-align" hidden>
+    <div class="card"><b>🧩 多维语义×形状对照（POST /api/correspondence/align）</b>
+      <div class="row" style="margin-top:8px"><input type="text" id="aQuery" maxlength="500" placeholder="输入一句话，例如：给 proxy 路由加 403 守卫并补测试" aria-label="对照语句" />
+        <select id="aZoom" aria-label="缩放"><option value="out">out 拉远</option><option value="bucket" selected>bucket 分桶</option><option value="in">in 放大（含 1 跳邻居）</option></select>
+        <select id="aBy" aria-label="分桶维度"><option value="kind">kind 类型</option><option value="layer">layer 层</option><option value="directory">directory 目录</option></select>
+        <button type="button" class="primary" id="btnAlign">对照</button></div>
+      <div class="s" id="aMeta">输入一句话后点「对照」。</div></div>
+    <div class="card"><b>语言部件命中</b><div id="aParts" style="margin-top:6px"></div></div>
+    <div class="grid"><div class="card"><b>空桶盲区</b><div id="aEmpty" style="margin-top:6px"></div></div>
+      <div class="card"><b>分桶</b><div id="aBuckets" style="margin-top:6px"></div></div></div>
+    <div class="card"><b>最相关节点（in 档显示 1 跳邻居）</b><div id="aTop" style="display:grid;gap:8px;margin-top:6px"></div></div>
   </section>
   <section role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast" hidden>
     <div class="card"><div class="row"><input type="text" id="uText" maxlength="500" placeholder="输入一句新意图 / 计划，例如：重构 proxy 路由，然后补测试" aria-label="新意图" />
@@ -136,7 +171,7 @@ async function refreshMetrics() {
     $('mTotal').textContent = '完整耗时：多数 ' + (lat.total?.p50 ?? 0) + 'ms，较慢 ' + (lat.total?.p95 ?? 0) + 'ms';
     $('mCanary').textContent = cn.rolledBack ? '已自动退回' : (cn.enabled ? '灰度开启' : '全量稳定'); $('mCanary').className = cn.rolledBack ? 'warn' : 'ok';
     $('mSentry').textContent = '链路追踪上报 ' + (prod.otelExported || 0) + ' 条 · 报错上报 ' + (prod.sentryExported || 0) + ' 条';
-    $('rawProm').textContent = p;
+    $('rawProm').textContent = p; lamp('raw', h.ok ? 'ok' : 'bad');
   } catch (e) {
     $('statusBadge').textContent = '● 暂时连不上监控接口'; $('statusBadge').className = 'bad'; $('rawProm').textContent = '拉取失败：' + (e?.message || e);
   }
@@ -198,7 +233,53 @@ async function runLasso() {
   catch (e) { $('lMeta').textContent = '连点圈面失败：' + (e?.message || e); }
   finally { btn.disabled = false; btn.textContent = '连点圈面'; }
 }
-const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); };
+const lbl = (x) => typeof x === 'string' ? x : String(x?.id ?? x?.target ?? x?.key ?? x?.name ?? x?.bucket ?? JSON.stringify(x ?? ''));
+const chips = (box, arr, cls, empty) => box.replaceChildren(...(arr.length ? arr.map((x) => el('span', 'chip ' + cls, lbl(x))) : [el('span', 'muted', empty)]));
+const lamp = (name, cls) => { $('lamp-' + name).className = 'lamp ' + cls; };
+const HEARTS = { haste: '急心', fear: '怕心', stubborn: '执心', glide: '滑心', greed: '贪心' };
+function renderGo(r, b) {
+  const ss = r.selfState || {}, nm = r.nextMove || {}, al = ss.heartAlerts || [];
+  $('gMeta').textContent = '下一手：' + (nm.reason || nm.action || nm.tool || '—') + (nm.altered ? '（已改道）' : '') + ' · 事件 ' + (ss.eventCount ?? 0) + ' 条 · 未读目标 ' + ((ss.unreadTargets || []).length) + ' 个';
+  $('gHearts').replaceChildren(...Object.keys(HEARTS).map((h) => el('span', 'chip ' + (ss.hearts?.[h] ? 'hot' : 'on'), (ss.hearts?.[h] ? '🔴 ' : '🟢 ') + HEARTS[h])), ...al.map((a) => el('div', 'muted', a.heart + '：' + (a.reason || a.message || ''))));
+  const L = r.thinkingAudit?.layers; const names = { hiddenPremises: '隐含前提', frameworkInertia: '框架惯性', stuckFriction: '卡住摩擦', goalAlignment: '目标对齐' };
+  fill($('gLayers'), L ? Object.keys(names).map((k) => el('div', 'item', null, el('h4', '', names[k]), el('div', 'muted', typeof L[k] === 'string' ? L[k] : JSON.stringify(L[k] ?? '—'))))
+    : [], '自省未触发（提供 reasoning / userGoal 且开启自省时显示 4 层结果）');
+  const bd = b?.board || {}; const ex = bd.executed || [], un = bd.unexplored || [];
+  $('gBoard').replaceChildren(el('div', 'muted', '已落子 ' + ex.length + ' / 空点 ' + un.length), ...ex.map((x) => el('span', 'chip on', lbl(x))), ...un.map((x) => el('span', 'chip', lbl(x))));
+  lamp('go', Object.values(ss.hearts || {}).some(Boolean) ? 'warn' : 'ok');
+}
+async function runGo() {
+  const btn = $('btnGo'), files = $('gFiles').value.split(',').map((s) => s.trim()).filter(Boolean); btn.disabled = true; btn.textContent = '推演中…';
+  const post = (u, body) => getJson(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const act = $('gAct').value, base = { traceEvents: [], targetFiles: files, universe: files, candidateMoves: files.map((f) => ({ id: f, tool: act, target: f })) };
+    const [r, b] = await Promise.all([post('/api/go/step', { ...base, proposedAction: { tool: act, target: files[0] }, introspectionEnabled: $('gIntro').checked, reasoning: 'ui probe', userGoal: 'ui probe' }), post('/api/go/board', base)]);
+    renderGo(r, b);
+  } catch (e) { $('gMeta').textContent = '推演失败：' + (e?.message || e); lamp('go', 'bad'); }
+  finally { btn.disabled = false; btn.textContent = '落子推演'; }
+}
+async function runAlign() {
+  const btn = $('btnAlign'); btn.disabled = true; btn.textContent = '对照中…';
+  try {
+    const r = await getJson('/api/correspondence/align', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: $('aQuery').value.trim(), zoom: $('aZoom').value, bucketBy: $('aBy').value, topK: 10 }) });
+    $('aMeta').textContent = '扫描 ' + (r.scanned ?? 0) + ' 个节点 · 缩放 ' + r.zoom + ' · 分桶 ' + r.bucketBy + (r.tensions?.length ? ' · 张力 ' + r.tensions.length + ' 处' : '');
+    const lp = r.languageParts || {}; const parts = [...(lp.actions || []).map((x) => '动作:' + lbl(x)), ...(lp.targets || []).map((x) => '对象:' + lbl(x)), ...(lp.constraints || []).map((x) => '约束:' + lbl(x))];
+    chips($('aParts'), parts, 'on', '无语言部件');
+    chips($('aEmpty'), r.emptyBuckets || [], 'hot', '✓ 没有空桶盲区'); chips($('aBuckets'), r.buckets || [], '', '无分桶');
+    fill($('aTop'), (r.topMatches || []).map((m) => el('div', 'item', null, el('h4', '', m.id, el('span', 'tag info', m.kind), el('b', '', pct(m.correspondenceScore) + '%')),
+      el('div', 'muted', '语言 ' + pct(m.linguisticScore) + '% · 形状 ' + pct(m.shapeScore) + '% · 拓扑 ' + pct(m.topologyProximity) + '%'),
+      m.neighbors ? el('div', '', '1 跳邻居：' + (m.neighbors.map(lbl).join('、') || '无')) : null)), '没有匹配的节点');
+    lamp('align', r.emptyBuckets?.length ? 'warn' : 'ok');
+  } catch (e) { $('aMeta').textContent = '对照失败：' + (e?.message || e); lamp('align', 'bad'); }
+  finally { btn.disabled = false; btn.textContent = '对照'; }
+}
+function renderLamps() {
+  const f = S.flow?.worldLocalization?.flowRegime; lamp('flow', !S.flow ? 'bad' : f === 'HIGH_TURBULENCE' ? 'bad' : f === 'BOUNDARY_SURGE' ? 'warn' : 'ok');
+  lamp('trends', !S.trends ? 'bad' : S.trends.narrowVisionWarning ? 'warn' : 'ok');
+  const top = (S.fc?.possibilities || [])[0]; lamp('forecast', !S.fc ? 'bad' : top && riskOf(top.riskLevel)[0] === 'bad' ? 'bad' : top && riskOf(top.riskLevel)[0] === 'warn' ? 'warn' : 'ok');
+  const tr = S.trends?.trajectory; if (tr) $('tTraj').textContent = '帧数 ' + tr.frames + ' · 状态 ' + tr.trendState + ' · 活跃变化 ' + tr.deltaActive + ' · 错误率变化 ' + tr.deltaErrors + ' · 张力变化 ' + tr.deltaTensions;
+}
+const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); renderLamps(); };
 
 let topoBusy = false;
 async function refreshTopo() {
@@ -220,10 +301,11 @@ function selectTab(name) {
   for (const t of document.querySelectorAll('[role=tab]')) { const on = t.id === 'tab-' + name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) t.focus(); }
   for (const p of document.querySelectorAll('[role=tabpanel]')) p.hidden = p.id !== 'panel-' + name;
 }
-const TABS = ['flow', 'trends', 'forecast', 'raw'];
+const TABS = ['flow', 'trends', 'go', 'forecast', 'align', 'raw'];
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role=tab]'); if (t) selectTab(t.id.slice(4)); });
 $('tabs').addEventListener('keydown', (e) => { const i = TABS.findIndex((n) => 'tab-' + n === document.activeElement.id); if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return; e.preventDefault(); selectTab(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]); });
 $('btnRefresh').addEventListener('click', () => { refreshMetrics(); refreshTopo(); });
+$('btnGo').addEventListener('click', runGo); $('btnAlign').addEventListener('click', runAlign); $('aQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAlign(); });
 $('btnForecast').addEventListener('click', runForecast); $('btnLasso').addEventListener('click', runLasso);
 $('uText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runForecast(); });
 $('fFilter').addEventListener('input', renderFlow); $('tFilter').addEventListener('input', renderTrends); $('fcFilter').addEventListener('input', renderForecast);

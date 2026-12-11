@@ -11,6 +11,9 @@ export function createEffectBus() {
   return { pending, consumed: [], unrouted: [], bySource: {} };
 }
 
+const okBus = (b) => b && typeof b === 'object' && b.pending && typeof b.pending === 'object' && b.bySource && typeof b.bySource === 'object' && Array.isArray(b.consumed) && Array.isArray(b.unrouted);
+const safeBus = (b) => (okBus(b) ? b : createEffectBus()); // null/残缺 bus 不崩：退化为一条空总线
+
 const ledger = (bus, id) => (bus.bySource[id] ??= { emitted: 0, consumed: 0, rejected: 0, noOp: 0 });
 
 /** 返回 null 表示合法；否则返回拒收原因。每种 kind 的必填字段不同，缺了就是死输出。 */
@@ -25,7 +28,7 @@ function whyInvalid(e) {
 const sampleOf = (x) => { try { return JSON.stringify(x)?.slice(0, 160) ?? String(x); } catch { return String(x).slice(0, 160); } };
 
 /** 器官输出入口：只认 { effects:[...] } 或 { noOp:true }。其余非空输出一律记入 unrouted（当场曝光）。 */
-export function emitEffects(bus, sourceId, output) {
+export function emitEffects(bus, sourceId, output) { bus = safeBus(bus);
   const id = nonEmpty(sourceId) ? sourceId : 'unknown_source';
   const led = ledger(bus, id);
   const isEmpty = output === undefined || output === null || (typeof output === 'object' && !Array.isArray(output) && Object.keys(output).length === 0);
@@ -55,7 +58,7 @@ function markConsumed(bus, items) {
 }
 
 /** 取出全部 INJECT_BRIEF：按 priority 降序、同 section 只留最高优先级、总字数不超 maxChars；队列清空不重发。 */
-export function drainBriefEffects(bus, { maxChars = 3600 } = {}) {
+export function drainBriefEffects(bus, { maxChars = 3600 } = {}) { bus = safeBus(bus);
   const all = takeAll(bus, 'INJECT_BRIEF');
   const seen = new Set(); const picked = []; let used = 0; let droppedCount = 0;
   for (const e of all) {
@@ -69,14 +72,14 @@ export function drainBriefEffects(bus, { maxChars = 3600 } = {}) {
 }
 
 /** 取出全部 INJECT_STEP（按 priority 降序），清空队列并记入 consumed；主循环每步末尾调用一次。 */
-export function drainStepEffects(bus) {
+export function drainStepEffects(bus) { bus = safeBus(bus);
   const all = takeAll(bus, 'INJECT_STEP');
   markConsumed(bus, all);
   return { messages: all.map((e) => e.text), sections: all.map((e) => e.section) };
 }
 
 /** 把 TELEMETRY 汇总成 { [key]: value }；同 key 后发射者覆盖先发射者。 */
-export function drainTelemetryEffects(bus) {
+export function drainTelemetryEffects(bus) { bus = safeBus(bus);
   const all = takeAll(bus, 'TELEMETRY').reverse(); // 先把低优先级放前面，高优先级最后写入
   markConsumed(bus, all);
   const out = {};
@@ -85,14 +88,14 @@ export function drainTelemetryEffects(bus) {
 }
 
 /** 取出全部 BLOCK_TOOL：返回去重后的被挡工具名与理由；队列清空只生效一轮，主循环在执行工具前调用。 */
-export function drainBlockEffects(bus) {
+export function drainBlockEffects(bus) { bus = safeBus(bus);
   const all = takeAll(bus, 'BLOCK_TOOL');
   markConsumed(bus, all);
   return { toolNames: [...new Set(all.flatMap((e) => e.toolNames))], reasons: all.map((e) => e.reason).filter(nonEmpty) };
 }
 
 /** 纯只读审计：unrouted 非空 = 有器官输出没人接。 */
-export function busAuditReport(bus) {
+export function busAuditReport(bus) { bus = safeBus(bus);
   const sum = (f) => Object.values(bus.bySource).reduce((n, s) => n + (s[f] || 0), 0);
   const pendingCount = Object.values(bus.pending).reduce((n, q) => n + q.length, 0);
   const totalEmitted = sum('emitted');

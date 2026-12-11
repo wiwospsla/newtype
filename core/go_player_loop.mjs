@@ -31,7 +31,8 @@ export function computeSelfState(traceEvents = [], { targetFiles = [], allowedSc
   const rr = lastRead === null ? [] : trailing(evs, (e) => e?.type === 'read' && norm(e.target) === lastRead);
   if (rr.length >= E.fearRepeatReads) alert('fear', rr, `对 ${lastRead} 连续重复 read ${rr.length} 次`);
   const failed = evs.map((e, i) => (e?.ok === false && e.errorSig ? i : -1)).filter((i) => i >= 0);
-  const lastSig = failed.length && failed.at(-1) === evs.map((e, i) => (kindOf(e) === 'verify' || e?.ok === false ? i : -1)).filter((i) => i >= 0).at(-1) ? evs[failed.at(-1)].errorSig : null;
+  const lastOkVerify = evs.reduce((m, e, i) => (kindOf(e) === 'verify' && e?.ok === true ? i : m), -1); // D2：只有 verify 成功才算修好，穿插 read/edit/无签名失败都不清零
+  const lastSig = failed.length && failed.at(-1) > lastOkVerify ? evs[failed.at(-1)].errorSig : null;
   let run = 0; for (let k = failed.length - 1; k >= 0 && evs[failed[k]].errorSig === lastSig; k--) run++;
   if (lastSig !== null && run >= E.stubbornRepeatErrors) alert('stubborn', failed.slice(-run), `相同错误 ${lastSig} 连续失败 ${run} 次`);
   const ag = trailing(evs, (e) => e?.type === 'agree');

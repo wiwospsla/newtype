@@ -14,7 +14,7 @@ const idOf = (x) => String(x !== null && typeof x === 'object' ? (x.id ?? '') : 
 const isLocated = (s) => (typeof s === 'string' && s.trim() !== '') || (s !== null && typeof s === 'object' && !Array.isArray(s) && Object.keys(s).length > 0);
 
 /** 规范化应然白模：实体按 id 去重（首个胜出），锁链按 from|to|kind 去重；无实体 → EMPTY_BLUEPRINT */
-export function createDesiredBlueprint({ id = 'bp', goal = '', entities = [], locks = [] } = {}) {
+export function createDesiredBlueprint(_o = {}) { const { id = 'bp', goal = '', entities = [], locks = [] } = _o ?? {};
   const seen = new Set(); const ents = [];
   for (const raw of Array.isArray(entities) ? entities : []) {
     const eid = idOf(raw);
@@ -68,7 +68,7 @@ export function reconcileActualToDesired(desired, { selfLocation = null, actualE
 }
 
 /** 结合能质量惯性：独立证据 e 与已验证锁 l 越多，质量越大步长越稳；M ∈ [1, 2.5) 保证单调收敛、不越界、不锁死 */
-export function updateEntityWithMass({ current = 0, observed = 0, indepEvidenceCount = 0, verifiedLockCount = 0 } = {}) {
+export function updateEntityWithMass(_o = {}) { const { current = 0, observed = 0, indepEvidenceCount = 0, verifiedLockCount = 0 } = _o ?? {};
   const x = clamp(num(current, 0), 0, 1); const y = clamp(num(observed, 0), 0, 1);
   const e = nonNegInt(indepEvidenceCount); const l = nonNegInt(verifiedLockCount);
   const mass = 1 + e / (1 + e) + l / (2 * (1 + l));
@@ -84,7 +84,7 @@ export function updateEntityWithMass({ current = 0, observed = 0, indepEvidenceC
  *   tau = D_t / v（仅 v > eps 才有值 = 按当前速度还剩几步碰上目标；否则 null）。
  * 配额：v > eps 扩 ceil(q*1.25)，否则缩 floor(q*0.7)；夹在 [max(1,qMin), qMax]，永不为 0。
  */
-export function evaluateSupervisorQuota({ history = [], currentQuota = 4, qMin = 1, qMax = 12, eps = 0.01 } = {}) {
+export function evaluateSupervisorQuota(_o = {}) { const { history = [], currentQuota = 4, qMin = 1, qMax = 12, eps = 0.01 } = _o ?? {};
   const lo = Math.max(1, Math.floor(num(qMin, 1))); const hi = Math.max(lo, Math.floor(num(qMax, 12)));
   const e = Math.max(0, num(eps, 0.01)); const q = num(currentQuota, lo);
   const h = (Array.isArray(history) ? history : []).map((f) => ({ D: num(f?.D, 1), sig: f?.stateSig == null ? null : String(f.stateSig) }));
