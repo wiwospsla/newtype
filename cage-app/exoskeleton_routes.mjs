@@ -32,10 +32,21 @@ const viewCaches = new WeakMap(); // registry 实例 -> { at, value }：全局�
 const viewCacheOf = (reg) => { let c = viewCaches.get(reg); if (!c) { c = { at: 0, value: null }; viewCaches.set(reg, c); } return c; };
 const limbsOr = (v, fallback) => (Array.isArray(v) && v.length > 0 ? v : fallback()); // 显式传空数组 = 未提供，仍采集默认肢体，不让空数组悄悄抹掉全部肢体
 const winOf = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 60000 && n <= 30 * 86400000 ? n : 3600000; };
+// 轻量 TTL 缓存：同一 key 在 ttlMs 内复用结果，最多 maxKeys 个键（FIFO 淘汰），防高并发下重复全仓同步扫描与内存增长
+const TTL_MS = 15000; const MAX_KEYS = 64; const MAX_INPUT_CHARS = 16384;
+export function ttlCached(map, key, ttlMs, compute) {
+  const hit = map.get(key); const now = Date.now(); if (hit && now - hit.at <= ttlMs) return hit.value;
+  const value = compute(); map.delete(key); map.set(key, { at: now, value });
+  while (map.size > MAX_KEYS) map.delete(map.keys().next().value);
+  return value;
+}
+const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
+  const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+    if (tooLarge(b.value, ['text', 'utterance', 'proposal'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
   const strs = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
@@ -54,14 +65,14 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const fiber = createTopologyFiber({ rootDir: REPO_ROOT, dataDir, registry, limbProvider: () => collectLimbs().limbs });
   return [
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
-    { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { body: { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) } }; } },
-    { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; } },
+    { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
+    { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => cached('web', () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; }) },
     post('/api/topology/adjust', (v) => { const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空'); return { adjust: centralAdjustFromNode(REPO_ROOT, node, { changeIntent: String(v.changeIntent ?? '') }) }; }),
-    { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: { ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true } }) },
-    { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: { ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true } }) },
-    { method: 'GET', path: '/api/governor/forecast', auth: 'public', handler: () => ({ body: { ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true } }) },
-    post('/api/governor/forecast', (v) => forecastGovernorPossibilities(REPO_ROOT, { dataDir, utterance: String(v.utterance ?? '').slice(0, 2000), windowMs: winOf(v.windowMs) })),
-    { method: 'GET', path: '/api/topology/all-nodes', auth: 'public', handler: () => { const { nodes, edges, ...rest } = scanAllMovableNodes(REPO_ROOT); return { body: { ok: true, readOnly: true, ...rest, edgeCount: edges.length } }; } },
+    { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: cached('flow', () => ({ ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true })) }) },
+    { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: cached('trends', () => ({ ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true })) }) },
+    { method: 'GET', path: '/api/governor/forecast', auth: 'public', handler: () => ({ body: cached('forecast', () => ({ ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true })) }) },
+    post('/api/governor/forecast', (v) => { const utterance = String(v.utterance ?? '').slice(0, 2000); const hasWin = v.windowMs !== undefined && v.windowMs !== null; if (!utterance.trim() && !hasWin) return cached('forecast', () => ({ ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true })); return forecastGovernorPossibilities(REPO_ROOT, { dataDir, utterance, windowMs: winOf(v.windowMs) }); }),
+    { method: 'GET', path: '/api/topology/all-nodes', auth: 'public', handler: () => ({ body: cached('all-nodes', () => { const { nodes, edges, ...rest } = scanAllMovableNodes(REPO_ROOT); return { ok: true, readOnly: true, ...rest, edgeCount: edges.length }; }) }) },
     post('/api/exoskeleton/translate', (v) => {
       const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: limbsOr(v.availableLimbs, () => collectLimbs().limbs), registry });
       return { contract };

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createExoskeletonRegistry, runTranslationMode, translateSelfState, composeGlobalGoodView, expandPerspectiveSurface } from '../core/cognitive_exoskeleton.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const PHASES = ['observe', 'plan', 'execute', 'verify', 'audit'];
 const SKIP = new Set(['node_modules', '.git', 'data', 'data_review', 'backups', 'dist', 'coverage']);
@@ -22,11 +23,18 @@ function walk(root, dir = '', out = []) {
   return out;
 }
 
+/** 根目录必须存在且是目录，否则显式抛 ROOT_UNREADABLE，不伪装成空仓。 */
+function assertRootReadable(root) {
+  let ok = false; try { ok = fs.statSync(root).isDirectory(); } catch (e) { const err = new Error(`ROOT_UNREADABLE: ${root} (${e?.code ?? e?.message})`); err.code = 'ROOT_UNREADABLE'; throw err; }
+  if (!ok) { const err = new Error(`ROOT_UNREADABLE: ${root} 不是目录`); err.code = 'ROOT_UNREADABLE'; throw err; }
+}
+
 /** 读全仓 .mjs：返回 { files, text, edges }；edges 只认静态相对 import，指向仓内真实文件才算。 */
 function loadGraph(root) {
-  const files = walk(root); const set = new Set(files); const text = new Map(); const edges = [];
+  assertRootReadable(root); const files = walk(root).filter((f) => { try { fs.accessSync(path.join(root, f), fs.constants.R_OK); return true; } catch (e) { noteFault(`topology_fiber.loadGraph:${f}`, e, null); return false; } }); const set = new Set(files); const text = new Map(); const edges = [];
   for (const f of files) {
-    const t = fs.readFileSync(path.join(root, f), 'utf8'); text.set(f, t);
+    let t; try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { noteFault(`topology_fiber.loadGraph:${f}`, e, null); continue; }
+    text.set(f, t);
     for (const m of t.matchAll(IMPORT_RE)) {
       const base = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
       const hit = [base, `${base}.mjs`, `${base}/index.mjs`].find((c) => set.has(c)); if (hit && hit !== f) edges.push({ from: f, to: hit });
@@ -70,6 +78,7 @@ export function createTopologyFiber({ rootDir, dataDir = null, registry = null, 
 
   const plantSentinelWeb = (rootOverride = root) => {
     if (path.resolve(rootOverride) !== root) throw new Error('plantSentinelWeb 的 rootDir 必须与 createTopologyFiber 一致');
+    assertRootReadable(root);
     const { files, text, edges, facts } = state(); const adj = adjacency(files, edges);
     const entries = files.filter((f) => ENTRY_RE.test(text.get(f)) || /^gates\//.test(f) || isTest(f));
     const seeds = ['cage-app/proxy.mjs', ...entries.filter((f) => !isTest(f))].filter((f) => adj.has(f));
@@ -93,7 +102,7 @@ export function createTopologyFiber({ rootDir, dataDir = null, registry = null, 
     if (!PHASES.includes(processPhase)) throw new Error(`processPhase 必须是 ${PHASES.join('/')}，收到 ${processPhase}`);
     const st = state(); const known = st.files.includes(p);
     // 非文件点（API 端点 / 步骤名）：把字面出现过它的文件当作上游引用者
-    const mentions = known ? [] : st.files.filter((f) => st.text.get(f).includes(p));
+    const mentions = known || p.length < 3 ? [] : st.files.filter((f) => st.text.get(f).includes(p));
     const up = known ? [...new Set(st.edges.filter((e) => e.to === p).map((e) => e.from))].sort() : mentions;
     const down = known ? [...new Set(st.edges.filter((e) => e.from === p).map((e) => e.to))].sort() : [];
     const up2 = new Set(); for (const u of up) for (const e of st.edges) if (e.to === u && e.from !== p && !up.includes(e.from)) up2.add(e.from);
@@ -148,10 +157,18 @@ function movWalk(root, dir, out) {
 const movNorm = (p) => String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
 
 /** 扫全仓 8 类可动节点并织异构边：返回 { totalMovableNodes, byKind, nodes: [{id, kind}], edges: [{from, to, kind}] }。 */
+const SCAN_TTL_MS = 10000; const scanCache = new Map();
 export function scanAllMovableNodes(rootDir) {
-  const root = path.resolve(rootDir ?? '.'); const files = []; movWalk(root, '', files);
+  const root = path.resolve(rootDir ?? '.'); assertRootReadable(root);
+  const hit = scanCache.get(root); if (hit && Date.now() - hit.at <= SCAN_TTL_MS) return hit.value;
+  const value = scanAllMovableNodesUncached(root); scanCache.delete(root); scanCache.set(root, { at: Date.now(), value });
+  while (scanCache.size > 16) scanCache.delete(scanCache.keys().next().value);
+  return value;
+}
+function scanAllMovableNodesUncached(root) {
+  const files = []; movWalk(root, '', files);
   const set = new Set(files); const text = new Map(); const kinds = new Map(files.map((f) => [f, movKind(f)]));
-  for (const f of files) { try { text.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { text.set(f, ''); } }
+  for (const f of files) { try { text.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch (e) { noteFault(`topology_fiber.scan:${f}`, e, null); text.set(f, ''); } }
   const seen = new Set(); const edges = [];
   const add = (from, to, kind) => { if (from === to || !set.has(to)) return; const k = `${from}\0${to}`; if (seen.has(k)) return; seen.add(k); edges.push({ from, to, kind }); };
   const codeFiles = files.filter((f) => kinds.get(f) === 'code');
@@ -172,7 +189,7 @@ export function scanAllMovableNodes(rootDir) {
 
 const movGroup = (ids, kindOf) => { const o = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, []])); for (const id of [...ids].sort()) o[kindOf.get(id)].push(id); return o; };
 function movFrozen(root) {
-  try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v)) v.forEach(walkJ); else if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) { out.add(movNorm(k)); walkJ(x); } } }; walkJ(JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8'))); return out; } catch { return new Set(); }
+  try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v)) v.forEach(walkJ); else if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) { out.add(movNorm(k)); walkJ(x); } } }; walkJ(JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8'))); return out; } catch (e) { if (e?.code === 'ENOENT') return new Set(); return noteFault('topology_fiber.frozen', e, new Set()); }
 }
 
 /**
@@ -222,7 +239,7 @@ function tailLines(file, maxBytes = FLUX_TAIL_BYTES) {
     fd = fs.openSync(file, 'r'); const size = fs.fstatSync(fd).size; const len = Math.min(size, maxBytes); const buf = Buffer.alloc(len);
     fs.readSync(fd, buf, 0, len, size - len); const lines = buf.toString('utf8').split(/\r?\n/);
     if (size > len) lines.shift(); return lines.filter((l) => l.trim());
-  } catch { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* 忽略 */ } }
+  } catch { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (e) { noteFault('topology_fiber.close', e, null); } }
 }
 function isErrorEvent(o) {
   const p = o?.payload && typeof o.payload === 'object' ? o.payload : {};

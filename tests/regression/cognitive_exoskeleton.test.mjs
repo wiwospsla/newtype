@@ -446,3 +446,31 @@ test('真实 HTTP：GET / POST /api/governor/forecast 返回 200 且含可能性
     assert.ok(!/https?:\/\//i.test(h), '不得含外链'); assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(h), '不得有 HTML 注入口');
   });
 });
+
+test('D1：scanAllMovableNodes / plantSentinelWeb 对不存在目录必抛 ROOT_UNREADABLE，不伪装成功', () => {
+  const ghost = path.join(os.tmpdir(), `exo-ghost-${Date.now()}-nope`);
+  assert.throws(() => scanAllMovableNodes(ghost), (e) => e.code === 'ROOT_UNREADABLE');
+  const fiber = createTopologyFiber({ rootDir: ghost });
+  assert.throws(() => fiber.plantSentinelWeb(ghost), (e) => e.code === 'ROOT_UNREADABLE');
+});
+
+test('D2/D3：forecastGovernorPossibilities 对空/异常意图不产生负数增量，所有概率严格在 [0.05, 0.95]', () => {
+  for (const utterance of ['', '   ', '??', '修改 workspace_ui.html 并补测试，然后同步文档，再跑门禁']) {
+    const r = forecastGovernorPossibilities(ROOT, { dataDir: mk('exo-fc-'), utterance });
+    assert.ok(r.possibilities.length >= 1);
+    for (const x of r.possibilities) assert.ok(Number.isFinite(x.probability) && x.probability >= 0.05 && x.probability <= 0.95, `${x.id}=${x.probability}`);
+    for (const x of r.predictions.nextLikelyFailureModes) assert.ok(x.likelihood >= 0.05 && x.likelihood <= 0.95, x.mode);
+  }
+});
+
+test('D4：attachPoint({ point: "a" }) 短虚拟点不扫全仓，upstreamCallers 为空', () => {
+  const fiber = createTopologyFiber({ rootDir: ROOT });
+  const a = fiber.attachPoint({ point: 'a' }); assert.equal(a.pointKind, 'virtual'); assert.equal(a.tactile.upstreamCallers.length, 0);
+});
+
+test('工业级 DoS 防护：POST /api/governor/translate 发 20000 字符 text 必返回 413 INPUT_TOO_LARGE', async () => {
+  await withApp(async ({ base }) => {
+    const r = await fetch(`${base}/api/governor/translate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'x'.repeat(20000) }) });
+    assert.equal(r.status, 413); const j = await r.json(); assert.equal(j.ok, false); assert.equal(j.error, 'INPUT_TOO_LARGE'); assert.equal(j.maxChars, 16384);
+  });
+});

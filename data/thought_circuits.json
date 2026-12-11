@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-131ecc81",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → edit_file:Error: [MORPH_CAGE_BLOCKED:SANDBOX_LOCK] 当前笼子形态禁止调用",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\":\"queryExperienceTree\"}）踩雷：cage-app/exp_tree.mjs:151: export function queryExperienceTree(dataDir"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "131ecc81e7e4",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:32:05.025Z",
-    "hits": 0
-  },
-  {
     "id": "tc-0d9ef688",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/deepseek_4_realworld_scenarios.test.mjs、TEST_NOT_GREEN。连续 2 步没",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5707,5 +5679,34 @@
     "ts": "2026-12-11T05:57:35.117Z",
     "hits": 20,
     "lastHitAt": "2026-12-11T06:01:48.285Z"
+  },
+  {
+    "id": "tc-44561d33",
+    "problemType": "同类问题：请直接读取 data/claude_task_industrial_perf_and_ds_d1d4.md，严格按全部 3 项要求完成工业级 TTL 缓存性能优化 + 413 超大输入拦截 + DS",
+    "triggerPattern": "请直接读取|data|claude_task_industrial_perf_and_ds_d1d4\\.md|严格按全部|项要求完成工|业级",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_industrial_perf_and）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_industrial_perf_and_ds_d1"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cat cage-app/topology_fiber.mjs; cat cage-app/governor_forecast.mjs",
+    "conclusionHash": "300aeb251023",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "44561d3314e7",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T06:22:57.094Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-11T06:24:25.106Z"
   }
 ]
