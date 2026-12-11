@@ -106,7 +106,8 @@ test('③ 真网关：mode-plan / /workspace 页面接线 / governor reply 带 t
   assert.ok(!/https?:\/\//.test(h), '无外链/CDN'); assert.ok(!/outline\s*:\s*none/i.test(h), '不得有 outline:none'); assert.ok(h.includes(':focus-visible'));
   assert.ok(/class="skel"[^>]*><i><\/i><i><\/i><i><\/i><\/div>/.test(h), '3 行骨架屏');
   assert.ok(h.includes("e.key === 'Escape'") && h.includes("addEventListener('click', closeAll)") && h.includes('e.target === m'), '弹窗三重必关');
-  assert.ok(!/<script[^>]+src=|<link[^>]+href=/i.test(h));
+  assert.ok(!/<script[^>]+\bsrc\s*=\s*["'](?!\/assets\/newtype_shell\.js["'])/i.test(h) && !/<script[^>]+\bsrc\s*=\s*(?!["'])/i.test(h), '仅允许同源 /assets/newtype_shell.js 的 <script src>');
+  assert.ok(!/<link[^>]+\bhref\s*=\s*["'](?!\/assets\/newtype_theme\.css["'])/i.test(h) && !/<link[^>]+\bhref\s*=\s*(?!["'])/i.test(h), '仅允许同源 /assets/newtype_theme.css 的 <link href>');
 
   await ok('POST', '/api/user/persona', { utterance: '其实我喜欢骑行，说白了就是想快点' });
   const fast = await ok('POST', '/api/governor/reply', { text: '看看进度', level: 'L0' });

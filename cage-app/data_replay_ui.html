@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据上传与过程复盘 · NewType</title>
+<link rel="stylesheet" href="/assets/newtype_theme.css">
+<script defer src="/assets/newtype_shell.js"></script>
+<style>
+  .dr-drop{border:2px dashed var(--nt-line);border-radius:var(--nt-r);padding:18px 10px;text-align:center;color:var(--nt-muted);cursor:pointer;transition:border-color var(--nt-dur),background var(--nt-dur)}
+  .dr-drop:hover,.dr-drop.over,.dr-drop:focus-visible{border-color:var(--nt-brand);background:var(--nt-brand-soft);color:var(--nt-fg)}
+  .dr-files{list-style:none;margin:6px 0 0;padding:0;font-size:12px}
+  .dr-files li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;border-bottom:1px dashed var(--nt-line)}
+  .dr-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px;color:var(--nt-muted)}
+  .dr-ev{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .dr-rec{border-left:4px solid var(--nt-line)}
+  .dr-rec[data-p="1"]{border-left-color:var(--nt-bad)}.dr-rec[data-p="2"]{border-left-color:var(--nt-warn)}.dr-rec[data-p="3"]{border-left-color:var(--nt-brand)}
+  .dr-ledger{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .dr-ledger>div{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:4px 8px;font-size:12px;font-family:var(--nt-mono)}
+  .dr-ledger>div.miss{border-color:var(--nt-bad);background:var(--nt-bad-soft);color:var(--nt-bad-ink)}
+  .dr-sec{margin-top:16px;padding-top:10px;border-top:2px solid var(--nt-line)}
+  .dr-sec h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+</style>
+</head>
+<body class="nt-page">
+<div id="nt-shell"></div>
+<main class="nt-main">
+  <div class="nt-pagehead">
+    <div><h1>数据上传与过程复盘</h1><p>拖进任意 JSON / JSONL / 文本日志，或一键读盘当前项目。三段全景：发生了什么、NewType 做了什么、哪里可以优化。原文都在，点节点可看完整详情。</p></div>
+    <div class="nt-row"><span class="nt-badge" id="drState">空闲</span></div>
+  </div>
+
+  <div class="nt-tri">
+    <section class="nt-col" data-role="input" aria-labelledby="drInH">
+      <div class="nt-col-h"><span>INPUT</span><b id="drInH">上传、粘贴或读盘</b></div>
+      <div class="dr-drop" id="drDrop" role="button" tabindex="0" aria-label="拖拽文件到此处，或按回车选择文件">拖拽 JSON / JSONL / 文本文件到这里<br><span style="font-size:12px">或点击选择（可多选，合计不超过 480 KB）</span></div>
+      <input type="file" id="drFile" multiple accept=".json,.jsonl,.ndjson,.txt,.log,.md,.csv,text/*,application/json" hidden>
+      <ul class="dr-files" id="drFiles"></ul>
+      <label class="nt-f" for="drText">或直接粘贴文本 / JSON / JSONL</label>
+      <textarea id="drText" rows="8" spellcheck="false" placeholder='{"kind":"route","name":"/api/x","status":"bad","durMs":900}'></textarea>
+      <div class="nt-row" style="margin-top:10px">
+        <button class="primary" id="drScan" type="button">一键读盘分析当前项目（含收集器全节点）</button>
+        <button id="drGo" type="button">分析上传 / 粘贴内容</button>
+      </div>
+      <p class="nt-mute" style="font-size:12px;margin:8px 0 0">读盘会读取 collector_events、execution_receipts、decisions、plane_events 的尾部 512 KB 与 BUGLOG.yaml。文本经脱敏后展示。</p>
+    </section>
+
+    <section class="nt-col" data-role="params" aria-labelledby="drPrH">
+      <div class="nt-col-h"><span>PARAMS</span><b id="drPrH">联动与过滤</b></div>
+      <label class="nt-switch"><input type="checkbox" id="drLocal" checked> 联动本地项目盘面（readLocalProject）</label>
+      <label class="nt-f">步骤过滤</label>
+      <div class="nt-pills" id="drFilter" role="group" aria-label="步骤过滤"></div>
+      <label class="nt-f" for="drSlow">慢节点阈值（ms）<span class="nt-val" id="drSlowV">500</span></label>
+      <input type="range" id="drSlow" min="50" max="5000" step="50" value="500">
+      <label class="nt-f" for="drKw">关键词搜索（kind / name / 摘要 / 原文）</label>
+      <input type="search" id="drKw" placeholder="例如 proxy、timeout、l2" autocomplete="off">
+      <label class="nt-switch"><input type="checkbox" id="drPoll" checked> 实时运行列表每 5 秒刷新</label>
+      <label class="nt-f" for="drLimit">运行列表条数<span class="nt-val" id="drLimitV">30</span></label>
+      <input type="range" id="drLimit" min="5" max="100" step="5" value="30">
+    </section>
+
+    <section class="nt-col" data-role="output" aria-labelledby="drOutH">
+      <div class="nt-col-h"><span>OUTPUT</span><b id="drOutH">三段全景</b></div>
+      <div class="nt-tabs" id="drTabs" role="tablist" aria-label="三段全景"></div>
+      <div id="drMeta" class="dr-meta"></div>
+      <div id="drBody" role="tabpanel" aria-live="polite"><div class="nt-empty">拖入文件，或点「一键读盘分析当前项目」。</div></div>
+      <div class="nt-row" style="margin-top:10px">
+        <button id="drReplay" type="button" disabled>重新分析上一次</button>
+        <button id="drCopy" type="button" disabled>复制本次分析原文 JSON</button>
+      </div>
+
+      <div class="dr-sec"><h2><span>收集器实时运行列表</span><button class="sm" id="drRunsBtn" type="button">立即刷新</button></h2>
+        <div id="drHealth"></div><div id="drRuns"><div class="nt-empty">加载中…</div></div></div>
+      <div class="dr-sec"><h2><span>历史复盘记录</span><button class="sm" id="drHistBtn" type="button">刷新</button></h2>
+        <div id="drHist"><div class="nt-empty">加载中…</div></div></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_BYTES = 480 * 1024; // 服务端 body 上限 512KB，留出 JSON 包装余量
+  var TABS = [['what', '① 发生了什么'], ['did', '② NewType 发生了什么'], ['opt', '③ 哪里可以优化']];
+  var FILTERS = [['all', '全部'], ['bad', '仅异常'], ['slow', '仅慢节点']];
+  var st = { tab: 'what', filter: 'all', files: [], result: null, last: null, pollTimer: null };
+  var E; // NT.el，DOMContentLoaded 后赋值
+
+  function setState(t, s) { var b = $('drState'); b.textContent = t; b.className = 'nt-badge' + (s ? ' ' + s : ''); }
+  function fmtKB(n) { return (n / 1024).toFixed(1) + ' KB'; }
+  function totalBytes() { return st.files.reduce(function (a, f) { return a + f.content.length; }, 0) + $('drText').value.length; }
+
+  // ---------- 上传：只读文本，不执行；每个文件 FileReader.readAsText ----------
+  function addFiles(list) {
+    Array.prototype.slice.call(list).forEach(function (f) {
+      var rd = new FileReader();
+      rd.onload = function () { st.files.push({ name: f.name, content: String(rd.result || '') }); paintFiles(); };
+      rd.onerror = function () { setState('读取失败：' + f.name, 'bad'); };
+      rd.readAsText(f);
+    });
+  }
+  function paintFiles() {
+    var ul = NT.clear($('drFiles'));
+    st.files.forEach(function (f, i) {
+      var li = E('li'); li.appendChild(E('span', 'nt-mono', f.name + ' · ' + fmtKB(f.content.length)));
+      var b = E('button', 'sm', '移除', { type: 'button' }); b.addEventListener('click', function () { st.files.splice(i, 1); paintFiles(); }); li.appendChild(b); ul.appendChild(li);
+    });
+    if (st.files.length) { var t = E('li'); t.appendChild(E('b', totalBytes() > MAX_BYTES ? 'nt-bad' : null, '合计 ' + fmtKB(totalBytes()) + ' / ' + fmtKB(MAX_BYTES))); ul.appendChild(t); }
+  }
+
+  // ---------- 分析请求 ----------
+  function analyze(opts) {
+    var body = { readLocalProject: opts.local, uploadedText: opts.text };
+    if (opts.files.length) body.uploadedData = { files: opts.files };
+    if (opts.size > MAX_BYTES) { setState('内容过大', 'bad'); NT.clear($('drBody')).appendChild(E('div', 'nt-err', '上传内容 ' + fmtKB(opts.size) + ' 超过 ' + fmtKB(MAX_BYTES) + '（服务端上限 512 KB）。请拆分文件或移除部分内容。')); return Promise.resolve(); }
+    setState('分析中…', 'warn'); $('drScan').disabled = $('drGo').disabled = true; var t0 = performance.now();
+    return NT.post('/api/replay/analyze', body).then(function (d) { return { d: d, err: null }; }, function (e) { return { d: null, err: String(e && e.message || e) }; }).then(function (r) {
+      var d = r.d, failed = !d || d.ok === false || d.error || d.httpStatus >= 400;
+      st.result = { data: d || { ok: false, error: r.err }, ms: Math.round(performance.now() - t0), body: body, failed: !!failed };
+      st.last = opts; setState(failed ? '分析失败' : '完成 ' + ((d.whatHappened || {}).totalEvents || 0) + ' 个节点', failed ? 'bad' : 'ok');
+      $('drScan').disabled = $('drGo').disabled = false; $('drReplay').disabled = $('drCopy').disabled = false; renderTabs(); renderBody(); loadHistory(); loadRuns();
+    });
+  }
+  function optsFromForm(localOnly) { return localOnly ? { local: true, text: '', files: [], size: 0 } : { local: $('drLocal').checked, text: $('drText').value, files: st.files.slice(), size: totalBytes() }; }
+
+  // ---------- 过滤（只作用于显示，不改原始结果） ----------
+  function keep(s) {
+    var slow = +$('drSlow').value, kw = $('drKw').value.trim().toLowerCase();
+    if (st.filter === 'bad' && s.status !== 'bad') return false;
+    if (st.filter === 'slow' && !(s.durMs > slow)) return false;
+    if (kw && (s.kind + ' ' + s.name + ' ' + s.summary + ' ' + s.rawDetail).toLowerCase().indexOf(kw) < 0) return false;
+    return true;
+  }
+  // ---------- 渲染助手 ----------
+  function stat(pairs) { var s = E('div', 'nt-stat'); pairs.forEach(function (p) { var c = E('div'); c.appendChild(E('b', null, p[1] == null ? '—' : p[1])); c.appendChild(E('span', null, p[0])); s.appendChild(c); }); return s; }
+  function drawerBtn(nodeId, label) { if (/^step-\d+$/.test(String(nodeId))) return NT.badge(label || nodeId, ''); /* 上传数据的临时步骤号不在收集器里，不开抽屉 */ var b =E('button', 'sm', label || nodeId, { type: 'button', title: '打开节点详情抽屉：' + nodeId }); b.addEventListener('click', function () { window.ntOpenNodeDrawer(nodeId); }); return b; }
+  function list(items) { var ul = E('ul'); ul.style.margin = '4px 0'; ul.style.paddingLeft = '18px'; items.forEach(function (x) { ul.appendChild(E('li', null, typeof x === 'string' ? x : NT.pretty(x))); }); return ul; }
+  function lookupDrawable(s) { return !/^step-\d+$/.test(String(s.nodeId)) || /collector/.test(String(s.origin)); }
+
+  function stepFold(s) {
+    var slow = +$('drSlow').value, badges = [NT.badge(s.kind, 'brand')];
+    if (s.durMs > 0) badges.push(NT.badge(s.durMs + ' ms', s.durMs > slow ? 'warn' : ''));
+    badges.push(NT.badge(s.status, s.status === 'bad' ? 'bad' : s.status === 'warn' ? 'warn' : 'ok'));
+    return NT.fold('#' + s.stepIndex + ' ' + s.name + ' — ' + s.summary, function () {
+      var d = E('div'), kv = E('dl', 'nt-kv');
+      [['nodeId', s.nodeId], ['origin', s.origin], ['ts', s.ts == null ? '—' : s.ts]].forEach(function (p) { kv.appendChild(E('dt', null, p[0])); kv.appendChild(E('dd', 'nt-mono', p[1])); });
+      d.appendChild(kv); d.appendChild(E('h3', null, '原文（已脱敏，最多 2000 字符）')); d.appendChild(E('pre', 'nt-pre', s.rawDetail));
+      var sh = E('div', 'nt-sha', 'SHA-256 …'); d.appendChild(sh); NT.sha256(s.rawDetail).then(function (h) { sh.textContent = 'SHA-256 ' + h; }); return d;
+    }, { status: s.status, badges: badges, nodeId: lookupDrawable(s) ? s.nodeId : null });
+  }
+  function groupTree(steps) {
+    var byOrigin = {}; steps.forEach(function (s) { var o = byOrigin[s.origin] = byOrigin[s.origin] || {}; (o[s.kind] = o[s.kind] || []).push(s); });
+    var box = E('div');
+    Object.keys(byOrigin).forEach(function (origin) {
+      var kinds = byOrigin[origin], n = Object.keys(kinds).reduce(function (a, k) { return a + kinds[k].length; }, 0), nb = Object.keys(kinds).reduce(function (a, k) { return a + kinds[k].filter(function (x) { return x.status === 'bad'; }).length; }, 0);
+      box.appendChild(NT.fold(origin, function () {
+        var inner = E('div');
+        Object.keys(kinds).forEach(function (k) {
+          var arr = kinds[k], kb = arr.filter(function (x) { return x.status === 'bad'; }).length;
+          inner.appendChild(NT.fold(k, function () { var w = E('div'); arr.slice(0, 200).forEach(function (s) { w.appendChild(stepFold(s)); }); if (arr.length > 200) w.appendChild(E('div', 'nt-empty', '另有 ' + (arr.length - 200) + ' 步未展开，请用上方过滤或关键词缩小范围')); return w; }, { status: kb ? 'bad' : 'ok', badges: [NT.badge(arr.length + ' 步'), kb ? NT.badge(kb + ' 异常', 'bad') : NT.badge('无异常', 'ok')] }));
+        }); return inner;
+      }, { open: Object.keys(byOrigin).length === 1, status: nb ? 'bad' : 'ok', badges: [NT.badge(n + ' 步'), nb ? NT.badge(nb + ' 异常', 'bad') : NT.badge('无异常', 'ok')] }));
+    }); return box;
+  }
+  function renderWhat(d, b) {
+    var w = d.whatHappened || {}, steps = w.steps || [], shown = steps.filter(keep);
+    b.appendChild(stat([['总节点', w.totalEvents], ['异常', (w.errors || []).length], ['重试环', (w.retries || []).length], ['当前显示', shown.length + ' / ' + steps.length]]));
+    if (w.truncated) b.appendChild(E('div', 'nt-err', '事件超过 5000 条，只保留了最后 5000 条。'));
+    b.appendChild(E('h3', null, '数据来源'));
+    b.appendChild((w.sources || []).length ? list((w.sources || []).map(function (s) { return s.file + ' · ' + s.events + ' 条'; })) : E('div', 'nt-empty', '没有读到任何来源'));
+    if ((w.errors || []).length) { b.appendChild(E('h3', null, '异常节点（点「节点详情」看收集器完整记录）')); w.errors.slice(0, 20).forEach(function (e) { b.appendChild(NT.fold('#' + e.stepIndex + ' ' + e.kind + '/' + e.name + ' — ' + e.summary, e.rawDetail, { status: 'bad', nodeId: /^step-\d+$/.test(String(e.nodeId)) ? null : e.nodeId })); }); }
+    (w.retries || []).forEach(function (r) { var f = NT.fold('高频重试 ' + r.key + ' × ' + r.count, r, { status: 'warn' }); b.appendChild(f); });
+    b.appendChild(E('h3', null, '过程展开树（来源 → 类别 → 步骤 → 原文）'));
+    b.appendChild(shown.length ? groupTree(shown) : E('div', 'nt-empty', steps.length ? '当前过滤条件下没有节点。' : '没有可显示的过程节点。'));
+  }
+  function renderDid(d, b) {
+    var n = d.whatNewtypeDid || {}, cov = n.collectorCoverage || {}, req = cov.requiredKinds || [], got = cov.coveredKinds || [], miss = cov.missingKinds || [];
+    b.appendChild(E('h3', null, '收集器 10 类节点覆盖账本（' + (cov.source === 'live_collector' ? '实时收集器' : '由事件推断') + '）'));
+    b.appendChild(NT.barRow('覆盖', req.length ? got.length / req.length : 0, miss.length ? (miss.length >= 4 ? 'bad' : 'warn') : 'ok', got.length + '/' + (req.length || 10)));
+    var g = E('div', 'dr-ledger'); req.forEach(function (k) { var ok = got.indexOf(k) >= 0, c = E('div', ok ? '' : 'miss'); c.appendChild(E('span', null, k)); c.appendChild(NT.badge(ok ? '已采' : '缺失', ok ? 'ok' : 'bad')); g.appendChild(c); }); b.appendChild(g);
+    if (miss.length) b.appendChild(E('div', 'nt-err', '缺失节点：' + miss.join('、') + '。这些类别还没有真实事件进入收集器。'));
+    var is = n.interceptStats || {}; b.appendChild(E('h3', null, '拦截与放行')); b.appendChild(stat([['拦截', is.blocked], ['放行', is.passed]]));
+    [['L2 规划', n.l2Planning], ['五心自省改道', n.introspectionReroutes], ['泡壁流速', n.bubbleWallFlow]].forEach(function (p) { b.appendChild(NT.fold(p[0] + '（' + (p[1] || []).length + '）', (p[1] || []).length ? list(p[1]) : E('div', 'nt-empty', '本次数据里没有对应事件'), { status: (p[1] || []).length ? 'ok' : null })); });
+    b.appendChild(NT.fold('全局好视图分区', n.goodViewZones == null ? '本次没有读盘，无好视图数据' : n.goodViewZones));
+  }
+  function renderOpt(d, b) {
+    var o = d.whereToOptimize || {}, recs = o.recommendations || [];
+    b.appendChild(E('h3', null, '优化建议（按优先级排序）'));
+    if (!recs.length) b.appendChild(E('div', 'nt-empty', '没有可给的建议。'));
+    recs.forEach(function (r) {
+      var c = E('div', 'nt-card dr-rec', null, { 'data-p': String(r.priority) }), h = E('div', 'nt-row'); h.appendChild(NT.badge('P' + r.priority, r.priority === 1 ? 'bad' : r.priority === 2 ? 'warn' : 'brand')); h.appendChild(E('b', null, r.title)); c.appendChild(h);
+      c.appendChild(E('p', 'nt-mute', '依据：' + r.why)); c.appendChild(E('p', null, '动作：' + r.concreteAction));
+      if ((r.evidenceNodes || []).length) { var ev = E('div', 'dr-ev'); ev.appendChild(E('span', 'nt-mute', '证据节点：')); r.evidenceNodes.forEach(function (id) { ev.appendChild(drawerBtn(id)); }); c.appendChild(ev); }
+      b.appendChild(c);
+    });
+    if ((o.slowNodes || []).length) { b.appendChild(E('h3', null, '最慢节点')); o.slowNodes.forEach(function (s) { var r = E('div', 'nt-row'); r.appendChild(NT.badge(s.durMs + ' ms', 'warn')); r.appendChild(E('span', null, s.name)); r.appendChild(drawerBtn(s.nodeId, '详情')); b.appendChild(r); }); }
+    var t = o.tension || {}; if ((t.globalTensions || []).length) b.appendChild(NT.fold('跨视角张力（' + t.globalTensions.length + ' 条，总问题 ' + t.totalIssues + '）', t.globalTensions, { status: 'warn' }));
+    else if (t.error) b.appendChild(E('div', 'nt-err', '张力读取失败：' + t.error));
+  }
+  function renderTabs() {
+    var host = NT.clear($('drTabs'));
+    TABS.forEach(function (t) { var b = E('button', null, t[1], { type: 'button', role: 'tab', 'aria-selected': st.tab === t[0] ? 'true' : 'false' }); b.addEventListener('click', function () { st.tab = t[0]; renderTabs(); renderBody(); }); host.appendChild(b); });
+  }
+  function renderBody() {
+    var body = NT.clear($('drBody')), meta = NT.clear($('drMeta')), r = st.result; if (!r) { body.appendChild(E('div', 'nt-empty', '拖入文件，或点「一键读盘分析当前项目」。')); return; }
+    meta.appendChild(NT.badge(r.failed ? '失败' : '成功', r.failed ? 'bad' : 'ok')); meta.appendChild(E('span', 'nt-mono', 'POST /api/replay/analyze')); meta.appendChild(E('span', null, r.ms + ' ms'));
+    if (r.data && r.data.historyId) meta.appendChild(E('span', 'nt-mono', r.data.historyId));
+    var sha = E('span', 'nt-sha', 'SHA-256 …'); meta.appendChild(sha); NT.sha256(NT.pretty(r.data)).then(function (h) { sha.textContent = 'SHA-256 ' + h.slice(0, 16) + '…'; sha.title = h; });
+    if (r.failed) { body.appendChild(E('div', 'nt-err', '分析失败：' + NT.pretty(r.data && (r.data.error || r.data)))); return; }
+    body.appendChild(NT.fold('本次请求入参（原文，上传内容仅显示长度）', { readLocalProject: r.body.readLocalProject, uploadedTextChars: (r.body.uploadedText || '').length, uploadedFiles: ((r.body.uploadedData || {}).files || []).map(function (f) { return f.name + ' · ' + f.content.length + ' 字符'; }) }));
+    (st.tab === 'what' ? renderWhat : st.tab === 'did' ? renderDid : renderOpt)(r.data, body);
+    body.appendChild(NT.fold('完整原文 JSON', r.data));
+  }
+
+  // ---------- 收集器实时运行列表 ----------
+  function nodeFold(n) {
+    var badges = [NT.badge(n.kind, 'brand'), NT.badge(n.status, n.status === 'bad' ? 'bad' : n.status === 'warn' ? 'warn' : 'ok')]; if (n.durMs) badges.push(NT.badge(n.durMs + ' ms'));
+    return NT.fold(n.name, function () { if (!(n.children || []).length) return E('div', 'nt-mute', '叶子节点。点「节点详情」查看 input / output / 错误原文。'); var w = E('div'); n.children.forEach(function (c) { w.appendChild(nodeFold(c)); }); return w; }, { status: n.status, badges: badges, nodeId: n.nodeId });
+  }
+  function runFold(run) {
+    var badges = [NT.badge(run.nodeCount + ' 节点'), run.bad ? NT.badge(run.bad + ' 异常', 'bad') : NT.badge('无异常', 'ok'), NT.badge(run.totalDurMs + ' ms')];
+    return NT.fold(run.traceId + ' · ' + run.lastTs, function () {
+      var box = E('div'); box.appendChild(E('div', 'nt-mute', '正在拉取 /api/collector/tree …'));
+      NT.get('/api/collector/tree?traceId=' + encodeURIComponent(run.traceId)).then(function (t) {
+        NT.clear(box); if (!t || !t.ok) { box.appendChild(E('div', 'nt-err', '读取失败：' + NT.pretty(t && (t.error || t)))); return; }
+        t.roots.forEach(function (n) { box.appendChild(nodeFold(n)); });
+      }, function (e) { NT.clear(box); box.appendChild(E('div', 'nt-err', '请求失败：' + (e && e.message || e))); }); return box;
+    }, { status: run.bad ? 'bad' : 'ok', badges: badges });
+  }
+  function loadRuns() {
+    var lim = +$('drLimit').value;
+    return Promise.all([NT.get('/api/collector/health'), NT.get('/api/collector/runs?limit=' + lim)]).then(function (rs) {
+      var h = rs[0] || {}, runs = (rs[1] && rs[1].runs) || [], hh = NT.clear($('drHealth'));
+      if (h.requiredKinds) {
+        hh.appendChild(NT.barRow('覆盖率', h.coverageRatio, h.completenessOk ? 'ok' : (h.missingKinds || []).length >= 4 ? 'bad' : 'warn', (h.coveredKinds || []).length + '/' + h.requiredKinds.length));
+        hh.appendChild(NT.fold('10 类节点计数（已记录 ' + h.totalRecorded + '，环内 ' + h.ringCount + '，淘汰 ' + h.droppedCount + '）', function () { var w = E('div'), mx = Math.max.apply(null, h.requiredKinds.map(function (k) { return (h.kindCounts || {})[k] || 0; }).concat([1])); h.requiredKinds.forEach(function (k) { var c = (h.kindCounts || {})[k] || 0; w.appendChild(NT.barRow(k, c / mx, c ? 'ok' : 'bad', String(c))); }); return w; }, { status: h.completenessOk ? 'ok' : 'warn' }));
+        if (h.writeErrors > 0) hh.appendChild(E('div', 'nt-err', '收集器落盘错误 ' + h.writeErrors + ' 次：' + (h.lastWriteError || '')));
+      } else hh.appendChild(E('div', 'nt-err', '收集器健康接口不可用：' + NT.pretty(h)));
+      if ($('drRuns').querySelector('details[open]')) return; // 有展开的运行，不刷新以免折叠掉用户正在看的节点
+      var host = NT.clear($('drRuns')); if (!runs.length) host.appendChild(E('div', 'nt-empty', '收集器里还没有运行记录。'));
+      runs.forEach(function (r) { host.appendChild(runFold(r)); });
+    }, function (e) { NT.clear($('drRuns')).appendChild(E('div', 'nt-err', '请求失败：' + (e && e.message || e))); });
+  }
+  function loadHistory() {
+    return NT.get('/api/replay/history?limit=30').then(function (r) {
+      var host = NT.clear($('drHist')), hist = (r && r.history) || []; if (!hist.length) { host.appendChild(E('div', 'nt-empty', '还没有历史复盘记录。')); return; }
+      hist.forEach(function (h) {
+        var body = E('div'); body.appendChild(stat([['节点', h.totalEvents], ['异常', h.errorCount], ['重试环', h.retryCount], ['建议', h.recommendationCount]]));
+        if ((h.topRecommendations || []).length) { body.appendChild(E('h3', null, '当时的 Top 建议')); body.appendChild(list(h.topRecommendations)); }
+        body.appendChild(NT.fold('来源与原文', h));
+        host.appendChild(NT.fold(h.ts + ' · ' + h.totalEvents + ' 节点', body, { status: h.errorCount ? 'bad' : 'ok', badges: [NT.badge(h.errorCount + ' 异常', h.errorCount ? 'bad' : 'ok'), NT.badge(h.id || '')] }));
+      });
+    }, function (e) { NT.clear($('drHist')).appendChild(E('div', 'nt-err', '请求失败：' + (e && e.message || e))); });
+  }
+  function paintFilter() {
+    var host = NT.clear($('drFilter'));
+    FILTERS.forEach(function (f) { var b = E('button', null, f[1], { type: 'button', 'aria-pressed': st.filter === f[0] ? 'true' : 'false' }); b.addEventListener('click', function () { st.filter = f[0]; paintFilter(); if (st.result && !st.result.failed) renderBody(); }); host.appendChild(b); });
+  }
+  function startPoll() { if (st.pollTimer) clearInterval(st.pollTimer); st.pollTimer = $('drPoll').checked ? setInterval(function () { if (!document.hidden) loadRuns(); }, 5000) : null; }
+
+  document.addEventListener('DOMContentLoaded', function () { // defer 的 shell.js 先于此事件执行，NT 已就绪
+    E = NT.el; var drop = $('drDrop'), input = $('drFile');
+    drop.addEventListener('click', function () { input.click(); });
+    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+    input.addEventListener('change', function () { addFiles(input.files); input.value = ''; });
+    $('drText').addEventListener('input', paintFiles);
+    $('drScan').addEventListener('click', function () { analyze(optsFromForm(true)); });
+    $('drGo').addEventListener('click', function () { var o = optsFromForm(false); if (!o.text.trim() && !o.files.length && !o.local) { setState('没有可分析的内容', 'bad'); return; } analyze(o); });
+    $('drReplay').addEventListener('click', function () { if (st.last) analyze(st.last); });
+    $('drCopy').addEventListener('click', function () { if (st.result) NT.copy(NT.pretty(st.result.data)).then(function () { setState('已复制', 'ok'); }, function () { setState('复制失败', 'bad'); }); });
+    $('drSlow').addEventListener('input', function () { $('drSlowV').textContent = $('drSlow').value; if (st.result && !st.result.failed) renderBody(); });
+    $('drKw').addEventListener('input', function () { if (st.result && !st.result.failed) renderBody(); });
+    $('drLimit').addEventListener('input', function () { $('drLimitV').textContent = $('drLimit').value; });
+    $('drLimit').addEventListener('change', loadRuns); $('drPoll').addEventListener('change', startPoll);
+    $('drRunsBtn').addEventListener('click', function () { NT.clear($('drRuns')); loadRuns(); }); $('drHistBtn').addEventListener('click', loadHistory);
+    paintFilter(); renderTabs(); loadRuns(); loadHistory(); startPoll();
+  });
+})();
+</script>
+</body>
+</html>

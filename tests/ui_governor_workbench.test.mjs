@@ -21,7 +21,7 @@ const ENDPOINTS = ['compass', 'governor-brief', 'microkernel', 'vsm', 'logic', '
 test('① 页面零口令明文、零外部 CDN、内联脚本语法可编译', () => {
   assert.ok(!/warden_token\.txt/i.test(html), '页面不许暴露口令文件路径');
   assert.ok(!/(token|password|secret|api[_-]?key)\s*[:=]\s*['"][A-Za-z0-9_\-]{12,}['"]/i.test(html), '不许有疑似口令/密钥字面量');
-  assert.ok(!/<script[^>]+\bsrc\s*=/i.test(html), '不许有外部 <script src>');
+  assert.ok(!/<script[^>]+\bsrc\s*=\s*["'](?!\/assets\/newtype_shell\.js["'])/i.test(html), '不许有外部 <script src>（仅允许同源共享底座 /assets/newtype_shell.js）');
   assert.ok(!/<link[^>]+href\s*=\s*["']https?:/i.test(html) && !/@import\s+url\(\s*["']?https?:/i.test(html), '不许有外部样式');
   assert.ok(!/(?:src|href)\s*=\s*["']https?:\/\//i.test(html), '不许有外部资源引用');
   const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));

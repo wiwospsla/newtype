@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>NewType</title>
+<link rel='stylesheet' href='/assets/newtype_theme.css'>
+<script defer src='/assets/newtype_shell.js'></script>
 <style>
 :root{--fs:16px;--dur:160ms;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--on-primary:#ffffff;--card:var(--surface);--ink:var(--text);--mute:var(--text-2);--accent:var(--primary);--bad:var(--danger);--bg:#FAF7F2;--surface:#FFFFFF;--text:#2B2622;--text-2:#6B635A;--primary:#B85A22;--line:#E7DFD3;--ctl:#7A7065;--danger:#B91C1C;--sel:#F8E9DC;--soft:#F3EDE2;--bubble:#F1E6D2;--ok:#15803D;--warn:#9A4A0B;--skel-a:#E7DFD3;--skel-b:#F3EDE2;--shadow:0 2px 12px rgba(60,40,20,.06)}
 html[data-theme=warm]{--bg:#FAF7F2;--surface:#FFFFFF;--text:#2B2622;--text-2:#6B635A;--primary:#B85A22;--line:#E7DFD3;--ctl:#7A7065;--danger:#B91C1C;--sel:#F8E9DC;--soft:#F3EDE2;--bubble:#F1E6D2;--ok:#15803D;--warn:#9A4A0B;--skel-a:#E7DFD3;--skel-b:#F3EDE2;--shadow:0 2px 12px rgba(60,40,20,.06)}
@@ -210,6 +212,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}.t
 </style>
 </head>
 <body>
+<div id='nt-shell'></div>
 <header id="appShellTop">
   <button type="button" class="iconBtn" id="drawerBtn" title="导航抽屉" aria-label="打开导航抽屉">☰</button>
   <span class="brand">NewType</span>

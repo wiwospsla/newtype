@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>NewType · 三栏透明工作台</title>
+<link rel='stylesheet' href='/assets/newtype_theme.css'>
+<script defer src='/assets/newtype_shell.js'></script>
 <style>
   :root { --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --fg:#0f172a; --muted:#64748b; --brand:#2563eb; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; }
   * { box-sizing:border-box; }
@@ -56,6 +58,7 @@
 </style>
 </head>
 <body>
+<div id='nt-shell'></div>
 <header id="studioTop">
   <span class="logo">🎛️ NewType 透明工作台</span>
   <input id="studioLocateInput" type="search" autocomplete="off" placeholder="想找啥直接输人话：经验 / 进度 / 红线 / 冲突 / 对账 / 工具 …" aria-label="快速定位模块" />

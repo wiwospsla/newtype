@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>透明白盒笼子面板</title>
+<link rel='stylesheet' href='/assets/newtype_theme.css'>
+<script defer src='/assets/newtype_shell.js'></script>
 <style>
   :root { --bg:#ffffff; --card:#ffffff; --line:#e7e8ea; --fg:#111827; --muted:#8b9098; --brand:#2563eb; --red:#dc2626; }
   * { box-sizing:border-box; }
@@ -115,6 +117,7 @@
 </style>
 </head>
 <body class="easy">
+<div id='nt-shell'></div>
 <section id="summonBar" aria-label="一句话唤起窗口">
   <div id="summonRow">
     <input id="summonInput" type="text" placeholder="说一句你想看啥或哪里不对，如：我要看经验 / 这个不对 / 给我看进度" onkeydown="if(event.key==='Enter')runSummon()" />

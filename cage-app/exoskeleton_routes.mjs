@@ -20,6 +20,9 @@
 // POST /api/go/board   { traceEvents, universe, candidateMoves } → 事件溯源重建唯一盘面（子与空 + 气 + 厚薄先后）
 // POST /api/go/step    { traceEvents, targetFiles, allowedScope, proposedAction, introspectionEnabled, eyes } → selfState(五心) + 真实 nextMove
 // POST /api/go/iterate { issueKey, priorIssueHistory, currentEyes, candidateEyeKey, newValue, pruneTarget, traceBefore, proposedAction } → 改眼不改词 + actionDiff
+// GET  /api/collector/health|runs|tree|node · POST /api/collector/record  全节点数据收集器（本模块的 exoskeleton/governor/go/topology/correspondence/limbs 请求自动记录）
+// POST /api/replay/analyze（512KB 上限）· GET /api/replay/history  上传数据+读盘项目统一过程复盘
+// GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -32,6 +35,9 @@ import { computeSelfState, decideNextMove, reconstructBoardFromTrace, proposeEye
 import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
+import { createDataCollector } from './data_collector_engine.mjs';
+import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +59,10 @@ export function ttlCached(map, key, ttlMs, compute) {
   return value;
 }
 const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
+const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
+const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'] };
+const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb']];
+const REPLAY_MAX_BYTES = 512 * 1024;
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
@@ -76,7 +86,8 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     return { limbs, sourceErrors };
   };
   const fiber = createTopologyFiber({ rootDir: REPO_ROOT, dataDir, registry, limbProvider: () => collectLimbs().limbs });
-  return [
+  const collector = createDataCollector({ dataDir });
+  const routes = [
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
     { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => cached('web', () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; }) },
@@ -140,5 +151,34 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const missingClasses = registry.classes().map((c) => c.id).filter((c) => !covered.includes(c));
       return { body: { ok: true, readOnly: true, extensible: true, allLimbsOpen: true, total: limbs.length, limbs, coveredClasses: covered, missingClasses, expansionHints: missingClasses.map((c) => `可 registerLimb 挂载 ${c} 类肢体`), registry: registry.snapshot(), sourceErrors } };
     } },
+    { method: 'GET', path: '/api/collector/health', auth: 'public', handler: () => ({ body: { ...collector.getHealth(), readOnly: true } }) },
+    { method: 'GET', path: '/api/collector/runs', auth: 'public', handler: (ctx) => ({ body: { ok: true, runs: collector.listRuns({ limit: ctx?.url?.searchParams?.get('limit') }) } }) },
+    { method: 'GET', path: '/api/collector/tree', auth: 'public', handler: (ctx) => { const r = collector.getRunTree(ctx?.url?.searchParams?.get('traceId') ?? ''); return { status: r.ok ? 200 : 404, body: r }; } },
+    { method: 'GET', path: '/api/collector/node', auth: 'public', handler: (ctx) => { const r = collector.getNodeDetail(ctx?.url?.searchParams?.get('nodeId') ?? ''); return { status: r.ok ? 200 : 404, body: r }; } },
+    { method: 'POST', path: '/api/collector/record', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      if (!b.value || typeof b.value !== 'object' || Array.isArray(b.value) || !b.value.kind) return { status: 400, body: { ok: false, error: 'kind 必填' } };
+      return { body: { ok: true, recorded: collector.record({ source: 'api', ...b.value }) } };
+    } },
+    { method: 'POST', path: '/api/replay/analyze', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
+      if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxBytes: REPLAY_MAX_BYTES } };
+      const v = b.value || {};
+      return { body: analyzeUserDataAndProject({ rootDir: REPO_ROOT, dataDir, uploadedData: v.uploadedData ?? null, uploadedText: String(v.uploadedText ?? ''), readLocalProject: v.readLocalProject === true || (v.readLocalProject === undefined && v.uploadedData == null && !v.uploadedText), collector }) };
+    } },
+    { method: 'GET', path: '/api/replay/history', auth: 'public', handler: (ctx) => ({ body: { ok: true, history: listReplayHistory(dataDir, { limit: ctx?.url?.searchParams?.get('limit') }) } }) },
+    ...Object.entries(STATIC).map(([p, [rel, contentType]]) => ({ method: 'GET', path: p, auth: 'public', handler: () => {
+      try { return { text: fs.readFileSync(path.join(APP_DIR, rel), 'utf8'), contentType }; } catch (e) { return { status: 404, body: { ok: false, error: 'asset_missing', path: p } }; }
+    } })),
   ];
+  // 把已有 exoskeleton/governor/go/topology/correspondence/limbs 请求顺手记进收集器（让收集器真实运转）
+  return routes.map((r) => {
+    const kind = KIND_OF.find(([pre]) => r.path.startsWith(pre))?.[1]; if (!kind) return r;
+    return { ...r, handler: async (ctx) => {
+      const t0 = Date.now(); const base = { traceId: String(ctx?.req?.headers?.['x-trace-id'] || ''), kind, name: `${r.method} ${r.path}`, source: 'exoskeleton_routes', input: { query: ctx?.url?.search ?? '' } };
+      if (!base.traceId) delete base.traceId;
+      try { const out = await r.handler(ctx); const bad = (out?.status ?? 200) >= 400 || out?.body?.ok === false; collector.record({ ...base, status: bad ? 'bad' : 'ok', durMs: Date.now() - t0, output: { status: out?.status ?? 200, ok: out?.body?.ok ?? null, error: out?.body?.error ?? null } }); return out; }
+      catch (err) { collector.record({ ...base, status: 'bad', durMs: Date.now() - t0, error: err }); throw err; }
+    } };
+  });
 }

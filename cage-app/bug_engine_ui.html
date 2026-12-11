@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bug 排查引擎 · NewType</title>
+<link rel="stylesheet" href="/assets/newtype_theme.css">
+<script defer src="/assets/newtype_shell.js"></script>
+<style>
+  .be-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .be-presets button{font-family:var(--nt-mono);font-size:11px}
+  .be-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px;color:var(--nt-muted)}
+  .be-hist{max-height:150px;overflow:auto;font-size:12px}
+  .be-hist li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed var(--nt-line)}
+  .be-hist ul{list-style:none;margin:0;padding:0}
+</style>
+</head>
+<body class="nt-page">
+<div id="nt-shell"></div>
+<main class="nt-main">
+  <div class="nt-pagehead">
+    <div><h1>Bug 排查引擎</h1><p>选一个目标节点和视角，实时联动 6 个拓扑接口。每一项输入、参数、原文输出都可见，可重放、可撤回。</p></div>
+    <div class="nt-row"><span class="nt-badge" id="beState">空闲</span></div>
+  </div>
+
+  <div class="nt-tri">
+    <section class="nt-col" data-role="input" aria-labelledby="beInH">
+      <div class="nt-col-h"><span>INPUT</span><b id="beInH">目标与触发维度</b></div>
+      <label class="nt-f" for="beNode">目标节点（仓库内相对路径）</label>
+      <input type="text" id="beNode" value="cage-app/proxy.mjs" spellcheck="false" autocomplete="off">
+      <div class="be-presets" id="bePresets" role="group" aria-label="快速预设节点"></div>
+      <label class="nt-f" for="beIntent">拟议改动（供「单点中心调节」使用，可空）</label>
+      <textarea id="beIntent" rows="3" placeholder="例如：把 maxHops 从 3 改成 4，并给 holon 加缓存"></textarea>
+      <label class="nt-f">触发维度</label>
+      <div class="nt-pills" id="beDims" role="group" aria-label="触发维度"></div>
+      <p class="nt-mute" id="beDimHint" style="font-size:12px;margin:8px 0 0"></p>
+    </section>
+
+    <section class="nt-col" data-role="params" aria-labelledby="bePrH">
+      <div class="nt-col-h"><span>PARAMS</span><b id="bePrH">参数开关</b></div>
+      <label class="nt-f" for="beHops">maxHops（涟漪最大跳数）<span class="nt-val" id="beHopsV">3</span></label>
+      <input type="range" id="beHops" min="1" max="4" step="1" value="3">
+      <label class="nt-f" for="beDecay">decay（逐跳衰减）<span class="nt-val" id="beDecayV">0.60</span></label>
+      <input type="range" id="beDecay" min="0.1" max="1" step="0.05" value="0.6">
+      <label class="nt-f" for="beHorizon">horizon（全子视野）<span class="nt-val" id="beHorizonV">3</span></label>
+      <input type="range" id="beHorizon" min="1" max="6" step="1" value="3">
+      <label class="nt-f" for="beZoom">zoom（结果展示缩放）</label>
+      <select id="beZoom"><option value="local">local · 只看命中项</option><option value="focus" selected>focus · 命中 + 邻接</option><option value="global">global · 全量原文</option></select>
+      <label class="nt-switch"><input type="checkbox" id="beAuto"> 改参数后自动重跑当前维度</label>
+      <div class="nt-row" style="margin-top:10px">
+        <button class="primary" id="beRun" type="button">运行当前维度</button>
+        <button id="beStep" type="button" title="只跑当前打开的页签对应接口">单步试跑当前页签</button>
+      </div>
+    </section>
+
+    <section class="nt-col" data-role="output" aria-labelledby="beOutH">
+      <div class="nt-col-h"><span>OUTPUT</span><b id="beOutH">结构化结果</b></div>
+      <div class="nt-tabs" id="beTabs" role="tablist" aria-label="结果分区"></div>
+      <div id="beMeta" class="be-meta"></div>
+      <div id="beBody" role="tabpanel" aria-live="polite"><div class="nt-empty">选好目标后点「运行当前维度」。</div></div>
+      <div class="nt-row" style="margin-top:10px">
+        <button id="beReplay" type="button" disabled>重放上一次</button>
+        <button id="beUndo" type="button" disabled>撤回到上一组输入</button>
+        <button id="beCopy" type="button" disabled>复制当前原文 JSON</button>
+      </div>
+      <h3>运行历史（输入+参数快照）</h3>
+      <div class="be-hist"><ul id="beHist"></ul></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var PRESETS = ['cage-app/proxy.mjs', 'core/cognitive_exoskeleton.mjs', 'core/go_player_loop.mjs'];
+  // 每个页签 = 一个接口。dims 里的 tabs 决定该触发维度会跑哪几个。
+  var TABS = {
+    tension: { label: '全局罗生门张力', ep: '/api/exoskeleton/global-view' },
+    d1: { label: '1D 接触吹胀内部态', ep: '/api/topology/adjust' },
+    d2: { label: '2D 因果光锥与回声', ep: '/api/topology/ripple' },
+    d3: { label: '3D 测试墙与无盾泄漏', ep: '/api/topology/web' },
+    holon: { label: '全子可拆闭包与未走走廊', ep: '/api/topology/holon' },
+    hyper: { label: '11 类全息节点', ep: '/api/topology/hypergraph' }
+  };
+  var DIMS = [
+    ['all', '全仓 6 视角好视图', ['tension'], '全局好视图：6 视角罗生门张力清单，不需要目标节点。'],
+    ['cone', '0D-3D 因果光锥涟漪', ['d1', 'd2', 'd3'], '从目标节点出发，依次看 1D 吹胀、2D 光锥、3D 测试墙。'],
+    ['holon', '全子多步边界包络', ['holon'], '计算目标节点的可拆闭包与未走走廊（用 horizon）。'],
+    ['center', '单点中心调节', ['d1'], '只对目标节点做中心调节，结合「拟议改动」。'],
+    ['holo11', '11 类全息节点', ['hyper'], '全仓超图格，列出 11 类全息节点与样本超边。']
+  ];
+  var st = { dim: 'cone', tab: 'tension', results: {}, hist: [], last: null };
+  var NEEDS_NODE = { d1: 1, d2: 1, holon: 1 };
+
+  function snapshot() { return { node: $('beNode').value.trim(), intent: $('beIntent').value, hops: +$('beHops').value, decay: +$('beDecay').value, horizon: +$('beHorizon').value, zoom: $('beZoom').value, dim: st.dim }; }
+  function restore(s) {
+    $('beNode').value = s.node; $('beIntent').value = s.intent; $('beHops').value = s.hops; $('beDecay').value = s.decay; $('beHorizon').value = s.horizon; $('beZoom').value = s.zoom;
+    setDim(s.dim, true); syncLabels();
+  }
+  function syncLabels() { $('beHopsV').textContent = $('beHops').value; $('beDecayV').textContent = (+$('beDecay').value).toFixed(2); $('beHorizonV').textContent = $('beHorizon').value; }
+  function setState(t, s) { var b = $('beState'); b.textContent = t; b.className = 'nt-badge' + (s ? ' ' + s : ''); }
+
+  function request(tab, s) {
+    var t0 = performance.now(); var ep = TABS[tab].ep; var body = null, p;
+    if (tab === 'tension' || tab === 'd3' || tab === 'hyper') p = NT.get(ep);
+    else {
+      if (!s.node) return Promise.resolve({ tab: tab, ep: ep, ms: 0, data: { ok: false, error: '该维度需要先填写目标节点' }, input: null });
+      body = tab === 'd1' ? { node: s.node, changeIntent: s.intent } : tab === 'd2' ? { node: s.node, maxHops: s.hops, decay: s.decay } : { node: s.node, horizon: s.horizon };
+      p = NT.post(ep, body);
+    }
+    return p.then(function (data) { return { tab: tab, ep: ep, ms: Math.round(performance.now() - t0), data: data, input: body }; },
+      function (e) { return { tab: tab, ep: ep, ms: Math.round(performance.now() - t0), data: { ok: false, error: String(e && e.message || e) }, input: body }; });
+  }
+  function runTabs(tabs, s) {
+    setState('运行中…', 'warn'); $('beRun').disabled = $('beStep').disabled = true;
+    return Promise.all(tabs.map(function (t) { return request(t, s); })).then(function (rs) {
+      rs.forEach(function (r) { st.results[r.tab] = r; });
+      var bad = rs.filter(function (r) { return !r.data || r.data.ok === false || r.data.error; }).length;
+      setState(bad ? bad + ' 项失败' : '完成 ' + rs.length + ' 项', bad ? 'bad' : 'ok');
+      st.last = { s: s, tabs: tabs.slice() };
+      st.hist.push({ t: new Date().toLocaleTimeString(), s: s, tabs: tabs.slice(), bad: bad }); renderHist();
+      $('beReplay').disabled = false; $('beCopy').disabled = false; $('beUndo').disabled = st.hist.length < 2;
+      if (tabs.indexOf(st.tab) < 0) st.tab = tabs[0];
+      renderTabs(); renderBody();
+    }).then(function () { $('beRun').disabled = $('beStep').disabled = false; });
+  }
+
+  function renderTabs() {
+    var host = NT.clear($('beTabs'));
+    Object.keys(TABS).forEach(function (k) {
+      var b = NT.el('button', null, TABS[k].label, { type: 'button', role: 'tab', 'aria-selected': st.tab === k ? 'true' : 'false' });
+      var r = st.results[k]; if (r) { var bad = r.data && (r.data.ok === false || r.data.error); b.appendChild(NT.badge(bad ? '!' : '✓', bad ? 'bad' : 'ok')); }
+      b.addEventListener('click', function () { st.tab = k; renderTabs(); renderBody(); }); host.appendChild(b);
+    });
+  }
+  // 按 zoom 裁剪：local 只留标量+前 5 项；focus 前 20；global 原文全量
+  function zoomCut(v, zoom) {
+    var lim = zoom === 'local' ? 5 : zoom === 'focus' ? 20 : Infinity; if (lim === Infinity) return v;
+    if (Array.isArray(v)) return v.slice(0, lim);
+    if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = zoomCut(v[k], zoom); }); return o; }
+    return v;
+  }
+  function renderBody() {
+    var body = NT.clear($('beBody')), meta = NT.clear($('beMeta')); var r = st.results[st.tab];
+    if (!r) { body.appendChild(NT.el('div', 'nt-empty', '「' + TABS[st.tab].label + '」还没有结果。当前触发维度不包含此页签时，可点「单步试跑当前页签」。')); return; }
+    var d = r.data || {}; var failed = d.ok === false || d.error;
+    meta.appendChild(NT.badge(failed ? '失败' : '成功', failed ? 'bad' : 'ok')); meta.appendChild(NT.el('span', null, r.ep)); meta.appendChild(NT.el('span', null, r.ms + ' ms'));
+    var sha = NT.el('span', 'nt-sha', 'SHA-256 …'); meta.appendChild(sha); NT.sha256(NT.pretty(d)).then(function (h) { sha.textContent = 'SHA-256 ' + h.slice(0, 16) + '…'; sha.title = h; });
+    if (failed) body.appendChild(NT.el('div', 'nt-err', '接口报错：' + NT.pretty(d.error || d)));
+    if (st.tab === 'tension' && Array.isArray(d.globalTensions)) {
+      var stat = NT.el('div', 'nt-stat'); [['总问题', d.totalIssues], ['张力条数', d.globalTensions.length], ['扫描文件', d.filesScanned]].forEach(function (p) { var c = NT.el('div'); c.appendChild(NT.el('b', null, p[1] == null ? '—' : p[1])); c.appendChild(NT.el('span', null, p[0])); stat.appendChild(c); });
+      body.appendChild(stat);
+      if (d.perspectiveCounts) { body.appendChild(NT.el('h3', null, '6 视角问题分布')); var mx = Math.max.apply(null, Object.values(d.perspectiveCounts).concat([1])); Object.keys(d.perspectiveCounts).forEach(function (k) { body.appendChild(NT.barRow(k, d.perspectiveCounts[k] / mx, d.perspectiveCounts[k] ? 'warn' : 'ok', String(d.perspectiveCounts[k]))); }); }
+    }
+    if (st.tab === 'd3' && typeof d.coveredRatio === 'number') {
+      body.appendChild(NT.barRow('哨兵网覆盖率', d.coveredRatio, d.coveredRatio > .8 ? 'ok' : d.coveredRatio > .5 ? 'warn' : 'bad'));
+      if (d.trueIslands != null) body.appendChild(NT.el('p', d.trueIslands ? 'nt-warn' : 'nt-ok', '无盾泄漏点（真孤岛）：' + (Array.isArray(d.trueIslands) ? d.trueIslands.length : d.trueIslands)));
+    }
+    body.appendChild(NT.el('h3', null, '结构化原文（zoom=' + $('beZoom').value + '）'));
+    body.appendChild(NT.tree(zoomCut(d, $('beZoom').value), { open: true }));
+    body.appendChild(NT.fold('完整原文 JSON（未裁剪）', d));
+  }
+  function renderHist() {
+    var ul = NT.clear($('beHist')); st.hist.slice(-12).reverse().forEach(function (h, i) {
+      var li = NT.el('li'); li.appendChild(NT.el('span', null, h.t + ' · ' + h.tabs.join('+') + ' · ' + (h.s.node || '—')));
+      var b = NT.el('button', 'sm', '载入', { type: 'button' }); b.addEventListener('click', function () { restore(h.s); }); li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  function setDim(id, silent) {
+    st.dim = id; var host = NT.clear($('beDims'));
+    DIMS.forEach(function (d) { var b = NT.el('button', null, d[1], { type: 'button', 'aria-pressed': d[0] === id ? 'true' : 'false' }); b.addEventListener('click', function () { setDim(d[0]); }); host.appendChild(b); });
+    var cur = DIMS.filter(function (d) { return d[0] === id; })[0]; $('beDimHint').textContent = cur[3] + '（将调用：' + cur[2].map(function (t) { return TABS[t].ep; }).join('、') + '）';
+    if (!silent) st.tab = cur[2][0]; renderTabs();
+  }
+  function run(tabs) {
+    var s = snapshot(); var need = tabs.some(function (t) { return NEEDS_NODE[t]; });
+    if (need && !s.node) { setState('缺目标节点', 'bad'); $('beBody').textContent = ''; $('beBody').appendChild(NT.el('div', 'nt-err', '该维度需要目标节点，请在左栏填写或点预设。')); return Promise.resolve(); }
+    return runTabs(tabs, s);
+  }
+  function dimTabs() { return DIMS.filter(function (d) { return d[0] === st.dim; })[0][2]; }
+
+  document.addEventListener('DOMContentLoaded', function () { // defer 的 shell.js 先于 DOMContentLoaded 执行，此时 NT 已就绪
+  PRESETS.forEach(function (p) { var b = NT.el('button', 'sm', p, { type: 'button' }); b.addEventListener('click', function () { $('beNode').value = p; if ($('beAuto').checked) run(dimTabs()); }); $('bePresets').appendChild(b); });
+  ['beHops', 'beDecay', 'beHorizon'].forEach(function (id) { $(id).addEventListener('input', function () { syncLabels(); }); $(id).addEventListener('change', function () { if ($('beAuto').checked) run(dimTabs()); }); });
+  $('beZoom').addEventListener('change', renderBody);
+  $('beRun').addEventListener('click', function () { run(dimTabs()); });
+  $('beStep').addEventListener('click', function () { run([st.tab]); });
+  $('beReplay').addEventListener('click', function () { if (st.last) runTabs(st.last.tabs, st.last.s); });
+  $('beUndo').addEventListener('click', function () { if (st.hist.length < 2) return; st.hist.pop(); var prev = st.hist[st.hist.length - 1]; restore(prev.s); renderHist(); $('beUndo').disabled = st.hist.length < 2; });
+  $('beCopy').addEventListener('click', function () { var r = st.results[st.tab]; if (r) NT.copy(NT.pretty(r.data)).then(function () { setState('已复制', 'ok'); }, function () { setState('复制失败', 'bad'); }); });
+  syncLabels(); setDim('cone');
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>统御官控制台 · NewType</title>
+<link rel="stylesheet" href="/assets/newtype_theme.css">
+<script defer src="/assets/newtype_shell.js"></script>
+<style>
+  .gv-modes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;background:var(--nt-card);border:1px solid var(--nt-line);border-radius:var(--nt-r)}
+  .gv-modes>b{font-size:12px;color:var(--nt-muted);letter-spacing:.06em}
+  .gv-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .gv-split>div{min-width:0;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:8px}
+  .gv-split>div.mirror{border-color:var(--nt-warn);background:var(--nt-warn-soft)}
+  .gv-split h3{margin-top:0}
+  @media (max-width:900px){.gv-split{grid-template-columns:1fr}}
+  .gv-hearts{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+  .gv-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .gv-diff>div{border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:6px 8px;font-size:12px}
+  .gv-hist{max-height:150px;overflow:auto;font-size:12px}
+  .gv-hist ul{list-style:none;margin:0;padding:0}
+  .gv-hist li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed var(--nt-line)}
+  .gv-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px;color:var(--nt-muted)}
+</style>
+</head>
+<body class="nt-page">
+<div id="nt-shell"></div>
+<main class="nt-main">
+  <div class="nt-pagehead">
+    <div><h1>统御官控制台</h1><p>每个输入、参数和接口原文都摆在台面上。左栏填原话与事件轨迹，中栏拨参数，右栏看 4 个结果分区，可重放、可撤回。</p></div>
+    <div class="nt-row"><span class="nt-badge" id="gvState">空闲</span></div>
+  </div>
+  <div class="gv-modes" role="group" aria-label="统御官分 Mode"><b>MODE</b><div class="nt-pills" id="gvModes"></div><span class="nt-mute" id="gvModeHint" style="font-size:12px"></span></div>
+
+  <div class="nt-tri">
+    <section class="nt-col" data-role="input" aria-labelledby="gvInH">
+      <div class="nt-col-h"><span>INPUT</span><b id="gvInH">原话、红线与事件轨迹</b></div>
+      <label class="nt-f" for="gvText">用户原话指令</label>
+      <textarea id="gvText" rows="3" placeholder="例如：修复 proxy.mjs 的重试逻辑，不要删任何工具，改完必须跑测试">修复 cage-app/proxy.mjs 的重试逻辑，不要删任何工具，改完必须跑测试</textarea>
+      <label class="nt-f" for="gvTaboos">红线禁忌（每行一条）</label>
+      <textarea id="gvTaboos" rows="2" placeholder="不准删工具&#10;不准只改措辞"></textarea>
+      <label class="nt-f" for="gvRead">已读文件（每行一个）</label>
+      <textarea id="gvRead" rows="2" placeholder="cage-app/proxy.mjs"></textarea>
+      <label class="nt-f" for="gvUnread">未读文件（每行一个）</label>
+      <textarea id="gvUnread" rows="2" placeholder="core/mediator_governor.mjs"></textarea>
+      <label class="nt-f" for="gvAction">棋手拟议动作（JSON）</label>
+      <textarea id="gvAction" rows="2" spellcheck="false">{"tool":"finish"}</textarea>
+      <label class="nt-f" for="gvTrace">事件轨迹 traceEvents（JSON 数组）</label>
+      <textarea id="gvTrace" rows="5" spellcheck="false">[{"type":"edit","target":"cage-app/proxy.mjs"},{"type":"edit","target":"cage-app/proxy.mjs"}]</textarea>
+      <label class="nt-f" for="gvReason">拟议推理（可空，填了才做 4 层思维自省）</label>
+      <textarea id="gvReason" rows="2" placeholder="例如：应该没问题，直接新建一个脚本"></textarea>
+      <label class="nt-f" for="gvPoints">连点圈面的点（每行一个节点路径）</label>
+      <textarea id="gvPoints" rows="2" spellcheck="false">cage-app/proxy.mjs
+core/cognitive_exoskeleton.mjs</textarea>
+    </section>
+
+    <section class="nt-col" data-role="params" aria-labelledby="gvPrH">
+      <div class="nt-col-h"><span>PARAMS</span><b id="gvPrH">开关、档位与改眼</b></div>
+      <label class="nt-switch"><input type="checkbox" id="gvIntro" checked> 棋手五心自省（关 = 原样放行对照组）</label>
+      <label class="nt-switch"><input type="checkbox" id="gvSep" checked> 正常输出与四段论镜分栏</label>
+      <label class="nt-f" for="gvConf">verbalConfidence（口头置信度）<span class="nt-val" id="gvConfV">0.85</span></label>
+      <input type="range" id="gvConf" min="0" max="1" step="0.05" value="0.85">
+      <label class="nt-f">连点圈面缩放档位</label>
+      <div class="nt-pills" id="gvZoom" role="group" aria-label="缩放档位"></div>
+      <label class="nt-f" for="gvRadius">圈面半径 radius<span class="nt-val" id="gvRadiusV">1</span></label>
+      <input type="range" id="gvRadius" min="1" max="3" step="1" value="1">
+      <label class="nt-f" for="gvWin">预测窗口 windowMs（分钟）<span class="nt-val" id="gvWinV">60</span></label>
+      <input type="range" id="gvWin" min="5" max="1440" step="5" value="60">
+      <h3>改眼单参数调整器（一局只改一个眼）</h3>
+      <label class="nt-f" for="gvIssue">issueKey（本局问题标识）</label>
+      <input type="text" id="gvIssue" placeholder="例如 proxy-retry-loop" autocomplete="off">
+      <label class="nt-f" for="gvEye">选眼键</label>
+      <select id="gvEye"></select>
+      <label class="nt-f" for="gvEyeVal">新阈值（整数 ≥ 1，且不同于当前值）</label>
+      <input type="number" id="gvEyeVal" min="1" step="1" value="1">
+      <label class="nt-f" for="gvPrune">弃子 pruneTarget（可空）</label>
+      <input type="text" id="gvPrune" placeholder="要放弃的旧规则或路径" autocomplete="off">
+      <label class="nt-switch"><input type="checkbox" id="gvRepeat"> 该 issue 之前已出现过（复发则禁止加规则）</label>
+      <div class="nt-row" style="margin-top:10px">
+        <button class="primary" id="gvRun" type="button">运行 4 个分区</button>
+        <button id="gvOne" type="button">只跑当前分区</button>
+      </div>
+    </section>
+
+    <section class="nt-col" data-role="output" aria-labelledby="gvOutH">
+      <div class="nt-col-h"><span>OUTPUT</span><b id="gvOutH">4 个结果分区</b></div>
+      <div class="nt-tabs" id="gvTabs" role="tablist" aria-label="结果分区"></div>
+      <div id="gvMeta" class="gv-meta"></div>
+      <div id="gvBody" role="tabpanel" aria-live="polite"><div class="nt-empty">选好 Mode 后点「运行 4 个分区」。</div></div>
+      <div class="nt-row" style="margin-top:10px">
+        <button id="gvReplay" type="button" disabled>重放上一次</button>
+        <button id="gvUndo" type="button" disabled>撤回到上一组输入</button>
+        <button id="gvCopy" type="button" disabled>复制当前分区原文 JSON</button>
+      </div>
+      <h3>运行历史（输入+参数快照）</h3>
+      <div class="gv-hist"><ul id="gvHist"></ul></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var MODES = [['all', 'all · 全部 5 Mode', '一次跑完 5 个 Mode，按 Mode 名分键返回'], ['intent', 'intent', '意图：原话翻成可核对的合同'], ['consequence', 'consequence', '后果：改动会波及什么'], ['epistemic', 'epistemic', '认知：哪些是读过的、哪些是猜的'], ['perspective', 'perspective', '视角：换一个立场再看一遍'], ['rectify', 'rectify', '纠偏：偏离原话处怎么拉回']];
+  var EYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
+  var HEARTS = [['haste', '急'], ['fear', '怕'], ['stubborn', '拗'], ['glide', '滑'], ['greed', '贪']];
+  var SECTIONS = [['tr', '① 统御官 Mode 翻译'], ['fc', '② 预测与连点圈面'], ['go', '③ 棋手五心盘面与改眼'], ['ex', '④ 外骨骼与自由肢体']];
+  var FIELDS = ['gvText', 'gvTaboos', 'gvRead', 'gvUnread', 'gvAction', 'gvTrace', 'gvReason', 'gvPoints', 'gvIntro', 'gvSep', 'gvConf', 'gvRadius', 'gvWin', 'gvIssue', 'gvEye', 'gvEyeVal', 'gvPrune', 'gvRepeat'];
+  var st = { mode: 'all', zoom: 'focus', sec: 'tr', res: {}, hist: [], last: null };
+
+  function lines(id) { return $(id).value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  function jsonOf(id, label) { var t = $(id).value.trim(); if (!t) return { v: null }; try { return { v: JSON.parse(t) }; } catch (e) { return { err: label + ' 不是合法 JSON：' + e.message }; } }
+  function snapshot() { var s = { mode: st.mode, zoom: st.zoom }; FIELDS.forEach(function (id) { var n = $(id); s[id] = n.type === 'checkbox' ? n.checked : n.value; }); return s; }
+  function restore(s) { FIELDS.forEach(function (id) { var n = $(id); if (n.type === 'checkbox') n.checked = !!s[id]; else n.value = s[id]; }); st.mode = s.mode; st.zoom = s.zoom; syncLabels(); paintModes(); paintZoom(); }
+  function syncLabels() { $('gvConfV').textContent = (+$('gvConf').value).toFixed(2); $('gvRadiusV').textContent = $('gvRadius').value; $('gvWinV').textContent = $('gvWin').value; }
+  function setState(t, s) { var b = $('gvState'); b.textContent = t; b.className = 'nt-badge' + (s ? ' ' + s : ''); }
+  function isBad(d) { return !d || d.ok === false || !!d.error || d.httpStatus >= 400; }
+
+  // 单次接口调用：不管成败都带回 ep / 耗时 / 入参 / 原文，绝不吞错
+  function call(label, method, ep, body) {
+    var t0 = performance.now();
+    var p = method === 'GET' ? NT.get(ep) : NT.post(ep, body);
+    function pack(data) { return { label: label, ep: ep, method: method, ms: Math.round(performance.now() - t0), input: body || null, data: data }; }
+    return p.then(pack, function (e) { return pack({ ok: false, error: String(e && e.message || e) }); });
+  }
+  function bad(label, msg) { return Promise.resolve({ label: label, ep: '（未发出请求）', method: '-', ms: 0, input: null, data: { ok: false, error: msg } }); }
+
+  function plan(sec, s) {
+    var A = jsonOf('gvAction', '拟议动作'), T = jsonOf('gvTrace', '事件轨迹');
+    var self = { readFiles: lines('gvRead'), unreadFiles: lines('gvUnread') };
+    if (sec === 'tr') {
+      if (!s.gvText.trim()) return [bad('translate', '请先在左栏填写用户原话')];
+      return [call('translate', 'POST', '/api/governor/translate', { text: s.gvText, mode: s.mode, userTaboos: lines('gvTaboos'), readFiles: self.readFiles, unreadFiles: self.unreadFiles, verbalConfidence: +s.gvConf, separateFourSlot: s.gvSep })];
+    }
+    if (sec === 'fc') {
+      var pts = lines('gvPoints');
+      return [call('forecast', 'POST', '/api/governor/forecast', { utterance: s.gvText, windowMs: (+s.gvWin) * 60000 }),
+        pts.length ? call('lasso', 'POST', '/api/governor/lasso', { points: pts, zoom: s.zoom, radius: +s.gvRadius, verifiedNodes: self.readFiles }) : bad('lasso', '连点圈面至少需要 1 个点')];
+    }
+    if (sec === 'go') {
+      if (T.err || A.err) return [bad('step', T.err || A.err)];
+      var tr = Array.isArray(T.v) ? T.v : [];
+      var out = [call('step', 'POST', '/api/go/step', { traceEvents: tr, targetFiles: self.readFiles.concat(self.unreadFiles), proposedAction: A.v || {}, introspectionEnabled: s.gvIntro, reasoning: s.gvReason, userGoal: s.gvText }),
+        call('board', 'POST', '/api/go/board', { traceEvents: tr, universe: self.readFiles.concat(self.unreadFiles), candidateMoves: A.v ? [A.v] : [] })];
+      if (s.gvIssue.trim()) out.push(call('iterate', 'POST', '/api/go/iterate', { issueKey: s.gvIssue.trim(), priorIssueHistory: s.gvRepeat ? [{ issueKey: s.gvIssue.trim() }] : [], candidateEyeKey: s.gvEye, newValue: Number(s.gvEyeVal), pruneTarget: s.gvPrune.trim() || null, traceBefore: tr, proposedAction: A.v || { tool: 'noop' } }));
+      return out;
+    }
+    return [call('self-check', 'POST', '/api/exoskeleton/self-check', { proposal: s.gvText, readFiles: self.readFiles, unreadFiles: self.unreadFiles, verbalConfidence: +s.gvConf }),
+      call('limbs', 'GET', '/api/limbs/catalog')];
+  }
+  function runSecs(secs, s) {
+    setState('运行中…', 'warn'); $('gvRun').disabled = $('gvOne').disabled = true;
+    return Promise.all(secs.map(function (sec) { return Promise.all(plan(sec, s)).then(function (rs) { st.res[sec] = rs; }); })).then(function () {
+      var nb = 0; secs.forEach(function (k) { st.res[k].forEach(function (r) { if (isBad(r.data)) nb++; }); });
+      setState(nb ? nb + ' 项失败' : '完成 ' + secs.length + ' 个分区', nb ? 'bad' : 'ok');
+      st.last = { s: s, secs: secs.slice() }; st.hist.push({ t: new Date().toLocaleTimeString(), s: s, secs: secs.slice(), bad: nb }); renderHist();
+      $('gvReplay').disabled = $('gvCopy').disabled = false; $('gvUndo').disabled = st.hist.length < 2; renderTabs(); renderBody();
+    }).then(function () { $('gvRun').disabled = $('gvOne').disabled = false; });
+  }
+  // ---------- 渲染助手（全部 textContent / createElement） ----------
+  var E = NT.el;
+  function lbl(x) { if (x == null) return '—'; if (typeof x !== 'object') return String(x); return String(x.id || x.node || x.name || x.title || x.key || NT.pretty(x).slice(0, 80)); }
+  function stat(pairs) { var s = E('div', 'nt-stat'); pairs.forEach(function (p) { var c = E('div'); c.appendChild(E('b', null, p[1] == null ? '—' : p[1])); c.appendChild(E('span', null, p[0])); s.appendChild(c); }); return s; }
+  function table(heads, rows) {
+    var t = E('table'), h = E('tr'); heads.forEach(function (x) { h.appendChild(E('th', null, x)); }); t.appendChild(h);
+    rows.forEach(function (r) { var tr = E('tr'); r.forEach(function (c) { tr.appendChild(E('td', null, c == null ? '—' : c)); }); t.appendChild(tr); }); return t;
+  }
+  function list(items, cls) { var ul = E('ul'); ul.style.margin = '4px 0'; ul.style.paddingLeft = '18px'; items.forEach(function (x) { ul.appendChild(E('li', cls || null, lbl(x))); }); return ul; }
+  function riskOf(p) { var r = String(p && p.riskLevel || ''); return /high|高|critical/i.test(r) ? 'bad' : /mid|medium|中/i.test(r) ? 'warn' : 'ok'; }
+  function pct(v) { return Math.round((Number(v) || 0) * 100) + '%'; }
+
+  function rTranslate(d, b) {
+    if (!d || !('normalOutput' in d)) return;
+    var split = E('div', 'gv-split'), l = E('div'), r = E('div', 'mirror');
+    l.appendChild(E('h3', null, '正常输出（mode = ' + d.mode + '）')); l.appendChild(NT.tree(d.normalOutput, { open: true }));
+    r.appendChild(E('h3', null, '四段论反向翻译镜'));
+    if (d.fourSlotMirror) r.appendChild(NT.tree(d.fourSlotMirror, { open: true })); else r.appendChild(E('div', 'nt-empty', '已关闭分栏：镜内容并入左侧 normalOutput.fourSlot'));
+    split.appendChild(l); split.appendChild(r); b.appendChild(split);
+    var g = d.governorCommitments; if (!g) return;
+    b.appendChild(E('h3', null, '统御官承诺账本'));
+    b.appendChild(stat([['子任务', (g.subTasks || []).length], ['承诺条数', (g.commitmentIds || []).length], ['附带禁忌', (g.attachedTaboos || []).length]]));
+    var row = E('div', 'nt-row'); row.style.marginTop = '6px'; row.appendChild(NT.badge(g.needConfirm ? '需要用户确认' : '无需确认', g.needConfirm ? 'warn' : 'ok')); row.appendChild(E('span', 'nt-mono', 'ledgerId ' + (g.ledgerId || '—'))); b.appendChild(row);
+    if (g.confirmQuestion) b.appendChild(E('div', 'nt-err', '待确认：' + g.confirmQuestion));
+    b.appendChild(NT.fold('承诺账本原文', g));
+  }
+  function rForecast(d, b) {
+    if (!d || !d.possibilities) return;
+    var sg = d.signals || {};
+    b.appendChild(stat([['流态', sg.flowRegime], ['错误率', sg.errorRate], ['在动节点', sg.activeMovers], ['潜在目标', sg.latentTargets]]));
+    if (d.governor && d.governor.needConfirm) b.appendChild(E('div', 'nt-err', '统御官暂停：' + (d.governor.confirmQuestion || '需要确认')));
+    b.appendChild(E('h3', null, '可能性分支（概率 · 风险）'));
+    d.possibilities.forEach(function (p) { var row = NT.barRow(p.title || lbl(p), p.probability, riskOf(p), pct(p.probability)); b.appendChild(row); if (p.triggerCondition) b.appendChild(E('div', 'nt-mute', '触发：' + p.triggerCondition)); if (p.recommendedAction) b.appendChild(E('div', 'nt-mute', '建议：' + p.recommendedAction)); });
+    var pr = d.predictions || {};
+    if ((pr.nextLikelyHotspots || []).length) { b.appendChild(E('h3', null, '下一步热点（dominantTrend：' + (pr.dominantTrend || '—') + '）')); pr.nextLikelyHotspots.forEach(function (h) { b.appendChild(NT.barRow(lbl(h), h.probability, 'warn', pct(h.probability))); }); }
+    if (pr.nextLikelyFailureModes) b.appendChild(NT.fold('可能的故障模式', pr.nextLikelyFailureModes));
+    b.appendChild(E('h3', null, '5 层混合搜 Bug 蓝图'));
+    (d.bugHuntBlueprint || []).forEach(function (L) { var body = E('div'); body.appendChild(E('p', null, L.action)); body.appendChild(L.focus && L.focus.length ? list(L.focus) : E('div', 'nt-mute', '本层没有预选焦点')); b.appendChild(NT.fold(L.name, body, { badges: [NT.badge((L.focus || []).length + ' 焦点', (L.focus || []).length ? 'brand' : '')] })); });
+  }
+  function rLasso(d, b) {
+    if (!d || !d.lassoNodes) return;
+    var red = {}; (d.redFlags || []).forEach(function (x) { red[lbl(x)] = 1; });
+    b.appendChild(E('h3', null, '连点圈面（zoom=' + d.zoom + '，radius=' + d.radius + '）'));
+    b.appendChild(stat([['圈内节点', d.lassoNodes.length], ['连接桥', (d.connectingBridges || []).length], ['标红', (d.redFlags || []).length], ['暂停卡点', (d.pauseCheckpoints || []).length]]));
+    if (d.summary) b.appendChild(E('p', 'nt-mute', d.summary));
+    (d.pauseCheckpoints || []).forEach(function (c) { b.appendChild(E('div', 'nt-err', '暂停卡点：' + NT.pretty(c))); });
+    var sp = d.surfaceProgress;
+    if (sp && sp.totalInLasso) { var vr = sp.verifiedCount / sp.totalInLasso; b.appendChild(NT.barRow('已验证 ' + sp.verifiedCount + '/' + sp.totalInLasso, vr, vr > .8 ? 'ok' : vr > .3 ? 'warn' : 'bad')); b.appendChild(NT.barRow('标红已清 ' + sp.clearedRedFlags + '/' + sp.redFlagCount, sp.redFlagCount ? sp.clearedRedFlags / sp.redFlagCount : 1, sp.clearedRedFlags >= sp.redFlagCount ? 'ok' : 'bad')); }
+    if (sp) b.appendChild(NT.fold('圈面进度原文', sp));
+    d.lassoNodes.slice(0, 60).forEach(function (n) { var f = NT.fold(lbl(n), n, { status: red[lbl(n)] ? 'bad' : null, badges: red[lbl(n)] ? [NT.badge('标红', 'bad')] : [] }); if (red[lbl(n)]) f.classList.add('nt-hit'); b.appendChild(f); });
+    if (d.lassoNodes.length > 60) b.appendChild(E('div', 'nt-empty', '另有 ' + (d.lassoNodes.length - 60) + ' 个节点，见下方完整原文'));
+  }
+  function moveBox(m, title) {
+    var d = E('div'); d.appendChild(E('b', null, title)); m = m || {};
+    d.appendChild(E('div', 'nt-mono', (m.actionType || '—') + ' · ' + (m.tool || '—') + (m.target ? ' → ' + m.target : '')));
+    d.appendChild(E('div', 'nt-mute', m.reason ? '原因：' + m.reason : '无改道原因')); return d;
+  }
+  function rStep(d, b) {
+    var s = d && d.selfState; if (!s) return;
+    b.appendChild(E('h3', null, '五心灯（只信事件流，不信自述）'));
+    var hs = E('div', 'gv-hearts'); HEARTS.forEach(function (h) { var on = s.hearts && s.hearts[h[0]]; hs.appendChild(NT.badge(h[1] + ' ' + h[0] + (on ? ' 亮' : ' 灭'), on ? 'bad' : 'ok')); }); b.appendChild(hs);
+    b.appendChild(stat([['事件数', s.eventCount], ['已读', (s.readFiles || []).length], ['未读目标', (s.unreadTargets || []).length], ['未测编辑', (s.untestedEdits || []).length]]));
+    (s.heartAlerts || []).forEach(function (a) { b.appendChild(NT.fold(a.heart + '：' + a.detail, a, { status: 'bad', badges: [NT.badge('证据序号 ' + (a.evidence || []).join(','), 'brand')] })); });
+    var m = d.nextMove; if (m) { b.appendChild(E('h3', null, '下一步动作（开自省才会真改）')); var row = E('div', 'nt-row'); row.appendChild(NT.badge(m.altered ? '已改道' : '原样放行', m.altered ? 'warn' : 'ok')); b.appendChild(row); b.appendChild(moveBox(m, m.actionType)); }
+    var ta = d.thinkingAudit; if (ta) {
+      b.appendChild(E('h3', null, '4 层思维见证者自省'));
+      var v = E('div', 'nt-row'); v.appendChild(NT.badge(ta.thinkingVerdict, ta.thinkingVerdict === 'CLEAR' ? 'ok' : ta.thinkingVerdict === 'PAUSE_AND_VERIFY' ? 'warn' : 'bad')); v.appendChild(E('span', 'nt-mute', '盲区 ' + ta.blindSpotCount + ' 层')); b.appendChild(v);
+      var L = ta.layers || {}; [['隐含前提', L.hiddenPremises], ['框架惯性', L.frameworkInertia], ['红线背离', L.goalAlignment]].forEach(function (p) { b.appendChild(E('div', 'nt-mute', p[0] + '：' + ((p[1] || []).length ? '' : '无'))); if ((p[1] || []).length) b.appendChild(list(p[1], 'nt-bad')); });
+      b.appendChild(E('div', L.stuckFriction && L.stuckFriction.stuckDetected ? 'nt-bad' : 'nt-mute', '卡顿别扭感：' + (L.stuckFriction && L.stuckFriction.detail || '无')));
+      if (ta.suggestedReframe) b.appendChild(E('div', 'nt-err', '建议重构：' + ta.suggestedReframe));
+    }
+  }
+  function rBoard(d, b) {
+    var bd = d && d.board; if (!bd) return;
+    b.appendChild(E('h3', null, '事件溯源盘面：已落子 / 空点 / 候选着法'));
+    b.appendChild(stat([['已落子', (bd.executed || []).length], ['空点', (bd.unexplored || []).length], ['候选', (bd.moves || []).length], ['事件数', bd.eventCount]]));
+    if ((bd.executed || []).length) b.appendChild(table(['落子', '次数', '末次结果', '错误签名'], bd.executed.map(function (s) { return [s.id, s.count, s.lastOk ? 'ok' : 'FAIL', s.lastErrorSig]; })));
+    if ((bd.unexplored || []).length) { b.appendChild(E('div', 'nt-mute', '空点（还没碰过）：')); b.appendChild(list(bd.unexplored)); }
+    if ((bd.moves || []).length) b.appendChild(table(['着法', '气', '封锁原因', '姿态'], bd.moves.map(function (m) { return [m.tool + ' ' + (m.target || ''), m.liberties && m.liberties.available ? '有气 cost=' + m.liberties.cost : '无气', m.liberties && m.liberties.blockedReason, m.posture && m.posture.initiative]; })));
+  }
+  function rIterate(d, b) {
+    if (!d || !d.actionDiff) return;
+    b.appendChild(E('h3', null, '改眼不改词：一局只改一个眼'));
+    var row = E('div', 'nt-row'); row.appendChild(NT.badge(d.effective ? '动作真的变了' : '动作没变（无效改眼）', d.effective ? 'ok' : 'bad')); row.appendChild(NT.badge(d.repeat ? '复发 issue' : '首次 issue', d.repeat ? 'warn' : 'ok'));
+    if (d.mutated) row.appendChild(E('span', 'nt-mono', d.mutated.key + ': ' + d.mutated.from + ' → ' + d.mutated.to)); b.appendChild(row);
+    var df = E('div', 'gv-diff'); df.appendChild(moveBox(d.actionDiff.beforeMove, '改眼前')); df.appendChild(moveBox(d.actionDiff.afterMove, '改眼后')); b.appendChild(df);
+    if ((d.pruned || []).length) b.appendChild(E('div', 'nt-mute', '弃子：' + d.pruned.join('、')));
+  }
+  function rLimbs(d, b) {
+    if (!d || !d.limbs) return;
+    b.appendChild(E('h3', null, '自由肢体目录'));
+    b.appendChild(stat([['肢体总数', d.total], ['已覆盖类', (d.coveredClasses || []).length], ['缺口类', (d.missingClasses || []).length], ['来源错误', (d.sourceErrors || []).length]]));
+    var cv = E('div', 'nt-row'); cv.style.margin = '6px 0'; (d.coveredClasses || []).forEach(function (c) { cv.appendChild(NT.badge(c, 'ok')); }); (d.missingClasses || []).forEach(function (c) { cv.appendChild(NT.badge('缺 ' + c, 'warn')); }); b.appendChild(cv);
+    if ((d.expansionHints || []).length) b.appendChild(list(d.expansionHints));
+    (d.sourceErrors || []).forEach(function (e) { b.appendChild(E('div', 'nt-err', e)); });
+    var by = {}; d.limbs.forEach(function (l) { (by[l.source || 'unknown'] = by[l.source || 'unknown'] || []).push(l); });
+    Object.keys(by).forEach(function (k) { b.appendChild(NT.fold(k + '（' + by[k].length + '）', table(['id', '名称', '类别'], by[k].map(function (l) { return [l.id, l.name, (l.classes || []).join('、')]; })), { open: by[k].length <= 8 })); });
+  }
+  var RENDER = { translate: rTranslate, forecast: rForecast, lasso: rLasso, step: rStep, board: rBoard, iterate: rIterate, limbs: rLimbs, 'self-check': function (d, b) { if (d && d.mirror) { b.appendChild(E('h3', null, '4 槽反向翻译镜 + 置信度封顶')); b.appendChild(NT.tree(d.mirror, { open: true })); } } };
+  function renderTabs() {
+    var host = NT.clear($('gvTabs'));
+    SECTIONS.forEach(function (S) {
+      var b = E('button', null, S[1], { type: 'button', role: 'tab', 'aria-selected': st.sec === S[0] ? 'true' : 'false' }), rs = st.res[S[0]];
+      if (rs) { var nb = rs.filter(function (r) { return isBad(r.data); }).length; b.appendChild(NT.badge(nb ? nb + ' 失败' : '✓', nb ? 'bad' : 'ok')); }
+      b.addEventListener('click', function () { st.sec = S[0]; renderTabs(); renderBody(); }); host.appendChild(b);
+    });
+  }
+  function renderBody() {
+    var body = NT.clear($('gvBody')); NT.clear($('gvMeta')); var rs = st.res[st.sec];
+    if (!rs) { body.appendChild(E('div', 'nt-empty', '「' + SECTIONS.filter(function (x) { return x[0] === st.sec; })[0][1] + '」还没有结果，点「只跑当前分区」。')); return; }
+    rs.forEach(function (r) {
+      var d = r.data || {}, failed = isBad(d), card = E('div', 'nt-card');
+      var meta = E('div', 'gv-meta'); meta.appendChild(NT.badge(failed ? '失败' : '成功', failed ? 'bad' : 'ok')); meta.appendChild(E('span', 'nt-mono', r.method + ' ' + r.ep)); meta.appendChild(E('span', null, r.ms + ' ms'));
+      var sha = E('span', 'nt-sha', 'SHA-256 …'); meta.appendChild(sha); NT.sha256(NT.pretty(d)).then(function (h) { sha.textContent = 'SHA-256 ' + h.slice(0, 16) + '…'; sha.title = h; });
+      card.appendChild(meta);
+      if (r.input) card.appendChild(NT.fold('本次请求入参（原文）', r.input));
+      if (failed) card.appendChild(E('div', 'nt-err', '接口报错：' + NT.pretty(d.error || d)));
+      else if (RENDER[r.label]) RENDER[r.label](d, card);
+      card.appendChild(NT.fold('完整原文 JSON', d)); body.appendChild(card);
+    });
+  }
+  function renderHist() {
+    var ul = NT.clear($('gvHist'));
+    st.hist.slice(-12).reverse().forEach(function (h) {
+      var li = E('li'); li.appendChild(E('span', null, h.t + ' · ' + h.s.mode + ' · ' + h.secs.join('+') + (h.bad ? ' · ' + h.bad + ' 失败' : '')));
+      var b = E('button', 'sm', '载入', { type: 'button' }); b.addEventListener('click', function () { restore(h.s); }); li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  function paintModes() {
+    var host = NT.clear($('gvModes'));
+    MODES.forEach(function (m) { var b = E('button', null, m[1], { type: 'button', 'aria-pressed': m[0] === st.mode ? 'true' : 'false' }); b.addEventListener('click', function () { st.mode = m[0]; paintModes(); }); host.appendChild(b); });
+    $('gvModeHint').textContent = MODES.filter(function (m) { return m[0] === st.mode; })[0][2];
+  }
+  function paintZoom() {
+    var host = NT.clear($('gvZoom'));
+    ['local', 'focus', 'global'].forEach(function (z) { var b = E('button', null, z, { type: 'button', 'aria-pressed': z === st.zoom ? 'true' : 'false' }); b.addEventListener('click', function () { st.zoom = z; paintZoom(); }); host.appendChild(b); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () { // defer 的 shell.js 先于此事件执行，NT 已就绪
+    EYES.forEach(function (k) { $('gvEye').appendChild(E('option', null, k, { value: k })); });
+    ['gvConf', 'gvRadius', 'gvWin'].forEach(function (id) { $(id).addEventListener('input', syncLabels); });
+    $('gvRun').addEventListener('click', function () { runSecs(SECTIONS.map(function (x) { return x[0]; }), snapshot()); });
+    $('gvOne').addEventListener('click', function () { runSecs([st.sec], snapshot()); });
+    $('gvReplay').addEventListener('click', function () { if (st.last) runSecs(st.last.secs, st.last.s); });
+    $('gvUndo').addEventListener('click', function () { if (st.hist.length < 2) return; st.hist.pop(); restore(st.hist[st.hist.length - 1].s); renderHist(); $('gvUndo').disabled = st.hist.length < 2; });
+    $('gvCopy').addEventListener('click', function () { var rs = st.res[st.sec]; if (rs) NT.copy(NT.pretty(rs.map(function (r) { return { ep: r.ep, input: r.input, data: r.data }; }))).then(function () { setState('已复制', 'ok'); }, function () { setState('复制失败', 'bad'); }); });
+    syncLabels(); paintModes(); paintZoom(); renderTabs();
+  });
+})();
+</script>
+</body>
+</html>

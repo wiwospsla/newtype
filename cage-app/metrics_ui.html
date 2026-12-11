@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>NewType · 认知流动管道监控中心</title>
+<link rel='stylesheet' href='/assets/newtype_theme.css'>
+<script defer src='/assets/newtype_shell.js'></script>
 <style>
   :root { --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --fg:#0f172a; --muted:#475569; --ok:#15803d; --warn:#b45309; --bad:#dc2626; --brand:#2563eb; --sp:8px; }
   * { box-sizing:border-box; }
@@ -76,6 +78,7 @@
 </style>
 </head>
 <body>
+<div id='nt-shell'></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
   <symbol id="i-flow" viewBox="0 0 24 24"><path d="M3 8c3-3 6 3 9 0s6 3 9 0"/><path d="M3 16c3-3 6 3 9 0s6 3 9 0"/></symbol>
   <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
@@ -108,6 +111,13 @@
   </div>
 </header>
 <main>
+  <section class="card" id="waveStrip" aria-label="实时波状态与数据收集器覆盖">
+    <h3><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>实时波状态 · 相位 / 振幅 / 压差<span class="muted" id="wvMeta">等待首帧…</span></h3>
+    <svg id="waveSvg" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="波状态波形图：相位、振幅、压差" style="width:100%;height:120px;background:var(--bg);border:1px solid var(--line);border-radius:8px"></svg>
+    <div class="row" id="wvLegend"><span class="tag info">相位 = 泡壁占比（flow）</span><span class="tag ok">振幅 = 最大蛛网动量（trends）</span><span class="tag warn">压差 = pressureGradient（flow，归一化）</span></div>
+    <div class="s">数据收集器 10 类节点覆盖（GET /api/collector/health，10 秒刷新）：<b id="colMeta">—</b></div>
+    <div id="colBar" role="list" aria-label="收集器 10 类节点覆盖" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px"></div>
+  </section>
   <div role="tablist" aria-label="认知流动管道：外部流速 → 蛛网趋势 → 棋手自省 → 统御翻译预测 → 认知外骨骼 → 对照涟漪全子 → 监控指标" id="tabs">
     <button role="tab" type="button" id="tab-flow" aria-controls="panel-flow" aria-selected="true"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg><span class="no">1</span>外侧流速<i class="lamp" id="lamp-flow"></i></span><span class="live"><b id="kFlow">—</b> · <span id="kPressure">压差 —</span></span></button><span class="link" role="presentation"></span>
     <button role="tab" type="button" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1"><span class="nm"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg><span class="no">2</span>蛛网趋势<i class="lamp" id="lamp-trends"></i></span><span class="live">潜在延伸 <b id="kLatent">—</b> · <span id="kNarrow">狭隘视野：—</span></span></button><span class="link" role="presentation"></span>
@@ -467,7 +477,33 @@ function renderLamps() {
   const top = (S.fc?.possibilities || [])[0]; lamp('forecast', !S.fc ? 'bad' : top && riskOf(top.riskLevel)[0] === 'bad' ? 'bad' : top && riskOf(top.riskLevel)[0] === 'warn' ? 'warn' : 'ok');
   const tr = S.trends?.trajectory; if (tr) { $('tState').textContent = tr.trendState || '—'; $('tTraj').textContent = '帧数 ' + tr.frames + ' · 活跃变化 ' + tr.deltaActive + ' · 错误率变化 ' + tr.deltaErrors + ' · 张力变化 ' + tr.deltaTensions; }
 }
-const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); renderLamps(); };
+const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); renderLamps(); renderWave(); };
+// ---- 实时波状态波形（纯原生 SVG）+ 收集器 10 类节点覆盖条（textContent/setAttribute，不走 HTML 字符串注入） ----
+const WAVE = { phase: [], amp: [], pres: [] }, WAVE_N = 60, SVGNS = 'http:' + '//www.w3.org/2000/svg';
+const num01 = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0; };
+function renderWave() {
+  const f = S.flow, t = S.trends; if (!f && !t) return;
+  const tot = (f?.wallCount || 0) + (f?.interiorCount || 0), pg = Number(f?.worldLocalization?.pressureGradient);
+  const mv = (t?.activeMovers || []).reduce((m, x) => Math.max(m, num01(x.momentum)), 0);
+  WAVE.phase.push(tot ? num01(f.wallCount / tot) : 0); WAVE.amp.push(mv); WAVE.pres.push(Number.isFinite(pg) ? num01(Math.abs(pg)) : 0);
+  for (const k of Object.keys(WAVE)) if (WAVE[k].length > WAVE_N) WAVE[k].shift();
+  const svg = $('waveSvg'), kids = [];
+  for (const [arr, color] of [[WAVE.phase, 'var(--brand)'], [WAVE.amp, 'var(--ok)'], [WAVE.pres, 'var(--warn)']]) {
+    const pl = document.createElementNS(SVGNS, 'polyline');
+    pl.setAttribute('points', arr.map((v, i) => (arr.length < 2 ? 0 : i * 600 / (WAVE_N - 1)).toFixed(1) + ',' + (112 - v * 104).toFixed(1)).join(' '));
+    pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', color); pl.setAttribute('stroke-width', '2'); pl.setAttribute('vector-effect', 'non-scaling-stroke'); kids.push(pl);
+  }
+  svg.replaceChildren(...kids);
+  $('wvMeta').textContent = ' 样本 ' + WAVE.phase.length + '/' + WAVE_N + ' · 相位 ' + pct(WAVE.phase.at(-1)) + '% · 振幅 ' + pct(WAVE.amp.at(-1)) + '% · 压差 ' + (Number.isFinite(pg) ? pg : '—');
+}
+async function refreshCollector() {
+  try {
+    const h = await getJson('/api/collector/health'), req = Array.isArray(h.requiredKinds) ? h.requiredKinds : [], cov = new Set(h.coveredKinds || []), counts = h.kindCounts || {};
+    $('colMeta').textContent = cov.size + '/' + (req.length || 10) + (h.completenessOk ? ' 全覆盖' : ' · 缺 ' + (h.missingKinds || []).join('、')); $('colMeta').className = h.completenessOk ? 'ok' : cov.size ? 'warn' : 'bad';
+    $('colBar').replaceChildren(...req.map((k) => { const on = cov.has(k), c = el('div', 'mini ' + (on ? 'ok' : 'bad'), null, el('span', '', (on ? '● ' : '○ ') + k), el('b', '', counts[k] ?? 0)); c.setAttribute('role', 'listitem'); return c; }));
+  } catch (e) { $('colMeta').textContent = '拉取失败：' + (e?.message || e); $('colMeta').className = 'bad'; }
+}
+
 
 let topoBusy = false;
 async function refreshTopo() {
@@ -498,8 +534,8 @@ $('btnForecast').addEventListener('click', runForecast); $('btnLasso').addEventL
 for (const [id, fn] of [['aQuery', runAlign], ['uText', runForecast], ['rNode', runRipple]]) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') fn(); });
 for (const [id, out] of [['rHops', 'rHopsV'], ['rDecay', 'rDecayV'], ['rHorizon', 'rHorV']]) $(id).addEventListener('input', () => { $(out).textContent = $(id).value; });
 $('fFilter').addEventListener('input', renderFlow); $('tFilter').addEventListener('input', renderTrends); $('fcFilter').addEventListener('input', renderForecast); $('rFilter').addEventListener('input', renderRipple);
-refreshMetrics(); refreshTopo();
-setInterval(refreshMetrics, 3000); setInterval(refreshTopo, 20000);
+refreshMetrics(); refreshTopo(); refreshCollector();
+setInterval(refreshMetrics, 3000); setInterval(refreshTopo, 20000); setInterval(refreshCollector, 10000);
 </script>
 <script>
 'use strict';

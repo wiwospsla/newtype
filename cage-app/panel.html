@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>NewType · 管理与 Diff</title>
+<link rel='stylesheet' href='/assets/newtype_theme.css'>
+<script defer src='/assets/newtype_shell.js'></script>
 <style>
   :root { --bg:#f8fafc; --surface:#ffffff; --text:#0f172a; --text-2:#475569; --primary:#2563eb; --danger:#dc2626; --line:#e2e8f0; --ctl:#64748b; --dur:160ms; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --soft:#f1f5f9; --ok:#15803d; --amber:#b45309; --danger-bg:#fef2f2; --danger-line:#fecaca; --danger-text:#b91c1c; --on-primary:#ffffff; }
   @media (prefers-reduced-motion: reduce) { :root { --dur:0ms; } *, *::before, *::after { animation-duration:0ms !important; animation-iteration-count:1 !important; } }
@@ -60,6 +62,7 @@
 </style>
 </head>
 <body>
+<div id='nt-shell'></div>
 <div class="wrap">
   <div class="topbar"><b>🛡️ 管理与 Diff</b><span class="muted" id="upstream">加载中…</span></div>
   <nav class="quickNav" id="quickNav" aria-label="页面直达"><a href="/workspace">✨ 统御台</a><a href="/studio">🎛️ 三栏台</a><a href="/">🔍 简版</a><a href="/metrics">📊 监控</a></nav>
