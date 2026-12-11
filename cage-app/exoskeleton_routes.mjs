@@ -10,6 +10,7 @@
 // GET  /api/topology/pyramid HNSW×Multigrid 三层立体铺点摘要：L0/L1/L2 计数 + L2 全局地标 + 跨层高速边数（只读，15s 缓存）
 // POST /api/topology/navigate 小→大→远 V-Cycle 立体直达：{ from, to? } → vCyclePath / vCycleHops / flatBfsHops / 方位确认（只读）
 // POST /api/governor/lasso 局部/放大连点圈面：{ points, zoom, radius, verifiedNodes } → 圈内节点 + 标红 + 暂停卡点 + 进度（只读）
+// POST /api/correspondence/align 多维分层语义×形状对照：{ query, targetShape, zoom: out|bucket|in, bucketBy: kind|layer|directory, topK } → 语言/形状/拓扑三维对照 + 分桶放大缩小（只读，16384 字符 413）
 // GET  /api/topology/flow  泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
 // GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
 // GET|POST /api/governor/forecast 统御官可能性与预测：3–5 条概率分支 + 热点/故障模式预测 + 5 层混合搜 Bug 蓝图（只读，POST 可带 utterance/windowMs）
@@ -22,6 +23,7 @@ import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
 import { buildMultiscalePyramid, navigateSmallToLarge, lassoFocusSurface } from './multiscale_navigator.mjs';
+import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
 import path from 'node:path';
@@ -50,7 +52,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-    if (tooLarge(b.value, ['text', 'utterance', 'proposal'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+    if (tooLarge(b.value, ['text', 'utterance', 'proposal', 'query'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
   const strs = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
@@ -81,6 +83,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       if (!Array.isArray(v.points) || !strs(v.points).length) throw new Error('points 必须是非空数组');
       const r = lassoFocusSurface(REPO_ROOT, { points: strs(v.points).slice(0, 12), zoom: String(v.zoom ?? 'focus'), radius: Number(v.radius) || 1, verifiedNodes: strs(v.verifiedNodes).slice(0, 500), dataDir }); if (!r.ok) throw new Error(r.error); return r;
     }),
+    post('/api/correspondence/align', (v) => { const r = alignMultiDimCorrespondence(REPO_ROOT, { query: String(v.query ?? ''), targetShape: v.targetShape, zoom: String(v.zoom ?? 'bucket'), bucketBy: String(v.bucketBy ?? 'kind'), topK: Number(v.topK) || 10 }); if (!r.ok) throw new Error(r.error); return r; }),
     { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: cached('flow', () => ({ ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true })) }) },
     { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: cached('trends', () => ({ ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true })) }) },
     { method: 'GET', path: '/api/governor/forecast', auth: 'public', handler: () => ({ body: cached('forecast', () => ({ ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true })) }) },

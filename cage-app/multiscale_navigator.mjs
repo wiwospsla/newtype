@@ -6,6 +6,7 @@ import { scanAllMovableNodes, membraneLayerOf, movFrozen } from './topology_fibe
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const PY_TTL_MS = 10000; const HUBS_PER_CLUSTER = 3; const LANDMARK_COUNT = 8; const PINNED = ['cage-app/proxy.mjs', 'package.json']; const CODE_DIRS = ['core', 'cage-app', 'tools', 'gates'];
 const pyCache = new Map();
@@ -93,7 +94,7 @@ export function navigateSmallToLarge(pyramid, fromNode, toNode = null) {
 }
 
 // ───────── 局部/放大连点圈面：Focus+Context × Semantic Zoom × 暂停/重点标红/进度（只读，不写盘）─────────
-const LASSO_RING_CAP = 40; const LASSO_CORE_CAP = 200; const LASSO_SHELL_CAP = 60; const SEV_RANK = { critical: 0, high: 1, medium: 2 }; const WALL_MOMENTUM = 0.5;
+const LASSO_SEED_CAP = 12; const LASSO_RING_CAP = 40; const LASSO_CORE_CAP = 200; const LASSO_SHELL_CAP = 60; const SEV_RANK = { critical: 0, high: 1, medium: 2 }; const WALL_MOMENTUM = 0.5;
 const tensionCache = new Map();
 function lassoTensions(root) { // file -> { type, priority }；30s 缓存，扫描失败只回传 error，不拦圈面
   const hit = tensionCache.get(root); if (hit && Date.now() - hit.at < 30000) return hit.value;
@@ -110,8 +111,8 @@ function lassoExpand(adj, seeds, hops, cap) {
   return out;
 }
 function lassoRedFlags(root, nodes, kindOf, adj, dataDir) {
-  const frozen = movFrozen(root); const ten = lassoTensions(root); const mom = new Map();
-  try { const t = detectMotionTrends(root, { dataDir }); for (const x of [...t.activeMovers, ...t.latentTargets]) mom.set(x.id, Math.max(mom.get(x.id) ?? 0, x.momentum)); } catch { /* 趋势不可用时不标 ①，不编造动量 */ }
+  const frozen = movFrozen(root); const ten = lassoTensions(root); const mom = new Map(); let momentumError = null;
+  try { const t = detectMotionTrends(root, { dataDir }); for (const x of [...t.activeMovers, ...t.latentTargets]) mom.set(x.id, Math.max(mom.get(x.id) ?? 0, x.momentum)); } catch (e) { momentumError = String(e?.message ?? e); noteFault(`lasso.momentum:${root}`, e, null); /* 趋势不可用：不编造动量，但把错误回传，不让调用方把「检测挂了」当成「没有高动量墙」 */ }
   const flags = [];
   for (const id of nodes) {
     const kind = kindOf.get(id); const layer = membraneLayerOf(id, kind); const add = (k, severity, reasons) => flags.push({ node: id, kind: k, layer, reasons, severity });
@@ -120,7 +121,7 @@ function lassoRedFlags(root, nodes, kindOf, adj, dataDir) {
     const t = ten.map.get(id); if (t) add('CROSS_VIEW_TENSION', t.priority >= 4 ? 'critical' : t.priority >= 3 ? 'high' : 'medium', [`跨视角张力 ${t.type}（优先级 ${t.priority}）`]);
     if (kind === 'code' && ![...(adj.get(id) ?? [])].some((x) => kindOf.get(x) === 'test')) add('BARE_CODE_NO_TEST', 'medium', ['代码节点没有任何绑定测试']);
   }
-  return { flags: flags.sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.node.localeCompare(b.node) || a.kind.localeCompare(b.kind)), tensionError: ten.error };
+  return { flags: flags.sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.node.localeCompare(b.node) || a.kind.localeCompare(b.kind)), tensionError: ten.error, momentumError };
 }
 
 /**
@@ -132,7 +133,7 @@ export function lassoFocusSurface(rootDir, { points = [], zoom = 'focus', radius
   const r = z === 'local' ? 1 : Math.min(3, Math.max(1, Math.floor(Number(radius)) || 1));
   const list = (v) => (Array.isArray(v) ? [...new Set(v.map(norm).filter(Boolean))] : []);
   const pyr = buildMultiscalePyramid(root); const x = idxOf(pyr); const g = scanAllMovableNodes(root); const kindOf = new Map(g.nodes.map((n) => [n.id, n.kind]));
-  const asked = list(points); const seeds = asked.filter((p) => x.adj.has(p)); const unknownPoints = asked.filter((p) => !x.adj.has(p));
+  const asked = list(points); const known = asked.filter((p) => x.adj.has(p)); const seeds = known.slice(0, LASSO_SEED_CAP); const droppedPoints = known.slice(LASSO_SEED_CAP); const unknownPoints = asked.filter((p) => !x.adj.has(p));
   const empty = { ok: false, readOnly: true, rootDir: root, zoom: z, radius: r, points: seeds, unknownPoints, lassoNodes: [], connectingBridges: [], contextShell: [], globalAnchorHubs: [], redFlags: [], pauseCheckpoints: [], surfaceProgress: null };
   if (!seeds.length) return { ...empty, error: asked.length ? `points 全部不在蛛网内: ${asked.join(', ')}` : 'points 不能为空', summary: '没有可圈的有效点' };
   const connectingBridges = []; const bridgeNodes = new Set();
@@ -141,13 +142,13 @@ export function lassoFocusSurface(rootDir, { points = [], zoom = 'focus', radius
     if (nav.ok) { connectingBridges.push({ from: seeds[i], to: seeds[j], path: nav.vCyclePath, hops: nav.vCycleHops, flatBfsHops: nav.flatBfsHops, highPointsVisited: nav.highPointsVisited }); for (const n of nav.vCyclePath) if (!seeds.includes(n)) bridgeNodes.add(n); }
     else connectingBridges.push({ from: seeds[i], to: seeds[j], path: [], hops: null, flatBfsHops: null, highPointsVisited: [], error: nav.error });
   }
-  const base = [...seeds, ...[...bridgeNodes].sort()]; const ring = lassoExpand(x.adj, base, r, LASSO_CORE_CAP - base.length);
-  const coreIds = [...base, ...ring].slice(0, Math.max(LASSO_CORE_CAP, base.length)); const coreSet = new Set(coreIds);
+  const base = [...seeds, ...[...bridgeNodes].sort()].slice(0, LASSO_CORE_CAP); const baseSet = new Set(base); const bridgeTrimmed = bridgeNodes.size + seeds.length > LASSO_CORE_CAP; for (const n of [...bridgeNodes]) if (!baseSet.has(n)) bridgeNodes.delete(n); const ring = lassoExpand(x.adj, base, r, LASSO_CORE_CAP - base.length);
+  const coreIds = [...base, ...ring].slice(0, LASSO_CORE_CAP); const coreSet = new Set(coreIds);
   const contextShell = z === 'focus' ? lassoExpand(x.adj, coreIds, 1, LASSO_SHELL_CAP).filter((n) => !coreSet.has(n)) : [];
   const lassoNodes = coreIds.map((id) => ({ id, kind: kindOf.get(id), layer: membraneLayerOf(id, kindOf.get(id)), role: seeds.includes(id) ? 'seed' : bridgeNodes.has(id) ? 'bridge' : 'ring' }));
   let globalAnchorHubs = [];
   if (z === 'global') { const m = new Map(); for (const id of coreIds) for (const [tier, b] of [['L2', x.nearL2], ['L1', x.nearL1]]) if (b.dist.has(id)) { const a = b.src.get(id); const e = m.get(a) ?? { id: a, tier: x.lmSet.has(a) ? 'L2' : 'L1', kind: kindOf.get(a), covers: 0, minHops: Infinity }; e.covers++; e.minHops = Math.min(e.minHops, b.dist.get(id)); m.set(a, e); } globalAnchorHubs = [...m.values()].sort((a, b) => b.covers - a.covers || a.id.localeCompare(b.id)); }
-  const { flags, tensionError } = lassoRedFlags(root, coreIds, kindOf, x.adj, dataDir);
+  const { flags, tensionError, momentumError } = lassoRedFlags(root, coreIds, kindOf, x.adj, dataDir);
   const verified = new Set(list(verifiedNodes)); const redFlags = flags.map((f) => ({ ...f, cleared: verified.has(f.node) }));
   const seenPause = new Set(); const pauseCheckpoints = [];
   for (const f of redFlags) if ((f.severity === 'critical' || f.severity === 'high') && !f.cleared && !seenPause.has(f.node)) { seenPause.add(f.node); pauseCheckpoints.push({ atNode: f.node, kind: f.kind, severity: f.severity, whyPause: f.reasons.join('；'), requiredCheckBeforeResume: `先用 POST /api/topology/adjust 看 ${f.node} 的 1 跳牵连，跑其绑定测试取基线，核对完把它放进 verifiedNodes 再继续` }); }
@@ -155,5 +156,5 @@ export function lassoFocusSurface(rootDir, { points = [], zoom = 'focus', radius
   const nextRedFlag = redFlags.find((f) => !f.cleared) ?? null;
   const surfaceProgress = { totalInLasso: coreIds.length, verifiedCount, redFlagCount: redNodes.length, clearedRedFlags: clearedNodes.length, remainingRedFlags: redNodes.length - clearedNodes.length, progressRatio: coreIds.length ? Math.round((verifiedCount / coreIds.length) * 1000) / 1000 : 0, shouldPause: pauseCheckpoints.length > 0, nextRedFlag };
   const summary = `${z} 圈面：${seeds.length} 点 + ${bridgeNodes.size} 桥接 → 圈内 ${coreIds.length} 节点${contextShell.length ? `（上下文壳 ${contextShell.length}）` : ''}；红标 ${redNodes.length}，待暂停核对 ${pauseCheckpoints.length}，进度 ${surfaceProgress.progressRatio}`;
-  return { ok: true, readOnly: true, rootDir: root, zoom: z, radius: r, points: seeds, unknownPoints, lassoNodes, connectingBridges, contextShell, globalAnchorHubs, redFlags, pauseCheckpoints, surfaceProgress, tensionError, summary };
+  return { ok: true, readOnly: true, rootDir: root, zoom: z, radius: r, points: seeds, unknownPoints, lassoNodes, connectingBridges, contextShell, globalAnchorHubs, redFlags, pauseCheckpoints, surfaceProgress, tensionError, momentumError, droppedPoints, bridgeTrimmed, summary };
 }

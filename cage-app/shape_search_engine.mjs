@@ -94,3 +94,23 @@ export function searchProjectByShape({ rootDir, dataDir, queryFeatures = [], que
     : `扫了 ${shapes.length} 个文件，没有文件达到相似度 ${minScore}（查询：${want}）。`;
   return { ok: true, mode: m, scanned: shapes.length, matched: matches.length, elapsedMs, matches, summary };
 }
+
+// ───────── 分桶放大 / 缩小：对 { id|file, score, kind?, layer? } 列表按 kind / layer / directory 分桶（多维对照与形状搜索共享）─────────
+const BUCKET_KEY = { kind: (x) => String(x.kind ?? 'unknown'), layer: (x) => String(x.layer ?? 'unknown'), directory: (x) => { const id = String(x.id ?? x.file ?? ''); const i = id.lastIndexOf('/'); return i < 0 ? '.' : id.slice(0, i); } };
+const ZOOM_ITEMS = { out: 0, bucket: 3, in: 5 };
+/** out=只给桶聚合分/代表锚点/覆盖率/空桶；bucket=每个非空桶前 3；in=每桶前 5 + 全局 topMatches。score<=0 的项只用来确定桶全集（空桶盲区），不进桶内排行。 */
+export function bucketShapesByZoom(items, { zoom = 'bucket', bucketBy = 'kind', topK = 10 } = {}) {
+  const z = Object.hasOwn(ZOOM_ITEMS, zoom) ? zoom : 'bucket'; const by = Object.hasOwn(BUCKET_KEY, bucketBy) ? bucketBy : 'kind';
+  const k = Math.min(100, Math.max(1, Math.floor(Number(topK)) || 10)); const all = new Map();
+  for (const it of Array.isArray(items) ? items : []) { const key = BUCKET_KEY[by](it); if (!all.has(key)) all.set(key, []); const s = Number(it.score); if (Number.isFinite(s) && s > 0) all.get(key).push({ ...it, score: s }); }
+  const order = (a, b) => b.score - a.score || String(a.id ?? a.file).localeCompare(String(b.id ?? b.file));
+  const buckets = []; const emptyBuckets = [];
+  for (const [key, xs] of [...all].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (!xs.length) { emptyBuckets.push(key); continue; }
+    xs.sort(order); const top3 = xs.slice(0, 3); const slim = (x) => ({ id: x.id ?? x.file, score: x.score });
+    buckets.push({ key, count: xs.length, aggregateScore: Math.round((top3.reduce((a, x) => a + x.score, 0) / top3.length) * 1e4) / 1e4, topAnchor: slim(xs[0]), ...(ZOOM_ITEMS[z] ? { items: xs.slice(0, ZOOM_ITEMS[z]).map(slim) } : {}) });
+  }
+  buckets.sort((a, b) => b.aggregateScore - a.aggregateScore || a.key.localeCompare(b.key));
+  const topMatches = z === 'out' ? [] : [...all.values()].flat().sort(order).slice(0, k);
+  return { zoom: z, bucketBy: by, buckets, emptyBuckets, coverage: all.size ? Math.round((buckets.length / all.size) * 1000) / 1000 : 0, topMatches };
+}

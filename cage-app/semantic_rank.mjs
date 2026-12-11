@@ -81,3 +81,18 @@ export function bm25Score(query, docs) {
 
 /** 同义词兜底召回的入线阈值：字面零重合时，BM25 分数过这条线才算「对得上」，绝不把不相干的条目录进来 */
 export const SEMANTIC_MIN_SCORE = 0.25;
+
+// ───────── 语言部件拆解（多维对照用）：把一句人话拆成 actions / targets / constraints / tokens 四个部件 + 逐子句角色 ─────────
+const ACTION_RE = /备份|回滚|恢复|还原|写入|读取|删除|修复|修改|新增|添加|测试|验证|审计|检查|搜索|查找|部署|迁移|同步|压缩|扫描|拆分|合并|重构|排查|调用|拦截|校验|落盘|写|读|backup|rollback|restore|write|read|delete|fix|test|verify|audit|search|deploy|migrate|sync|scan/gi;
+const CONSTRAINT_RE = /(?:不许|不准|不得|不能|不要|禁止|严禁|绝不|必须|只读|不可|别)[^，,。；;、与和并及\s]*/g;
+const CLAUSE_SPLIT_RE = /[，,。；;、！!？?\n]+|\s+(?:and|then)\s+|与|和|并且|以及|然后|同时|及(?!时|其)/;
+const FILLER_RE = /[的把对请要一下]/g;
+/** 返回 { actions, targets, constraints, tokens, clauses:[{text, role: constraint|action|target}] }；空输入返回全空，不抛错。 */
+export function decomposeLanguageParts(text) {
+  const s = String(text ?? '').trim();
+  const clauses = s.split(CLAUSE_SPLIT_RE).map((c) => c.trim()).filter(Boolean).map((c) => ({ text: c, role: (c.match(CONSTRAINT_RE) ? 'constraint' : c.match(ACTION_RE) ? 'action' : 'target') }));
+  const actions = [...new Set((s.match(ACTION_RE) ?? []).map((a) => a.toLowerCase()))];
+  const constraints = [...new Set(s.match(CONSTRAINT_RE) ?? [])];
+  const targets = [...new Set(clauses.filter((c) => c.role !== 'constraint').map((c) => c.text.replace(ACTION_RE, ' ').replace(FILLER_RE, '').trim()).filter(Boolean))];
+  return { actions, targets, constraints, tokens: expandTokens(s), clauses };
+}

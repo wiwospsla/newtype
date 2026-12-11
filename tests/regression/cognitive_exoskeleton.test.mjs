@@ -586,3 +586,49 @@ test('真实 HTTP：POST /api/governor/lasso 返回 200 且含标红/暂停/进�
     const ui = await (await fetch(`${base}/metrics`)).text(); assert.ok(ui.includes('/api/governor/lasso') && ui.includes('连点圈面'));
   });
 });
+
+// ───────── 多维分层语义×形状对照 + 蛛网分桶放大缩小 ─────────
+import { alignMultiDimCorrespondence } from '../../cage-app/multidim_correspondence.mjs';
+import { decomposeLanguageParts } from '../../cage-app/semantic_rank.mjs';
+import { bucketShapesByZoom } from '../../cage-app/shape_search_engine.mjs';
+
+test('alignMultiDimCorrespondence：拆出 queryParts，语言层 matched/unmatched 不假对齐，形状层 simSub/simEq，语言与形状分歧标张力', () => {
+  assert.deepEqual(decomposeLanguageParts('备份回滚与原子写，不许删除生产库').clauses.map((c) => c.role), ['action', 'action', 'constraint']);
+  assert.deepEqual(decomposeLanguageParts(''), { actions: [], targets: [], constraints: [], tokens: [], clauses: [] });
+  const r = alignMultiDimCorrespondence(ROOT, { query: '备份回滚与zzqxunmatchable', zoom: 'bucket', topK: 5 });
+  assert.equal(r.ok, true); assert.deepEqual(r.queryParts.map((p) => p.text), ['备份回滚', 'zzqxunmatchable']);
+  const top = r.topMatches[0]; assert.ok(top.linguisticLayer.matchedParts.includes('备份回滚')); assert.ok(top.linguisticLayer.unmatchedParts.includes('zzqxunmatchable')); assert.ok(top.linguisticScore < 0.8, '一半语言没对上，不得给高分');
+  const s = alignMultiDimCorrespondence(ROOT, { query: '备份回滚', targetShape: { features: ['kind:ui', 'uses_sqlite', 'no_timeout_fetch'] }, zoom: 'bucket' });
+  assert.equal(typeof s.topMatches[0].shapeLayer.simSub, 'number'); assert.equal(typeof s.topMatches[0].shapeLayer.simEq, 'number'); assert.ok(Array.isArray(s.topMatches[0].shapeLayer.missingFeatures));
+  assert.ok(s.tensions.some((t) => t.tension === 'LEXICAL_WITHOUT_SHAPE'), '语言命中但形状为 0 必须显式标张力');
+  const only = alignMultiDimCorrespondence(ROOT, { targetShape: { features: ['has_rollback'] } }); assert.equal(only.ok, true); assert.equal(only.queryParts.length, 0);
+  assert.equal(alignMultiDimCorrespondence(ROOT, {}).ok, false);
+});
+
+test('alignMultiDimCorrespondence 分桶放大缩小：out/bucket/in 三档结构随粒度变化；bucketBy 非法值不走原型链', () => {
+  const o = alignMultiDimCorrespondence(ROOT, { query: '备份回滚与原子写', zoom: 'out' }); assert.equal(o.zoom, 'out'); assert.deepEqual(o.topMatches, []);
+  assert.ok(o.buckets.length > 0 && o.buckets.every((b) => b.items === undefined && b.topAnchor.id && b.aggregateScore > 0)); assert.ok(Array.isArray(o.emptyBuckets)); assert.ok(o.coverage > 0 && o.coverage <= 1);
+  const m = alignMultiDimCorrespondence(ROOT, { query: '备份回滚与原子写', zoom: 'bucket' }); assert.ok(m.buckets.every((b) => b.items.length >= 1 && b.items.length <= 3)); assert.ok(m.topMatches.length > 0 && m.topMatches[0].clauseHits === undefined);
+  const i = alignMultiDimCorrespondence(ROOT, { query: '备份回滚与原子写', zoom: 'in', topK: 3 }); assert.equal(i.topMatches.length, 3);
+  for (const t of i.topMatches) { assert.equal(t.clauseHits.length, 2); assert.ok(Array.isArray(t.neighbors) && t.verifyAdvice.length > 0); }
+  assert.ok(alignMultiDimCorrespondence(ROOT, { query: '备份回滚', zoom: 'out', bucketBy: 'directory' }).buckets.some((b) => b.key.includes('/') || b.key === '.'));
+  assert.ok(alignMultiDimCorrespondence(ROOT, { query: '备份回滚', zoom: 'out', bucketBy: 'layer' }).buckets.every((b) => ['wall', 'interior'].includes(b.key)));
+  assert.equal(alignMultiDimCorrespondence(ROOT, { query: '备份回滚', zoom: 'out', bucketBy: 'toString' }).bucketBy, 'kind');
+  assert.equal(bucketShapesByZoom([{ id: 'a/x', score: 1, kind: 'code' }, { id: 'b/y', score: 0, kind: 'ui' }], { zoom: 'out', bucketBy: 'kind' }).emptyBuckets[0], 'ui');
+});
+
+test('真实 HTTP：POST /api/correspondence/align 返回 200 与三档结构；超大 query 返回 413；空入参 400', async () => {
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/correspondence/align`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const ok = await post({ query: '备份回滚与原子写', zoom: 'in', bucketBy: 'kind', topK: 3 }); assert.equal(ok.status, 200); const j = await ok.json();
+    assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.equal(j.zoom, 'in'); assert.equal(j.queryParts.length, 2); assert.equal(j.topMatches.length, 3); assert.ok(j.topMatches[0].neighbors);
+    assert.equal((await (await post({ query: '备份回滚', zoom: 'out' })).json()).topMatches.length, 0);
+    assert.equal((await post({ query: '备'.repeat(16385) })).status, 413); assert.equal((await post({})).status, 400);
+  });
+});
+
+test('lassoFocusSurface 边界：seeds 超 12 个被如实丢弃到 droppedPoints；核心圈硬上限 200；momentumError 字段始终存在', () => {
+  const ids = scanAllMovableNodes(ROOT).nodes.filter((n) => n.kind === 'code').slice(0, 20).map((n) => n.id);
+  const r = lassoFocusSurface(ROOT, { points: ids, zoom: 'local' }); assert.equal(r.ok, true);
+  assert.equal(r.points.length, 12); assert.equal(r.droppedPoints.length, 8); assert.ok(r.lassoNodes.length <= 200); assert.ok('momentumError' in r && 'bridgeTrimmed' in r);
+});
