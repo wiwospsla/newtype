@@ -45,8 +45,7 @@ export function createThinkingSession({ maxWordsPerStep = 200, maxStallSteps = 2
         expectedOutcome: asStr(expectedOutcome), status: STATUS.ACTIVE,
       };
       hypotheses.push(rec);
-      currentId = rec.id;
-      stallRun = 0;
+      currentId = rec.id; // 不重置 stallRun：连续无新证据计数跨假设累积，只有 newEvidence 或 resetBreaker 能清零
       return { ...rec };
     },
 

@@ -78,6 +78,7 @@ import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
+import { deriveGatewayChains, buildL2Directive } from './l2_gateway_bridge.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
@@ -378,15 +379,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, lastPlanAt: null, lastCommitAt: null, lastSleepAt: null, lastError: null, lastDecision: null, lastCommit: null, consecutiveFailures: 0 };
   const l2Fail = (site, e) => { l2RuntimeHits.lastError = `${site}: ${String(e?.message || e).slice(0, 200)}`; noteFault(`proxy.l2.${site}`, e, null); };
   const l2LastUserText = (b) => { const ms = Array.isArray(b?.messages) ? b.messages : []; for (let i = ms.length - 1; i >= 0; i -= 1) { if (ms[i]?.role === 'user') { const c = ms[i].content; return (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('') : '').slice(0, 2000); } } return ''; };
-  const L2_GATEWAY_CHAINS = Object.freeze([{ id: 'gw:direct_forward', tool: 'read_file', pre: [], prior: 0.6 }, { id: 'gw:guard_inject', tool: 'backup', pre: ['has_messages'], prior: 0.7 }, { id: 'gw:cautious_probe', tool: 'stop', pre: ['has_messages'], prior: 0.5 }]);
   const l2Plan = (body, res = null) => {
     if (!worldFacade) return null;
     try {
       const userText = l2LastUserText(body); const preState = Array.isArray(body?.messages) && body.messages.length ? ['has_messages'] : [];
-      const plan = worldFacade.planTurn({ userText, preState, chains: L2_GATEWAY_CHAINS, bucket: 'gateway' });
+      const plan = worldFacade.planTurn({ userText, preState, chains: deriveGatewayChains(userText, dataDir), bucket: 'gateway' });
       if (!plan || typeof plan !== 'object') { l2Fail('planTurn.empty', new Error('planTurn returned non-object')); return null; }
       const top = Array.isArray(plan.ranked) ? plan.ranked[0] : null; const action = String(top?.id ?? top?.name ?? top?.chainId ?? 'none').replace(/[^\w.:-]/g, '_').slice(0, 64);
-      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, ts: new Date().toISOString() };
+      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, ts: new Date().toISOString() }; decision.directive = buildL2Directive(decision);
       l2RuntimeHits.planTurn += 1; l2RuntimeHits.lastPlanAt = decision.ts; l2RuntimeHits.lastDecision = decision;
       if (res && !res.headersSent) { try { res.setHeader('x-newtype-l2-plan', `${decision.action};bucket=${decision.bucket};ranked=${decision.rankedCount};domain=${decision.domain}`); } catch (e) { noteFault('proxy.l2.planHeader', e, null); } }
       return decision;
@@ -401,8 +401,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       if (l2LastStatus.size > 256) l2LastStatus.delete(l2LastStatus.keys().next().value);
       l2LastStatus.set(key, Number(status));
       const chosen = l2RuntimeHits.lastDecision?.action && l2RuntimeHits.lastDecision.action !== 'none' ? l2RuntimeHits.lastDecision.action : 'gw:direct_forward'; const domain = l2RuntimeHits.lastDecision?.domain || 'complicated';
-      const r = worldFacade.verifyAndCommit({ hypothesis: `gateway ${chosen} (${String(model || 'unknown')}) succeeds`, falsifier: 'upstream status >= 400', expectedOutcome: 'status < 400', groundTruth: { passed, actualOutcome: `HTTP ${status}`, newEvidence }, bucket: 'gateway', chainId: chosen, action: [chosen, `http:${domain}`], pre: ['has_messages', `domain:${domain}`], post: [passed ? 'http:2xx' : 'http:err', `chain:${chosen}`] });
-      const ok = r?.ok === true; const verdictPassed = typeof r?.passed === 'boolean' ? r.passed : passed; l2RuntimeHits.lastCommit = { ok, chainId: chosen, verdict: { passed: verdictPassed, status: String(r?.status ?? r?.reason ?? '') }, newEvidence, status: Number(status), ts: new Date().toISOString() };
+      worldFacade.ingest([{ id: `gw:${domain}:${chosen}`, domain: 'gateway', scenario: domain, preStates: ['has_messages', `domain:${domain}`], action: chosen, postStates: [passed ? 'http:2xx' : 'http:err', `chain:${chosen}`], actualOutcome: `HTTP ${status}`, confidence: passed ? 0.85 : 0.2 }]); const r = worldFacade.verifyAndCommit({ hypothesis: `gateway ${chosen} (${String(model || 'unknown')}) succeeds`, falsifier: 'upstream status >= 400', expectedOutcome: 'status < 400', groundTruth: { passed, actualOutcome: `HTTP ${status}`, newEvidence }, bucket: 'gateway', chainId: chosen, resetBreaker: l2RuntimeHits.lastCommit?.breaker === 'STALL_CIRCUIT_BREAK', action: [chosen, `http:${domain}`], pre: ['has_messages', `domain:${domain}`], post: [passed ? 'http:2xx' : 'http:err', `chain:${chosen}`] });
+      const ok = r?.ok === true; const verdictPassed = typeof r?.passed === 'boolean' ? r.passed : passed; l2RuntimeHits.lastCommit = { ok, chainId: chosen, verdict: { passed: verdictPassed, status: String(r?.status ?? r?.reason ?? '') }, breaker: r?.breaker ?? null, newEvidence, status: Number(status), ts: new Date().toISOString() };
       if (!ok) { l2FailStreak += 1; l2RuntimeHits.consecutiveFailures = l2FailStreak; throw new Error(String(r?.message || r?.reason || 'verifyAndCommit rejected')); }
       l2RuntimeHits.verifyAndCommit += 1; l2RuntimeHits.lastCommitAt = l2RuntimeHits.lastCommit.ts; l2FailStreak = verdictPassed === false || !passed ? l2FailStreak + 1 : 0; l2RuntimeHits.consecutiveFailures = l2FailStreak;
       if (verdictPassed === false || l2FailStreak >= 2) planeBus.emit({ plane: 'policy', kind: 'l2.verify_failed', model: String(model || 'unknown'), status: Number(status), failStreak: l2FailStreak, passed: verdictPassed });
@@ -923,8 +923,9 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
           res.end(s);
           return;
         }
+        const l2d = gen ? l2Plan(ctx.body, res) : null; // 仅非 direct_forward、非 anthropic 协议、messages 在、未设 CAGE_L2_INJECT=0 时注入 system 策略；其余路径字节透传
+        if (l2d && l2d.action !== 'gw:direct_forward' && protocol !== 'anthropic' && process.env.CAGE_L2_INJECT !== '0' && Array.isArray(ctx.body.messages) && ctx.cageMode !== 'shadow') { const m0 = ctx.body.messages[0]; ctx.body.messages = m0?.role === 'system' && typeof m0.content === 'string' ? [{ ...m0, content: `${m0.content}\n\n${l2d.directive}` }, ...ctx.body.messages.slice(1)] : [{ role: 'system', content: l2d.directive }, ...ctx.body.messages]; }
         out = Buffer.from(JSON.stringify(ctx.body), 'utf8');
-        if (gen) l2Plan(ctx.body, res);
       } catch (e) { noteFault('proxy.onRequest', e, null); out = raw; } // Fail-Open 仅指代理自身崩溃时原样转发；状态损坏由行为锁插件切只读，不会走到这里
     }
     // 前端发 OpenAI /v1/chat/completions、模型被路由到 Anthropic 上游：自动转 /v1/messages，回包再透明转回 OpenAI 给网页
@@ -1693,7 +1694,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     releaseWriterLock(true);
     return { ok: true, forced: drained.forced };
   };
-  return { server, securityPlane, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, activeViewLoop, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot };
+  return { server, securityPlane, bus, state, start, stop, logger, writeQueue, planeBus, policyPlane, evalPlane, statePlane, agentPlane, humanCockpit, activeViewLoop, prodGov, idempotencyStore, dlqStore, drainCtrl, wardenToken: token, allowedRoot: paoRoot, worldFacade };
 }
 
 /** P0 进程兜底：SIGTERM/SIGINT 优雅关闭；uncaughtException 落盘并 exit(1)；unhandledRejection 只记不退 */

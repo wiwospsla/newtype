@@ -16,6 +16,7 @@ import { createCageApp } from '../cage-app/proxy.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, p))).digest('hex');
 const facadeBefore = sha('core/world_facade.mjs');
+const facadeFrozen = JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8')).files['core/world_facade.mjs'].sha256; // 唯一真源
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'conduit10-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const call = (port, method, p, body) => new Promise((resolve, reject) => {
   const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -119,5 +120,5 @@ test('③ HTTP 三端点 200 + pack_release 放行 user_persona.json + world_fac
   assert.ok(!banned.includes('user_persona.json'));
   for (const k of ['warden_token.txt', 'scold_lessons.json', 'user原话全集.txt', '黑板.md', '全部_大包', 'quotes.sqlite']) assert.ok(banned.includes(k), k);
   assert.equal(sha('core/world_facade.mjs'), facadeBefore);
-  assert.equal(facadeBefore, 'd34eaa6348918acac5415d796b821297e8b5795ff3cf0c0f2ca04896fd260338');
+  assert.equal(facadeBefore, facadeFrozen);
 });

@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "core/world_facade.mjs": {
-      "sha256": "d34eaa6348918acac5415d796b821297e8b5795ff3cf0c0f2ca04896fd260338",
+      "sha256": "5562e70ae23e5cee70c04688d145bb4f142c9e0cb3add2bc429a8b14d3907a96",
       "reason": "开发者规则补充 v1：world_facade 核心冻结，只能经 FROZEN_UPDATE=1 + BUGLOG 关联条目的受控流程更新",
       "bugId": "BUG-2026-1211-006"
     }

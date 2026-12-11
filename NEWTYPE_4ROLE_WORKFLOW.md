@@ -36,7 +36,7 @@
 5. **部件实效与变异审计官（专查各部分真起作用、防假接线与空壳）**：`.claude/agents/component-effect-auditor.md`；
 6. **零情面地基排 Bug 师 + 独立无笼 DeepSeek 刻薄审查官**：`.claude/agents/strict-bug-hunter.md` + 无笼 DeepSeek（按 `.coderabbit.yaml` assertive 规则）双路挑刺，**强制核查每项新认知/世界模型能力是否输出明确可执行动作信号（`whatToDo / whichTool / expectedBehavior / injectPrompt`）并真喂进 AI 热路径（`coder_microkernel_sources.mjs` `INJECT_STEP`），只吐数字不驱动 AI 行为一律判高危退回修彻底**！
    - **DeepSeek 审计自进化循环流程（永久固化）**：
-     1. **清爽起手**：清空除铁则（`AUDITOR_CHARTER_V1.md`）之外的一切提示词，把待审真实函数体/运行证据交给 DS 审计；
+     1. **清爽起手**：清空除铁则（`AUDITOR_CHARTER_V1.md`）之外的一切提示词，**分析全部代码，每次都读全部代码，然后按照功能分类和模块分类指定各自最全面的角度查**；
      2. **强制自省**：审完后立刻追问 DS——“反思你这一轮审计哪里做错了”；
      3. **双边立规**：让 DS 分别给自己（审计官）和给开发者（Gemini/Claude）提新规则，并入 `AUDITOR_CHARTER_V1.md` / `PROGRAMMER_IRON_LAWS.md` 与 `data/experiences_data.json`；
      4. **清空重来**：按揪出的确定函数级 Bug 全部修彻底并补“修前必红、修后必绿”回归测试，下一轮**彻底清空上下文，只带更新后的铁则**再次开审，循环直到真正无 Bug！

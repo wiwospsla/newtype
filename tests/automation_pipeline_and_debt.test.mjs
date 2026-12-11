@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { buildAuditPayload, runDsAuditCycle, readApiKey, parseArgs } from '../tools/ds_audit_cycle.mjs';
 import { verifyExtractedRelease, RULE_DOCS, GATE_FILES, parseArgs as gateArgs } from '../tools/release_gate.mjs';
 import { projectPurposePotential } from '../core/mental_simulator.mjs';
+import { extractActionableBugs, runLoop, parseArgs as parseArgs2 } from '../tools/auto_audit_fix_loop.mjs';
 import { recordDecisionA, runReviewB } from '../core/ab_loop.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,13 +163,17 @@ test('⑫ mental_simulator：10 级前置链被截断时 unresolved 非空', asy
   assert.ok(paths[0].unresolved.length > 0, '截断后不能静默丢前置');
 });
 
-import { parseReflectRules, applyReflectRules } from '../tools/ds_audit_cycle.mjs';
+import { parseReflectRules, applyReflectRules, REQUIRED_SECTIONS_PROMPT } from '../tools/ds_audit_cycle.mjs';
 
 test('⑦ buildAuditPayload 的 user 强制要求必要三节；system 仍仅章程', () => {
   const p = buildAuditPayload(fixtureRoot(), ['core/a.mjs']);
   assert.equal(p.system, 'CHARTER-ONLY-SYSTEM');
   for (const s of ['一、逐行评测代码/项目', '二、说出来开发者 AI 的问题', '三、设计/迭代审计流程']) assert.ok(p.user.includes(s), s);
   assert.ok(p.user.includes('export const a = 1;'));
+});
+
+test('REQUIRED_SECTIONS_PROMPT 含"读全部代码并按功能/模块分类选最全面角度"这句', () => {
+  assert.ok(REQUIRED_SECTIONS_PROMPT.includes('请分析全部代码，每次都读全部代码，然后按照功能分类和模块分类指定各自最全面的角度查。'));
 });
 
 test('⑧ --apply-rules：解析自省两条规则并不重复地追加进两份铁则文件', () => {
@@ -180,4 +185,43 @@ test('⑧ --apply-rules：解析自省两条规则并不重复地追加进两份
   assert.deepEqual(applyReflectRules(root, txt), { auditor: true, developer: true });
   assert.deepEqual(applyReflectRules(root, txt), { auditor: false, developer: false });
   assert.match(fs.readFileSync(path.join(root, 'PROGRAMMER_IRON_LAWS.md'), 'utf8'), /2\. 规则乙必须遵守。/);
+});
+
+test('⑩ extractActionableBugs：精准提取未撤回 P1/P2，忽略已撤回/P3/疑点区，0 缺陷返回空数组', () => {
+  const md = [
+    '# 一、逐行评测', '## 覆盖账本', '| 模块 | 状态 |', '|---|---|', '| a.mjs | P1 误报 |',
+    '## 缺陷表（仅收已运行确认项）',
+    '### D1 — 真缺陷一', '- **影响**：P1。严重', '- **状态**：已运行确认。',
+    '### D2 — 真缺陷二', '- **影响**：P2。', '- **状态**：静态确认。',
+    '### D3 — 低级', '- **影响**：P3。', '- **状态**：已运行确认。',
+    '### D4 — 撤回项', '- **影响**：P1。', '- **状态**：已撤回，不进缺陷表。',
+    '## 疑点区', '### D9 — 疑点', '- **影响**：P1。', '- **状态**：已运行确认。',
+    '## 伪造检查表', '| x | P1 |',
+  ].join('\n');
+  const bugs = extractActionableBugs(md);
+  assert.deepEqual(bugs.map((b) => [b.id, b.severity]), [['D1', 'P1'], ['D2', 'P2']]);
+  assert.ok(bugs[0].text.includes('真缺陷一'));
+  assert.deepEqual(extractActionableBugs('## 缺陷表\n\n无\n## 疑点区\n'), []);
+  assert.deepEqual(extractActionableBugs(''), []);
+  assert.deepEqual(extractActionableBugs(null), []);
+});
+
+test('⑪ runLoop：dry-run 有缺陷不修；0 缺陷 converged；有缺陷则写任务文件→调 claude-local→跑 L1，全程注入 runner', () => {
+  const root = fixtureRoot();
+  const audit = '## 缺陷表\n### D1 — x\n- **影响**：P1。\n- **状态**：已运行确认。\n';
+  const clean = '## 缺陷表\n\n无\n';
+  const mkRunner = (audits, calls) => (cmd, args, o) => {
+    calls.push([path.basename(cmd), ...args]);
+    if (args[0] === 'tools/ds_audit_cycle.mjs') return { status: 0, stdout: `审计已落盘: data/a${calls.length}.md\n`, stderr: '' };
+    return { status: 0, stdout: '', stderr: '', env: o?.env };
+  };
+  const calls1 = []; const log = () => {};
+  const r1 = runLoop({ files: ['core/a.mjs'], maxRounds: 3, dryRun: true, release: false }, { runner: mkRunner([audit], calls1), log, readFile: () => audit });
+  assert.equal(r1.converged, false); assert.equal(calls1.length, 1);
+  const calls2 = []; let n = 0;
+  const r2 = runLoop({ files: ['core/a.mjs'], maxRounds: 3, dryRun: false, release: false }, { runner: mkRunner([], calls2), log, readFile: () => (n++ === 0 ? clean : audit) });
+  assert.equal(r2.converged, true); assert.equal(calls2.length, 1);
+  assert.throws(() => runLoop({ files: [], maxRounds: 1 }, { runner: () => ({}), log }), /--files/);
+  assert.deepEqual(parseArgs2(['--files', 'a,b', '--max-rounds', '2', '--dry-run', '--release', '--commit-msg', 'm']), { files: ['a', 'b'], maxRounds: 2, dryRun: true, release: true, commitMsg: 'm' });
+  assert.ok(root);
 });

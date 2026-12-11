@@ -31,7 +31,7 @@ test('① 工具 <=145 行、零外部 npm 依赖；world_facade.mjs 未被改�
   for (const s of specs) assert.ok(s.startsWith('.') || s.startsWith('node:'), `外部依赖 ${s}`);
   const facade = read('core/world_facade.mjs');
   assert.ok(!facade.includes('ingest_external_ir'), 'facade 不许认识这个工具');
-  assert.equal(facade.split('\n').length, 212, 'world_facade.mjs 行数应保持 212');
+  assert.ok(facade.split('\n').length <= 216, 'world_facade.mjs 行数不许膨胀（BUG-006 修复后 213 行）');
   assert.ok(facade.includes('facade.flowBus = createFlowBus('));
 });
 

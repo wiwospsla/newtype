@@ -34,8 +34,9 @@ bugs:
     gate: l1
   - id: BUG-2026-1211-006
     class: frozen-debt
-    status: open
+    status: fixed
     file: core/world_facade.mjs
     severity: P2
     invariant: "seedRanker 应在 policy_snapshot 更新后刷新、thinkingSession 应跨调用累积，需通过 FROZEN_UPDATE=1 逃生流程专项改造"
     gate: l2
+    repro: tests/regression/anti_recurrence_gates.test.mjs

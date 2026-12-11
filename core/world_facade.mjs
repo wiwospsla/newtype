@@ -102,16 +102,15 @@ export function createWorldFacade(dataDir) {
   fs.mkdirSync(dir, { recursive: true });
   const graph = createWorldGraph();
   const ranker = createUcbRanker();
-  const seeded = new Set();
+  const seeded = new Map(); const sessions = new Map();
 
-  /** 只读快照预热排序器（A 层只读 policy_snapshot.json，绝不读 decisions.jsonl）。 */
+  /** 只读快照预热排序器（A 层只读 policy_snapshot.json，绝不读 decisions.jsonl）；快照 mtimeMs+size 变了就重播该 bucket。 */
   function seedRanker(bucket) {
-    if (seeded.has(bucket)) return;
-    seeded.add(bucket);
+    let sig = 'none'; try { const st = fs.statSync(path.join(dir, 'policy_snapshot.json')); sig = `${st.mtimeMs}:${st.size}`; } catch { /* 无快照 */ }
+    if (seeded.get(bucket) === sig) return; seeded.set(bucket, sig);
     const pol = selectPolicyA(dir, { bucket, k: 1000 });
     if (!pol.ok || !pol.ranking.length) return;
-    const cur = ranker.snapshot();
-    cur.buckets[bucket] = Object.fromEntries(pol.ranking.map((r) => [r.id, { n: r.n, sum: r.mean * r.n }]));
+    const cur = ranker.snapshot(); cur.buckets[bucket] = Object.fromEntries(pol.ranking.map((r) => [r.id, { n: r.n, sum: r.mean * r.n }]));
     ranker.restore(cur);
   }
 
@@ -132,9 +131,10 @@ export function createWorldFacade(dataDir) {
     },
 
     /** 无反例拒收 -> 地面裁决 -> 落账 decisions.jsonl（A 层只追加）。 */
-    verifyAndCommit({ hypothesis, falsifier, expectedOutcome, groundTruth, bucket = 'default', chainId = '', expIds = [], pre, action, post } = {}) {
-      const session = createThinkingSession();
-      let verdict;
+    verifyAndCommit({ hypothesis, falsifier, expectedOutcome, groundTruth, bucket = 'default', chainId = '', expIds = [], pre, action, post, resetBreaker = false } = {}) {
+      if (!sessions.has(bucket)) sessions.set(bucket, createThinkingSession());
+      const session = sessions.get(bucket); let verdict;
+      if (resetBreaker === true) session.resetBreaker();
       try {
         session.submitHypothesis({ hypothesis, falsifier, expectedOutcome });
         verdict = session.adjudicateWithGroundTruth(groundTruth ?? {}, '');
@@ -145,7 +145,7 @@ export function createWorldFacade(dataDir) {
       const combo = Array.isArray(action) ? action : action ? [action] : undefined;
       const { row } = recordDecisionA(dir, { bucket, chainId, success, combo, expIds, pre, post });
       ranker.update(chainId, success ? 1 : 0, { bucket });
-      return { ok: true, committed: true, status: verdict.status, passed: success, row };
+      return { ok: true, committed: true, status: verdict.status, passed: success, breaker: verdict.breaker, row };
     },
 
     /** 离线睡眠：B 层复盘（晋升短链）+ MDL 压缩 + 退化自动回滚。 */

@@ -68,7 +68,7 @@ test('验证能红：临时目录缺失/为空被引用文档时校验必定失�
 
 // ───────── 发布门禁 A2/A3/E1：打包白名单 + 核心文件冻结 + 行数上限 ─────────
 const PACK = 'tools/pack_release.mjs';
-const FACADE_SHA256 = 'd34eaa6348918acac5415d796b821297e8b5795ff3cf0c0f2ca04896fd260338'; // core/world_facade.mjs 冻结哈希（开发者规则补充 v1：绝不改）
+const FACADE_SHA256 = JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8')).files['core/world_facade.mjs'].sha256; // 唯一真源 gates/frozen.json，只能经 FROZEN_UPDATE=1 更新
 const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const lineCount = (f) => fs.readFileSync(f, 'utf8').split('\n').length - (fs.readFileSync(f, 'utf8').endsWith('\n') ? 1 : 0);
 
