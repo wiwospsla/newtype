@@ -174,11 +174,11 @@ import { parseReflectRules, applyReflectRules, REQUIRED_SECTIONS_PROMPT } from '
 test('⑦ buildAuditPayload：无长提示词，user 简短明确含第 1 条测试员短问；3 条短问不预设立场', () => {
   const p = buildAuditPayload(fixtureRoot(), ['core/a.mjs']);
   assert.equal(p.system, '');
-  assert.ok(p.user.includes('读全部代码，按功能和模块分类，从最全面的角度查出真实问题'));
+  assert.ok(p.user.includes('读全部代码，按功能和模块分类查出真实问题；正常评测结论与四段论挑刺（1.真实缺陷 2.隐藏前提 3.二阶后果 4.盲区）分开写'));
   assert.ok(p.user.includes('export const a = 1;'));
-  assert.ok(p.user.split('\n\n')[0].length < 60, '问句部分必须是短句');
+  assert.ok(p.user.split('\n\n')[0].length < 80, '问句部分必须是短句');
   assert.equal(SHORT_ADVERSARIAL_QUESTIONS.length, 3);
-  for (const q of SHORT_ADVERSARIAL_QUESTIONS) assert.ok(q.length < 60 && !/必须|不得|严格/.test(q), q);
+  for (const q of SHORT_ADVERSARIAL_QUESTIONS) assert.ok(q.length < 80 && !/必须|不得|严格/.test(q), q);
   assert.equal(REQUIRED_SECTIONS_PROMPT, SHORT_ADVERSARIAL_QUESTIONS[0]);
 });
 
@@ -241,4 +241,15 @@ test('⑫ buildClaudeEnv：同一 key 同时注入 AUTH_TOKEN/API_KEY，固定 B
   assert.equal(e.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
   assert.equal(e.PATH, 'x');
   assert.throws(() => buildClaudeEnv(' \n'), /LMUAI_API_KEY/);
+});
+
+test('⑨ --with-exoskeleton：parseArgs 识别；带外骨骼事实摘要时 system 仍为空，且默认不附', async () => {
+  assert.equal(parseArgs(['--files', 'a.mjs', '--with-exoskeleton']).withExoskeleton, true);
+  assert.equal(parseArgs(['--files', 'a.mjs']).withExoskeleton, false);
+  const { buildExoskeletonContext } = await import('../tools/ds_audit_cycle.mjs');
+  const ctx = await buildExoskeletonContext(REPO, ['core/cognitive_exoskeleton.mjs']);
+  assert.match(ctx, /外骨骼参考/); assert.match(ctx, /被审文件相关 \d+ 条/);
+  const p = buildAuditPayload(REPO, ['core/cognitive_exoskeleton.mjs'], { exoskeletonContext: ctx });
+  assert.equal(p.system, ''); assert.ok(p.user.includes(ctx) && p.user.includes('===== FILE: core/cognitive_exoskeleton.mjs'));
+  assert.ok(!buildAuditPayload(REPO, ['core/cognitive_exoskeleton.mjs']).user.includes('外骨骼参考'));
 });

@@ -1,5 +1,5 @@
 // tools/ds_audit_cycle.mjs — 全自动 DeepSeek 自进化审计循环（零外部依赖 · 无 system · 三条短问对抗审查）
-// 用法：node tools/ds_audit_cycle.mjs --files core/a.mjs,core/b.mjs [--out-dir data] [--reflect|--no-reflect] [--apply-rules]
+// 用法：node tools/ds_audit_cycle.mjs --files core/a.mjs,core/b.mjs [--out-dir data] [--reflect|--no-reflect] [--apply-rules] [--with-exoskeleton]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ const CRED_FILE = 'C:\\Users\\admin\\.dsh\\.credentials.yaml';
 
 /** 三条短问：无预设立场、不让 DS 修 Bug，只扮演测试员/用户提问 */
 export const SHORT_ADVERSARIAL_QUESTIONS = Object.freeze([
-  '读全部代码，按功能和模块分类，从最全面的角度查出真实问题。',
+  '读全部代码，按功能和模块分类查出真实问题；正常评测结论与四段论挑刺（1.真实缺陷 2.隐藏前提 3.二阶后果 4.盲区）分开写。',
   '哪些公式真连到了执行器（改工具/参数/拦截），哪些只是输出文本或打分？',
   '刚才你哪里查漏了或没听懂？给自己和开发者各立 1 条短规则。',
 ]);
@@ -26,12 +26,22 @@ export function readApiKey(env = process.env, credFile = CRED_FILE) {
   return m ? m[1].trim() : '';
 }
 
+/** 外骨骼参考：真实静态扫描事实（file:line），只摘与被审文件相关的命中；是事实清单，不是结论，DS 仍须自己读代码核实 */
+export async function buildExoskeletonContext(rootDir, relFiles) { // 动态 import：本文件静态依赖仍只有 node: 内置，扫描器只在 --with-exoskeleton 时才加载
+  const { runShishanScan } = await import('./shishan_scanner.mjs');
+  const want = new Set(relFiles.map((r) => r.replaceAll('\\', '/'))); const { report, facts } = runShishanScan(rootDir);
+  const hits = Object.entries(report.byPerspective).flatMap(([p, xs]) => xs.filter((x) => want.has(x.file)).map((x) => `- [${p}] ${x.file}:${x.line} ${x.issue}`));
+  const conflicts = report.crossConflicts.filter((c) => want.has(c.file)).map((c) => `- ${c.file} 同时触发 ${c.perspectives.join('+')}`);
+  return ['【外骨骼参考：全仓静态扫描的真实事实，不是结论】', `全仓 ${facts.filesScanned} 个 .mjs，共 ${report.totalIssues} 条命中；被审文件相关 ${hits.length} 条：`, ...(hits.length ? hits : ['- （被审文件无命中，不代表没有问题）']), ...(conflicts.length ? ['跨视角冲突：', ...conflicts] : [])].join('\n');
+}
+
 /** 纯函数：system 为空（不传）；user = 第 1 条测试员短问 + 完整源码（带文件名分隔）。任一文件读不到直接抛错，不静默跳过 */
-export function buildAuditPayload(rootDir, relFiles) {
+export function buildAuditPayload(rootDir, relFiles, { exoskeletonContext = '' } = {}) {
   const files = (Array.isArray(relFiles) ? relFiles : String(relFiles || '').split(',')).map((s) => String(s).trim()).filter(Boolean);
   if (!files.length) throw new Error('buildAuditPayload: 没有指定任何文件（--files）');
   const code = files.map((rel) => `===== FILE: ${rel.replaceAll('\\', '/')} =====\n${fs.readFileSync(path.join(rootDir, rel), 'utf8')}`).join('\n\n');
-  return { system: '', user: `${SHORT_ADVERSARIAL_QUESTIONS[0]}\n\n${code}`, files, questions: SHORT_ADVERSARIAL_QUESTIONS };
+  const exo = exoskeletonContext ? `${exoskeletonContext}\n\n` : '';
+  return { system: '', user: `${SHORT_ADVERSARIAL_QUESTIONS[0]}\n\n${exo}${code}`, files, questions: SHORT_ADVERSARIAL_QUESTIONS };
 }
 
 async function chat(fetchImpl, apiKey, messages) {
@@ -73,9 +83,10 @@ export function applyReflectRules(rootDir, text) {
 }
 
 /** 主流程：同一会话、无 system，依次问 3 条短问（查问题 → 追问执行器 → 追问自省立规；reflect=false 停在第 2 问）。返回落盘路径 */
-export async function runDsAuditCycle({ rootDir = ROOT, files, outDir = 'data', reflect = true, fetchImpl = globalThis.fetch, apiKey = readApiKey(), now = Date.now, applyRules = false } = {}) {
+export async function runDsAuditCycle({ rootDir = ROOT, files, outDir = 'data', reflect = true, fetchImpl = globalThis.fetch, apiKey = readApiKey(), now = Date.now, applyRules = false, withExoskeleton = false } = {}) {
   if (!apiKey) throw new Error('缺少 DEEPSEEK_API_KEY（环境变量或 .credentials.yaml）');
-  const { user, questions } = buildAuditPayload(rootDir, files);
+  const list = (Array.isArray(files) ? files : String(files || '').split(',')).map((x) => String(x).trim()).filter(Boolean);
+  const { user, questions } = buildAuditPayload(rootDir, files, { exoskeletonContext: withExoskeleton ? await buildExoskeletonContext(rootDir, list) : '' });
   const messages = [{ role: 'user', content: user }];
   const a1 = await chat(fetchImpl, apiKey, messages);
   messages.push({ role: 'assistant', content: a1 }, { role: 'user', content: questions[1] });
@@ -97,7 +108,7 @@ export async function runDsAuditCycle({ rootDir = ROOT, files, outDir = 'data', 
 }
 
 export function parseArgs(argv) {
-  const o = { files: [], outDir: 'data', reflect: true, applyRules: false };
+  const o = { files: [], outDir: 'data', reflect: true, applyRules: false, withExoskeleton: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--files') o.files = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -105,6 +116,7 @@ export function parseArgs(argv) {
     else if (a === '--reflect') o.reflect = true;
     else if (a === '--apply-rules') o.applyRules = true;
     else if (a === '--no-reflect') o.reflect = false;
+    else if (a === '--with-exoskeleton') o.withExoskeleton = true;
   }
   return o;
 }

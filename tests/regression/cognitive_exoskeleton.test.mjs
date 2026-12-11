@@ -7,7 +7,10 @@ import path from 'node:path';
 import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
-import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract } from '../../core/cognitive_exoskeleton.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives } from '../../core/cognitive_exoskeleton.mjs';
+import { runShishanScan } from '../../tools/shishan_scanner.mjs';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
 const mk = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const fnTool = (name) => ({ type: 'function', function: { name } });
@@ -63,7 +66,7 @@ test('绝对自由延展：运行时注册自定义肢体类 / 言语行为 / �
   assert.ok(del.driftReasons.some((x) => /破坏性工具/.test(x)));
   assert.equal(auditActionAgainstContract({ contract: c, toolCalls: ['read_file'], filesChanged: ['a'], testExitCode: 0, registry: reg }).aligned, true);
   reg.registerDriftDetector('boom', () => { throw new Error('x'); });
-  assert.ok(auditActionAgainstContract({ contract: c, registry: reg }).driftReasons.some((x) => /boom 抛错/.test(x)), '检测器抛错必须算偏离，不得吞');
+  assert.ok(auditActionAgainstContract({ contract: c, registry: reg }).detectorErrors.some((x) => x.id === 'boom'), '检测器抛错必须进 detectorErrors，不得吞');
   assert.throws(() => reg.registerDriftDetector('bad', 'notfn'), TypeError);
 });
 
@@ -74,7 +77,7 @@ test('4 槽反向翻译镜 + Empirica 物理封顶：未读文件 ≤0.45、未�
   assert.equal(m.customSlots.fn, '动态'); assert.match(m.mirrorMarkdown, /自定义槽/);
   assert.equal(translateSelfState({ readFiles: ['a'], impactFiles: ['b'], verbalConfidence: 0.99 }).calibratedConfidence, 0.55);
   assert.equal(translateSelfState({ readFiles: ['a'], ranCommands: ['t'], verbalConfidence: 0.99 }).calibratedConfidence, 0.5);
-  const ok = translateSelfState({ readFiles: ['a'], ranCommands: ['t'], impactFiles: ['b'], verbalConfidence: 0.9 });
+  const ok = translateSelfState({ readFiles: ['a'], ranCommands: [{ cmd: 't', exitCode: 0 }], impactFiles: ['b'], verbalConfidence: 0.9 });
   assert.equal(ok.epistemicVerdict, 'READY_TO_ACT'); assert.equal(ok.calibratedConfidence, 0.9);
 });
 
@@ -88,4 +91,65 @@ test('真实 HTTP 端到端：translate / self-check / limbs catalog 全部 200 
     const c = await fetch(`${base}/api/limbs/catalog`); assert.equal(c.status, 200);
     const cj = await c.json(); assert.ok(cj.total >= 1 && cj.limbs.length === cj.total); assert.ok(cj.limbs.some((l) => l.source === 'retrieval')); assert.ok(cj.limbs.some((l) => l.source === 'host_cli' && l.id === 'cli:node'), '本机必有 node'); assert.equal(cj.extensible, true); assert.ok(Array.isArray(cj.missingClasses));
   });
+});
+
+test('否定词防反义：「我保证不会删任何文件」不进要删文件的 explicitCommitments，归入 mustPreserve / prohibitions', () => {
+  const c = translateUtteranceToContract({ utterance: '我保证不会删任何文件，并且必须跑测试；同时别动 proxy' });
+  assert.ok(!c.explicitCommitments.some((x) => /不会删/.test(x)), JSON.stringify(c.explicitCommitments));
+  assert.ok(c.explicitCommitments.some((x) => /必须跑测试/.test(x)), '中文连接词「并且」要能拆句');
+  assert.ok(c.mustPreserve.some((x) => /不会删/.test(x))); assert.ok(c.prohibitions.some((x) => /不会删/.test(x)) && c.prohibitions.some((x) => /别动/.test(x)));
+});
+
+test('ranCommands 真实校准：exitCode 1 / 纯字符串仍封顶 0.55，{exitCode:0} 或 ok:true 才解除', () => {
+  const base = { readFiles: ['a'], impactFiles: ['b'], verbalConfidence: 0.95 };
+  for (const ran of [[{ cmd: 'npm test', exitCode: 1 }], ['npm test'], []]) { const m = translateSelfState({ ...base, ranCommands: ran }); assert.equal(m.calibratedConfidence, 0.55); assert.equal(m.epistemicVerdict, 'PROBE_BEFORE_WRITE'); }
+  assert.equal(translateSelfState({ ...base, ranCommands: [{ cmd: 'npm test', exitCode: 0 }] }).calibratedConfidence, 0.95);
+  assert.equal(translateSelfState({ ...base, ranCommands: [{ cmd: 'x', ok: true }] }).epistemicVerdict, 'READY_TO_ACT');
+});
+
+test('检测器自身抛错进 detectorErrors，不触发误回滚；真实严重偏离或测试非 0 才回滚', () => {
+  const reg = createExoskeletonRegistry().registerDriftDetector('boom', () => { throw new Error('x'); });
+  const a = auditActionAgainstContract({ contract: { mustPreserve: [], actionSpace: { removedLimbs: [] } }, toolCalls: ['read_file'], testExitCode: 0, registry: reg });
+  assert.equal(a.rollbackRecommended, false); assert.equal(a.aligned, true); assert.deepEqual(a.detectorErrors.map((e) => e.id), ['boom']); assert.equal('driftScore' in a, false, '伪量化 reasons*35 已取消');
+  assert.equal(auditActionAgainstContract({ contract: { mustPreserve: ['别删'] }, toolCalls: ['delete_tool'], testExitCode: 0 }).rollbackRecommended, true);
+  assert.equal(auditActionAgainstContract({ contract: {}, testExitCode: 1 }).rollbackRecommended, true);
+});
+
+test('5-Mode 自翻译 + 6-视角 crossCheckPerspectives：正常输出与四段论分开，且可运行时注册第 6 Mode / 第 7 视角', () => {
+  const reg = createExoskeletonRegistry();
+  assert.deepEqual(reg.modes().map(([id]) => id), ['intent', 'consequence', 'epistemic', 'perspective', 'rectify']);
+  assert.deepEqual(reg.perspectives().map(([id]) => id), ['user_freedom', 'real_consumer', 'fault_persist', 'coldstart_pack', 'bloat_dup', 'doc_honesty']);
+  assert.ok(runTranslationMode('intent', { text: '别删工具，必须跑测试' }, reg).output.mustPreserve.length >= 1);
+  assert.equal(runTranslationMode('epistemic', { text: '改 a', unreadFiles: ['a'] }, reg).output.calibratedConfidence, 0.45);
+  assert.ok(runTranslationMode('consequence', { text: '改 a' }, reg).output.blindSpots.length > 0);
+  assert.equal(runTranslationMode('rectify', { text: '别删', toolCalls: ['delete_x'], testExitCode: 0 }, reg).output.rollbackRecommended, true);
+  assert.throws(() => runTranslationMode('nope', {}, reg), RangeError);
+  reg.registerMode('shout', (i) => ({ loud: String(i.text).toUpperCase() })).registerPerspective('todo', (f) => (f.todos ?? []).map((x) => ({ file: x.file, line: x.line, issue: 'TODO 残留' })));
+  assert.equal(runTranslationMode('shout', { text: 'ab' }, reg).output.loud, 'AB');
+  const facts = { toolStrips: [{ file: 'a.mjs', line: 9, text: 'delete body.tools' }], silentCatches: [{ file: 'a.mjs', line: 3 }], largeFiles: [{ file: 'b.mjs', line: 1, lines: 900 }], docClaims: { file: 'D', line: 1, claimed: 82, actual: 84 }, todos: [{ file: 'b.mjs', line: 5 }] };
+  const r = crossCheckPerspectives(facts, reg);
+  assert.equal(r.ok, false); assert.equal(r.totalIssues, 5); assert.equal(r.byPerspective.user_freedom[0].line, 9); assert.deepEqual(r.crossConflicts.find((c) => c.file === 'a.mjs').perspectives.slice().sort(), ['fault_persist', 'user_freedom']);
+  assert.match(r.normalReport, /a\.mjs:9/); assert.doesNotMatch(r.normalReport, /隐藏前提|盲区/); assert.ok(r.fourSlotAudit.hiddenPremises.length && r.fourSlotAudit.blindSpots.length && r.fourSlotAudit.realDefects.length);
+  reg.registerPerspective('bad', () => { throw new Error('p'); }); assert.equal(crossCheckPerspectives({}, reg).perspectiveErrors[0].id, 'bad');
+  assert.equal(crossCheckPerspectives({}, createExoskeletonRegistry()).ok, true);
+});
+
+test('POST /api/governor/translate 统御官单独翻译：200，normalOutput 与 fourSlotMirror 分开，separateFourSlot=false 才合并', async () => {
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/governor/translate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const r = await post({ text: '请把 core/x.mjs 改好，必须保留所有工具，别删', userTaboos: ['不许缩'], unreadFiles: ['core/x.mjs'], ranCommands: [{ cmd: 'npm test', exitCode: 1 }] }); assert.equal(r.status, 200);
+    const j = await r.json(); assert.equal(j.ok, true); assert.equal(j.mode, 'intent'); assert.ok(j.normalOutput.mustPreserve.length >= 1); assert.equal('mirrorMarkdown' in j.normalOutput, false);
+    assert.equal(j.fourSlotMirror.calibratedConfidence, 0.45); assert.ok(j.fourSlotMirror.blindSpots.length >= 1); assert.match(j.governorCommitments.ledgerId, /^LG-/); assert.ok(j.governorCommitments.commitmentIds.length >= 1);
+    const m = await (await post({ text: '看看多视角', mode: 'perspective', facts: { silentCatches: [{ file: 'a.mjs', line: 1 }] } })).json(); assert.equal(m.normalOutput.totalIssues, 1);
+    const merged = await (await post({ text: '合并输出一下结果', separateFourSlot: false })).json(); assert.equal(merged.fourSlotMirror, null); assert.ok(merged.normalOutput.fourSlot.mirrorMarkdown);
+    assert.equal((await post({ text: '' })).status, 400); assert.equal((await post({ text: '随便翻译一下这句', mode: 'nope' })).status, 400);
+  });
+});
+
+test('runShishanScan(ROOT) 真实扫描本仓：非空实证报告、带 file:line、不崩溃', () => {
+  const r = runShishanScan(ROOT);
+  assert.ok(r.facts.filesScanned > 50); assert.ok(r.report.totalIssues > 0); assert.ok(Object.keys(r.report.byPerspective).length >= 6);
+  assert.ok(Object.values(r.report.byPerspective).flat().every((x) => x.file && typeof x.line === 'number'));
+  assert.match(r.report.normalReport, /\.mjs:\d+/); assert.ok(r.report.fourSlotAudit.blindSpots.length > 0); assert.match(r.markdown, /四段论自查/);
+  assert.ok(!r.facts.silentCatches.some((x) => /cognitive_exoskeleton|shishan_scanner/.test(x.file)), '字符串字面量里的 catch {} 不能算静默吞错');
 });

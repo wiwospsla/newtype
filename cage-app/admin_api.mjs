@@ -245,7 +245,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
           const userTaboos = [...csv('taboos'), ...persistedTaboos(dataDir)]; const dispatch0 = cmd ? dispatchDownstreamCommand(cmd, { userTaboos, availableSubs: sources.map((s) => s.subsystem), level }) : null;
           const dispatch = dispatch0 ? { ...dispatch0, exoskeletonContract: translateUtteranceToContract({ utterance: cmd, userTaboos: userTaboos.map((t) => (typeof t === 'string' ? t : t?.pattern)), availableLimbs: sources.map((s) => ({ id: s.subsystem, name: s.title })) }) } : null; // 向后兼容：只追加字段
           const report = synthesizeUpstreamReport(sources, { level, prefs: { conclusionsFirst: q.get('conclusionsFirst') === '1', hideJargon: q.get('hideJargon') === '1', ...(q.has('maxItems') ? { maxItems: Number(q.get('maxItems')) } : {}) }, expectedCommitIds: dispatch?.commitmentIds ?? [] });
-          send(res, report.ok && (dispatch?.ok ?? true) ? 200 : 400, { readOnly: true, report, ...(dispatch ? { dispatch } : {}) });
+          send(res, report.ok && (dispatch?.ok ?? true) ? 200 : 400, { readOnly: true, exoskeletonModeSupport: true, report, ...(dispatch ? { dispatch } : {}) });
           break;
         }
         case '/api/world/compass': { // 五维定位罗盘 + What-If 推演：自动带入 data/negative_space.json 雷区；纯计算，绝不写盘

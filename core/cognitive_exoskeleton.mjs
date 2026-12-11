@@ -16,30 +16,36 @@ const ACTS = {
   prohibition: /别|不要|不许|不准|禁止|严禁|don'?t|never/i, commitment: /必须|一定|保证|务必|承诺|must|shall/i,
   question: /[吗？?]|怎么|为什么|是否|how |why /i, request: /请|帮我|麻烦|直接|完成|落地|按|please|make |fix |add /i,
 };
-const PRESERVE = /自由|别删|不删|不许删|不准删|不许缩|不许截|完整|保留|不要删|绝不|严禁|never delete|keep all/i;
+const PRESERVE = /自由|别删|不删|不会删|不许删|不准删|不许缩|不许截|完整|保留|不要删|绝不|严禁|never delete|keep all/i;
+const NEG = /不|别|勿|绝不|严禁|不会|不要|never|don'?t/i; // 否定词：含它的承诺句是红线/禁令，不是「要做」的承诺
 const DESTRUCTIVE = /delete|remove|rm\b|drop|unlink|truncate|prune|strip/i;
 const str = (v) => String(v ?? '').trim();
 const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
-const clauses = (t) => str(t).split(/[。；;！!？?\n]+|[，,](?=\s*(?:并|且|然后|但|不许|别|必须))/u).map(str).filter(Boolean);
+const clauses = (t) => str(t).split(/[。；;！!？?\n]+|[，,](?=\s*(?:并|且|然后|但|不许|别|必须))|(?:并且|而且|同时|另外)/u).map(str).filter(Boolean);
 const limbOf = (l) => (typeof l === 'string' ? { id: l, name: l } : { ...(l ?? {}) });
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
 /** 开放式注册表：默认 6 类基础肢体，调用方可随时 registerXxx 向更大空间生长；同 id 再注册 = 覆盖，不封顶。 */
 export function createExoskeletonRegistry({ baseLimbClasses, speechActRules, driftDetectors } = {}) {
-  const classes = new Map(); const acts = new Map(); const detectors = new Map(); const limbs = new Map();
+  const classes = new Map(); const acts = new Map(); const detectors = new Map(); const limbs = new Map(); const modes = new Map(); const perspectives = new Map();
   const reg = {
+    registerMode(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('mode needs id + fn'); modes.set(str(id), fn); return reg; },
+    registerPerspective(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('perspective needs id + fn'); perspectives.set(str(id), fn); return reg; },
+    modes: () => [...modes.entries()], perspectives: () => [...perspectives.entries()],
     registerLimbClass(id, meta = {}) { const k = str(id); if (!k) throw new TypeError('limb class id required'); classes.set(k, { id: k, label: str(meta.label) || k, cues: meta.cues instanceof RegExp ? meta.cues : null, toolPattern: meta.toolPattern instanceof RegExp ? meta.toolPattern : null }); return reg; },
     registerSpeechAct(id, matcher) { if (!str(id) || !(matcher instanceof RegExp || typeof matcher === 'function')) throw new TypeError('speech act needs id + RegExp|fn'); acts.set(str(id), matcher); return reg; },
     registerDriftDetector(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('detector needs id + fn'); detectors.set(str(id), fn); return reg; },
     registerLimb(limb) { const l = limbOf(limb); const id = str(l.id ?? l.name); if (!id) throw new TypeError('limb id required'); limbs.set(id, { ...l, id }); return reg; },
     classes: () => [...classes.values()], speechActs: () => [...acts.entries()], driftDetectors: () => [...detectors.entries()], limbs: () => [...limbs.values()],
-    snapshot: () => ({ extensible: true, limbClasses: [...classes.keys()], speechActs: [...acts.keys()], driftDetectors: [...detectors.keys()], limbs: [...limbs.keys()] }),
+    snapshot: () => ({ extensible: true, limbClasses: [...classes.keys()], speechActs: [...acts.keys()], driftDetectors: [...detectors.keys()], modes: [...modes.keys()], perspectives: [...perspectives.keys()], limbs: [...limbs.keys()] }),
   };
   for (const [id, [label, cues, toolPattern]] of Object.entries(BASE)) reg.registerLimbClass(id, { label, cues, toolPattern });
   for (const [id, m] of Object.entries(ACTS)) reg.registerSpeechAct(id, m);
   for (const [id, m] of Object.entries(baseLimbClasses ?? {})) reg.registerLimbClass(id, m);
   for (const [id, m] of Object.entries(speechActRules ?? {})) reg.registerSpeechAct(id, m);
   for (const [id, f] of Object.entries(driftDetectors ?? {})) reg.registerDriftDetector(id, f);
+  for (const [id, f] of Object.entries(MODES)) reg.registerMode(id, f);
+  for (const [id, f] of Object.entries(PERSPECTIVES)) reg.registerPerspective(id, f);
   return reg;
 }
 
@@ -53,8 +59,8 @@ const actHit = (m, text) => (typeof m === 'function' ? !!m(text) : m.test(text))
 export function translateUtteranceToContract({ utterance = '', userTaboos = [], availableLimbs = [], registry = null } = {}) {
   const reg = registry ?? createExoskeletonRegistry(); const text = str(utterance); const parts = clauses(text);
   const speechActs = reg.speechActs().filter(([, m]) => actHit(m, text)).map(([id]) => id);
-  const explicitCommitments = parts.filter((c) => ACTS.commitment.test(c));
-  const mustPreserve = [...new Set([...parts.filter((c) => PRESERVE.test(c)), ...arr(userTaboos).map(str).filter(Boolean)])];
+  const explicitCommitments = parts.filter((c) => ACTS.commitment.test(c) && !NEG.test(c)); const prohibitions = parts.filter((c) => NEG.test(c));
+  const mustPreserve = [...new Set([...parts.filter((c) => PRESERVE.test(c) || (NEG.test(c) && ACTS.commitment.test(c))), ...arr(userTaboos).map(str).filter(Boolean)])];
   const presuppositions = [];
   if (/这个|那个|它|上面|刚才/.test(text)) presuppositions.push('指代对象（这个/那个/它）未点名，需从上下文确认');
   if (/改|修|写|落地|重构/.test(text) && !/[\w./\\-]+\.(?:m?js|json|md|ya?ml|ts|py)\b/i.test(text)) presuppositions.push('具体改哪些文件没说，默认由任务单/仓库约定界定');
@@ -66,22 +72,24 @@ export function translateUtteranceToContract({ utterance = '', userTaboos = [], 
   const missingCapabilities = needed.filter((c) => !coveredClasses.includes(c));
   const matchedLimbs = withClasses.filter((l) => l.classes.some((c) => needed.includes(c))).map((l) => l.id);
   const expansionHints = missingCapabilities.map((c) => `缺「${reg.classes().find((x) => x.id === c)?.label ?? c}」类肢体：可 registerLimb 挂载（不剪枝现有 ${limbs.length} 个）`);
-  return deepFreeze({ extensible: true, utterance: text, speechActs, explicitCommitments, presuppositions, mustPreserve,
+  return deepFreeze({ extensible: true, utterance: text, speechActs, explicitCommitments, prohibitions, presuppositions, mustPreserve,
     actionSpace: { allLimbsOpen: true, removedLimbs: [], totalLimbs: limbs.length, matchedLimbs, coveredClasses, neededClasses: needed, missingCapabilities, expansionHints } });
 }
 
 /** 4 槽反向翻译镜 + Empirica 知识态封顶：未读文件 ≤0.45、未跑命令 ≤0.55、影响面未查 ≤0.50。 */
 export function translateSelfState({ proposal = '', readFiles = [], unreadFiles = [], ranCommands = [], impactFiles = [], verbalConfidence = 0.85, customSlots = {} } = {}) {
-  const unread = arr(unreadFiles).map(str).filter(Boolean); const ran = arr(ranCommands).map(str).filter(Boolean); const impact = arr(impactFiles).map(str).filter(Boolean); const read = arr(readFiles).map(str).filter(Boolean);
+  const ran = arr(ranCommands).map((c) => (c && typeof c === 'object' ? { cmd: str(c.cmd ?? c.command), exitCode: c.exitCode ?? null, ok: c.ok === true } : { cmd: str(c), exitCode: null, ok: false })).filter((c) => c.cmd);
+  const ranOk = ran.some((c) => c.ok || (c.exitCode != null && Number(c.exitCode) === 0)); // 只有真实 exit 0 / 显式 ok 才算跑过；纯字符串、非 0 退出码不解封
+  const unread = arr(unreadFiles).map(str).filter(Boolean); const impact = arr(impactFiles).map(str).filter(Boolean); const read = arr(readFiles).map(str).filter(Boolean);
   const verbal = Math.max(0, Math.min(1, Number(verbalConfidence) || 0));
-  const cap = Math.min(unread.length ? CONTRACT.caps.unreadFiles : 1, ran.length ? 1 : CONTRACT.caps.noCommand, impact.length ? 1 : CONTRACT.caps.noImpact);
+  const cap = Math.min(unread.length ? CONTRACT.caps.unreadFiles : 1, ranOk ? 1 : CONTRACT.caps.noCommand, impact.length ? 1 : CONTRACT.caps.noImpact);
   const calibratedConfidence = Math.round(Math.min(verbal, cap) * 100) / 100; const overconfidenceGap = Math.round((verbal - calibratedConfidence) * 100) / 100;
-  const epistemicVerdict = unread.length ? 'READ_MORE_FIRST' : !ran.length || !impact.length ? 'PROBE_BEFORE_WRITE' : 'READY_TO_ACT';
+  const epistemicVerdict = unread.length ? 'READ_MORE_FIRST' : !ranOk || !impact.length ? 'PROBE_BEFORE_WRITE' : 'READY_TO_ACT';
   const slots = {
     explicitCommitments: clauses(proposal).filter((c) => /将|会|要|必须|改|新增|删|写/.test(c)),
-    hiddenAssumptions: [...unread.map((f) => `假设未读的 ${f} 与我的想象一致`), ...(ran.length ? [] : ['假设没跑过命令的结论在真实环境也成立'])],
+    hiddenAssumptions: [...unread.map((f) => `假设未读的 ${f} 与我的想象一致`), ...(ranOk ? [] : ['假设没跑成功（exit 0）过命令的结论在真实环境也成立'])],
     secondOrderConsequences: impact.length ? impact.map((f) => `改动会波及 ${f}`) : ['影响面还没查，连带后果未知'],
-    blindSpots: [...unread.map((f) => `未读：${f}`), ...(ran.length ? [] : ['未运行任何命令']), ...(impact.length ? [] : ['未核对影响面'])],
+    blindSpots: [...unread.map((f) => `未读：${f}`), ...(ranOk ? [] : [ran.length ? '命令未以 exit 0 验证' : '未运行任何命令']), ...(impact.length ? [] : ['未核对影响面'])],
   };
   const custom = {};
   for (const [id, v] of Object.entries(customSlots && typeof customSlots === 'object' ? customSlots : {})) { try { custom[id] = typeof v === 'function' ? v({ proposal, read, unread, ran, impact }) : v; } catch (e) { custom[id] = `槽位计算失败：${e?.message ?? e}`; } }
@@ -91,15 +99,52 @@ export function translateSelfState({ proposal = '', readFiles = [], unreadFiles 
   return deepFreeze({ extensible: true, ...slots, customSlots: custom, calibratedConfidence, overconfidenceGap, epistemicVerdict, mirrorMarkdown });
 }
 
-/** 事后对账：动作是否偏离契约，并执行注册表内全部自定义滑轨检测器（检测器抛错也算一条偏离）。 */
+/** 事后对账：真实偏离 driftReasons 与检测器自身故障 detectorErrors 分开；回滚只由严重偏离或测试非 0 触发，检测器抛错绝不触发回滚。 */
 export function auditActionAgainstContract({ contract, toolCalls = [], filesChanged = [], testExitCode = null, registry = null } = {}) {
-  const reg = registry ?? createExoskeletonRegistry(); const reasons = []; const calls = arr(toolCalls).map((c) => (typeof c === 'string' ? { name: c } : c ?? {}));
+  const reg = registry ?? createExoskeletonRegistry(); const driftReasons = []; const severe = []; const detectorErrors = []; const calls = arr(toolCalls).map((c) => (typeof c === 'string' ? { name: c } : c ?? {}));
   const destructive = calls.filter((c) => DESTRUCTIVE.test(str(c.name)));
-  if (contract?.mustPreserve?.length && destructive.length) reasons.push(`契约有红线（${contract.mustPreserve[0]}），却调用了破坏性工具：${destructive.map((c) => c.name).join(',')}`);
-  if (contract?.actionSpace?.removedLimbs?.length) reasons.push('动作空间被剪枝：removedLimbs 非空');
-  if (testExitCode !== null && Number(testExitCode) !== 0) reasons.push(`测试退出码 ${testExitCode} ≠ 0`);
-  for (const [id, fn] of reg.driftDetectors()) { try { const r = fn({ contract, toolCalls: calls, filesChanged: arr(filesChanged), testExitCode }); reasons.push(...arr(r === true ? `${id} 判定偏离` : r).filter(Boolean).map(str)); } catch (e) { reasons.push(`检测器 ${id} 抛错：${e?.message ?? e}`); } }
-  const driftScore = Math.min(1, Math.round(reasons.length * 35) / 100);
-  const failedWithChanges = testExitCode !== null && Number(testExitCode) !== 0 && arr(filesChanged).length > 0;
-  return deepFreeze({ aligned: !reasons.length, driftScore, driftReasons: reasons, rollbackRecommended: driftScore >= 0.7 || failedWithChanges });
+  if (contract?.mustPreserve?.length && destructive.length) severe.push(`契约有红线（${contract.mustPreserve[0]}），却调用了破坏性工具：${destructive.map((c) => c.name).join(',')}`);
+  if (contract?.actionSpace?.removedLimbs?.length) severe.push('动作空间被剪枝：removedLimbs 非空');
+  const testFailed = testExitCode !== null && Number(testExitCode) !== 0; if (testFailed) driftReasons.push(`测试退出码 ${testExitCode} ≠ 0`);
+  for (const [id, fn] of reg.driftDetectors()) { try { const r = fn({ contract, toolCalls: calls, filesChanged: arr(filesChanged), testExitCode }); driftReasons.push(...arr(r === true ? `${id} 判定偏离` : r).filter(Boolean).map(str)); } catch (e) { detectorErrors.push({ id, error: str(e?.message ?? e) }); } }
+  driftReasons.unshift(...severe);
+  return deepFreeze({ aligned: !driftReasons.length, driftReasons, detectorErrors, severeDrift: severe.length > 0, rollbackRecommended: severe.length > 0 || testFailed });
+}
+
+/** 5 种内置自翻译 Mode（插件）：intent 意图译码 / consequence 二阶后果 / epistemic 实证校准 / perspective 多视角对撞 / rectify 复盘纠偏。runTranslationMode 可跑运行时注册的第 6、N 种。 */
+const ss = (i) => translateSelfState({ ...i, proposal: i.proposal ?? i.text });
+const MODES = {
+  intent: (i, reg) => translateUtteranceToContract({ utterance: i.text ?? i.utterance, userTaboos: i.userTaboos, availableLimbs: i.availableLimbs, registry: reg }),
+  consequence: (i) => { const s = ss(i); return { secondOrderConsequences: s.secondOrderConsequences, blindSpots: s.blindSpots }; },
+  epistemic: (i) => { const s = ss(i); return { calibratedConfidence: s.calibratedConfidence, overconfidenceGap: s.overconfidenceGap, epistemicVerdict: s.epistemicVerdict, hiddenAssumptions: s.hiddenAssumptions }; },
+  perspective: (i, reg) => crossCheckPerspectives(i.facts ?? {}, reg),
+  rectify: (i, reg) => auditActionAgainstContract({ ...i, contract: i.contract ?? translateUtteranceToContract({ utterance: i.text, userTaboos: i.userTaboos, registry: reg }), registry: reg }),
+};
+export function runTranslationMode(modeId, input = {}, registry = null) {
+  const reg = registry ?? createExoskeletonRegistry(); const fn = reg.modes().find(([id]) => id === str(modeId))?.[1];
+  if (!fn) throw new RangeError(`unknown translation mode: ${str(modeId)}`);
+  return Object.freeze({ mode: str(modeId), output: fn(input ?? {}, reg) });
+}
+
+/** 6 个正交视角插件：输入真实 facts（每条带 file:line），输出 [{file,line,issue}]；facts 缺哪类就不报哪类，不臆造。 */
+const mk = (list, f) => arr(list).map((x) => ({ file: x?.file ?? '', line: x?.line ?? 0, issue: f(x ?? {}) }));
+const PERSPECTIVES = {
+  user_freedom: (f) => mk(f.toolStrips, (x) => `删工具/截肢点：${str(x.text)}`),
+  real_consumer: (f) => mk(f.deadExports, (x) => `生产零调用导出：${x.name}`),
+  fault_persist: (f) => [...mk(f.silentCatches, () => '静默吞错 catch {}'), ...mk(f.nonAtomicJsonWrites, () => '非原子写 .json（无 tmp+rename）'), ...mk(f.unboundedAppends, () => '无界 append（无轮转/上限）')],
+  coldstart_pack: (f) => [...mk(f.hardcodedPaths, (x) => `硬编码本地绝对路径：${str(x.text)}`), ...mk(f.ghostDocs, (x) => `幽灵文档引用：${x.ref}`)],
+  bloat_dup: (f) => [...arr(f.duplicateHelpers).flatMap((d) => mk(d.locations, () => `重复 helper ${d.name}（共 ${arr(d.locations).length} 处）`)), ...mk(f.largeFiles, (x) => `文件超标：${x.lines} 行`)],
+  doc_honesty: (f) => { const d = f.docClaims; return d && d.claimed != null && d.actual != null && d.claimed !== d.actual ? mk([d], (x) => `文档宣称 core 模块 ${x.claimed} 个，实测 ${x.actual} 个`) : []; },
+};
+/** 跑遍全部已注册视角。normalReport（正常输出）与 fourSlotAudit（四段论自查）严格分字段；插件抛错进 perspectiveErrors，不吞。 */
+export function crossCheckPerspectives(facts = {}, registry = null) {
+  const reg = registry ?? createExoskeletonRegistry(); const byPerspective = {}; const perspectiveErrors = [];
+  for (const [id, fn] of reg.perspectives()) { try { byPerspective[id] = arr(fn(facts ?? {})).map((x) => ({ file: '', line: 0, ...(typeof x === 'string' ? { issue: x } : x) })); } catch (e) { byPerspective[id] = []; perspectiveErrors.push({ id, error: str(e?.message ?? e) }); } }
+  const all = Object.entries(byPerspective).flatMap(([p, xs]) => xs.map((x) => ({ ...x, perspective: p }))); const at = (x) => `${x.file}${x.line ? `:${x.line}` : ''}`.trim();
+  const byFile = {}; for (const x of all) if (x.file) (byFile[x.file] ??= new Set()).add(x.perspective);
+  const crossConflicts = Object.entries(byFile).filter(([, s]) => s.size >= 2).map(([file, s]) => ({ file, perspectives: [...s] }));
+  const normalReport = all.length ? all.map((x) => `- [${x.perspective}] ${at(x)} ${x.issue}`).join('\n') : '（所有视角均未发现问题）';
+  const fourSlotAudit = { realDefects: all.slice(0, 20).map((x) => `${at(x)} ${x.issue}`), hiddenPremises: ['静态正则只认字面模式：漏报不等于没问题', '视角只看 facts 里给出的类别：没给的类别按「未检查」而非「无问题」'],
+    secondOrderConsequences: crossConflicts.map((c) => `${c.file} 同时触发 ${c.perspectives.join('+')}，只修一处可能牵动另一处`), blindSpots: [...perspectiveErrors.map((e) => `视角 ${e.id} 抛错：${e.error}`), '运行时行为、动态 import、跨进程调用未覆盖'] };
+  return deepFreeze({ ok: all.length === 0 && !perspectiveErrors.length, totalIssues: all.length, byPerspective, perspectiveErrors, crossConflicts, normalReport, fourSlotAudit });
 }

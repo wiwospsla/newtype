@@ -71,7 +71,7 @@ for (const d of DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk
 for (const d of CLAUDE_DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk(p, CLAUDE_EXT); else skipped.push(d + '（不存在）'); }
 for (const f of FILES) { const p = path.join(ROOT, f); if (fs.existsSync(p)) picked.push(p); else skipped.push(f + '（不存在）'); }
 // 必带工具点名登记：tools/ 虽整目录递归收，这里再核一遍，缺了直接炸，不悄悄少带
-for (const f of ['tools/auto_audit_fix_loop.mjs', 'tools/ds_audit_cycle.mjs', 'tools/release_gate.mjs']) { if (!picked.some((p) => path.relative(ROOT, p).split(path.sep).join('/') === f)) throw new Error('发布包缺必带工具：' + f); }
+for (const f of ['tools/auto_audit_fix_loop.mjs', 'tools/ds_audit_cycle.mjs', 'tools/release_gate.mjs', 'tools/shishan_scanner.mjs']) { if (!picked.some((p) => path.relative(ROOT, p).split(path.sep).join('/') === f)) throw new Error('发布包缺必带工具：' + f); }
 for (const f of DATA) { const p = path.join(ROOT, 'data', f); if (fs.existsSync(p)) picked.push(p); else skipped.push(`data/${f}（库里还没长出来，跳过）`); }
 // 根目录/数据目录里的红线项：存在就点名列进 skipped，证明红线是被真检查过的，不是碰巧没带上
 for (const p of ['全部_大包', 'user原话全集.txt', 'data/scold_lessons.json', 'data/backups', 'data/warden_token.txt', 'data/seal_keys.json', 'data/live_traces.json', 'data/upstream_alerts.json', 'data/adaptive_cage.json']) {
