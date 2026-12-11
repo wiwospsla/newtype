@@ -132,3 +132,26 @@ test('零割裂：3 新页 + metrics_ui 零外链、零 .innerHTML 注入；metr
   assert.match(m, /\/api\/collector\/health/);
   assert.match(m, /createElementNS/);
 });
+
+test('悬浮统御官对话框：shell 内置 #nt-gov-fab/#nt-gov-float、6 Mode、7 中枢 API，零 innerHTML、零外链；theme 有对应样式', async () => {
+  const { default: vm } = await import('node:vm');
+  const js = fs.readFileSync(path.join(ROOT, 'cage-app', 'assets', 'newtype_shell.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'cage-app', 'assets', 'newtype_theme.css'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(js), 'shell.js 必须能通过语法编译');
+  for (const k of ['nt-gov-fab', 'nt-gov-float', 'nt-gov-messages']) assert.ok(js.includes(k), `shell 缺 ${k}`);
+  for (const m of ['all', 'intent', 'consequence', 'epistemic', 'perspective', 'rectify']) assert.match(js, new RegExp(`'${m}'`), `shell 缺 Mode ${m}`);
+  for (const ep of ['/api/governor/translate', '/api/governor/forecast', '/api/governor/lasso', '/api/go/step', '/api/go/iterate', '/api/exoskeleton/self-check', '/api/limbs/catalog']) assert.ok(js.includes(ep), `shell 缺 API ${ep}`);
+  assert.ok(!/\.innerHTML\s*=/.test(js) && !/insertAdjacentHTML|document\.write|outerHTML\s*=/.test(js), 'shell 含 HTML 注入');
+  assert.ok(!/https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(js), 'shell 含外链');
+  assert.match(js, /altKey/); assert.match(js, /Escape/); assert.match(js, /pointerdown/); assert.match(js, /localStorage|lsSet/);
+  assert.ok(!/type:\s*'range'|type="range"/.test(js), 'shell 不得使用 range 滑栏');
+  for (const sel of ['#nt-gov-fab', '#nt-gov-float', '.nt-gov-msgs', '.nt-gov-bub']) assert.ok(css.includes(sel), `theme 缺 ${sel}`);
+  assert.match(css, /#nt-gov-float\{[^}]*z-index:950/); assert.match(css, /#nt-gov-float\{[^}]*width:460px/); assert.match(css, /max-height:78vh/);
+});
+
+test('governor_ui：彻底消灭 <input type="range"> 滑栏，改为数字步进框 + 预设档位按钮', () => {
+  const s = readPage('governor_ui');
+  assert.ok(!/<input[^>]*type=["']range["']/i.test(s), '/governor 仍含 range 滑栏');
+  for (const id of ['gvConf', 'gvRadius', 'gvWin']) assert.match(s, new RegExp(`<input type="number" id="${id}"`), `${id} 应为数字框`);
+  assert.match(s, /data-presets/);
+});

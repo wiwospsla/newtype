@@ -33219,5 +33219,41 @@
     "contentHash": "ca6faaf2b043",
     "schemaVersion": 1,
     "ts": "2026-12-11T15:35:41.376Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：return p.then(pack, function (e) { return pack({ ok: false, error: String(e && e.message || e) }); });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "afe9e28d4de7",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T16:18:55.950Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：setState(nb ? nb + ' 项失败' : '完成 ' + secs.length + ' 个分区', nb ? 'bad' : 'ok');",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "85cfa76e71dd",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T16:18:58.439Z"
   }
 ]

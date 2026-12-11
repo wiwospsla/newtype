@@ -59,13 +59,13 @@ core/cognitive_exoskeleton.mjs</textarea>
       <label class="nt-switch"><input type="checkbox" id="gvIntro" checked> 棋手五心自省（关 = 原样放行对照组）</label>
       <label class="nt-switch"><input type="checkbox" id="gvSep" checked> 正常输出与四段论镜分栏</label>
       <label class="nt-f" for="gvConf">verbalConfidence（口头置信度）<span class="nt-val" id="gvConfV">0.85</span></label>
-      <input type="range" id="gvConf" min="0" max="1" step="0.05" value="0.85">
+      <input type="number" id="gvConf" min="0" max="1" step="0.05" value="0.85"><div class="nt-pills" data-for="gvConf" data-presets="0.5,0.85,1" role="group" aria-label="置信度预设"></div>
       <label class="nt-f">连点圈面缩放档位</label>
       <div class="nt-pills" id="gvZoom" role="group" aria-label="缩放档位"></div>
       <label class="nt-f" for="gvRadius">圈面半径 radius<span class="nt-val" id="gvRadiusV">1</span></label>
-      <input type="range" id="gvRadius" min="1" max="3" step="1" value="1">
+      <input type="number" id="gvRadius" min="1" max="3" step="1" value="1"><div class="nt-pills" data-for="gvRadius" data-presets="1,2,3" role="group" aria-label="半径预设"></div>
       <label class="nt-f" for="gvWin">预测窗口 windowMs（分钟）<span class="nt-val" id="gvWinV">60</span></label>
-      <input type="range" id="gvWin" min="5" max="1440" step="5" value="60">
+      <input type="number" id="gvWin" min="5" max="1440" step="5" value="60"><div class="nt-pills" data-for="gvWin" data-presets="15,60,240,1440" role="group" aria-label="窗口预设"></div>
       <h3>改眼单参数调整器（一局只改一个眼）</h3>
       <label class="nt-f" for="gvIssue">issueKey（本局问题标识）</label>
       <input type="text" id="gvIssue" placeholder="例如 proxy-retry-loop" autocomplete="off">
@@ -298,6 +298,11 @@ core/cognitive_exoskeleton.mjs</textarea>
   document.addEventListener('DOMContentLoaded', function () { // defer 的 shell.js 先于此事件执行，NT 已就绪
     EYES.forEach(function (k) { $('gvEye').appendChild(E('option', null, k, { value: k })); });
     ['gvConf', 'gvRadius', 'gvWin'].forEach(function (id) { $(id).addEventListener('input', syncLabels); });
+    [].forEach.call(document.querySelectorAll('.nt-pills[data-presets]'), function (host) { // 预设档位按钮，替代原滑栏
+      var inp = $(host.getAttribute('data-for'));
+      host.getAttribute('data-presets').split(',').forEach(function (v) { var b = E('button', null, v, { type: 'button' }); b.addEventListener('click', function () { inp.value = v; syncLabels(); }); host.appendChild(b); });
+    });
+    if (window.NT && NT.gov) NT.gov.open(); // /governor 默认展开悬浮统御官中枢，与其他页共享同一窗口状态
     $('gvRun').addEventListener('click', function () { runSecs(SECTIONS.map(function (x) { return x[0]; }), snapshot()); });
     $('gvOne').addEventListener('click', function () { runSecs([st.sec], snapshot()); });
     $('gvReplay').addEventListener('click', function () { if (st.last) runSecs(st.last.secs, st.last.s); });

@@ -210,5 +210,200 @@
     bar0.appendChild(right); host.appendChild(bar0); paintThemeBtn(); paintLamp(null, false); lamp.querySelector('.nt-lamp-n').textContent = '…'; lamp.removeAttribute('data-s');
     pollLamp(); setInterval(pollLamp, 15000); document.addEventListener('visibilitychange', pollLamp);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+  /* ---------- 全站常驻悬浮统御官对话框：#nt-gov-fab + #nt-gov-float（Alt+G 开合，Esc 收起，标题栏可拖拽） ---------- */
+  var GMODES = ['all', 'intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
+  var GFNS = [
+    { k: 'translate', n: '翻译', m: 'POST', ep: '/api/governor/translate', ph: '输入用户原话指令，例如：修复 proxy.mjs 的重试逻辑，不要删任何工具' },
+    { k: 'forecast', n: '预测', m: 'POST', ep: '/api/governor/forecast', ph: '输入要预测的原话（窗口分钟数在高级参数里）' },
+    { k: 'lasso', n: '连点圈面', m: 'POST', ep: '/api/governor/lasso', ph: '输入逗号或换行分隔的节点路径，例如：cage-app/proxy.mjs, core/cognitive_exoskeleton.mjs' },
+    { k: 'step', n: '棋手手谈', m: 'POST', ep: '/api/go/step', ph: '输入本局目标原话，棋手五心会按事件流自省' },
+    { k: 'iterate', n: '改眼迭代', m: 'POST', ep: '/api/go/iterate', ph: '输入 issueKey（本局问题标识），眼键与新值在高级参数里' },
+    { k: 'selfcheck', n: '外骨骼自检', m: 'POST', ep: '/api/exoskeleton/self-check', ph: '输入要自检的方案原话' },
+    { k: 'limbs', n: '自由肢体', m: 'GET', ep: '/api/limbs/catalog', ph: '无需输入，直接点发送拉取自由肢体目录' }
+  ];
+  var GEYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
+  var G = { open: false, mode: 'all', fn: 'translate', busy: false, adv: { taboos: '', conf: 0.85, zoom: 'focus', radius: 1, win: 60, intro: true, eye: GEYES[0], eyeVal: 1 } };
+  var gEls = {};
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 存不了只对本页生效 */ } }
+  function gFn() { return GFNS.filter(function (f) { return f.k === G.fn; })[0] || GFNS[0]; }
+  function glines(s) { return String(s || '').split(/[\r\n,，]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function gBody(f, text) {
+    var a = G.adv;
+    switch (f.k) {
+      case 'translate': return { text: text, mode: G.mode, userTaboos: glines(a.taboos), readFiles: [], unreadFiles: [], verbalConfidence: a.conf, separateFourSlot: true };
+      case 'forecast': return { utterance: text, windowMs: a.win * 60000 };
+      case 'lasso': return { points: glines(text), zoom: a.zoom, radius: a.radius, verifiedNodes: [] };
+      case 'step': return { traceEvents: [], targetFiles: [], proposedAction: { tool: 'finish' }, introspectionEnabled: a.intro, reasoning: '', userGoal: text };
+      case 'iterate': return { issueKey: text, priorIssueHistory: [], candidateEyeKey: a.eye, newValue: a.eyeVal, pruneTarget: null, traceBefore: [], proposedAction: { tool: 'noop' } };
+      case 'selfcheck': return { proposal: text, readFiles: [], unreadFiles: [], verbalConfidence: a.conf };
+      default: return null;
+    }
+  }
+  function gSave() { lsSet('nt_gov_open', G.open ? '1' : '0'); lsSet('nt_gov_mode', G.mode); lsSet('nt_gov_fn', G.fn); lsSet('nt_gov_adv', JSON.stringify(G.adv)); }
+  function gPaint() {
+    var fab = gEls.fab, box = gEls.box; if (!fab) return;
+    box.hidden = !G.open; fab.setAttribute('aria-expanded', G.open ? 'true' : 'false');
+    gEls.fabMode.textContent = G.mode; gEls.hdMode.textContent = G.mode;
+    [].forEach.call(gEls.modes.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === G.mode ? 'true' : 'false'); });
+    [].forEach.call(gEls.fns.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === G.fn ? 'true' : 'false'); });
+    var f = gFn(); gEls.ta.placeholder = f.ph;
+    gEls.send.disabled = G.busy; gEls.send.textContent = G.busy ? '运行中…' : '发送 · ' + f.n;
+    [].forEach.call(gEls.zoom.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === G.adv.zoom ? 'true' : 'false'); });
+    gEls.intro.setAttribute('aria-pressed', G.adv.intro ? 'true' : 'false'); gEls.intro.textContent = '棋手自省：' + (G.adv.intro ? '开' : '关');
+  }
+  function gSetOpen(v) { G.open = !!v; gSave(); gPaint(); if (G.open) setTimeout(function () { gEls.ta.focus(); }, 0); else if (gEls.fab) gEls.fab.focus(); }
+  function gClamp() {
+    var b = gEls.box; if (!b || b.hidden || !b.style.left) return;
+    var r = b.getBoundingClientRect(), x = Math.max(0, Math.min(window.innerWidth - Math.min(r.width, window.innerWidth), r.left)), y = Math.max(0, Math.min(window.innerHeight - 48, r.top));
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+  }
+  function gStat(pairs) { var s = el('div', 'nt-stat'); pairs.forEach(function (p) { var c = el('div'); c.appendChild(el('b', null, p[1] == null ? '—' : p[1])); c.appendChild(el('span', null, p[0])); s.appendChild(c); }); return s; }
+  function gLbl(x) { return x && typeof x === 'object' ? String(x.id || x.node || x.name || x.title || x.key || pretty(x).slice(0, 80)) : String(x); }
+  function gRisk(p) { var r = String(p && p.riskLevel || ''); return /high|高|critical/i.test(r) ? 'bad' : /mid|medium|中/i.test(r) ? 'warn' : 'ok'; }
+  /* 主区：正常结论 / 概率进度条 / 五心灯 / 标红暂停卡点 */
+  function gMain(k, d, b) {
+    if (k === 'translate' && d.normalOutput !== undefined) {
+      b.appendChild(el('div', 'nt-gov-h', '正常输出（mode = ' + d.mode + '）')); b.appendChild(tree(d.normalOutput, { open: true }));
+      var g = d.governorCommitments;
+      if (g) { b.appendChild(gStat([['子任务', (g.subTasks || []).length], ['承诺', (g.commitmentIds || []).length], ['禁忌', (g.attachedTaboos || []).length]])); b.appendChild(badge(g.needConfirm ? '需要用户确认' : '无需确认', g.needConfirm ? 'warn' : 'ok')); if (g.confirmQuestion) b.appendChild(el('div', 'nt-err', '待确认：' + g.confirmQuestion)); }
+    } else if (k === 'forecast' && d.possibilities) {
+      var sg = d.signals || {}; b.appendChild(gStat([['流态', sg.flowRegime], ['错误率', sg.errorRate], ['在动', sg.activeMovers], ['潜在目标', sg.latentTargets]]));
+      if (d.governor && d.governor.needConfirm) b.appendChild(el('div', 'nt-err', '统御官暂停：' + (d.governor.confirmQuestion || '需要确认')));
+      d.possibilities.forEach(function (p) { b.appendChild(barRow(p.title || gLbl(p), p.probability, gRisk(p), Math.round((Number(p.probability) || 0) * 100) + '%')); });
+    } else if (k === 'lasso' && d.lassoNodes) {
+      b.appendChild(gStat([['圈内节点', d.lassoNodes.length], ['连接桥', (d.connectingBridges || []).length], ['标红', (d.redFlags || []).length], ['暂停卡点', (d.pauseCheckpoints || []).length]]));
+      if (d.summary) b.appendChild(el('p', 'nt-mute', d.summary));
+      (d.redFlags || []).forEach(function (x) { b.appendChild(el('div', 'nt-err', '标红：' + gLbl(x))); });
+      (d.pauseCheckpoints || []).forEach(function (c) { b.appendChild(el('div', 'nt-err', '暂停卡点：' + pretty(c))); });
+      var sp = d.surfaceProgress; if (sp && sp.totalInLasso) b.appendChild(barRow('已验证 ' + sp.verifiedCount + '/' + sp.totalInLasso, sp.verifiedCount / sp.totalInLasso, sp.verifiedCount / sp.totalInLasso > 0.8 ? 'ok' : 'warn'));
+    } else if (k === 'step' && d.selfState) {
+      var s = d.selfState, hs = el('div', 'nt-row'); [['haste', '急'], ['fear', '怕'], ['stubborn', '拗'], ['glide', '滑'], ['greed', '贪']].forEach(function (h) { var on = s.hearts && s.hearts[h[0]]; hs.appendChild(badge(h[1] + (on ? ' 亮' : ' 灭'), on ? 'bad' : 'ok')); }); b.appendChild(hs);
+      (s.heartAlerts || []).forEach(function (a) { b.appendChild(el('div', 'nt-err', a.heart + '：' + a.detail)); });
+      var m = d.nextMove; if (m) b.appendChild(el('div', 'nt-mono', (m.altered ? '已改道 → ' : '原样放行 → ') + (m.actionType || '—') + ' · ' + (m.tool || '—') + (m.target ? ' → ' + m.target : '')));
+      var ta = d.thinkingAudit; if (ta) b.appendChild(badge('思维自省 ' + ta.thinkingVerdict, ta.thinkingVerdict === 'CLEAR' ? 'ok' : 'warn'));
+    } else if (k === 'iterate' && d.actionDiff) {
+      var r = el('div', 'nt-row'); r.appendChild(badge(d.effective ? '动作真的变了' : '动作没变（无效改眼）', d.effective ? 'ok' : 'bad')); r.appendChild(badge(d.repeat ? '复发 issue' : '首次 issue', d.repeat ? 'warn' : 'ok')); b.appendChild(r);
+      if (d.mutated) b.appendChild(el('div', 'nt-mono', d.mutated.key + ': ' + d.mutated.from + ' → ' + d.mutated.to));
+    } else if (k === 'limbs' && d.limbs) {
+      b.appendChild(gStat([['肢体', d.total], ['已覆盖类', (d.coveredClasses || []).length], ['缺口类', (d.missingClasses || []).length]]));
+      var cv = el('div', 'nt-row'); (d.coveredClasses || []).forEach(function (c) { cv.appendChild(badge(c, 'ok')); }); (d.missingClasses || []).forEach(function (c) { cv.appendChild(badge('缺 ' + c, 'warn')); }); b.appendChild(cv);
+    } else if (k === 'selfcheck' && d.mirror) {
+      b.appendChild(el('div', 'nt-mute', '外骨骼自检已返回，4 槽镜与置信度封顶见下方折叠块。'));
+    } else b.appendChild(tree(d, { open: true }));
+  }
+  function gCopyBtn(text) {
+    var cp = el('button', 'sm', '复制', { type: 'button' });
+    cp.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); copy(text).then(function () { cp.textContent = '已复制'; }, function () { cp.textContent = '复制失败'; }); }); return cp;
+  }
+  function gAddMsg(role, node) { var w = el('div', 'nt-gov-msg ' + role); w.appendChild(node); gEls.msgs.appendChild(w); gEls.msgs.scrollTop = gEls.msgs.scrollHeight; return w; }
+  function gReply(f, res, ms, input) {
+    var bub = el('div', 'nt-gov-bub'), bad = !res || res.ok === false || !!res.error || res.httpStatus >= 400;
+    var meta = el('div', 'nt-gov-meta'); meta.appendChild(badge(bad ? '失败' : '成功', bad ? 'bad' : 'ok')); meta.appendChild(el('span', 'nt-mono', f.m + ' ' + f.ep)); meta.appendChild(el('span', null, ms + ' ms')); bub.appendChild(meta);
+    if (bad) bub.appendChild(el('div', 'nt-err', '接口报错：' + pretty(res && (res.error || res))));
+    else gMain(f.k, res, bub);
+    var mirror = res && (res.fourSlotMirror || res.mirror);
+    if (mirror) bub.appendChild(fold('四段论反向翻译镜', mirror));
+    if (input) bub.appendChild(fold('本次请求入参（原文）', input));
+    var raw = pretty(res), fd = fold('原始 JSON', raw); fd.querySelector('summary').appendChild(gCopyBtn(raw)); bub.appendChild(fd);
+    gAddMsg('gov', bub);
+  }
+  function gSend() {
+    if (G.busy) return; var f = gFn(), text = gEls.ta.value.trim();
+    if (f.m !== 'GET' && !text) { gAddMsg('gov', el('div', 'nt-err', '「' + f.n + '」需要输入内容：' + f.ph)); return; }
+    var body = gBody(f, text);
+    if (f.k === 'lasso' && !body.points.length) { gAddMsg('gov', el('div', 'nt-err', '连点圈面至少需要 1 个节点')); return; }
+    var u = el('div', 'nt-gov-bub'), tag = el('div', 'nt-gov-meta'); tag.appendChild(badge(G.mode, 'brand')); tag.appendChild(badge(f.n)); u.appendChild(tag); u.appendChild(el('div', 'nt-gov-txt', text || '（无输入）')); gAddMsg('user', u);
+    gEls.ta.value = ''; G.busy = true; gPaint(); var t0 = performance.now();
+    var p = f.m === 'GET' ? NT.get(f.ep) : NT.post(f.ep, body);
+    p.then(function (r) { return r; }, function (e) { return { ok: false, error: String(e && e.message || e) }; }).then(function (r) { G.busy = false; gPaint(); gReply(f, r, Math.round(performance.now() - t0), body); });
+  }
+  function gPills(items, cls, onPick) {
+    var host = el('div', cls, null, { role: 'group' });
+    items.forEach(function (it) { var b = el('button', null, it[1], { type: 'button', 'data-v': it[0], 'aria-pressed': 'false' }); b.addEventListener('click', function () { onPick(it[0]); }); host.appendChild(b); });
+    return host;
+  }
+  /* 数字步进框（替代原生 range）：± 按钮 + 数字输入，预设档位另用按钮胶囊 */
+  function gNum(label, key, min, max, step, presets) {
+    var wrap = el('div', 'nt-gov-adv-row'), id = 'nt-gov-adv-' + key; wrap.appendChild(el('label', null, label, { for: id }));
+    var ctl = el('div', 'nt-gov-step'), inp = el('input', null, null, { type: 'number', id: id, min: String(min), max: String(max), step: String(step), inputmode: 'decimal' });
+    function put(v) { v = Number(v); if (!isFinite(v)) v = G.adv[key]; v = Math.max(min, Math.min(max, Math.round(v / step) * step)); v = Math.round(v * 1000) / 1000; G.adv[key] = v; inp.value = String(v); gSave(); }
+    var dec = el('button', null, '−', { type: 'button', 'aria-label': label + ' 减' }), inc = el('button', null, '+', { type: 'button', 'aria-label': label + ' 加' });
+    dec.addEventListener('click', function () { put(G.adv[key] - step); }); inc.addEventListener('click', function () { put(G.adv[key] + step); });
+    inp.addEventListener('change', function () { put(inp.value); });
+    ctl.appendChild(dec); ctl.appendChild(inp); ctl.appendChild(inc); (presets || []).forEach(function (p) { var b = el('button', 'nt-gov-pre', String(p), { type: 'button' }); b.addEventListener('click', function () { put(p); }); ctl.appendChild(b); });
+    wrap.appendChild(ctl); wrap.sync = function () { inp.value = String(G.adv[key]); }; gEls.nums.push(wrap); return wrap;
+  }
+  function gAdvanced() {
+    var d = el('details', 'nt-gov-adv'); d.appendChild(el('summary', null, '高级参数（无滑栏）'));
+    var body = el('div', 'nt-gov-adv-b'); gEls.nums = [];
+    body.appendChild(el('label', null, '红线禁忌（逗号或换行分隔，仅「翻译」使用）', { for: 'nt-gov-taboos' }));
+    var tb = el('textarea', null, null, { id: 'nt-gov-taboos', rows: '2', placeholder: '不准删工具, 不准只改措辞' }); tb.value = G.adv.taboos; tb.addEventListener('input', function () { G.adv.taboos = tb.value; gSave(); }); body.appendChild(tb);
+    gEls.intro = el('button', 'nt-gov-tog', '棋手自省', { type: 'button', 'aria-pressed': 'true' }); gEls.intro.addEventListener('click', function () { G.adv.intro = !G.adv.intro; gSave(); gPaint(); }); body.appendChild(gEls.intro);
+    body.appendChild(gNum('口头置信度 verbalConfidence', 'conf', 0, 1, 0.05, [0.5, 0.85, 1]));
+    body.appendChild(el('label', null, '圈面缩放档位 zoom'));
+    gEls.zoom = gPills([['local', 'local'], ['focus', 'focus'], ['global', 'global']], 'nt-gov-pills', function (v) { G.adv.zoom = v; gSave(); gPaint(); }); body.appendChild(gEls.zoom);
+    body.appendChild(gNum('圈面半径 radius', 'radius', 1, 3, 1, [1, 2, 3]));
+    body.appendChild(gNum('预测窗口 windowMs（分钟）', 'win', 5, 1440, 5, [15, 60, 240, 1440]));
+    body.appendChild(el('label', null, '改眼键 candidateEyeKey', { for: 'nt-gov-eye' }));
+    var eyes = el('div', 'nt-gov-pills', null, { id: 'nt-gov-eye', role: 'group' });
+    GEYES.forEach(function (k) { var b = el('button', null, k, { type: 'button', 'aria-pressed': k === G.adv.eye ? 'true' : 'false' }); b.addEventListener('click', function () { G.adv.eye = k; [].forEach.call(eyes.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); gSave(); }); eyes.appendChild(b); });
+    body.appendChild(eyes); body.appendChild(gNum('改眼新值 newValue（整数 ≥ 1）', 'eyeVal', 1, 99, 1, [1, 2, 3]));
+    d.appendChild(body); return d;
+  }
+  function gDrag(handle, box) {
+    var sx = 0, sy = 0, ox = 0, oy = 0, on = false;
+    handle.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('button')) return;
+      var r = box.getBoundingClientRect(); on = true; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      box.style.left = ox + 'px'; box.style.top = oy + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto';
+      try { handle.setPointerCapture(e.pointerId); } catch (x) { /* 不支持就靠 window 级兜底 */ } e.preventDefault();
+    });
+    handle.addEventListener('pointermove', function (e) {
+      if (!on) return; var w = box.offsetWidth;
+      box.style.left = Math.max(0, Math.min(window.innerWidth - Math.min(w, window.innerWidth), ox + e.clientX - sx)) + 'px';
+      box.style.top = Math.max(0, Math.min(window.innerHeight - 48, oy + e.clientY - sy)) + 'px';
+    });
+    function end() { if (!on) return; on = false; lsSet('nt_gov_pos', JSON.stringify({ x: parseFloat(box.style.left) || 0, y: parseFloat(box.style.top) || 0 })); }
+    handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+  }
+  function buildGov() {
+    if (document.getElementById('nt-gov-fab')) return;
+    var m = lsGet('nt_gov_mode', 'all'); if (GMODES.indexOf(m) >= 0) G.mode = m;
+    var fnk = lsGet('nt_gov_fn', 'translate'); if (GFNS.some(function (f) { return f.k === fnk; })) G.fn = fnk;
+    try { var a = JSON.parse(lsGet('nt_gov_adv', '{}')); if (a && typeof a === 'object') for (var k in G.adv) if (a[k] !== undefined && typeof a[k] === typeof G.adv[k]) G.adv[k] = a[k]; } catch (e) { /* 坏数据用默认值 */ }
+    var onGov = norm(location.pathname) === '/governor';
+    G.open = onGov ? true : lsGet('nt_gov_open', '0') === '1';
+    var fab = el('button', null, null, { id: 'nt-gov-fab', type: 'button', 'aria-controls': 'nt-gov-float', 'aria-expanded': 'false', title: '统御官 · 切 Mode（Alt+G）' });
+    fab.appendChild(svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z')); fab.appendChild(el('span', null, '统御官 · 切 Mode')); gEls.fabMode = el('b', 'nt-gov-mode', G.mode); fab.appendChild(gEls.fabMode);
+    fab.addEventListener('click', function () { gSetOpen(!G.open); });
+    var box = el('section', null, null, { id: 'nt-gov-float', role: 'dialog', 'aria-label': '统御官中枢对话框' }); box.hidden = true;
+    var hd = el('div', 'nt-gov-hd', null, { title: '按住标题栏拖动' }); hd.appendChild(el('b', null, '统御官中枢')); gEls.hdMode = el('span', 'nt-gov-mode', G.mode); hd.appendChild(gEls.hdMode); hd.appendChild(el('span', 'nt-gov-grow'));
+    var clr = el('button', null, '清空', { type: 'button', 'aria-label': '清空对话' }); clr.addEventListener('click', function () { clear(gEls.msgs); });
+    var mini = el('button', null, '最小化', { type: 'button', 'aria-label': '最小化' }); mini.addEventListener('click', function () { box.classList.toggle('mini'); });
+    var cls = el('button', null, '关闭', { type: 'button', 'aria-label': '关闭（Esc）' }); cls.addEventListener('click', function () { gSetOpen(false); });
+    hd.appendChild(clr); hd.appendChild(mini); hd.appendChild(cls); box.appendChild(hd);
+    var wrap = el('div', 'nt-gov-body');
+    gEls.modes = gPills(GMODES.map(function (x) { return [x, x]; }), 'nt-gov-pills', function (v) { G.mode = v; gSave(); gPaint(); }); wrap.appendChild(gEls.modes);
+    gEls.fns = gPills(GFNS.map(function (f) { return [f.k, f.n]; }), 'nt-gov-pills fns', function (v) { G.fn = v; gSave(); gPaint(); }); wrap.appendChild(gEls.fns);
+    gEls.msgs = el('div', 'nt-gov-msgs', null, { id: 'nt-gov-messages', 'aria-live': 'polite' }); wrap.appendChild(gEls.msgs);
+    var inp = el('div', 'nt-gov-in'); gEls.ta = el('textarea', null, null, { rows: '2', 'aria-label': '统御官输入' });
+    function fit() { gEls.ta.style.height = 'auto'; gEls.ta.style.height = Math.min(gEls.ta.scrollHeight, 140) + 'px'; }
+    gEls.ta.addEventListener('input', fit); gEls.ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); gSend(); } });
+    gEls.send = el('button', 'primary', '发送', { type: 'button' }); gEls.send.addEventListener('click', gSend);
+    inp.appendChild(gEls.ta); inp.appendChild(gEls.send); wrap.appendChild(inp); wrap.appendChild(gAdvanced()); box.appendChild(wrap);
+    document.body.appendChild(fab); document.body.appendChild(box); gDrag(hd, box);
+    gEls.fab = fab; gEls.box = box; gEls.nums.forEach(function (n) { n.sync(); });
+    try { var pos = JSON.parse(lsGet('nt_gov_pos', 'null')); if (pos && isFinite(pos.x) && isFinite(pos.y)) { box.style.left = pos.x + 'px'; box.style.top = pos.y + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto'; } } catch (e2) { /* 位置坏了回右下角 */ }
+    gPaint(); gClamp();
+    gAddMsg('gov', el('div', 'nt-gov-bub nt-mute', '选 Mode 与功能，在下方输入后 Ctrl+Enter 发送。每次请求入参与原始 JSON 都可展开复制。'));
+    window.addEventListener('resize', gClamp);
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'g' || e.key === 'G')) { e.preventDefault(); gSetOpen(!G.open); }
+      else if (e.key === 'Escape' && G.open && !(drawer && drawer.classList.contains('show'))) gSetOpen(false);
+    });
+    window.addEventListener('storage', function (e) { if (e.key === 'nt_gov_mode' && GMODES.indexOf(e.newValue) >= 0) { G.mode = e.newValue; gPaint(); } });
+    window.NT.gov = { open: function () { gSetOpen(true); }, close: function () { gSetOpen(false); }, setMode: function (v) { if (GMODES.indexOf(v) >= 0) { G.mode = v; gSave(); gPaint(); } } };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { build(); buildGov(); }); else { build(); buildGov(); }
 })();

@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-8470ce54",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说 [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":200,\"offset\":1,\"rel_path\":\"core/field_to_chain_brid）踩雷：[core/field_to_chain_bridge.mjs lines 1-154 of 154] 1: // core/field_t"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "8ea0b14d2873",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "8470ce54e7ab",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T17:48:31.385Z",
-    "hits": 5,
-    "lastHitAt": "2026-12-08T17:52:41.078Z"
-  },
-  {
     "id": "tc-74057581",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:core/ecological_grounding.mjs、MISSING_FILE:tests/ecological_groundin",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|core",
@@ -5712,5 +5683,34 @@
     "ts": "2026-12-11T15:33:25.591Z",
     "hits": 11,
     "lastHitAt": "2026-12-11T15:36:35.622Z"
+  },
+  {
+    "id": "tc-8429fb36",
+    "problemType": "同类问题：请直接读取 data/claude_task_floating_governor_dialog.md，严格以首席 UI/UX 设计师身份完成：1) 在 cage-app/assets/newtype_",
+    "triggerPattern": "请直接读取|data|claude_task_floating_governor_dialog\\.md|严格以首席|设计师身份完|cage",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 交接.mjs 2>&1 | head -150\"}）踩雷：【DSH 交接包 —— 换人/换模型不用再问用户任何一句话】 ▶ 绝对禁忌（53 条，踩了直接算错） - 不准：一句话不准和多个agent说"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"call('iterate'\" governor_ui.html | cut -c280-700; grep -n \"nt-pills\\|nt-badge{\\|\\.nt-err\\|\\.nt-switch\\|^button\\",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "8429fb3638b9",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T16:19:24.258Z",
+    "hits": 17,
+    "lastHitAt": "2026-12-11T16:22:19.911Z"
   }
 ]
