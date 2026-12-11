@@ -98,6 +98,6 @@ export function loadShiftBoard(filePath) {
   try {
     const b = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     if (isRec(b) && Array.isArray(b.nodes)) return { ...createShiftBoard(b.goal, [], { retroInterval: b.retroInterval }), ...b, retros: arr(b.retros) };
-  } catch { /* 缺文件或坏文件：当作空板 */ }
+  } catch (_err) { void _err; /* 缺文件或坏文件：当作空板 */ }
   return createShiftBoard('');
 }

@@ -50,7 +50,7 @@ export function writeWhitelist(dataDir, cfg = {}) {
   try {
     if (record.enforced) { const mk = markerOf(dir); const mtmp = `${mk}.${process.pid}.${Date.now()}.tmp`; fs.writeFileSync(mtmp, JSON.stringify({ armedAt: record.updatedAt }), 'utf8'); fs.renameSync(mtmp, mk); }
     else fs.rmSync(markerOf(dir), { force: true });
-  } catch { /* 证据写不动也不影响判定，绝不给放行留借口 */ }
+  } catch (e) { noteFault('model_whitelist.1', e, null); /* 证据写不动也不影响判定，绝不给放行留借口 */ }
   return record;
 }
 

@@ -11,6 +11,9 @@ import { bm25Score, SEMANTIC_MIN_SCORE } from './semantic_rank.mjs';
 import { searchExperiencesFts, openCageDb } from '../core/sqlite_store.mjs';
 import { noteFault } from '../core/safe_io.mjs';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 /** 可信分级：L0_IMPORTED（外部导入，本机还没跑过）→ L1_LOCAL（本机自己沉淀）→ L2_VERIFIED（真实任务命中并跑通） */
 export const GRADE_IMPORTED = 'L0_IMPORTED';
 export const GRADE_LOCAL = 'L1_LOCAL';
@@ -253,7 +256,7 @@ export function writeBackgroundAutoReport(dataDir) {
     fs.mkdirSync(dataDir, { recursive: true });
     const rf = path.join(dataDir, 'latest_report.md'); const rtmp = `${rf}.${process.pid}.${Date.now()}.tmp`; // 原子写
     try { fs.writeFileSync(rtmp, report + '\n', 'utf8'); fs.renameSync(rtmp, rf); } catch (e) { fs.rmSync(rtmp, { force: true }); throw e; }
-    fs.appendFileSync(path.join(dataDir, 'report_history.log'), `[${now}] 经验=${tree.totalNodes} 护栏=${guards.length} 对抗=${runs.length}\n`, 'utf8');
+    rotateIfBig(path.join(dataDir, 'report_history.log')); fs.appendFileSync(path.join(dataDir, 'report_history.log'), `[${now}] 经验=${tree.totalNodes} 护栏=${guards.length} 对抗=${runs.length}\n`, 'utf8');
     return { ok: true, ts: now, report, rootDir };
   } catch (e) {
     return { ok: false, error: String(e?.message || e) };

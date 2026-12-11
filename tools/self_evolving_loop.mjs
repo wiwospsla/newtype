@@ -7,6 +7,7 @@ import { runCagedCodingTask } from './caged_coder.mjs';
 import { loadAttentionBank, saveAttentionBank, bumpAttention } from '../core/niche_restructurer.mjs';
 import { createClosureLedger, loadClosureLedger, addOpenLoop, closeLoop, saveClosureLedger, CLOSURE_CONTRACT } from '../core/closure_ledger.mjs';
 import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectNextFocusWithEFE, proposeSelfModification, applySelfModificationWithGate, evolutionArchiveSnapshot } from '../core/self_evolution_archive.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const READ_ONLY = new Set(['read_file', 'grep_code', 'inspect_exports', 'lookup_experience']);
 const LAST_FILE = 'self_loop_last.json';
@@ -61,14 +62,14 @@ function deposit(dataDir, goal, diag, passed) {
     for (const c of diag.rootCauses) bumpAttention(bank, `selfloop:${c}`, 2, { kind: 'avoid', text: `自转闭环发现根因 ${c}：${diag.nextPromptPatch.split('\n')[0] || ''}`.slice(0, 200), source: 'self_evolving_loop' });
     if (passed) bumpAttention(bank, 'selfloop:fixed', 1, { kind: 'lesson', text: `目标已由 tester<->coder 自转修绿：${String(goal).slice(0, 80)}`, source: 'self_evolving_loop' });
     saveAttentionBank(f, bank); out.bank = true;
-  } catch { /* 沉淀失败不拦主循环 */ }
+  } catch (e) { noteFault('self_evolving_loop.1', e, null); /* 沉淀失败不拦主循环 */ }
   try {
     const f = path.join(dataDir, CLOSURE_CONTRACT.file); const ledger = fs.existsSync(f) ? loadClosureLedger(f) : createClosureLedger();
     const id = `selfloop:${crypto.createHash('sha1').update(String(goal)).digest('hex').slice(0, 10)}`;
     if (passed) closeLoop(ledger, id, { evidenceRef: `selfloop:verify-green:round${diag.round}`, note: 'tester 独立复验全绿' });
     else addOpenLoop(ledger, { id, title: String(goal).slice(0, 80), weight: 'HIGH', reason: diag.rootCauses.join(','), verbatimRef: String(goal).slice(0, 80) });
     saveClosureLedger(f, ledger); out.ledger = true;
-  } catch { /* 同上 */ }
+  } catch (e) { noteFault('self_evolving_loop.2', e, null); /* 同上 */ }
   return out;
 }
 
@@ -82,7 +83,6 @@ function copyAtomic(from, to) {
 const mirror = (fromRoot, toRoot, files) => files.filter((rel) => { const from = within(fromRoot, rel); const to = within(toRoot, rel); if (!fs.existsSync(from)) return false; copyAtomic(from, to); return true; });
 const saveBestSnapshot = (workspace, dataDir, snapshotFiles) => mirror(workspace, path.join(dataDir, 'best_snapshots'), snapshotFiles);
 const restoreBestSnapshot = (workspace, dataDir, snapshotFiles) => mirror(path.join(dataDir, 'best_snapshots'), workspace, snapshotFiles);
-
 const stratLine = (s) => `[活跃策略·自迭代档案] maxReadStreak=${s.maxReadStreak} requireCheckpoint=${s.requireCheckpoint} preferScriptedGen=${s.preferScriptedGen} exploreMode=${s.exploreMode}`;
 
 /** 自迭代四步：①门禁验收上轮试行的自我改造 ②本轮入档垫脚石 ③退化则建议回滚最优父代 ④按自认知提出下一轮改造补丁。档案落盘失败不拦主循环 */
@@ -99,7 +99,7 @@ function evolve(arch, file, { runRef, round, verify, runResult, diag, scores, pe
     const m = proposeSelfModification(arch, { harnessSelfCheck: runResult?.harnessSelfCheck ?? null, rootCauses: diag.rootCauses, scoreHistory: scores });
     if (m.shouldModify) { out.proposed = m.patch; out.pending = { patch: m.patch, reasons: m.reasons, beforeScore: verify.score }; }
   }
-  try { saveEvolutionArchive(file, arch); } catch { /* 档案落盘失败不拦主循环 */ }
+  try { saveEvolutionArchive(file, arch); } catch (e) { noteFault('self_evolving_loop.3', e, null); /* 档案落盘失败不拦主循环 */ }
   return out;
 }
 
@@ -117,7 +117,7 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
   }
   const finish = (ok) => {
     const report = { ok, roundsRun, history, finalVerify: verify, handoffRoleProtocol: 'tester<->coder', activeStrategy: arch.activeStrategy, ...(fatalError ? { fatalError, haltedByInfra: true } : {}) };
-    try { fs.mkdirSync(dataDir, { recursive: true }); const lf = path.join(dataDir, LAST_FILE); const tmp = `${lf}.${process.pid}.${Date.now()}.tmp`; try { fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), goal: String(goal).slice(0, 200), ...report }, null, 1), 'utf8'); fs.renameSync(tmp, lf); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } } catch { /* 状态落盘失败不影响报告 */ }
+    try { fs.mkdirSync(dataDir, { recursive: true }); const lf = path.join(dataDir, LAST_FILE); const tmp = `${lf}.${process.pid}.${Date.now()}.tmp`; try { fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), goal: String(goal).slice(0, 200), ...report }, null, 1), 'utf8'); fs.renameSync(tmp, lf); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; } } catch (e) { noteFault('self_evolving_loop.4', e, null); /* 状态落盘失败不影响报告 */ }
     return report;
   };
   while (!verify.ok && roundsRun < maxRounds) {
@@ -149,7 +149,7 @@ export async function runSelfEvolvingLoop({ workspace, dataDir, model = 'deepsee
 /** 只读：双角色协议契约 + 最近一次自转状态（admin_api 的 GET /api/world/self-loop 用，绝不写盘） */
 export function selfLoopStatus(dataDir) {
   let last = null;
-  try { last = JSON.parse(fs.readFileSync(path.join(String(dataDir), LAST_FILE), 'utf8')); } catch { /* 没跑过 = null */ }
+  try { last = JSON.parse(fs.readFileSync(path.join(String(dataDir), LAST_FILE), 'utf8')); } catch (e) { noteFault('self_evolving_loop.5', e, null); /* 没跑过 = null */ }
   return { ok: true, readOnly: true, contract: SELF_LOOP_CONTRACT, last, evolution: evolutionArchiveSnapshot(loadEvolutionArchive(path.join(String(dataDir), 'self_evolution_archive.json'))) };
 }
 

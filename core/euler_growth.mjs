@@ -4,6 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 const FIELD_FILE = 'euler_field.json';
 const STEP_FILE = 'growth_steps.jsonl';
 const WINDOWS = 4;
@@ -23,7 +26,7 @@ function readJsonl(file) {
   const out = [];
   for (const l of txt.split(/\r?\n/)) {
     if (!l.trim()) continue;
-    try { out.push(JSON.parse(l)); } catch { /* 坏行跳过，不拖垮整本账 */ }
+    try { out.push(JSON.parse(l)); } catch (_err) { void _err; /* 坏行跳过，不拖垮整本账 */ }
   }
   return out;
 }
@@ -33,7 +36,7 @@ export function readEulerField(dataDir) {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(String(dataDir), FIELD_FILE), 'utf8'));
     if (j && typeof j.slots === 'object' && j.slots && !Array.isArray(j.slots)) return { slots: j.slots };
-  } catch { /* 空账 */ }
+  } catch (_err) { void _err; /* 空账 */ }
   return { slots: {} };
 }
 
@@ -63,7 +66,7 @@ function nextSeq(file) {
   try {
     const len = Math.min(size, 65536); const buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, size - len);
     const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean);
-    for (let i = lines.length - 1; i >= 0; i--) { try { const r = JSON.parse(lines[i]); if (Number.isInteger(r?.seq)) return r.seq + 1; } catch { /* 坏行 */ } }
+    for (let i = lines.length - 1; i >= 0; i--) { try { const r = JSON.parse(lines[i]); if (Number.isInteger(r?.seq)) return r.seq + 1; } catch (_err) { void _err; /* 坏行 */ } }
   } finally { fs.closeSync(fd); }
   return readJsonl(file).length;
 }
@@ -80,7 +83,7 @@ export function recordGrowthStep(dataDir, step = {}) {
     birthStrategy: str(step.birthStrategy), usedStrategy: str(step.usedStrategy), passed: step.passed === true,
   };
   fs.mkdirSync(String(dataDir), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
+  rotateIfBig(file); fs.appendFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
   try { _seqCache.set(file, { size: fs.statSync(file).size, next: row.seq + 1 }); } catch { _seqCache.delete(file); }
   return { ok: true, row };
 }

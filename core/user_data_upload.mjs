@@ -125,7 +125,7 @@ export function buildUploadBundle(dataDir, { includeFiles, extraData, userConsen
       if (st.isSymbolicLink() || !st.isFile()) { blocked.push({ file: name, reason: 'NOT_REGULAR_FILE' }); continue; }
       if (st.size > MAX_FILE_BYTES) { blocked.push({ file: name, reason: 'TOO_LARGE' }); continue; }
       add(name, fs.readFileSync(p, 'utf8'));
-    } catch { /* 文件不存在就是没有，不算错 */ }
+    } catch (_err) { void _err; /* 文件不存在就是没有，不算错 */ }
   }
   if (extraData !== undefined) add('extraData.json', JSON.stringify(extraData));
   const bundleId = `b${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
@@ -298,9 +298,9 @@ export function getUploadStatus(dataDir) {
     const names = fs.readdirSync(path.join(dataDir, UPLOAD_OUTBOX_DIR));
     archives = names.filter((n) => n.endsWith('.tar.gz') || (n.endsWith('.zip') && !n.endsWith('.tmp.zip'))).sort();
     outboxCount = names.filter((n) => n.endsWith('.json')).length + archives.length;
-  } catch { /* 无队列 */ }
+  } catch (_err) { void _err; /* 无队列 */ }
   try {
     receipts = fs.readFileSync(path.join(dataDir, UPLOAD_RECEIPTS_FILE), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } }).slice(-10);
-  } catch { /* 无回执 */ }
+  } catch (_err) { void _err; /* 无回执 */ }
   return { ok: true, readOnly: true, config: { ...cfg, targetUrl: redactText(cfg.targetUrl).text, headers: Object.fromEntries(Object.keys(cfg.headers).map((k) => [k, '***'])) }, bannedFiles: BANNED_UPLOAD_FILES, outboxCount, archives, receipts };
 }

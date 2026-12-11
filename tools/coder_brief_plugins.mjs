@@ -23,6 +23,7 @@ import { loadFlywheelStore } from '../core/cognitive_abstraction_flywheel.mjs';
 import { buildStereoscopicSelfModel } from '../core/self_calibration.mjs';
 import { diagnoseUserMisalignment } from '../core/user_alignment_diagnostician.mjs';
 import { projectPurposePotential, simulatePathsCounterfactual, compileWinnerToBehaviorTree, derivePathsFromWorld } from '../core/mental_simulator.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const safe = (fn) => { try { return fn() || ''; } catch { return ''; } };
@@ -52,13 +53,13 @@ export function buildWorkspaceMapLine(workspace, dataDir) {
     const brief = nodes.slice(0, 8).map((n) => { const refs = list(n?.rawRefs).slice(0, 2).join('|'); return `${n?.id ?? n?.name ?? n?.label ?? '?'}${refs ? `→${refs}` : ''}`; }).join('；');
     const s = brief || Object.keys(sw || {}).slice(0, 8).join(',');
     if (s) parts.push(`场景图:${s}`.slice(0, 300));
-  } catch { /* 没画过图就没有这一段 */ }
+  } catch (e) { noteFault('coder_brief_plugins.1', e, null); /* 没画过图就没有这一段 */ }
   try {
     const ents = fs.readdirSync(workspace, { withFileTypes: true }).filter((e) => e.name !== 'node_modules' && e.name !== '.git');
     const files = ents.filter((e) => e.isFile()).map((e) => e.name).slice(0, 25);
     const dirs = ents.filter((e) => e.isDirectory()).map((e) => `${e.name}/`).slice(0, 15);
     parts.push(`根目录文件(${files.length}):${files.join(',') || '无'}｜顶层子目录:${dirs.join(',') || '无'}（路径以此为准，别猜文件在 tests/ 还是根目录）`);
-  } catch { /* 工作区读不了就不给地图 */ }
+  } catch (e) { noteFault('coder_brief_plugins.2', e, null); /* 工作区读不了就不给地图 */ }
   return parts.length ? `[世界模型·工作区真实地图] ${parts.join('｜')}` : '';
 }
 /** 五维定位罗盘：象限 + 五维向量 + 最高价值下一步探针（没有缺口探针就直奔目标）；算不出来返回 null */

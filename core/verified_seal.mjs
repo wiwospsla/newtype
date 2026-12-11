@@ -109,7 +109,7 @@ export function revokeKey(dataDir, keyId, reason = 'manual_revoke') {
     try {
       const store = JSON.parse(fs.readFileSync(f, 'utf8'));
       if (store.keys?.[kid]) { store.keys[kid].revoked = true; store.keys[kid].revokedAt = now; writeJson(f, store); }
-    } catch { /* 损坏文件不覆写；吊销仍由 seal_revoked.json 生效 */ }
+    } catch (_err) { void _err; /* 损坏文件不覆写；吊销仍由 seal_revoked.json 生效 */ }
   }
   return list;
 }
@@ -468,7 +468,7 @@ export function auditSealForgery(dataDir) {
     try { verdict = verifyEvidence(targetDir, rec, args); } catch (e) { verdict = { status: 'YELLOW', reason: `verify_threw:${e.message}` }; }
     results.push({ name, status: verdict.status, reason: verdict.reason });
   }
-  for (const d of Object.values(ctx)) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } }
+  for (const d of Object.values(ctx)) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_err) { void _err; /* ignore */ } }
 
   const leaked = results
     .map((r, i) => ({ index: i + 1, ...r }))

@@ -1,13 +1,14 @@
 // tools/auto_audit_fix_loop.mjs — 全自动无人值守「DS 审计 → Claude 修复 → L1 验真」闭环（零外部依赖 · 任何一步都不走 shell:true）
 // 用法：node tools/auto_audit_fix_loop.mjs --files a.mjs,b.mjs [--max-rounds 3] [--follow-consequences] [--dry-run] [--release --commit-msg "..."]
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createTopologyFiber } from '../cage-app/topology_fiber.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CRED_FILES = [path.join(ROOT, '.credentials.yaml'), 'C:\\Users\\admin\\.dsh\\.credentials.yaml'];
+const CRED_FILES = [process.env.DSH_CREDENTIALS_FILE, path.join(ROOT, '.credentials.yaml'), path.join(os.homedir(), '.dsh', '.credentials.yaml')].filter(Boolean);
 const RETRACTED = /已撤回|此条撤回|撤回|非缺陷|疑点区|疑似|不进缺陷表/;
 
 /** 截出「缺陷表」一节正文：从含“缺陷表”的 #/## 标题到下一个同级或更高级标题；找不到返回 '' */

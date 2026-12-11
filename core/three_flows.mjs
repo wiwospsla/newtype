@@ -114,7 +114,7 @@ export async function runThreeFlowsCycle({ task = '', seedIds = [], edges = [], 
   let thoughtResult;
   try { thoughtResult = await (ports.runThought ?? fallbackThought)({ task: str(task), focus, bubbled: spread.bubbled, layer }); }
   catch (e) { thoughtResult = { passed: false, error: String(e?.message ?? e), trace: [] }; }
-  finally { if (applied) { try { sc.removeOverlayLayer(sc.world, layerId); } catch { /* 无层可摘也不抛 */ } } }
+  finally { if (applied) { try { sc.removeOverlayLayer(sc.world, layerId); } catch (_err) { void _err; /* 无层可摘也不抛 */ } } }
   if (!thoughtResult || typeof thoughtResult !== 'object') thoughtResult = { passed: false, error: 'BAD_THOUGHT_RESULT', trace: [] };
   const passed = thoughtResult.passed === true;
   let chunkedSkill = null; let learn = null;

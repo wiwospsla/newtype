@@ -5,6 +5,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { noteFault, readJsonOr, writeJsonAtomic } from '../core/safe_io.mjs';
 
+const MAX_AUDIT_BYTES = 16 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_AUDIT_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 export const GENESIS = 'GENESIS';
 const TERMINAL = new Set(['completed', 'aborted', 'failed']);
 
@@ -88,7 +91,7 @@ export function createSecurityControlPlane({ dataDir, taskRunner = null, planeBu
     const body = { ts: new Date().toISOString(), action: clip(action, 120), actor: clip(actor, 80), target: clip(redactSecrets(target).clean, 300), outcome: clip(outcome, 40), detail: red.clean };
     const entry = { ...body, prevHash: head, hash: chainHash(head, body) };
     fs.mkdirSync(path.dirname(auditFile), { recursive: true });
-    fs.appendFileSync(auditFile, JSON.stringify(entry) + '\n', 'utf8');
+    rotateIfBig(auditFile); fs.appendFileSync(auditFile, JSON.stringify(entry) + '\n', 'utf8');
     head = entry.hash; entries += 1;
     return entry;
   }

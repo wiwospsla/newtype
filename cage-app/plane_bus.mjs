@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { noteFault, writeJsonAtomic as writeJsonAtomicCore } from '../core/safe_io.mjs';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) { fs.copyFileSync(f, `${f}.1`); fs.truncateSync(f, 0); } } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 /** 追加一行 JSON：有 writeQueue 走异步串行队列，否则同步追加；失败统一登记 noteFault，绝不抛 */
 export function appendJsonl(file, obj, writeQueue = null) {
   try {
     if (writeQueue && typeof writeQueue.enqueueAppend === 'function') { void writeQueue.enqueueAppend(file, obj); return true; }
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, `${JSON.stringify(obj)}\n`, 'utf8');
+    rotateIfBig(file); fs.appendFileSync(file, `${JSON.stringify(obj)}\n`, 'utf8');
     return true;
   } catch (e) { return noteFault(`plane_bus.append:${file}`, e, false); }
 }

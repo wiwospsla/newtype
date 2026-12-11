@@ -11,6 +11,7 @@ import { loadWorldAtlas, elaborateExternalIntoAtlas, tickAtlas, saveWorldAtlas }
 import { evaluateStereoWorldAnchor } from '../core/field_to_chain_bridge.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 import { createPhysicsWorld, upsertWorldEntity, observeMembranePut, compressWorldSeed } from '../core/unified_physics_world.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 const HERE = fileURLToPath(import.meta.url);
 const coldBlueprintStatus = (repo, mc, nTests) => reconcileActualToDesired(createDesiredBlueprint({ id: 'standard_field', entities: ['code', 'docs', 'config', 'tests'].map((id) => ({ id, kind: 'slot', targetLod: 1 })) }), { selfLocation: repo, actualEntities: [mc.code > 0 && 'code', mc.docsAndChats > 0 && 'docs', mc.configsAndData > 0 && 'config', nTests > 0 && 'tests', mc.mediaAssets > 0 && 'media'].filter(Boolean).map((id) => ({ id, lod: 1 })) }); // 标准场地白模：缺槽=空腔，白模外媒体=孤儿
 /** 冷启动物理种子：白模距离 D 作为空间膜实测喂观测器，浓缩成最小充分种子（纯内存） */
@@ -38,7 +39,7 @@ export function scanMultimodalWorkspace(repoDir) {
       if (e.isDirectory()) { if (depth < 8 && !SKIP_DIRS.has(e.name)) walk(full, depth + 1); continue; }
       const lower = e.name.toLowerCase(); const kind = KIND_OF.get(lower.endsWith('.env.example') ? '.env.example' : path.extname(lower));
       if (!e.isFile() || !kind || seen >= 20000) continue;
-      let size = 0; try { size = fs.statSync(full).size; } catch { /* 读不到大小按 0 计，不影响分类 */ }
+      let size = 0; try { size = fs.statSync(full).size; } catch (e) { noteFault('cold_start_repo.1', e, null); /* 读不到大小按 0 计，不影响分类 */ }
       seen += 1; files[kind].push({ rel: path.relative(root, full).split(path.sep).join('/'), size });
     }
   };

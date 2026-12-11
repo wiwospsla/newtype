@@ -9,6 +9,7 @@ import { probeUnknownRepo } from '../core/portable_sync.mjs';
 import { createSceneWorld, growSceneNode, compressSceneNode, observeSelf, saveSceneWorld } from '../core/scene_world_kernel.mjs';
 import { translateForLevel } from '../core/epistemic_translator.mjs';
 import { buildRepoMap } from '../core/repo_map.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 const safeId = (s) => String(s).replace(/[^\w.:/-]/g, '_');
@@ -90,7 +91,7 @@ function triageThreeBuckets(probe, risks, dir) {
 export function onboardLegacyRepo(repoDir, { outScenePath, level = 'L1' } = {}) {
   const dir = path.resolve(String(repoDir ?? ''));
   let st = null;
-  try { st = fs.statSync(dir); } catch { /* 下面统一报 REPO_NOT_FOUND */ }
+  try { st = fs.statSync(dir); } catch (e) { noteFault('onboard_legacy.1', e, null); /* 下面统一报 REPO_NOT_FOUND */ }
   if (!st?.isDirectory()) return { ok: false, error: 'REPO_NOT_FOUND', repoDir: dir };
   const probe = probeUnknownRepo(dir);
   const risks = findRisks(probe);

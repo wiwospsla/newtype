@@ -23,7 +23,7 @@ const repair = (s) => s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/
   .replace(/,\s*([}\]])/g, '$1');
 function parseLoose(s) {
   for (const t of [s, repair(s)]) {
-    try { const v = JSON.parse(t); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch { /* 换修复版再试 */ }
+    try { const v = JSON.parse(t); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch (_err) { void _err; /* 换修复版再试 */ }
   }
   return null;
 }

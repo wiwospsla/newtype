@@ -4,6 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { noteFault } from '../core/safe_io.mjs';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 export const REDACTED = '***REDACTED***';
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const toBuf = (b) => (Buffer.isBuffer(b) ? b : Buffer.from(b == null ? '' : String(b), 'utf8'));
@@ -11,7 +14,7 @@ const toBuf = (b) => (Buffer.isBuffer(b) ? b : Buffer.from(b == null ? '' : Stri
 /** 追加一行 JSON（O_APPEND 单次 write，一行一条；目录不存在先建） */
 function appendLine(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(obj)}\n`);
+  rotateIfBig(file); fs.appendFileSync(file, `${JSON.stringify(obj)}\n`);
 }
 /** 读 JSONL：缺文件给空；坏行跳过并登记故障（不静默） */
 function readJsonl(file, site) {

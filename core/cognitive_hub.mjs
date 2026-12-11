@@ -56,9 +56,9 @@ export function computeDeviation({ workspaceDir, expectedFiles = [], ranGreenTes
     const full = path.resolve(root, f);
     let state = 'MISSING_FILE';
     if (full.startsWith(root + path.sep)) { // 越界路径一律当缺失，防指到工作区外凑数
-      try { const st = fs.statSync(full); if (st.isFile()) state = st.size > 0 ? '' : 'EMPTY_FILE'; } catch { /* 不存在 = 缺失 */ }
+      try { const st = fs.statSync(full); if (st.isFile()) state = st.size > 0 ? '' : 'EMPTY_FILE'; } catch (_err) { void _err; /* 不存在 = 缺失 */ }
     }
-    if (state === 'MISSING_FILE' && /^[\w.-]+\.json$/i.test(f)) { try { if (fs.statSync(path.join(root, 'data', f)).size > 0) state = ''; } catch { /* data/ 里也没有 = 真缺失 */ } } // 运行时状态文件（无目录的 .json）真身在 data/
+    if (state === 'MISSING_FILE' && /^[\w.-]+\.json$/i.test(f)) { try { if (fs.statSync(path.join(root, 'data', f)).size > 0) state = ''; } catch (_err) { void _err; /* data/ 里也没有 = 真缺失 */ } } // 运行时状态文件（无目录的 .json）真身在 data/
     if (state) missing.push(`${state}:${f}`); else present.push(f);
   }
   if (requireTest && ranGreenTest !== true) missing.push('TEST_NOT_GREEN');

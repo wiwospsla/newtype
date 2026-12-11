@@ -9,6 +9,9 @@ import { parseSafeCommand, scrubChildEnv } from '../core/project_security_policy
 import { noteFault } from '../core/safe_io.mjs';
 import { detectProjectStack } from './project_workspace.mjs';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 const TERMINAL = new Set(['completed', 'aborted', 'failed']);
 const MAX_STEPS = 50;
 const MAX_DELAY_MS = 60000;
@@ -114,7 +117,7 @@ export function createTaskRunner({ projectRegistry, dataDir, planeBus = null } =
   const snapshot = (t) => JSON.parse(JSON.stringify(t));
   const journalFile = (t) => path.join(projectRegistry.getProjectDataDir(t.projectId), 'tasks.jsonl');
   function journal(t, extra = {}) {
-    try { fs.appendFileSync(journalFile(t), JSON.stringify({ ts: new Date().toISOString(), taskId: t.taskId, status: t.status, ...extra, task: snapshot(t) }) + '\n', 'utf8'); } catch (e) { noteFault('task_runner.journal', e, null); }
+    try { rotateIfBig(journalFile(t)); fs.appendFileSync(journalFile(t), JSON.stringify({ ts: new Date().toISOString(), taskId: t.taskId, status: t.status, ...extra, task: snapshot(t) }) + '\n', 'utf8'); } catch (e) { noteFault('task_runner.journal', e, null); }
     if (planeBus && typeof planeBus.emit === 'function') {
       try { planeBus.emit({ plane: 'agent', kind: `task.${extra.type || 'event'}`, data: { taskId: t.taskId, projectId: t.projectId, status: t.status, title: t.title, step: extra.step ?? null } }); } catch (e) { noteFault('task_runner.planeBus', e, null); }
     }

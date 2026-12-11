@@ -19,6 +19,7 @@ const GUARD = String.raw`#!/usr/bin/env node
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { noteFault } from '../core/safe_io.mjs';
 
 const MODE = String(process.argv[2] || '').trim().toLowerCase();
 const PROTECTED_WRITE = [/\.dsh\/settings\.ya?ml/i, /\.credentials\.ya?ml/i];
@@ -89,7 +90,7 @@ function tooManyBlocks(sid) {
   try { st = JSON.parse(fs.readFileSync(f, 'utf8')) || st; } catch { st = { n: 0, at: 0 }; }
   if (Date.now() - Number(st.at || 0) > 300000) st = { n: 0, at: 0 };
   const n = Number(st.n || 0) + 1;
-  try { fs.writeFileSync(f, JSON.stringify({ n, at: Date.now() })); } catch { /* 写不了也不影响拦这一次 */ }
+  try { fs.writeFileSync(f, JSON.stringify({ n, at: Date.now() })); } catch (e) { noteFault('export_dsh_bridge.1', e, null); /* 写不了也不影响拦这一次 */ }
   return n > 2;
 }
 function stopMode(p) {

@@ -6,6 +6,9 @@ import crypto from 'node:crypto';
 import { noteFault, readJsonOr } from '../core/safe_io.mjs';
 import { createDlqStore } from '../cage-app/idempotency.mjs';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 const SCHEMA = 'newtype.batch/1';
 const EVENT = 'newtype.batch.completed';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,7 +78,7 @@ export async function runBatch({ inFile, outFile, url = '', concurrency = 4, han
   });
   fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
   const record = (rec) => {
-    fs.appendFileSync(outFile, `${JSON.stringify(rec)}\n`);
+    rotateIfBig(outFile); fs.appendFileSync(outFile, `${JSON.stringify(rec)}\n`);
     if (rec.status === 'ok') { succeeded += 1; done.add(rec.id); } else failed += 1;
     writeAtomic(ckFile, `${JSON.stringify({ schema: SCHEMA, inFile, outFile, total: items.length, completedIds: [...done], failedThisRun: failed, updatedAt: rec.ts, previousRun: prev?.updatedAt ?? null })}\n`);
   };

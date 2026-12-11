@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { noteFault } from '../core/safe_io.mjs';
 
 const WORKFLOW = 'NEWTYPE_4ROLE_WORKFLOW.md';
 const REQUIRED_PACKED = ['AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md', 'BUGLOG.yaml'];
@@ -32,7 +33,7 @@ function ghostDocs(rootDir) {
     const p = path.resolve(rootDir, ref);
     const rel = path.relative(rootDir, p);
     if (rel.startsWith('..') || path.isAbsolute(rel)) { problems.push(`幽灵文档：${ref} 逃出仓库根目录`); continue; }
-    let st = null; try { st = fs.statSync(p); } catch { /* 缺失 */ }
+    let st = null; try { st = fs.statSync(p); } catch (e) { noteFault('l0_precommit.1', e, null); /* 缺失 */ }
     if (!st || !st.isFile()) problems.push(`幽灵文档：${ref} 不存在`);
     else if (st.size === 0 || !fs.readFileSync(p, 'utf8').trim()) problems.push(`幽灵文档：${ref} 为空`);
   }
@@ -51,7 +52,7 @@ function* walk(dir) {
 function placeholders(rootDir) {
   const problems = [];
   for (const d of REQUIRED_DIRS) {
-    let st = null; try { st = fs.statSync(path.join(rootDir, d)); } catch { /* 缺失 */ }
+    let st = null; try { st = fs.statSync(path.join(rootDir, d)); } catch (e) { noteFault('l0_precommit.2', e, null); /* 缺失 */ }
     if (!st || !st.isDirectory()) problems.push(`目录缺失：${d}/ 不存在，无法扫描占位符`);
   }
   for (const d of SCAN_DIRS) {

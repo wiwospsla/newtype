@@ -19,8 +19,8 @@ export function atomicWriteFile(file, content) {
     fs.renameSync(tmp, target);
     return { ok: true, file: target, bytes: buf.length };
   } catch (err) {
-    if (fd !== null) { try { fs.closeSync(fd); } catch { /* 句柄可能已失效 */ } }
-    try { fs.unlinkSync(tmp); } catch { /* tmp 可能根本没建出来 */ }
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_err) { void _err; /* 句柄可能已失效 */ } }
+    try { fs.unlinkSync(tmp); } catch (_err) { void _err; /* tmp 可能根本没建出来 */ }
     throw err;
   }
 }
@@ -56,7 +56,7 @@ export function acquireSingleWriterLock(dataDir, { lockName = '.cage.lock' } = {
   const body = JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), token });
   const tryCreate = () => {
     const tmp = `${lockPath}.${process.pid}.${token}.tmp`;
-    try { fs.writeFileSync(tmp, body, { flag: 'wx' }); fs.linkSync(tmp, lockPath); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { try { fs.unlinkSync(tmp); } catch { /* cleaned */ } }
+    try { fs.writeFileSync(tmp, body, { flag: 'wx' }); fs.linkSync(tmp, lockPath); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { try { fs.unlinkSync(tmp); } catch (_err) { void _err; /* cleaned */ } }
   };
   let released = false;
   /** 只删自己持有的锁：锁文件里的 token 不是自己的（被别人接管）就绝不动它 */
@@ -143,7 +143,7 @@ export function verifyReceiptChain(file) {
  */
 export function createAsyncWriteQueue({ onError = null } = {}) {
   const chains = new Map(); let closed = false; let pending = 0; let completed = 0; let failed = 0; let tmpSeq = 0;
-  const fail = (err, file) => { failed += 1; try { if (typeof onError === 'function') onError(err, file); } catch { /* 回调出错不能连累队列 */ } };
+  const fail = (err, file) => { failed += 1; try { if (typeof onError === 'function') onError(err, file); } catch (_err) { void _err; /* 回调出错不能连累队列 */ } };
   const run = (file, job) => {
     const key = path.resolve(String(file));
     pending += 1;

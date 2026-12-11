@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redescribeChainsToLogic, locateStateByLogic, projectLogicToSubject } from '../core/logic_redescription.mjs';
 import { loadAttentionBank, saveAttentionBank, bumpAttention } from '../core/niche_restructurer.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 const str = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const isRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -66,7 +67,7 @@ function decode(input) {
   if (isRec(input)) return { items: ['items', 'chains', 'experiences', 'records', 'data'].map((k) => input[k]).find(Array.isArray) ?? [input] };
   const s = String(input ?? ''); const t = s.trim();
   if (/^[[{]/.test(t)) {
-    try { return decode(JSON.parse(t)); } catch { /* 也许是 JSONL，往下试 */ }
+    try { return decode(JSON.parse(t)); } catch (e) { noteFault('ingest_to_logic.1', e, null); /* 也许是 JSONL，往下试 */ }
     const rows = t.split(/\r?\n/).filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return undefined; } });
     if (rows.length && rows.every(isRec)) return { items: rows };
   }

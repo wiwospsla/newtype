@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readBuglog } from './buglog.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 const LINE_LIMITS = [['cage-app/proxy.mjs', (n) => n < 1730, '< 1730'], ['core/storage_runtime.mjs', (n) => n <= 220, '<= 220']];
 const sha256File = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -42,7 +43,7 @@ export function runL2FrozenCheck(rootDir, { env = process.env, allowWrite = true
   const mismatched = [];
   for (const name of Object.keys(fr.data.files)) {
     const p = path.join(rootDir, norm(name));
-    let actual = null; try { actual = sha256File(p); } catch { /* 缺失按不匹配处理 */ }
+    let actual = null; try { actual = sha256File(p); } catch (e) { noteFault('l2_release.1', e, null); /* 缺失按不匹配处理 */ }
     if (actual !== fr.data.files[name]?.sha256) mismatched.push({ file: name, expected: fr.data.files[name]?.sha256, actual });
   }
   if (!mismatched.length) return { ok: true, updated: false, checked: names.length };
@@ -58,7 +59,7 @@ export function runL2FrozenCheck(rootDir, { env = process.env, allowWrite = true
     fs.writeFileSync(tmp, JSON.stringify(fr.data, null, 2) + '\n', 'utf8');
     fs.renameSync(tmp, fr.file);
   } catch (e) {
-    try { fs.rmSync(tmp, { force: true }); } catch { /* 尽力清理 */ }
+    try { fs.rmSync(tmp, { force: true }); } catch (e) { noteFault('l2_release.2', e, null); /* 尽力清理 */ }
     return { ok: false, error: 'FROZEN_WRITE_FAILED', message: String(e?.message ?? e) };
   }
   return { ok: true, updated: true, updatedFiles: mismatched.map((m) => m.file) };
@@ -81,7 +82,7 @@ function lineCount(f) { const t = fs.readFileSync(f, 'utf8'); return t === '' ? 
 export function runL2Checks(rootDir, opts = {}) {
   const lines = []; const lineProblems = [];
   for (const [rel, okFn, rule] of LINE_LIMITS) {
-    let n = null; try { n = lineCount(path.join(rootDir, rel)); } catch { /* 缺失 */ }
+    let n = null; try { n = lineCount(path.join(rootDir, rel)); } catch (e) { noteFault('l2_release.3', e, null); /* 缺失 */ }
     lines.push({ file: rel, lines: n, rule });
     if (n === null) lineProblems.push(`${rel} 不存在，无法核对行数上限`);
     else if (!okFn(n)) lineProblems.push(`${rel} 行数 ${n} 违反上限 ${rule}`);

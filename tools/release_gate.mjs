@@ -79,7 +79,7 @@ function scrub(dir) {
 
 export function runReleaseGate(o = {}) {
   const log = o.log ?? ((s) => console.log(s));
-  const pubDir = o.pubDir ?? 'D:\\newtype_github_pub'; const cleanDir = o.cleanDir ?? 'D:\\newtype_clean_release';
+  const pubDir = o.pubDir ?? process.env.DSH_PUB_DIR ?? path.resolve(ROOT, '..', 'newtype_github_pub'); const cleanDir = o.cleanDir ?? process.env.DSH_CLEAN_DIR ?? path.resolve(ROOT, '..', 'newtype_clean_release');
   log('① 打包 tools/pack_release.mjs'); run('node', ['tools/pack_release.mjs'], ROOT, 'pack_release');
   if (!fs.existsSync(TAR) || fs.statSync(TAR).size === 0) throw new Error(`打包后找不到 ${TAR}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'newtype-gate-'));

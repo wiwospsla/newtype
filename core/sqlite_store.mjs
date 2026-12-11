@@ -63,7 +63,7 @@ export function migrateJsonToSqlite(dataDir) {
         insFts.run(r.r, seg(row.scene), seg(row.trap), seg(row.action));
       });
       db.exec('COMMIT');
-    } catch (e) { try { db.exec('ROLLBACK'); } catch { /* 已经回滚 */ } throw e; }
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (_err) { void _err; /* 已经回滚 */ } throw e; }
     const totalInDb = countOf(db, 'SELECT count(*) AS c FROM experiences');
     const ftsRows = countOf(db, 'SELECT count(*) AS c FROM experiences_fts');
     return { ok: true, migrated, totalInDb, ftsRows, sourceCount: list.length, ftsReady: ftsRows === totalInDb, dbFile: DB_FILE, jsonKept: fs.existsSync(path.join(String(dataDir), EXP_FILE)) };
@@ -90,7 +90,7 @@ export function searchExperiencesFts(dataDir, query, limit = 8) {
       const like = `%${q}%`;
       return pack(q, db.prepare(`SELECT ${cols} FROM experiences WHERE scene LIKE ? OR trap LIKE ? OR action LIKE ? LIMIT ?`).all(like, like, like, lim), 'like');
     } finally { db.close(); }
-  } catch { /* 落到 JSON 兜底 */ }
+  } catch (_err) { void _err; /* 落到 JSON 兜底 */ }
   let list = [];
   try { const a = JSON.parse(fs.readFileSync(path.join(String(dataDir), EXP_FILE), 'utf8')); list = Array.isArray(a) ? a : []; } catch { list = []; }
   const k = q.toLowerCase();

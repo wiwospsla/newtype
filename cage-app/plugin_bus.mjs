@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { noteFault } from '../core/safe_io.mjs';
 
 const HOOK_TIMEOUT_MS = 3000;
 const SCAN_INTERVAL_MS = 1000;
@@ -82,7 +83,7 @@ export function createBus(dataDir = '') {
   const unregister = (name) => plugins.delete(name);
   const toggles = () => (dir ? readJson(path.join(dir, TOGGLES_FILE), {}) : {});
   const load = () => { if (!loaded && dir) { loaded = true; const old = readJson(path.join(dir, TRACES_FILE), []); if (Array.isArray(old)) rounds.unshift(...old.slice(-MAX_ROUNDS)); } };
-  const persist = () => { try { if (dir) writeJson(path.join(dir, TRACES_FILE), rounds); } catch { /* 落盘失败绝不影响转发 */ } };
+  const persist = () => { try { if (dir) writeJson(path.join(dir, TRACES_FILE), rounds); } catch (e) { noteFault('plugin_bus.1', e, null); /* 落盘失败绝不影响转发 */ } };
   const describe = () => { const t = toggles(); return [...plugins.values()].map((p) => ({ name: p.name, label: p.label || p.name, description: p.description || '', canDisable: p.canDisable !== false, enabled: p.canDisable === false || t[p.name] !== false })); };
 
   function roundOf(ctx) {
@@ -141,7 +142,7 @@ export function createBus(dataDir = '') {
     if (!pluginDir || Date.now() - lastScan < SCAN_INTERVAL_MS) return;
     lastScan = Date.now();
     let files = [];
-    try { files = fs.readdirSync(pluginDir).filter((f) => f.endsWith('.mjs')).map((f) => path.join(pluginDir, f)); } catch { /* 无目录即无插件 */ }
+    try { files = fs.readdirSync(pluginDir).filter((f) => f.endsWith('.mjs')).map((f) => path.join(pluginDir, f)); } catch (e) { noteFault('plugin_bus.2', e, null); /* 无目录即无插件 */ }
     for (const [file, names] of fileOwns) {
       if (!files.includes(file)) { names.forEach(unregister); fileOwns.delete(file); fileMtime.delete(file); }
     }

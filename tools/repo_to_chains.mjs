@@ -8,6 +8,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createOpenExpCard } from '../core/open_experience.mjs'; import { GRADE_IMPORTED } from '../cage-app/exp_tree.mjs'; import { distillThoughtCircuit, V_DRAFT } from '../cage-app/thought_circuits.mjs';
+import { noteFault } from '../core/safe_io.mjs';
 
 export const CHAINS_FILE = 'short_chains.json';
 const EXP_FILE = 'experiences_data.json', REPORT_FILE = 'alignment_report.json';
@@ -129,14 +130,14 @@ export function readSqliteExperiences(dbPath) {
       let rows = []; try { rows = db.prepare(`SELECT * FROM "${String(t.name).replace(/"/g, '""')}" LIMIT ${MAX_ROWS}`).all(); } catch { continue; }
       for (const row of rows) { const it = toItem({ ...row }, `${path.basename(String(dbPath))}#${t.name}`); if (it) items.push(it); }
     }
-  } catch { /* 坏库/加密库：读不出就交空数组，绝不拖垮整轮 */ } finally { try { db?.close(); } catch { /* 关不掉不影响结果 */ } }
+  } catch (e) { noteFault('repo_to_chains.1', e, null); /* 坏库/加密库：读不出就交空数组，绝不拖垮整轮 */ } finally { try { db?.close(); } catch (e) { noteFault('repo_to_chains.2', e, null); /* 关不掉不影响结果 */ } }
   return items;
 }
 /* ---------------- 三向自动对齐：撞红线拦死 / 撞本地经验标冲突 / 去特化清洗入库 ---------------- */
 /** 读用户当前 dataDir 的红线与已有经验：custom_rules 禁令核心词 + scold_lessons + allowed_models.blockedUpstreams + 本地经验卡 */
 function loadAlignContext(dataDir) {
   const texts = [...readJson(path.join(dataDir, 'custom_rules.json')).filter((r) => r && r.enabled !== false).map((r) => String(r.text ?? r.rule ?? '')), ...readJson(path.join(dataDir, 'scold_lessons.json')).map((l) => String(l.userScold ?? ''))];
-  const blocked = []; try { const wl = JSON.parse(fs.readFileSync(path.join(dataDir, 'allowed_models.json'), 'utf8')); for (const u of Array.isArray(wl?.blockedUpstreams) ? wl.blockedUpstreams : []) if (String(u).trim()) blocked.push(String(u).trim()); } catch { /* 没白名单=没封上游 */ }
+  const blocked = []; try { const wl = JSON.parse(fs.readFileSync(path.join(dataDir, 'allowed_models.json'), 'utf8')); for (const u of Array.isArray(wl?.blockedUpstreams) ? wl.blockedUpstreams : []) if (String(u).trim()) blocked.push(String(u).trim()); } catch (e) { noteFault('repo_to_chains.3', e, null); /* 没白名单=没封上游 */ }
   const banned = [...new Set([...blocked, ...texts.flatMap((t) => [...String(t).matchAll(/(?:不准|禁止|不许|严禁|切勿)([^，。；;,.!?！？\s]{2,24})/g)].map((m) => m[1]))])];
   return { banned, local: readJson(path.join(dataDir, EXP_FILE)) };
 }
@@ -184,7 +185,7 @@ export function ingestRepoToShortChains(targetDir, dataDir, { allowedRoot = '', 
         const rows = ext === '.csv' ? fromCsv(text) : ext === '.sql' ? fromSql(text) : fromJson(text);
         for (const row of rows) { const it = toItem(row, `${tag}:${rel}`); if (it) items.push(it); }
       }
-    } catch { /* 单个坏文件不拖垮整仓 */ }
+    } catch (e) { noteFault('repo_to_chains.4', e, null); /* 单个坏文件不拖垮整仓 */ }
   }
   const ctx = loadAlignContext(dataDir), store = readJson(path.join(dataDir, CHAINS_FILE)), seen = new Set(store.map((c) => c.contentHash)), blocked = [], disputed = [], added = []; let circuitsAdded = 0;
   for (const c of found) {

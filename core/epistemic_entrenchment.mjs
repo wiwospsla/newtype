@@ -46,7 +46,7 @@ export function saveEntrenchmentStore(file, store) {
     fs.renameSync(tmp, file);
     return { ok: true, file };
   } catch (e) {
-    try { fs.rmSync(tmp, { force: true }); } catch { /* 清理失败不掩盖原错误 */ }
+    try { fs.rmSync(tmp, { force: true }); } catch (_err) { void _err; /* 清理失败不掩盖原错误 */ }
     return { ok: false, error: 'WRITE_FAILED', message: String(e?.message ?? e) };
   }
 }

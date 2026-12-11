@@ -1,12 +1,13 @@
 // tools/ds_audit_cycle.mjs — 全自动 DeepSeek 自进化审计循环（零外部依赖 · 无 system · 三条短问对抗审查）
 // 用法：node tools/ds_audit_cycle.mjs --files core/a.mjs,core/b.mjs [--out-dir data] [--reflect|--no-reflect] [--apply-rules] [--with-exoskeleton]
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_URL = 'https://api.deepseek.com/chat/completions';
-const CRED_FILE = 'C:\\Users\\admin\\.dsh\\.credentials.yaml';
+const CRED_FILE = process.env.DSH_CREDENTIALS_FILE || path.join(os.homedir(), '.dsh', '.credentials.yaml');
 
 /** 三条短问：无预设立场、不让 DS 修 Bug，只扮演测试员/用户提问 */
 export const SHORT_ADVERSARIAL_QUESTIONS = Object.freeze([

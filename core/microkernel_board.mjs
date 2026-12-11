@@ -90,7 +90,7 @@ export function tickOpportunisticSchedule(board, { maxSelect = 3 } = {}) {
   for (const s of board.sources) {
     try {
       if (s.canTrigger(board) === true) raised.push({ s, u: num(s.urgency(board)) });
-    } catch { /* 谓词/紧迫度自己抛错 = 不举手，不拖累别人 */ }
+    } catch (_err) { void _err; /* 谓词/紧迫度自己抛错 = 不举手，不拖累别人 */ }
   }
   raised.sort((a, b) => b.u - a.u || (a.s.id < b.s.id ? -1 : 1));
   const results = raised.slice(0, Math.max(0, Math.floor(num(maxSelect)))).map(({ s, u }) => {

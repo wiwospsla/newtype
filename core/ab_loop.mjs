@@ -59,7 +59,7 @@ const readDecisions = (dataDir, { maxBytes = MAX_DECISIONS_BYTES } = {}) => {
     const crCount = (raw.match(/\r\n/g) || []).length; // CRLF 每行多 1 字节：折算成 LF 口径，使快照与换行风格无关
     if (start > 0) { const nl = raw.indexOf('\n'); raw = nl >= 0 ? raw.slice(nl + 1) : ''; } // 丢弃窗口左端残行
     return { rows: raw.split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean), fileSize: size - crCount };
-  } catch { return { rows: [], fileSize: 0 }; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch { /* closed */ } } }
+  } catch { return { rows: [], fileSize: 0 }; } finally { if (fd !== null) { try { fs.closeSync(fd); } catch (_err) { void _err; /* closed */ } } }
 };
 
 /** 判断是否该复盘：返回触发信号数组（空 = 不用跑） */

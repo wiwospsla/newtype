@@ -4,6 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 const DEAD_FILE = 'dead_letters.jsonl';
 const RAW_MAX = 4000;
 const rel = (root, f) => path.relative(root, f).replaceAll('\\', '/');
@@ -36,7 +39,7 @@ export function readDeadLetters(dataDir) {
   let txt = '';
   try { txt = fs.readFileSync(path.join(String(dataDir), DEAD_FILE), 'utf8'); } catch { return []; }
   const out = [];
-  for (const l of txt.split(/\r?\n/)) { if (!l.trim()) continue; try { out.push(JSON.parse(l)); } catch { /* skip */ } }
+  for (const l of txt.split(/\r?\n/)) { if (!l.trim()) continue; try { out.push(JSON.parse(l)); } catch (_err) { void _err; /* skip */ } }
   return out;
 }
 
@@ -49,7 +52,7 @@ export function appendDeadLetter(dataDir, { source = '', raw = '', reason = '' }
     if (truncated) rawText = rawText.slice(0, RAW_MAX);
     const row = { ts: new Date().toISOString(), source: str(source) || 'unknown', reason: str(reason) || 'unspecified', raw: rawText, truncated };
     fs.mkdirSync(String(dataDir), { recursive: true });
-    fs.appendFileSync(path.join(String(dataDir), DEAD_FILE), `${JSON.stringify(row)}\n`, 'utf8');
+    rotateIfBig(path.join(String(dataDir), DEAD_FILE)); fs.appendFileSync(path.join(String(dataDir), DEAD_FILE), `${JSON.stringify(row)}\n`, 'utf8');
     return { ok: true, row };
   } catch (e) {
     return { ok: false, reason: String(e?.message ?? e) };

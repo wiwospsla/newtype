@@ -7,6 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+const MAX_APPEND_BYTES = 8 * 1024 * 1024; // 追加上限：超过则轮转到 .1，避免日志无界增长
+function rotateIfBig(f) { try { if (fs.statSync(f).size > MAX_APPEND_BYTES) fs.renameSync(f, `${f}.1`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } }
+
 export const CONTRACT_VER = 1;
 export const GENESIS_HASH = '0'.repeat(64);
 
@@ -44,14 +47,14 @@ export function appendHashChained(filePath, payload, { clock = Date.now } = {}) 
   const last = txt.split(/\r?\n/).filter((l) => l.trim()).at(-1);
   if (last !== undefined) {
     let t = null;
-    try { t = JSON.parse(last); } catch { /* 尾行坏 */ }
+    try { t = JSON.parse(last); } catch (_err) { void _err; /* 尾行坏 */ }
     if (!t || t.ver !== CONTRACT_VER || !Number.isInteger(t.seq) || t.hash !== hashOf(t)) return { ok: false, reason: 'CHAIN_BROKEN', detail: 'TAIL_INVALID' };
     seq = t.seq + 1; prevHash = t.hash;
   }
   const row = { seq, prevHash, ver: CONTRACT_VER, ts, payload: body };
   row.hash = hashOf(row);
   fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
-  fs.appendFileSync(filePath, `${txt && !txt.endsWith('\n') ? '\n' : ''}${JSON.stringify(row)}\n`, 'utf8');
+  rotateIfBig(filePath); fs.appendFileSync(filePath, `${txt && !txt.endsWith('\n') ? '\n' : ''}${JSON.stringify(row)}\n`, 'utf8');
   return { ok: true, row };
 }
 
