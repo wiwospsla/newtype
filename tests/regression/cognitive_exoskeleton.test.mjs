@@ -14,6 +14,7 @@ import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings }
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 import { createSpiderwebHost, detectMotionTrends, parseCoChange } from '../../cage-app/spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from '../../cage-app/governor_forecast.mjs';
+import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge } from '../../cage-app/multiscale_navigator.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -514,4 +515,36 @@ test('model_whitelist：非字符串 model（null/123/{}）安全拒绝不抛错
     for (const model of [null, 123, {}, [], '']) { const r = checkModelAllowed(dd, { model }); assert.equal(r.allowed, false, JSON.stringify(model)); }
     assert.equal(checkModelAllowed(dd, { model: 'gpt-x' }).allowed, true);
   } finally { fs.rmSync(dd, { recursive: true, force: true }); }
+});
+
+test('buildMultiscalePyramid(ROOT)：l0 > l1 > l2 > 0、l2Landmarks >= 4 含 proxy.mjs、expressEdgeCount > 0，方位向量与地标数一致', () => {
+  const p = buildMultiscalePyramid(ROOT);
+  assert.ok(p.counts.l0 > p.counts.l1 && p.counts.l1 > p.counts.l2 && p.counts.l2 > 0, JSON.stringify(p.counts));
+  assert.ok(p.l2Landmarks.length >= 4); assert.ok(p.l2Landmarks.some((l) => l.id === 'cage-app/proxy.mjs')); assert.ok(p.expressEdgeCount > 0);
+  assert.equal(buildMultiscalePyramid(ROOT), p, '10s TTL 内复用缓存');
+  const b = locateWithBearing(p, 'core/ucb_ranker.mjs'); assert.equal(b.found, true); assert.equal(b.landmarkVector.length, p.l2Landmarks.length); assert.ok(b.hopsToHighPoint <= b.hopsToFarthest);
+  assert.equal(locateWithBearing(p, 'nope/none.xyz').found, false);
+});
+
+test('navigateSmallToLarge：指定终点与省略终点（直达最远高点）都 ok、路径首尾正确且每步是真实边/高速边；未知节点 ok:false', () => {
+  const p = buildMultiscalePyramid(ROOT); const g = scanAllMovableNodes(ROOT); const real = new Set(); for (const e of g.edges) { real.add(`${e.from}\0${e.to}`); real.add(`${e.to}\0${e.from}`); }
+  const a = navigateSmallToLarge(p, 'core/ucb_ranker.mjs', 'cage-app/metrics_ui.html');
+  assert.equal(a.ok, true); assert.ok(a.vCyclePath.length > 0 && a.highPointsVisited.length > 0); assert.equal(a.vCyclePath[0], 'core/ucb_ranker.mjs'); assert.equal(a.vCyclePath.at(-1), 'cage-app/metrics_ui.html'); assert.equal(a.vCycleHops, a.vCyclePath.length - 1); assert.ok(a.flatBfsHops === null || a.flatBfsHops >= 1);
+  const lm = new Set(p.l2Landmarks.map((l) => l.id)); const hubs = new Set(p.l1Hubs.map((h) => h.id));
+  for (let i = 1; i < a.vCyclePath.length; i++) { const u = a.vCyclePath[i - 1]; const v = a.vCyclePath[i]; assert.ok(real.has(`${u}\0${v}`) || ((lm.has(u) || hubs.has(u)) && (lm.has(v) || hubs.has(v))), `非法跳 ${u} -> ${v}`); }
+  const auto = navigateSmallToLarge(p, 'core/ucb_ranker.mjs');
+  assert.equal(auto.ok, true); assert.equal(auto.to, auto.bearingFrom.farthestLandmark); assert.ok(auto.vCyclePath.length > 0 && auto.highPointsVisited.length > 0); assert.equal(auto.vCyclePath.at(-1), auto.to);
+  assert.equal(navigateSmallToLarge(p, 'nope/none.xyz').ok, false); assert.equal(navigateSmallToLarge(p, 'core/ucb_ranker.mjs', 'nope/none.xyz').ok, false);
+});
+
+test('真实 HTTP：GET /api/topology/pyramid 与 POST /api/topology/navigate 返回 200，空 from / 未知节点返回 400', async () => {
+  await withApp(async ({ base }) => {
+    const g = await fetch(`${base}/api/topology/pyramid`); assert.equal(g.status, 200); const gj = await g.json();
+    assert.equal(gj.readOnly, true); assert.ok(gj.counts.l0 > gj.counts.l1 && gj.counts.l1 > gj.counts.l2 && gj.counts.l2 > 0); assert.ok(gj.l2Landmarks.length >= 4); assert.ok(gj.expressEdgeCount > 0);
+    const post = (body) => fetch(`${base}/api/topology/navigate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const n = await post({ from: 'core/ucb_ranker.mjs', to: 'cage-app/metrics_ui.html' }); assert.equal(n.status, 200); const nj = await n.json();
+    assert.equal(nj.ok, true); assert.equal(nj.readOnly, true); assert.ok(nj.vCyclePath.length > 0); assert.ok(nj.bearingFrom.found && nj.bearingTo.found);
+    assert.equal((await (await post({ from: 'core/ucb_ranker.mjs' })).json()).ok, true);
+    assert.equal((await post({})).status, 400); assert.equal((await post({ from: 'nope/none.xyz' })).status, 400);
+  });
 });

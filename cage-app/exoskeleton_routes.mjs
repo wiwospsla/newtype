@@ -7,7 +7,9 @@
 // GET  /api/topology/hypergraph 立体超图拓扑晶格实时快照（5 层 + N 元超边 + 真孤岛，只读）
 // POST /api/topology/adjust  防越想越傻中心调节器：任意可动节点 → 1 跳/2 跳牵连 + 验真命令 + ≤3 条调节动作（只读）
 // GET  /api/topology/all-nodes 全仓 8 类异构可动节点分布与边总数（只读）
-// GET  /api/topology/flow   泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
+// GET  /api/topology/pyramid HNSW×Multigrid 三层立体铺点摘要：L0/L1/L2 计数 + L2 全局地标 + 跨层高速边数（只读，15s 缓存）
+// POST /api/topology/navigate 小→大→远 V-Cycle 立体直达：{ from, to? } → vCyclePath / vCycleHops / flatBfsHops / 方位确认（只读）
+// GET  /api/topology/flow  泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
 // GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
 // GET|POST /api/governor/forecast 统御官可能性与预测：3–5 条概率分支 + 热点/故障模式预测 + 5 层混合搜 Bug 蓝图（只读，POST 可带 utterance/windowMs）
 // GET  /api/topology/web    100% 铺满的观察哨蛛网摘要（只读）
@@ -18,6 +20,7 @@ import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
+import { buildMultiscalePyramid, navigateSmallToLarge } from './multiscale_navigator.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
 import path from 'node:path';
@@ -68,6 +71,11 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
     { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => cached('web', () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; }) },
     post('/api/topology/adjust', (v) => { const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空'); return { adjust: centralAdjustFromNode(REPO_ROOT, node, { changeIntent: String(v.changeIntent ?? '') }) }; }),
+    { method: 'GET', path: '/api/topology/pyramid', auth: 'public', handler: () => ({ body: cached('pyramid', () => { const { counts, l2Landmarks, expressEdgeCount, summary } = buildMultiscalePyramid(REPO_ROOT); return { ok: true, readOnly: true, counts, l2Landmarks, expressEdgeCount, summary }; }) }) },
+    post('/api/topology/navigate', (v) => {
+      const from = String(v.from ?? '').trim(); if (!from) throw new Error('from 不能为空');
+      const r = navigateSmallToLarge(buildMultiscalePyramid(REPO_ROOT), from, v.to == null ? null : String(v.to)); if (!r.ok) throw new Error(r.error); return r;
+    }),
     { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: cached('flow', () => ({ ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true })) }) },
     { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: cached('trends', () => ({ ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true })) }) },
     { method: 'GET', path: '/api/governor/forecast', auth: 'public', handler: () => ({ body: cached('forecast', () => ({ ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true })) }) },
