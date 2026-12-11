@@ -29,6 +29,9 @@ export function createMicrokernelBoard(goal) {
   };
 }
 
+/** 黑板结构自检：缺字段/非对象一律视为非法，调用方返回 INVALID_BOARD 而不是抛 TypeError */
+const isBoard = (b) => !!b && typeof b === 'object' && [b.sources, b.deltas, b.ineffective].every(Array.isArray) && !!b.cognition && !!b.trajectories && FLOWS.every((f) => Array.isArray(b.trajectories[f])) && FACETS.every((f) => b.cognition[f] && typeof b.cognition[f] === 'object');
+const BAD_BOARD = { ok: false, error: 'INVALID_BOARD' };
 const point = (board, flow, extra) => {
   board.seq += 1;
   board.trajectories[flow].push({ seq: board.seq, phase: board.phase, ...extra });
@@ -57,6 +60,7 @@ export function registerKnowledgeSource(board, { id, circle, canTrigger, urgency
 
 /** 记一条情景变化：合并分面认知、算势差 potentialDrop = prevMag - nextMag，并推进 thinking/learning/metacog 三条走势 */
 export function recordSituationDelta(board, { phase, signal, prevMag, nextMag, cognitionPatch, verbatimRef } = {}) {
+  if (!isBoard(board)) return { ...BAD_BOARD };
   board.phase = PHASES.includes(phase) ? phase : board.phase;
   const prev = num(prevMag); const next = num(nextMag); const potentialDrop = r3(prev - next);
   patchFacets(board, cognitionPatch);
@@ -86,6 +90,7 @@ export function attachToolToPotential(board, { potentialType, toolId, beforeMag,
 
 /** BB1 机会主义调度：只看谁举手(canTrigger===true)，按 urgency 降序取前 maxSelect 个跑；每个独立 try/catch，结果写回对应分面 */
 export function tickOpportunisticSchedule(board, { maxSelect = 3 } = {}) {
+  if (!isBoard(board)) return { ...BAD_BOARD, selected: [] };
   const raised = [];
   for (const s of board.sources) {
     try {
@@ -110,6 +115,7 @@ const trendOf = (pts) => (pts.length < 2 ? 'flat' : (() => { const d = num(pts.a
 
 /** 5 流能力走势快照（只读）：每流给点数、最近 tail 点、末两点涨跌 */
 export function trajectorySnapshot(board, { tail = 5 } = {}) {
+  if (!isBoard(board)) return { ...BAD_BOARD };
   const n = Math.max(1, Math.floor(num(tail)));
   const flows = {};
   for (const f of FLOWS) flows[f] = { count: board.trajectories[f].length, trend: trendOf(board.trajectories[f]), last: board.trajectories[f].slice(-n) };

@@ -14,7 +14,8 @@ function normAttribution(a) {
   return rows.filter((r) => isRec(r) && isStr(r.edgeId)).map((r) => ({ edgeId: r.edgeId, share: clamp(num(typeof r.share === 'string' && r.share.trim() !== '' ? Number(r.share) : r.share, 0), 0, 1), base: clamp(num(r.baseCurvature, 0), 0, 1) }));
 }
 
-export function createFieldBridge({ runId = 'run-1', beta = 0.4, eta = 0.8, lambda = 1.0, externalProposer = null } = {}) {
+export function createFieldBridge(opts) {
+  const { runId = 'run-1', beta = 0.4, eta = 0.8, lambda = 1.0, externalProposer = null } = opts ?? {};
   const state = { runId, revision: 0, spikes: {}, baseCurvatures: {}, curvatures: {}, forbidden: [], promoted: [], sorry: [], seenReceipts: new Set() };
   const ref = () => ({ runId: state.runId, revision: state.revision });
   const hits = (edges) => (Array.isArray(edges) ? edges : []).filter((e) => state.forbidden.includes(e));
@@ -98,7 +99,8 @@ const bad = (m) => { throw new TypeError(`computeIntersectionProximity: ${m}`); 
  * trajectory=[{distances:{锚柱id:d>=0}}]；锚柱可带上游全域排斥证书 exclusion:{peerId,lowerBound,proofRef}（断言 max(d_自己,d_peer)>=lowerBound 恒成立）。
  * D_t=max_i d_i（L∞）；v_t=D_{t-1}-D_t、v_i=d_i(t-1)-d_i(t)（正=靠近）；状态顺序：REACHED(D<=eps) → EMPTY_INTERSECTION_CONFLICT(有效证书) → APPROACHING(v>0 且各 v_i>=0) → STALLED_OR_DIVERGING。
  * 拉锯 tradeoff 只是信号；单点/无锚柱/空轨迹 status:null+reason；坏帧/NaN/负值/重复锚柱/坏证书/被轨迹证伪的证书一律 throw。 */
-export function computeIntersectionProximity({ trajectory = [], anchors = [], eps = 0.05 } = {}) {
+export function computeIntersectionProximity(opts) {
+  const { trajectory = [], anchors = [], eps = 0.05 } = opts ?? {};
   if (typeof eps !== 'number' || !Number.isFinite(eps) || eps < 0) bad('eps 必须是 >=0 的有限数');
   if (!Array.isArray(trajectory) || !Array.isArray(anchors)) bad('trajectory / anchors 必须是数组');
   const ids = [];
@@ -135,7 +137,8 @@ const lc = (v) => String(v ?? '').toLowerCase();
 const textOf = (v) => (isStr(v) ? v : isRec(v) ? [v.text, v.title, ...(Array.isArray(v.tags) ? v.tags : [])].filter(isStr).join(' ') : '');
 
 /** 立体世界锚定（纯函数）：①一场景多重对应——同一 scene 同时映射到每根竖立锚柱，逐柱保留独立匹配度，不折总分；②见微知著——微小线索命中某柱关键词，就沿该柱点亮场景/线索里尚未暴露的隐性不变量（hiddenRisks）；③多方法交叉验证——<2 种独立方法=单角度不算确认，有 pass 有 fail=冲突，>=2 种全 pass 才 TRIANGULATED_CONFIRMED */
-export function evaluateStereoWorldAnchor({ scene, clues = [], anchors = [], methods = [] } = {}) {
+export function evaluateStereoWorldAnchor(opts) {
+  const { scene, clues = [], anchors = [], methods = [] } = opts ?? {};
   const sceneText = lc(textOf(scene)); const list = (v) => (Array.isArray(v) ? v : []).filter(isStr);
   const pillars = (Array.isArray(anchors) ? anchors : []).filter((a) => isRec(a) && isStr(a.id)).map((a) => ({ id: a.id, pillar: isStr(a.pillar) ? a.pillar : a.id, domain: isStr(a.domain) ? a.domain : '', invariants: list(a.invariants), keywords: list(a.keywords).map(lc) }));
   const hit = (a, t) => a.keywords.filter((k) => t.includes(k));

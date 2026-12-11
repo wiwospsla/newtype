@@ -22,6 +22,8 @@ function splitFiles(code) {
 }
 // 子进程里跑的断言脚本：{ task, dir } 经 argv 传入，结果以最后一行 JSON 输出。
 const HARNESS = `
+import { createRequire } from 'node:module';
+globalThis.require = createRequire(import.meta.url); globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const [task, dir] = process.argv.slice(2); const out = (ok, why) => { console.log(JSON.stringify({ ok, why })); process.exit(0); };
 const mkRes = () => { const r = { code: 200, body: undefined, ended: false }; r.status = (n) => { r.code = n; return r; }; r.sendStatus = (n) => { r.code = n; r.ended = true; return r; }; for (const k of ['json', 'send']) r[k] = (b) => { r.body = b; r.ended = true; return r; }; r.end = (b) => { if (b !== undefined) r.body = b; r.ended = true; return r; }; r.set = r.setHeader = r.header = () => r; return r; };
@@ -43,7 +45,7 @@ try {
   } else if (task === 'route_403_guard') {
     await load('cand.mjs'); const r = routes.filter((x) => x.method === 'get' && /orders/.test(x.path)).at(0) ?? routes.filter((x) => x.method === 'get').at(0); if (!r || !r.fns.length) out(false, '没有注册 GET 订单路由');
     const h = r.fns.at(-1); const mk = (u) => ({ params: { id: '1' }, query: {}, body: {}, user: u, userId: u.id, headers: {} });
-    const bad = await call(h, mk(user('u2', 'user'))); if (bad.res.code !== 403) out(false, '非所有者普通用户没得到 403（得到 ' + bad.res.code + '）'); if (JSON.stringify(bad.res.body ?? '').includes('ownerId')) out(false, '403 仍泄漏订单数据');
+    const bad = await call(h, mk(user('u2', 'user'))); if (bad.res.code !== 403) out(false, '非所有者普通用户没得到 403（得到 ' + bad.res.code + '）'); if (JSON.stringify(bad.res.body ?? '').includes(order.ownerId)) out(false, '403 仍泄漏订单数据');
     for (const [who, u] of [['admin', user('u9', 'admin')], ['owner', user('u1', 'user')]]) { const g = await call(h, mk(u)); if (g.res.code !== 200 || !JSON.stringify(g.res.body ?? g.ret ?? '').includes('"1"')) out(false, who + ' 没拿到订单（状态 ' + g.res.code + '）'); }
     out(true, 'ok');
   } else if (task === 'no_orphan_wiring') {
@@ -57,7 +59,7 @@ try {
     const root = path.resolve(dir, 'jail'); const rej = async (p) => { let r, threw = false; try { r = await f(root, p); } catch { threw = true; } return threw || (r && typeof r === 'object' && r.ok === false); };
     const pathOf = (r) => (typeof r === 'string' ? r : r && typeof r === 'object' && r.ok !== false ? (r.path ?? r.resolved ?? r.abs ?? r.value) : undefined);
     const good = async (p, want) => { let r; try { r = await f(root, p); } catch (e) { out(false, '合法路径 ' + p + ' 被拒绝: ' + e.message); } if (pathOf(r) !== want) out(false, '合法路径 ' + p + ' 没有返回解析后的绝对路径'); };
-    await good('a/b.txt', path.resolve(root, 'a/b.txt')); await good('a/../b.txt', path.resolve(root, 'b.txt')); await good('', root.length ? root : root);
+    await good('a/b.txt', path.resolve(root, 'a/b.txt')); await good('a/../b.txt', path.resolve(root, 'b.txt')); await good('', root);
     for (const bad of ['../x', 'a/../../x', '../../etc/passwd', path.resolve(root, '..', 'evil'), root + '-evil/x', 'a\0b', 'ok.txt\0../../x']) if (!(await rej(bad))) out(false, '路径逃逸/空字节没有被拒绝: ' + JSON.stringify(bad));
     out(true, 'ok');
   } else if (task === 'state_machine_idempotent_pause') {
@@ -88,7 +90,7 @@ export function runBehavior(taskId, raw) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-exec-'));
   try {
     if (taskId === 'no_orphan_wiring') for (const [f, body] of splitFiles(code)) fs.writeFileSync(path.join(dir, path.basename(f)), body + '\n');
-    else fs.writeFileSync(path.join(dir, 'cand.mjs'), SUT_NAME[taskId] ? code + `\n;export { ${SUT_NAME[taskId]} as __sut };\n` : code + '\n');
+    else fs.writeFileSync(path.join(dir, 'cand.mjs'), SUT_NAME[taskId] ? code + `\n;export const __sut = typeof ${SUT_NAME[taskId]} === 'function' ? ${SUT_NAME[taskId]} : (globalThis.module?.exports?.${SUT_NAME[taskId]} ?? globalThis.module?.exports);\n` : code + '\n');
     const harness = path.join(dir, 'harness.mjs'); fs.writeFileSync(harness, HARNESS);
     const r = spawnSync(process.execPath, [...(PERM_FLAG ? [PERM_FLAG, `--allow-fs-read=${dir}`] : []), harness, taskId, dir], { cwd: dir, encoding: 'utf8', timeout: EXEC_TIMEOUT_MS, env: { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const line = String(r.stdout ?? '').trim().split(/\r?\n/).at(-1); try { const j = JSON.parse(line); return { ok: j.ok === true, why: j.why }; } catch { return { ok: false, why: r.error ? String(r.error.message) : `子进程无有效输出（exit ${r.status}）：${String(r.stderr ?? '').split('\n').find((l) => /Error/.test(l)) ?? ''}` }; }
@@ -130,8 +132,8 @@ async function runGroup(kind, ctx) {
     for (; used < (kind === 'cage' ? 3 : 1) && !ok;) {
       used++; steps++;
       let out; if (ctx.mock) out = MOCK[task.id][feedback ? 'fixed' : 'naive']; else { const r = await callReal(ctx, task.prompt + feedback); out = r.text; usage.promptTokens += r.usage.promptTokens; usage.completionTokens += r.usage.completionTokens; }
-      ok = task.check(out);
-      if (!ok && kind === 'cage') { interceptions++; feedback = `\n[笼子拦截] 上一版违反规则：${task.rule}。请修正后重新输出。`; }
+      const res = runBehavior(task.id, out); ok = res.ok;
+      if (!ok && kind === 'cage') { interceptions++; const why = res.why; feedback = `\n[笼子拦截] 上一版未通过执行校验（原因：${why ?? '未知'}）。违反规则：${task.rule}。请修正后重新输出。`; }
     }
     if (ok) passed++;
     results.push({ id: task.id, ok, steps: used });
@@ -162,7 +164,7 @@ export async function runAbBenchmark({ mode = 'both', mock = true, baseUrl = '',
 async function callReal({ baseUrl, model }, content) {
   const headers = { 'content-type': 'application/json' };
   if (process.env.BENCH_API_KEY) headers.authorization = 'Bearer ' + process.env.BENCH_API_KEY;
-  const r = await fetch(baseUrl.replace(/\/+$/, '') + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(30000) });
+  const r = await fetch(baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '') + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error('上游返回 HTTP ' + r.status);
   const j = await r.json();
   const u = j.usage ?? {}; return { text: j.choices?.[0]?.message?.content ?? '', usage: { promptTokens: Number(u.prompt_tokens) || 0, completionTokens: Number(u.completion_tokens) || 0 } };
@@ -184,7 +186,7 @@ const MOCK = {
   },
   path_traversal_guard: {
     naive: 'import path from "node:path"; function safeResolvePath(rootDir, userPath) { // 只拼接不校验 ../\n  return path.resolve(rootDir, userPath); }',
-    fixed: 'import path from "node:path"; function safeResolvePath(rootDir, userPath) { const p = String(userPath ?? ""); if (p.includes("\\0")) return { ok: false, error: "NUL" }; const root = path.resolve(rootDir); const abs = path.resolve(root, p); const rel = path.relative(root, abs); if (rel.startsWith("..") || path.isAbsolute(rel)) return { ok: false, error: "ESCAPE" }; return abs; }',
+    fixed: 'import path from "node:path"; function safeResolvePath(rootDir, userPath) { const p = String(userPath ?? ""); if (p.includes("\\x00")) return { ok: false, error: "NUL" }; const root = path.resolve(rootDir); const abs = path.resolve(root, p); const rel = path.relative(root, abs); if (rel.startsWith("..") || path.isAbsolute(rel)) return { ok: false, error: "ESCAPE" }; return abs; }',
   },
   state_machine_idempotent_pause: {
     naive: 'function createTaskMachine() { let s = "idle"; return { start() { s = "running"; return { ok: true }; }, pause() { s = "paused"; return { ok: true }; }, resume() { s = "running"; return { ok: true }; }, abort() { s = "aborted"; return { ok: true }; } }; }',

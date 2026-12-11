@@ -15,7 +15,7 @@ const fail = (error, extra = {}) => ({ ok: false, error, ...extra });
 /** JSON 深拷贝：保证可落盘，不可序列化返回 undefined */
 const clone = (v) => { try { const s = JSON.stringify(v); return s === undefined ? undefined : JSON.parse(s); } catch (e) { if (e instanceof TypeError) return undefined; throw e; } }; // 循环引用 / BigInt 抛 TypeError；undefined/function/Symbol 序列化得 undefined
 const ports = (a) => (Array.isArray(a) ? a.map(str).filter(Boolean) : []);
-const getNode = (w, id) => (has(w.nodes, id) ? w.nodes[id] : null);
+const getNode = (w, id) => (isRec(w) && isRec(w.nodes) && has(w.nodes, id) ? w.nodes[id] : null);
 const childrenOf = (w, id) => Object.values(w.nodes).filter((n) => n.parentId === id);
 /** 自身 + 全部祖先 id（长度有界，坏数据成环也不会死循环） */
 function up(w, id) {
@@ -133,13 +133,13 @@ export function attachViewpoint(world, nodeId, angle, projection, { replace = fa
 /** 按角度查：返回所有挂了该角度的节点及其投影 */
 export function queryByAngle(world, angle) {
   const a = str(angle);
-  return Object.values(world.nodes).filter((n) => has(n.viewpoints, a)).map((n) => ({ nodeId: n.id, label: n.label, scale: n.scale, projection: clone(n.viewpoints[a]) }));
+  return Object.values(world?.nodes ?? {}).filter((n) => has(n.viewpoints, a)).map((n) => ({ nodeId: n.id, label: n.label, scale: n.scale, projection: clone(n.viewpoints[a]) }));
 }
 
 /** 世界自我观察（re-entry）：把整棵树当对象扫一遍，只读不改 */
 export function observeSelf(world, { maxSummaryBytes = BLOAT_BYTES } = {}) {
   const limitBytes = Number.isFinite(Number(maxSummaryBytes)) && Number(maxSummaryBytes) > 0 ? Number(maxSummaryBytes) : BLOAT_BYTES;
-  const nodes = Object.values(world.nodes);
+  const nodes = Object.values(world?.nodes ?? {});
   const danglingPorts = [];
   for (const n of nodes) {
     for (const [dir, mine, other] of [['input', n.blanket.inputs, 'outputs'], ['output', n.blanket.outputs, 'inputs']]) {

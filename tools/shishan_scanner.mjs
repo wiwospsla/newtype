@@ -123,9 +123,10 @@ const PROBE_SKIP_TOKENS = ['write', 'save', 'delete', 'remove', 'rm', 'start', '
 const PROBE_SIDE_SRC = '\\b(?:writeFileSync|appendFileSync|unlinkSync|rmSync|renameSync|mkdirSync|copyFileSync|createWriteStream|spawnSync|spawn|execSync|execFileSync|exec|fork|process\\.exit|process\\.kill)\\s*\\(';
 const PROBE_CASES = { undefined: '', null: 'null', empty_string: '``', NaN: 'NaN', proto_pollution: 'JSON.parse(`{"__proto__":{"__ntPolluted":true}}`)', long_string: '`x`.repeat(20000)' };
 const PROBE_CHILD = String.raw`
-const cfg = JSON.parse(process.env.NT_PROBE_CFG); const emit = (o) => process.stdout.write('\n@@NT@@' + JSON.stringify(o) + '\n');
+const cfg = JSON.parse(process.env.NT_PROBE_CFG); let cur = 0; const emit = (o) => process.stdout.write('\n@@NT@@' + JSON.stringify({ i: cur, ...o }) + '\n');
 process.on('unhandledRejection', () => {}); process.on('uncaughtException', () => {});
-let mod; try { mod = await import(cfg.url); } catch (e) { emit({ t: 'import_error', message: String(e?.message ?? e).slice(0, 300) }); process.exit(0); }
+for (cur = 0; cur < cfg.urls.length; cur++) {
+let mod; try { mod = await import(cfg.urls[cur]); } catch (e) { emit({ t: 'import_error', message: String(e?.message ?? e).slice(0, 300) }); continue; }
 const side = new RegExp(cfg.sideSrc); const skip = new Set(cfg.skipTokens); const tokens = (n) => n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
 const probe = []; const skipped = [];
 for (const [name, fn] of Object.entries(mod)) { if (typeof fn !== 'function') continue; let src = ''; try { src = Function.prototype.toString.call(fn); } catch {} if (/^class\b/.test(src)) continue; if (tokens(name).some((t) => skip.has(t)) || name.toLowerCase().includes('runloop') || side.test(src)) skipped.push(name); else probe.push([name, fn]); }
@@ -140,27 +141,52 @@ for (const [name, fn] of probe) for (const [caseName, build] of Object.entries(m
   const bug = polluted || (errorType === 'TypeError' && BAD.test(message)) || (errorType === 'RangeError' && /Maximum call stack|Invalid (array|string|typed array) length|Array buffer allocation|out of memory/i.test(message));
   emit({ t: 'res', fn: name, caseName, errorType: polluted && !err ? 'ProtoPollution' : errorType, message: polluted && !err ? 'Object.prototype.__ntPolluted 被污染' : message, bug, polluted });
 }
+}
 `;
-/** 隔离子进程动态证伪：只读权限（支持 --permission 时零写盘/零子进程），超时强杀。返回确认的运行时 Bug 与 reproCmd。 */
-export function probeModuleBoundaries(rootDir, relFile, { timeoutMs = 4000 } = {}) {
-  const root = path.resolve(rootDir ?? '.'); const relIn = String(relFile ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+/** 校验相对路径：返回 { relIn, abs } 或 { ok:false, error } */
+function resolveProbeTarget(realRoot, relFile) {
+  const relIn = String(relFile ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   if (!relIn || !/\.(?:mjs|js|cjs)$/.test(relIn)) return { ok: false, error: 'BAD_FILE', file: relIn };
-  let realRoot; let abs; try { realRoot = fs.realpathSync(root); abs = fs.realpathSync(path.resolve(root, relIn)); } catch { return { ok: false, error: 'FILE_NOT_FOUND', file: relIn }; }
+  let abs; try { abs = fs.realpathSync(path.resolve(realRoot, relIn)); } catch { return { ok: false, error: 'FILE_NOT_FOUND', file: relIn }; }
   const inside = path.relative(realRoot, abs); if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) return { ok: false, error: 'PATH_OUTSIDE_ROOT', file: relIn };
-  const flags = process.allowedNodeEnvironmentFlags; const permFlag = flags.has('--permission') ? '--permission' : flags.has('--experimental-permission') ? '--experimental-permission' : null;
-  const cfg = { url: pathToFileURL(abs).href, sideSrc: PROBE_SIDE_SRC, skipTokens: PROBE_SKIP_TOKENS };
-  const args = [...(permFlag ? [permFlag, `--allow-fs-read=${realRoot}`] : []), '--input-type=module', '-e', PROBE_CHILD];
-  const ms = Math.max(500, Number(timeoutMs) || 4000);
-  const run = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024, env: { SystemRoot: process.env.SystemRoot ?? '', NT_PROBE_CFG: JSON.stringify(cfg) }, cwd: realRoot, stdio: ['ignore', 'pipe', 'pipe'] });
-  const msgs = (run.stdout ?? '').split('\n').filter((l) => l.startsWith('@@NT@@')).map((l) => { try { return JSON.parse(l.slice(6)); } catch { return null; } }).filter(Boolean);
+  return { relIn, abs };
+}
+/** 把子进程消息（已按文件拆好）整理成单文件探针结果 */
+function summarizeProbe(msgs, relIn, run, sandbox, ownsTimeout) {
   const imp = msgs.find((m) => m.t === 'import_error'); if (imp) return { ok: false, error: 'IMPORT_FAILED', file: relIn, message: imp.message };
   const plan = msgs.find((m) => m.t === 'plan'); if (!plan) return { ok: false, error: 'PROBE_CRASHED', file: relIn, message: String(run.error?.message ?? run.stderr ?? '').slice(0, 300) };
   const res = msgs.filter((m) => m.t === 'res'); const done = new Set(res.map((m) => `${m.fn}\0${m.caseName}`));
-  const lastStart = [...msgs].reverse().find((m) => m.t === 'start'); const timedOut = run.error?.code === 'ETIMEDOUT' || run.signal === 'SIGKILL';
+  const lastStart = [...msgs].reverse().find((m) => m.t === 'start'); const timedOut = ownsTimeout && (run.error?.code === 'ETIMEDOUT' || run.signal === 'SIGKILL');
   const timeout = timedOut && lastStart && !done.has(`${lastStart.fn}\0${lastStart.caseName}`) ? { fn: lastStart.fn, caseName: lastStart.caseName } : null;
   const repro = (fn, c) => { const call = `m.${fn}(${PROBE_CASES[c] ?? ''})`; return `node --input-type=module -e 'import(\`./${relIn}\`).then((m)=>{${call}})'`; };
   const confirmedBugs = res.filter((m) => m.bug).map((m) => ({ fn: m.fn, caseName: m.caseName, errorType: m.errorType, message: m.message, status: 'CONFIRMED_RUNTIME_BUG', reproCmd: repro(m.fn, m.caseName) }));
-  return { ok: true, file: relIn, sandbox: permFlag ? `${permFlag} (read-only: ${realRoot})` : 'none (node 不支持 --permission，仅靠副作用函数跳过)', probedFunctions: plan.probe, skippedSideEffectFunctions: plan.skipped, confirmedBugs, handledCount: res.filter((m) => !m.bug).length, protoPolluted: res.some((m) => m.polluted), timeout };
+  return { ok: true, file: relIn, sandbox, probedFunctions: plan.probe, skippedSideEffectFunctions: plan.skipped, confirmedBugs, handledCount: res.filter((m) => !m.bug).length, protoPolluted: res.some((m) => m.polluted), timeout };
+}
+/** 批量隔离探针：单个只读子进程依次 import 并探查全部模块（一次冷启动），每个文件结果与 probeModuleBoundaries 同口径。返回 Map<相对路径, 结果>。
+ *  超时 = timeoutMs × 有效文件数；卡死只会让卡住的文件及其后的文件得到 PROBE_CRASHED/timeout，已完成文件的结果保留。 */
+export function probeModulesBatch(rootDir, relFiles, { timeoutMs = 4000 } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const out = new Map(); let realRoot;
+  try { realRoot = fs.realpathSync(root); } catch { realRoot = null; }
+  const targets = [];
+  for (const rel of relFiles ?? []) {
+    const t = realRoot ? resolveProbeTarget(realRoot, rel) : { ok: false, error: 'FILE_NOT_FOUND', file: String(rel ?? '') };
+    if (t.error) out.set(t.file, t); else if (!out.has(t.relIn)) { out.set(t.relIn, null); targets.push(t); }
+  }
+  if (!targets.length) return out;
+  const flags = process.allowedNodeEnvironmentFlags; const permFlag = flags.has('--permission') ? '--permission' : flags.has('--experimental-permission') ? '--experimental-permission' : null;
+  const sandbox = permFlag ? `${permFlag} (read-only: ${realRoot})` : 'none (node 不支持 --permission，仅靠副作用函数跳过)';
+  const cfg = { urls: targets.map((t) => pathToFileURL(t.abs).href), sideSrc: PROBE_SIDE_SRC, skipTokens: PROBE_SKIP_TOKENS };
+  const args = [...(permFlag ? [permFlag, `--allow-fs-read=${realRoot}`] : []), '--input-type=module', '-e', PROBE_CHILD];
+  const ms = Math.max(500, Number(timeoutMs) || 4000) * targets.length;
+  const run = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 * targets.length, env: { SystemRoot: process.env.SystemRoot ?? '', NT_PROBE_CFG: JSON.stringify(cfg) }, cwd: realRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+  const msgs = (run.stdout ?? '').split('\n').filter((l) => l.startsWith('@@NT@@')).map((l) => { try { return JSON.parse(l.slice(6)); } catch { return null; } }).filter(Boolean);
+  const lastI = msgs.at(-1)?.i;
+  targets.forEach((t, i) => out.set(t.relIn, summarizeProbe(msgs.filter((m) => m.i === i), t.relIn, run, sandbox, i === lastI)));
+  return out;
+}
+/** 隔离子进程动态证伪：只读权限（支持 --permission 时零写盘/零子进程），超时强杀。返回确认的运行时 Bug 与 reproCmd。 */
+export function probeModuleBoundaries(rootDir, relFile, { timeoutMs = 4000 } = {}) {
+  const r = probeModulesBatch(rootDir, [relFile], { timeoutMs }); return [...r.values()][0];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

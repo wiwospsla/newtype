@@ -108,7 +108,8 @@ export function scrubChildEnv(baseEnv = process.env, { extraAllowed = {} } = {})
 }
 
 /** 项目安全体检：命令是否过白名单、有无敏感文件、给出最小权限建议 */
-export function auditProjectSecurity({ projectDir = '', stack = {}, config = {} } = {}) {
+export function auditProjectSecurity(opts) {
+  const { projectDir = '', stack = {}, config = {} } = opts ?? {};
   const st = stack && typeof stack === 'object' ? stack : {};
   const cfg = config && typeof config === 'object' ? config : {};
   const language = st.language || 'generic';

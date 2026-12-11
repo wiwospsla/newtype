@@ -38,7 +38,8 @@ const weakOf = (domains) => Object.entries(domains).filter(([, d]) => num(d?.n) 
 const COMPLETED_KEYS_MAX = 500;
 const emptyMem =() => ({ goal: '', stack: [], deadEnds: [], errCounts: {}, completedKeys: {}, mode: 'laminar_execute', modeWhy: '', updatedAt: '' });
 
-export function createEngineerAgent({ dataDir, ports = {} } = {}) {
+export function createEngineerAgent(opts) {
+  const { dataDir, ports = {} } = opts ?? {};
   if (!dataDir) throw new Error('createEngineerAgent: 缺少 dataDir');
   const selfFile = path.join(String(dataDir), SELF_FILE);
   const memFile = path.join(String(dataDir), MEM_FILE);

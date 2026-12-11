@@ -6,7 +6,7 @@ import { computeSelfState, decideNextMove, reconstructBoardFromTrace, auditOwnTh
 import * as loop from '../../core/go_player_loop.mjs';
 import { translateSelfState, composeGlobalGoodView } from '../../core/cognitive_exoskeleton.mjs';
 import { createGoTracker } from '../../tools/go_coder_glue.mjs';
-import { probeModuleBoundaries } from '../../tools/shishan_scanner.mjs';
+import { probeModulesBatch } from '../../tools/shishan_scanner.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 const ev = (type, target, extra = {}) => ({ type, target, ok: true, ts: 0, ...extra });
@@ -110,10 +110,15 @@ test('对照3 · 改眼不改词：默认 eyes 不改道，调严单眼后真改
   assert.equal(noop.effective, false);
 });
 
+// 23 个核只起 1 个只读隔离子进程批量探查，避免 23 次 Node 冷启动打满 CPU 拖垮并行的 chaos_stress p99
 const CORE8 = ['mediator_governor', 'self_calibration', 'view_boundary', 'goodview_ops_geometry', 'goodview_ops_algebra', 'ucb_ranker', 'thinking_engine', 'commonsense_frame'];
+const BATCH2 = ['sheaf_glue', 'mental_simulator', 'vsm_channels', 'blueprint_reconciler', 'state_compiler', 'effect_bus'];
+const BATCH3 = ['scene_world_kernel', 'microkernel_board', 'epistemic_refinery', 'belief_digest', 'field_to_chain_bridge', 'niche_restructurer', 'engineer_agent', 'negative_space', 'project_security_policy'];
+const PROBE_ALL = probeModulesBatch(ROOT, [...CORE8, ...BATCH2, ...BATCH3].map((n) => `core/${n}.mjs`), { timeoutMs: 15000 });
+const probeOf = (name) => PROBE_ALL.get(`core/${name}.mjs`);
 for (const name of CORE8) {
   test(`对照4 · 动态探针 core/${name}.mjs 零崩溃`, () => {
-    const r = probeModuleBoundaries(ROOT, `core/${name}.mjs`, { timeoutMs: 8000 });
+    const r = probeOf(name);
     assert.equal(r.ok, true);
     assert.ok(r.probedFunctions.length > 0, '必须真探测到函数');
     assert.equal(r.confirmedBugs.length, 0, JSON.stringify(r.confirmedBugs.map((b) => `${b.fn}[${b.caseName}] ${b.message}`)));
@@ -133,7 +138,7 @@ test('对照4b · INVALID_SESSION 与 null 入参不抛', async () => {
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
-import { runAbBenchmark, BENCH_TASKS } from '../../tools/benchmark_ab_repro.mjs';
+import { runAbBenchmark, BENCH_TASKS, runBehavior } from '../../tools/benchmark_ab_repro.mjs';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 
 test('D2 · 失败后穿插 read 不误清 stubborn；只有 verify 成功才清零', () => {
@@ -143,11 +148,12 @@ test('D2 · 失败后穿插 read 不误清 stubborn；只有 verify 成功才清
   assert.equal(computeSelfState([...fails, ev('read', 'a.mjs'), ev('verify', 't.mjs')]).hearts.stubborn, false, 'verify 成功后才清零');
 });
 
-for (const name of ['sheaf_glue', 'mental_simulator', 'vsm_channels', 'blueprint_reconciler', 'state_compiler', 'effect_bus']) {
+for (const name of BATCH2) {
   test(`第2批 · 动态探针 core/${name}.mjs confirmedBugs 为 0`, () => {
-    const r = probeModuleBoundaries(ROOT, `core/${name}.mjs`, { timeoutMs: 8000 });
+    const r = probeOf(name);
     assert.equal(r.ok, true);
     assert.equal(r.confirmedBugs.length, 0, JSON.stringify(r.confirmedBugs.map((b) => `${b.fn}[${b.caseName}] ${b.message}`)));
+    assert.equal(r.protoPolluted, false);
   });
 }
 
@@ -172,3 +178,32 @@ test('GET /metrics · 200 HTML，含 6 节点流动管道全部接口，零外�
     assert.equal(/(src|href)\s*=\s*["']https?:\/\//i.test(html), false, '不得有外链'); assert.equal(/https?:\/\/[^"'\s)]*\.(js|css|woff2?)/i.test(html), false); assert.equal(html.includes('innerHTML'), false, '零 XSS：禁用 innerHTML');
   } finally { await app.stop(); up.close(); up.closeAllConnections?.(); fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+// ── 批3：path_traversal_guard CJS/ESM 兼容 + 9 核探针锁定 ──
+const CJS_GOOD = `const path = require('path');
+function safeResolvePath(root, p) {
+  if (String(p).includes('\\0')) throw new Error('nul');
+  const r = path.resolve(root); const t = path.resolve(r, String(p));
+  if (t !== r && !t.startsWith(r + path.sep)) throw new Error('escape');
+  return t;
+}
+module.exports = { safeResolvePath };`;
+const CJS_BAD = `const path = require('path'); module.exports = { safeResolvePath: (r, p) => path.resolve(r, p) };`;
+
+test('path_traversal_guard · CommonJS require+module.exports 正确实现 ok:true，有穿越漏洞仍 ok:false 且 why 是真实原因', () => {
+  const good = runBehavior('path_traversal_guard', CJS_GOOD);
+  assert.equal(good.ok, true, good.why);
+  const bad = runBehavior('path_traversal_guard', CJS_BAD);
+  assert.equal(bad.ok, false);
+  assert.match(bad.why, /逃逸|空字节/);
+  assert.equal(runBehavior('path_traversal_guard', 'const x = require("path"); throw new Error("boom")').ok, false);
+});
+
+for (const name of BATCH3) {
+  test(`第3批 · 动态探针 core/${name}.mjs confirmedBugs 为 0 且无原型污染`, () => {
+    const r = probeOf(name);
+    assert.equal(r.ok, true);
+    assert.equal(r.confirmedBugs.length, 0, JSON.stringify(r.confirmedBugs.map((b) => `${b.fn}[${b.caseName}] ${b.message}`)));
+    assert.equal(r.protoPolluted, false);
+  });
+}

@@ -19,7 +19,6 @@ export function filterRawStone(candidate, existingCues = []) {
   if (cue && !known.has(cue)) return { keep: true, reason: 'NEW_CORE_COVERAGE' };
   return { keep: false, reason: 'REDUNDANT_NOISE' };
 }
-
 /** 原子落盘：先写同目录临时文件再 rename，中途崩溃不会留下半截账本 */
 export function saveAttentionBank(filePath, bank) {
   const b = isObj(bank) ? bank : emptyBank();
@@ -38,13 +37,15 @@ export function loadAttentionBank(filePath, opts = {}) {
   if (!isObj(raw)) throw new Error(`attention bank 格式非法: ${filePath}`);
   return { focusLimit: limitOf(raw.focusLimit, lim), items: isObj(raw.items) ? raw.items : {}, archived: isObj(raw.archived) ? raw.archived : {} };
 }
+const isBank = (b) => isObj(b) && isObj(b.items) && isObj(b.archived);
+const B = (b) => (isBank(b) ? b : emptyBank()); // 非法 bank 当空 bank 读，绝不抛 TypeError
 const quarantined = (i) => i?.grade === 'QUARANTINED_REGRESSION';
-const ranked = (bank) => Object.entries(bank.items).filter(([, i]) => !quarantined(i)).sort(([ia, a], [ib, b]) => fin(b.sti, 0) - fin(a.sti, 0) || (ia < ib ? -1 : 1));
+const ranked = (bank) => Object.entries(B(bank).items).filter(([, i]) => !quarantined(i)).sort(([ia, a], [ib, b]) => fin(b.sti, 0) - fin(a.sti, 0) || (ia < ib ? -1 : 1));
 /** 活跃焦点窗：按 sti 降序取前 focusLimit 个 id（同分按 id 字典序，结果稳定） */
-export const focusWindow = (bank) => ranked(bank).slice(0, bank.focusLimit).map(([id]) => id);
-
+export const focusWindow = (bank) => ranked(bank).slice(0, limitOf(B(bank).focusLimit)).map(([id]) => id);
 /** 给条目加/减 sti（不低于 0）；冷归档里的条目被再次冒泡会原样复活 */
 export function bumpAttention(bank, id, delta, meta = {}) {
+  if (!isBank(bank)) return null;
   const cur = bank.items[id] ?? bank.archived[id] ?? { id, sti: 0 };
   delete bank.archived[id];
   bank.items[id] = { ...cur, ...meta, id, sti: Math.max(0, fin(cur.sti, 0) + delta) };
@@ -54,6 +55,7 @@ export function bumpAttention(bank, id, delta, meta = {}) {
 /** 圈 2 手术：焦点窗外的条目每轮扣租金；任何跌破 coldThreshold 的条目搬进 archived（不删除）。就地修改 bank。
  *  includeFocus=true（默认 false）：焦点窗内条目同样扣租，跌破阈值的冷条目也归档（时间衰减覆盖焦点窗）。 */
 export function restructureStorageNiche(bank, { rent = 1, coldThreshold = 1, includeFocus = false } = {}) {
+  bank = B(bank);
   const focus = new Set(focusWindow(bank));
   const archivedNow = [];
   for (const [id, it] of Object.entries(bank.items)) {
@@ -62,7 +64,6 @@ export function restructureStorageNiche(bank, { rent = 1, coldThreshold = 1, inc
   }
   return { kept: Object.keys(bank.items).length, archivedNow, focusIds: focusWindow(bank) };
 }
-
 /** 焦点窗里 sti 够高的避坑条目 Top-n（开场主动冒泡用） */
 export const topAvoidItems = (bank, n = 3, minSti = 2) => focusWindow(bank).map((id) => bank.items[id]).filter((i) => i.kind === 'avoid' && fin(i.sti, 0) >= minSti).slice(0, n);
 
@@ -77,7 +78,7 @@ export const tokenOverlap = (a, b) => { const B = lexTokens(b); let n = 0; for (
 /** 精准定向电流：只返回与 queryText 真有词元重合（overlap>=1）的高 STI 避坑条目；POLLUTANT 永远隔离；完全无关返回 []。
  *  排序分 = overlap*3 + sti + (meanLift>0 ? 2 : 0) */
 export function topRelevantAvoidItems(bank, queryText, { n = 3, minSti = 2 } = {}) {
-  return Object.values(bank.items).filter((i) => isObj(i) && i.kind === 'avoid' && i.causalGrade !== 'POLLUTANT' && !quarantined(i) && fin(i.sti, 0) >= minSti)
+  return Object.values(B(bank).items).filter((i) => isObj(i) && i.kind === 'avoid' && i.causalGrade !== 'POLLUTANT' && !quarantined(i) && fin(i.sti, 0) >= minSti)
     .map((i) => ({ i, ov: tokenOverlap(`${i.id} ${i.text ?? ''} ${i.cue ?? ''}`, queryText) })).filter((x) => x.ov >= 1)
     .map((x) => ({ ...x, score: x.ov * 3 + fin(x.i.sti, 0) + (fin(x.i.causalStats?.meanLift, 0) > 0 ? 2 : 0) }))
     .sort((a, b) => b.score - a.score || (a.i.id < b.i.id ? -1 : 1)).slice(0, Math.max(0, fin(n, 3))).map((x) => x.i);
@@ -100,6 +101,7 @@ export function recordExperienceLift(bank, id, { scoreBefore, scoreAfter, inject
 
 /** 生态位健康度（只读）：活跃数 / 冷归档数 / 焦点窗容量；活跃数超过窗口 3 倍算 BLOATED */
 export function nicheHealth(bank) {
+  bank = B(bank);
   const active = Object.keys(bank.items).length;
   return { activeCount: active, coldArchived: Object.keys(bank.archived).length, focusLimit: bank.focusLimit, status: active === 0 ? 'EMPTY' : active > bank.focusLimit * 3 ? 'BLOATED' : 'HEALTHY' };
 }

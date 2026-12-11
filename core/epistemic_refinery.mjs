@@ -17,6 +17,7 @@ const round = (n) => Math.round(n * 100) / 100;
 const safe = (s) => (/^(__proto__|constructor|prototype)$/.test(s) ? '~' + s : s); // 外部给的键不许污染原型
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
 
+const isStore = (s) => isRec(s) && isRec(s.refined) && isRec(s.sources) && isRec(s.stats) && Array.isArray(s.quarantine);
 export const createRefineryStore = () => ({ version: 1, refined: {}, quarantine: [], sources: {}, stats: { ingested: 0, promoted: 0, quarantined: 0, blockedAiCollapse: 0 } });
 
 /** 缺文件 / 坏盘 / 结构不对 → 安全空仓；除 ENOENT 与 JSON 语法错以外的真异常（如无权限）照实上抛。 */
@@ -60,7 +61,7 @@ function judge(store, e) {
 }
 
 export function refineExternalItem(store, item = {}) {
-  if (!isRec(store) || !isRec(item)) throw new TypeError('refineExternalItem: store 与 item 必须是对象');
+  if (!isStore(store) || !isRec(item)) throw new TypeError('refineExternalItem: store 与 item 必须是对象');
   const now = Number.isFinite(item.now) ? item.now : Date.now();
   store.stats.ingested++;
   const origin = str(item.origin);
@@ -126,6 +127,7 @@ export function recordSourceOutcome(store, sourceId, { matchedReality, now = Dat
 /** 时间半衰期保鲜：置信按 0.5^(age/半衰期) 温和衰减(下限 0.25 倍)，超过一个半衰期的条目进 staleKeys 等重新核验。 */
 export function applySourceDecay(store, { now = Date.now(), halfLifeMs = 30 * 86400_000 } = {}) {
   if (!(halfLifeMs > 0)) throw new RangeError('applySourceDecay: halfLifeMs 必须 > 0');
+  if (!isStore(store)) throw new TypeError('applySourceDecay: store 必须是 createRefineryStore() 的结构');
   const staleKeys = [];
   for (const [key, e] of Object.entries(store.refined)) {
     const age = Math.max(0, now - (Number.isFinite(e.lastVerifiedAt) ? e.lastVerifiedAt : now));
@@ -140,6 +142,7 @@ export function applySourceDecay(store, { now = Date.now(), halfLifeMs = 30 * 86
 
 /** 纯只读摘要（API / MCP / UI 共用），不改传入的 store。 */
 export function refinerySnapshot(store) {
+  if (!isStore(store)) throw new TypeError('refinerySnapshot: store 必须是 createRefineryStore() 的结构');
   const refined = Object.entries(store.refined);
   const PRIO = { DISPUTED: 0, TRIANGULATED_VERIFIED: 1, UNREPRODUCED: 2 };
   const shown = [...refined].sort((a, b) => (PRIO[a[1].status] ?? 3) - (PRIO[b[1].status] ?? 3)).slice(0, 50); // 稳定排序：最该警示的先上，截断可见

@@ -41,7 +41,7 @@ export function createBloomGate(keys = []) {
     return true;
   };
   let count = 0;
-  for (const k of keys) if (k) { setBit(k); count++; }
+  for (const k of Array.isArray(keys) ? keys : []) if (k) { setBit(k); count++; }
   return {
     mightContain,
     add(k) { if (k) { setBit(k); count++; } },
@@ -84,7 +84,8 @@ function writeNegativeSpace(dataDir, ns) {
 export const antiChainKey = (pre = [], action = '') =>
   `${uniq(asArray(pre).map(norm).sort())}=>${norm(action)}`;
 
-export function addAntiChain(dataDir, { pre = [], action = '', failReason = '', source = 'runtime', net = '' }) {
+export function addAntiChain(dataDir, opts) {
+  const { pre = [], action = '', failReason = '', source = 'runtime', net = '' } = opts ?? {};
   const ns = readNegativeSpace(dataDir);
   const key = antiChainKey(pre, action);
   if (!ns.antiChains.some((x) => x.key === key)) {
@@ -98,7 +99,8 @@ export function addAntiChain(dataDir, { pre = [], action = '', failReason = '', 
 }
 
 /** 禁忌三级：user / team / industry（scope），只做安全子串匹配 */
-export function addTaboo(dataDir, { pattern, reason = '', scope = 'global', level = '' }) {
+export function addTaboo(dataDir, opts) {
+  const { pattern, reason = '', scope = 'global', level = '' } = opts ?? {};
   const ns = readNegativeSpace(dataDir);
   const p = String(pattern || '').trim();
   const sc = String(level || scope || 'global');
@@ -219,10 +221,11 @@ export function enablers(chains = [], states = []) {
  * @param {{startStates?:string[], goalPost?:string, goal?:string, chains?:object[], dataDir?:string, maxDepth?:number, topK?:number, nets?:object[]}} opts
  * @returns {{ ok, path, visitedNodes, savedRatio, searchedNodes, totalChains, prunedByNegative, prunedByNets, depth, meetsAt, metrics }}
  */
-export function bidirectionalMeet({
-  startStates = [], goalPost = '', goal = '', chains = [], dataDir = '',
-  maxDepth = 4, topK = 2, nets = null, useTopNets = true,
-} = {}) {
+export function bidirectionalMeet(opts) {
+  const {
+    startStates = [], goalPost = '', goal = '', chains = [], dataDir = '',
+    maxDepth = 4, topK = 2, nets = null, useTopNets = true,
+  } = opts ?? {};
   const startSet = new Set(asArray(startStates).map(norm).filter(Boolean));
   const goalState = norm(goalPost || goal);
   const all = asArray(chains);

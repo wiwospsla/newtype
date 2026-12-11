@@ -54,6 +54,7 @@ function stillSupported(store, b) {
  * 下游结论只有在“所有前提都已失效”时才跟着失效；还剩一个有效前提就保留（preservedIds）。
  */
 export function retractPremise(store, premiseId, now) {
+  if (!shaped(store)) return { ok: false, error: 'INVALID_STORE', retractedIds: [], preservedIds: [] };
   const root = store.beliefs[premiseId];
   if (!isActive(root)) return { ok: false, error: 'NOT_ACTIVE', retractedIds: [], preservedIds: [] };
   const kill = (b) => { b.validTo = now; if (store.active[b.scope] === b) delete store.active[b.scope]; };
@@ -80,6 +81,7 @@ export function retractPremise(store, premiseId, now) {
  * 反事实考官抛错一律按不通过处理；不通过留在 rejected，绝不污染 active。
  */
 export function quarantineAndDigest(store, item, counterfactualFn, now) {
+  if (!shaped(store)) return { ok: false, error: 'INVALID_STORE' };
   store.quarantine.push(item);
   const leave = () => { const i = store.quarantine.indexOf(item); if (i >= 0) store.quarantine.splice(i, 1); };
   if (!str(item?.verbatimRef)) {
@@ -100,6 +102,7 @@ export function quarantineAndDigest(store, item, counterfactualFn, now) {
 
 /** 只读快照：当前有效信念 + 全部历史 + 隔离/拒收计数 */
 export function snapshotBeliefs(store) {
+  if (!shaped(store)) return { ok: false, error: 'INVALID_STORE' };
   return {
     active: Object.values(store.active),
     history: Object.values(store.beliefs),
