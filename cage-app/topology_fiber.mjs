@@ -65,6 +65,7 @@ export function buildHypergraphLattice(rootDir) {
 export function createTopologyFiber({ rootDir, dataDir = null, registry = null, limbProvider = null } = {}) {
   const root = path.resolve(rootDir ?? '.'); const reg = registry ?? createExoskeletonRegistry();
   let cache = null; const state = () => { if (!cache || Date.now() - cache.at > 30000) { const g = loadGraph(root); cache = { at: Date.now(), ...g, facts: scanRepoFacts(root), view: null }; } return cache; };
+  let flowCache = null; const flowState = () => { if (!flowCache || Date.now() - flowCache.at > 30000) { const g = scanAllMovableNodes(root); flowCache = { at: Date.now(), g, flow: analyzeBoundary(root, g, { dataDir }) }; } return flowCache; };
   const limbList = () => { const l = typeof limbProvider === 'function' ? limbProvider() : limbProvider?.list?.() ?? null; return Array.isArray(l) ? l : reg.limbs(); };
 
   const plantSentinelWeb = (rootOverride = root) => {
@@ -102,10 +103,165 @@ export function createTopologyFiber({ rootDir, dataDir = null, registry = null, 
     const input = { text: utterance || p, proposal: utterance || p, readFiles: reads, ranCommands: ran, impactFiles: consequences.map((c) => c.file), facts: st.facts };
     const mirror = translateSelfState({ proposal: utterance || `在 ${p} 做 ${processPhase}`, readFiles: reads, unreadFiles: known && !reads.includes(p) && processPhase !== 'observe' ? [p] : [], ranCommands: ran, impactFiles: input.impactFiles });
     const all = limbList();
+    const fs_ = flowState(); const kindOf = new Map(fs_.g.nodes.map((n) => [n.id, n.kind])); const layerOfId = (id) => membraneLayerOf(id, kindOf.get(id));
+    const nb = new Set(); for (const e of fs_.g.edges) { if (e.from === p) nb.add(e.to); else if (e.to === p) nb.add(e.from); }
+    const layer = kindOf.has(p) ? layerOfId(p) : /^\/api\//.test(p) ? 'wall' : 'interior';
+    const membrane = { layer, flowRegime: fs_.flow.worldLocalization.flowRegime, pressureGradient: fs_.flow.worldLocalization.pressureGradient, wallNeighbors: [...nb].filter((x) => layerOfId(x) === 'wall').sort(), interiorNeighbors: [...nb].filter((x) => layerOfId(x) === 'interior').sort() };
     return { point: p, pointKind: known ? 'file' : 'virtual', processPhase, rootDir: root, dataDir,
+      membrane,
       tactile: { upstreamCallers: up, downstreamDeps: down, boundTests: up.filter(isTest), perspectiveHits: hits, secondOrderConsequences: consequences },
       cognition: { modes: reg.modes().map(([id]) => id), translate: (mode, extra = {}) => runTranslationMode(mode, { ...input, ...extra }, reg).output, selfCheck: (opts = {}) => translateSelfState({ proposal: input.proposal, readFiles: reads, ranCommands: ran, impactFiles: input.impactFiles, ...opts }), mirror, goodViewZone: mirror.goodViewZone },
       limbs: { allLimbsOpen: true, removedLimbs: [], total: all.length, available: all, invoke: (id, args) => { if (typeof limbProvider?.invoke !== 'function') throw new Error('未注入 limbProvider.invoke，无法调度肢体'); return limbProvider.invoke(id, args, { point: p, processPhase }); } } };
   };
   return { plantSentinelWeb, attachPoint, PHASES };
+}
+
+// ───────── 异构全节点蛛网（8 类可动节点）+ 防“越想越傻”中心调节器（参考 arXiv:2606.18855 / 2507.14417 / 2604.00025）─────────
+// 只读，不写盘，零外部依赖。节点 = 仓内所有可能会动的制品；边 = import / API 路径 / 文本里的仓内相对路径引用。
+const MOV_SKIP = new Set(['node_modules', '.git', 'data', 'data_review', 'backups', 'dist', 'coverage']);
+const MOV_DIRS = new Set(['core', 'cage-app', 'tools', 'gates', 'tests', 'rules', '.github', '.claude', '.gate-meta']);
+const MOV_CONFIG = new Set(['package.json', 'gates/frozen.json', '.gate-meta/last-red.json', 'BUGLOG.yaml', 'docker-compose.yml', '.coderabbit.yaml', 'Dockerfile']);
+const MOV_RULE_DOC = new Set(['NEWTYPE_4ROLE_WORKFLOW.md', 'AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md', 'README.md', 'PROJECT_INTRO.txt']);
+export const MOVABLE_KINDS = ['code', 'ui', 'config', 'ci', 'rule_doc', 'agent_skill', 'script', 'test'];
+const MOV_IMPORT = /(?:from\s*|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+const MOV_API = /\/api\/[A-Za-z0-9_\-./:]*[A-Za-z0-9_]/g;
+const MOV_PATH = /[A-Za-z0-9_.\-\/\\]+\.(?:mjs|md|json|ya?ml|html|cmd|txt)\b|\bDockerfile\b/g;
+
+function movKind(f) {
+  if (/^tests\/.+\.test\.mjs$/.test(f)) return 'test';
+  if (/^(?:core|cage-app|tools|gates)\/[^/]+\.mjs$/.test(f)) return 'code';
+  if (/^cage-app\/[^/]+\.html$/.test(f)) return 'ui';
+  if (MOV_CONFIG.has(f)) return 'config';
+  if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(f)) return 'ci';
+  if (MOV_RULE_DOC.has(f) || /^rules\/[^/]+\.md$/.test(f)) return 'rule_doc';
+  if (/^\.claude\/agents\/.+\.md$/.test(f) || /^\.claude\/skills\/.+\.md$/.test(f)) return 'agent_skill';
+  if (/^(?:tools\/)?[^/]+\.cmd$/.test(f)) return 'script';
+  return null;
+}
+function movWalk(root, dir, out) {
+  let ents; try { ents = fs.readdirSync(path.join(root, dir), { withFileTypes: true }); } catch { return; }
+  for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
+    const r = dir ? `${dir}/${e.name}` : e.name;
+    if (e.isDirectory()) { if (!MOV_SKIP.has(e.name) && (dir || MOV_DIRS.has(e.name))) movWalk(root, r, out); } else if (movKind(r)) out.push(r);
+  }
+}
+const movNorm = (p) => String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
+
+/** 扫全仓 8 类可动节点并织异构边：返回 { totalMovableNodes, byKind, nodes: [{id, kind}], edges: [{from, to, kind}] }。 */
+export function scanAllMovableNodes(rootDir) {
+  const root = path.resolve(rootDir ?? '.'); const files = []; movWalk(root, '', files);
+  const set = new Set(files); const text = new Map(); const kinds = new Map(files.map((f) => [f, movKind(f)]));
+  for (const f of files) { try { text.set(f, fs.readFileSync(path.join(root, f), 'utf8')); } catch { text.set(f, ''); } }
+  const seen = new Set(); const edges = [];
+  const add = (from, to, kind) => { if (from === to || !set.has(to)) return; const k = `${from}\0${to}`; if (seen.has(k)) return; seen.add(k); edges.push({ from, to, kind }); };
+  const codeFiles = files.filter((f) => kinds.get(f) === 'code');
+  for (const f of files) {
+    const t = text.get(f); const k = kinds.get(f);
+    if (k === 'code' || k === 'test') for (const m of t.matchAll(MOV_IMPORT)) {
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+      const hit = [base, `${base}.mjs`, `${base}/index.mjs`].find((c) => set.has(c)); if (hit) add(f, hit, 'import');
+    }
+    if (k === 'ui') for (const m of new Set(t.match(MOV_API) ?? [])) for (const c of codeFiles) if (text.get(c).includes(m)) add(f, c, 'api');
+    if (k !== 'code' && k !== 'ui') for (const m of new Set(t.match(MOV_PATH) ?? [])) {
+      const p = movNorm(m).replace(/^\/+/, ''); if (set.has(p)) add(f, p, 'ref'); else if (!p.includes('/')) for (const c of files) if (c === p) add(f, c, 'ref');
+    }
+  }
+  const byKind = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, 0])); for (const k of kinds.values()) byKind[k]++;
+  return { totalMovableNodes: files.length, byKind, nodes: files.map((id) => ({ id, kind: kinds.get(id) })), edges };
+}
+
+const movGroup = (ids, kindOf) => { const o = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, []])); for (const id of [...ids].sort()) o[kindOf.get(id)].push(id); return o; };
+function movFrozen(root) {
+  try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v)) v.forEach(walkJ); else if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) { out.add(movNorm(k)); walkJ(x); } } }; walkJ(JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8'))); return out; } catch { return new Set(); }
+}
+
+/**
+ * 防“越想越傻”中心调节器：从任意可动节点出发，按真实异构图拉出 1 跳直接牵连 + 2 跳次级牵连，
+ * 给出精确验真命令与 ≤3 条有界调节动作。node 不在蛛网内时 found:false，不编造牵连。
+ */
+export function centralAdjustFromNode(rootDir, node, { changeIntent = '' } = {}) {
+  const root = path.resolve(rootDir ?? '.'); let n = movNorm(node);
+  if (/^[A-Za-z]:\//.test(n) || n.startsWith('/')) { const r = movNorm(path.relative(root, n)); if (!r.startsWith('..')) n = r; }
+  const g = scanAllMovableNodes(root); const kindOf = new Map(g.nodes.map((x) => [x.id, x.kind])); const found = kindOf.has(n);
+  const guard = { maxGroundedSteps: 3, rule: '禁止脱离蛛网空想：只改 directRing 内核实过的文件，每步必跑 requiredVerifyCommands 拿实测反馈' };
+  const empty = movGroup([], kindOf);
+  if (!found) return { node: n, kind: null, found: false, changeIntent: String(changeIntent ?? ''), directRing: empty, secondaryRing: empty, requiredVerifyCommands: [], antiOverthinkGuard: guard, rebalanceActions: [{ risk: 'high', action: `${n || '(空)'} 不在蛛网 8 类可动节点内：先确认路径（相对仓根）再调节，不要凭空推断牵连`, files: [] }] };
+  const adj = new Map(g.nodes.map((x) => [x.id, new Set()])); for (const e of g.edges) { adj.get(e.from).add(e.to); adj.get(e.to).add(e.from); }
+  const d1 = new Set(adj.get(n)); const d2 = new Set(); for (const a of d1) for (const b of adj.get(a)) if (b !== n && !d1.has(b)) d2.add(b);
+  const direct = movGroup(d1, kindOf); const secondary = movGroup(d2, kindOf);
+  const frozen = movFrozen(root); const touched = [n, ...d1]; const frozenHit = touched.filter((f) => frozen.has(f));
+  const tests = [...new Set([...(kindOf.get(n) === 'test' ? [n] : []), ...direct.test, ...(direct.test.length ? [] : secondary.test.slice(0, 3))])].slice(0, 6);
+  const cmds = tests.map((t) => `node --test ${t}`);
+  if (touched.some((f) => ['rule_doc', 'config'].includes(kindOf.get(f)))) cmds.push('node gates/l0_precommit.mjs');
+  if (frozenHit.length) cmds.push('node gates/l2_release.mjs');
+  const cross = [...d1].filter((f) => kindOf.get(f) !== kindOf.get(n));
+  const acts = [];
+  if (frozenHit.length) acts.push({ score: 3, risk: 'high', action: `涉及冻结文件 ${frozenHit.join(', ')}：改前确认冻结口径，改后必跑 node gates/l2_release.mjs`, files: frozenHit });
+  if (tests.length) acts.push({ score: 2, risk: 'medium', action: `先读并跑绑定测试 ${tests.join(', ')} 取基线，再改 ${n}`, files: tests });
+  if (cross.length) acts.push({ score: 2, risk: 'medium', action: `${n}（${kindOf.get(n)}）牵连跨类节点 ${cross.slice(0, 5).join(', ')}：同步核对口径${changeIntent ? `（意图：${String(changeIntent).slice(0, 80)}）` : ''}`, files: cross.slice(0, 5) });
+  acts.push({ score: 1, risk: 'low', action: d1.size ? `只在 directRing（${d1.size} 个）内改动，secondaryRing（${d2.size} 个）仅读不改` : `${n} 在蛛网中无牵连：只改它本身并跑 node gates/l0_precommit.mjs`, files: [n] });
+  if (!d1.size && !cmds.length) cmds.push('node gates/l0_precommit.mjs');
+  const rebalanceActions = acts.sort((a, b) => b.score - a.score).slice(0, 3).map(({ score, ...r }) => r);
+  return { node: n, kind: kindOf.get(n), found: true, changeIntent: String(changeIntent ?? ''), directRing: direct, secondaryRing: secondary, requiredVerifyCommands: [...new Set(cmds)], antiOverthinkGuard: guard, rebalanceActions };
+}
+
+// ───────── 泡内/泡壁拓扑区分 + 蛛网外侧测流速（参考 Nature Communications 2025 侧线流速梯度感知 + 主动推理马尔可夫毯）─────────
+// wall = 直接接触外部世界的边界层；interior = 内部计算/核/状态。流速全部来自真实可观测量（mtime、日志尾部），只读，不写盘。
+const WALL_KINDS = new Set(['ui', 'ci', 'script', 'config']);
+const WALL_CODE_RE = /(?:^|\/)(?:proxy|mcp_bridge|mcp_server|cli)\.mjs$|_routes\.mjs$/;
+const FLUX_LOGS = ['execution_receipts.jsonl', 'decisions.jsonl', 'plane_events.jsonl'];
+const FLUX_TAIL_BYTES = 65536;
+export const FLOW_REGIMES = ['CALM_INTERIOR', 'STEADY_CURRENT', 'BOUNDARY_SURGE', 'HIGH_TURBULENCE'];
+const r3 = (x) => Math.round(x * 1000) / 1000;
+/** 节点属于泡壁还是泡内：ui/ci/script/config 与对外入口/路由/MCP 代码 = wall，其余 = interior。 */
+export const membraneLayerOf = (id, kind) => (WALL_KINDS.has(kind) || (kind === 'code' && WALL_CODE_RE.test(id)) ? 'wall' : 'interior');
+
+/** 有界尾部读取：只读文件末尾 maxBytes，丢掉可能被截断的首行；缺文件返回 []。 */
+function tailLines(file, maxBytes = FLUX_TAIL_BYTES) {
+  let fd; try {
+    fd = fs.openSync(file, 'r'); const size = fs.fstatSync(fd).size; const len = Math.min(size, maxBytes); const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len); const lines = buf.toString('utf8').split(/\r?\n/);
+    if (size > len) lines.shift(); return lines.filter((l) => l.trim());
+  } catch { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* 忽略 */ } }
+}
+function isErrorEvent(o) {
+  const p = o?.payload && typeof o.payload === 'object' ? o.payload : {};
+  const status = Number(o?.status ?? p.status); const flags = [o?.outcome, o?.result, o?.verdict, o?.level, p.outcome, p.result, p.verdict, p.level, o?.kind, p.kind].map((x) => String(x ?? ''));
+  return o?.ok === false || p.ok === false || !!o?.error || !!p.error || (Number.isFinite(status) && status >= 400) || flags.some((s) => /error|fail/i.test(s));
+}
+function measureRuntimeFlux(dataDir, windowMs, now) {
+  const out = { dataDirPresent: false, recentEvents: 0, errorEvents: 0, errorRate: 0, eventsPerMin: 0, bySource: Object.fromEntries(FLUX_LOGS.map((f) => [f, 0])) };
+  if (!dataDir) return out; const dir = path.resolve(dataDir); try { out.dataDirPresent = fs.statSync(dir).isDirectory(); } catch { return out; }
+  for (const name of FLUX_LOGS) for (const line of tailLines(path.join(dir, name))) {
+    let o; try { o = JSON.parse(line); } catch { continue; } if (!o || typeof o !== 'object') continue;
+    const t = Date.parse(o.ts ?? o.at ?? o.time ?? ''); if (Number.isFinite(t) && now - t > windowMs) continue; // 有时间戳且早于窗口 → 不算近期
+    out.recentEvents++; out.bySource[name]++; if (isErrorEvent(o)) out.errorEvents++;
+  }
+  out.errorRate = out.recentEvents ? r3(out.errorEvents / out.recentEvents) : 0; out.eventsPerMin = r3(out.recentEvents / (windowMs / 60000)); return out;
+}
+function analyzeBoundary(root, g, { dataDir = null, windowMs = 3600000, now = Date.now() } = {}) {
+  const win = Number.isFinite(Number(windowMs)) && Number(windowMs) > 0 ? Number(windowMs) : 3600000;
+  const layerOf = new Map(g.nodes.map((n) => [n.id, membraneLayerOf(n.id, n.kind)])); const wallByKind = {}; let wallCount = 0; let interiorCount = 0;
+  const active = [];
+  for (const n of g.nodes) {
+    if (layerOf.get(n.id) === 'wall') { wallCount++; wallByKind[n.kind] = (wallByKind[n.kind] ?? 0) + 1; } else interiorCount++;
+    let m = 0; try { m = fs.statSync(path.join(root, n.id)).mtimeMs; } catch { continue; }
+    if (now - m <= win) active.push({ id: n.id, kind: n.kind, layer: layerOf.get(n.id), ageMs: Math.max(0, Math.round(now - m)) });
+  }
+  const wallChanged = active.filter((a) => a.layer === 'wall').length; const interiorChanged = active.length - wallChanged;
+  const hotspots = active.sort((a, b) => a.ageMs - b.ageMs || a.id.localeCompare(b.id)).slice(0, 5);
+  const changeFlux = { windowMs: win, activeNodes: wallChanged + interiorChanged, wallChanged, interiorChanged, changesPerHour: r3((wallChanged + interiorChanged) / (win / 3600000)), hotspots };
+  const runtimeFlux = measureRuntimeFlux(dataDir, win, now);
+  const wallActiveRatio = wallCount ? r3(wallChanged / wallCount) : 0;
+  const pressureGradient = r3(Math.min(1, 0.4 * wallActiveRatio + 0.6 * runtimeFlux.errorRate));
+  const turbulent = (runtimeFlux.recentEvents >= 3 && runtimeFlux.errorRate >= 0.3) || runtimeFlux.eventsPerMin >= 60;
+  const flowRegime = turbulent ? 'HIGH_TURBULENCE' : (wallActiveRatio >= 0.25 || pressureGradient >= 0.25) ? 'BOUNDARY_SURGE' : (changeFlux.activeNodes > 0 || runtimeFlux.recentEvents > 0) ? 'STEADY_CURRENT' : 'CALM_INTERIOR';
+  const ext = runtimeFlux.recentEvents > 0;
+  const dominantDirection = !wallChanged && !interiorChanged ? (ext ? 'exterior->wall(ui/api)' : 'balanced') : interiorChanged > 2 * wallChanged ? 'interior->wall(core_refactor)' : (wallChanged > 2 * interiorChanged || ext) ? 'exterior->wall(ui/api)' : 'balanced';
+  const positioningAdvice = { CALM_INTERIOR: '内外平静：可沿 interior 稳步推进，改前仍先读 directRing', STEADY_CURRENT: '稳定层流：顺着最近变更的热点游，改动后只跑受影响节点的绑定测试', BOUNDARY_SURGE: '泡壁高流速冲击：先稳住 wall 侧（路由/UI/配置）并跑门禁，再动 interior', HIGH_TURBULENCE: '高湍流：停止扩大改动面，先查错误回执定位出错的泡壁入口，修稳后再继续' }[flowRegime];
+  return { ok: true, readOnly: true, rootDir: root, windowMs: win, totalMovableNodes: g.totalMovableNodes, wallCount, interiorCount, wallByKind, wallActiveRatio, changeFlux, runtimeFlux, worldLocalization: { pressureGradient, flowRegime, dominantDirection, positioningAdvice } };
+}
+/** 泡内 vs 泡壁切分 + 蛛网外侧测流速（只读、有界尾部读取）。 */
+export function measureBoundaryFlow(rootDir, opts = {}) {
+  const root = path.resolve(rootDir ?? '.'); return analyzeBoundary(root, scanAllMovableNodes(root), opts);
 }

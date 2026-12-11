@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-ade5f678",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test | s13.0",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "e93783db7660",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ade5f6781513",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:20:39.808Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T16:20:55.410Z"
-  },
-  {
-    "id": "tc-fa74b172",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/deepseek_4_realworld_scenarios.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/storage_runtime.mjs\"）踩雷：[core/storage_runtime.mjs lines 1-45 of 188] 1: // core/storage_runtim"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "70f6aca55372",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "fa74b17251ee",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:30:23.695Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T16:30:30.313Z"
-  },
-  {
     "id": "tc-7c84f5d8",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/deepseek_4_realworld_scenarios.test.mjs、TEST_NOT_GREEN。连续 2 步没",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5702,5 +5644,63 @@
     "ts": "2026-12-11T04:27:11.946Z",
     "hits": 12,
     "lastHitAt": "2026-12-11T04:29:23.701Z"
+  },
+  {
+    "id": "tc-1527e49f",
+    "problemType": "同类问题：请直接读取 data/claude_task_heterogeneous_web_central_adjust.md，严格按全部 4 步落地全仓 8 类异构可动节点蛛网 scanAllMovableN",
+    "triggerPattern": "请直接读取|data|claude_task_heterogeneous_web_central_adjust\\.md|严格按全部|步落地全仓|类异构可动节",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd /d/newtype; wc -l cage-app/topology_fiber.mjs）踩雷：111 cage-app/topology_fiber.mjs 77 cage-app/exoskeleton_routes.mjs 175"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype_exoskeleton; cat scanner.mjs cli.mjs mcp_server.mjs test.mjs; cd /d/newtype; sed -n 1,40p tests/regression",
+    "conclusionHash": "30da3725ed44",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1527e49ff08d",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:36:59.501Z",
+    "hits": 12,
+    "lastHitAt": "2026-12-11T04:40:59.101Z"
+  },
+  {
+    "id": "tc-ec789f15",
+    "problemType": "同类问题：请直接读取 data/claude_task_boundary_flow_sensor.md，严格按全部 4 步落地泡内/泡壁拓扑区分与蛛网外侧测流速装置 measureBoundaryFlow +",
+    "triggerPattern": "请直接读取|data|claude_task_boundary_flow_sensor\\.md|严格按全部|步落地泡内|泡壁拓扑区分",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_boundary_flow_senso）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_boundary_flow_sensor.md，严"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; grep -n \"measureBoundaryFlow\\|membrane\" cage-app/topology_fiber.mjs cage-app/exoskeleton_routes.mjs | hea",
+    "conclusionHash": "a34146c5ba24",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "ec789f158054",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:42:35.641Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-11T04:45:07.991Z"
   }
 ]

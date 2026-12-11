@@ -8,7 +8,7 @@ import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView, expandPerspectiveSurface } from '../../core/cognitive_exoskeleton.mjs';
-import { createTopologyFiber, buildHypergraphLattice } from '../../cage-app/topology_fiber.mjs';
+import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from '../../cage-app/topology_fiber.mjs';
 import { runFullPlaybookAudit } from '../../tools/playbook_audit.mjs';
 import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
@@ -312,4 +312,57 @@ test('立体超图拓扑晶格 buildHypergraphLattice(ROOT)：零真孤岛、超
 test('pluckWebStrings(ROOT) 实测：deadStrings 为空且 overallResonanceRatio===1（全部跳跃点都有次级推进）', () => {
   const r = pluckWebStrings({ rootDir: ROOT });
   assert.deepEqual(r.deadStrings, []); assert.equal(r.overallResonanceRatio, 1); assert.equal(r.ok, true);
+});
+
+test('scanAllMovableNodes(ROOT)：8 类可动节点（code/ui/config/ci/rule_doc/agent_skill/script/test）全部 > 0，且织出跨类边', () => {
+  const g = scanAllMovableNodes(ROOT);
+  for (const k of ['code', 'ui', 'config', 'ci', 'rule_doc', 'agent_skill', 'script', 'test']) assert.ok(g.byKind[k] > 0, `${k} 为 0`);
+  assert.equal(g.totalMovableNodes, Object.values(g.byKind).reduce((a, b) => a + b, 0)); assert.equal(g.nodes.length, g.totalMovableNodes);
+  const kind = new Map(g.nodes.map((n) => [n.id, n.kind])); const cross = (a, b) => g.edges.some((e) => kind.get(e.from) === a && kind.get(e.to) === b);
+  assert.ok(cross('code', 'code') && cross('ui', 'code') && cross('test', 'code') && cross('rule_doc', 'code'), '缺少 code→code / ui→code / test→code / rule_doc→code 边');
+  assert.ok(g.edges.every((e) => kind.has(e.from) && kind.has(e.to) && e.from !== e.to));
+});
+
+test('centralAdjustFromNode：workspace_ui.html 与 BUGLOG.yaml 都 found，跨类直接牵连非空、有验真命令、护栏与 ≤3 动作；未知节点 found:false', () => {
+  for (const node of ['cage-app/workspace_ui.html', 'BUGLOG.yaml']) {
+    const r = centralAdjustFromNode(ROOT, node, { changeIntent: '改文案' });
+    assert.equal(r.found, true, node); assert.ok(r.kind); assert.equal(r.antiOverthinkGuard.maxGroundedSteps, 3);
+    const direct = Object.values(r.directRing).flat(); assert.ok(direct.length > 0, node); assert.ok(r.requiredVerifyCommands.length > 0, node);
+    assert.ok(Object.entries(r.directRing).some(([k, v]) => k !== r.kind && v.length > 0), `${node} 无跨类牵连`);
+    assert.ok(r.rebalanceActions.length >= 1 && r.rebalanceActions.length <= 3);
+    assert.ok(!direct.some((f) => Object.values(r.secondaryRing).flat().includes(f)), '次级环不应重复直接环');
+  }
+  assert.ok(centralAdjustFromNode(ROOT, 'BUGLOG.yaml').requiredVerifyCommands.includes('node gates/l0_precommit.mjs'));
+  assert.ok(centralAdjustFromNode(ROOT, 'BUGLOG.yaml').requiredVerifyCommands.some((c) => c.startsWith('node --test tests/')));
+  const miss = centralAdjustFromNode(ROOT, 'nope/none.xyz'); assert.equal(miss.found, false); assert.deepEqual(miss.requiredVerifyCommands, []);
+});
+
+test('真实 HTTP：GET /api/topology/all-nodes 与 POST /api/topology/adjust 返回 200，空 node 返回 400', async () => {
+  await withApp(async ({ base }) => {
+    const a = await fetch(`${base}/api/topology/all-nodes`); assert.equal(a.status, 200); const aj = await a.json();
+    assert.equal(aj.readOnly, true); assert.ok(aj.edgeCount > 0); for (const k of ['code', 'ui', 'config', 'ci', 'rule_doc', 'agent_skill', 'script', 'test']) assert.ok(aj.byKind[k] > 0, k);
+    const p = await fetch(`${base}/api/topology/adjust`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ node: 'BUGLOG.yaml', changeIntent: '补一条 bug' }) }); assert.equal(p.status, 200);
+    const pj = await p.json(); assert.equal(pj.readOnly, true); assert.equal(pj.adjust.found, true); assert.ok(pj.adjust.requiredVerifyCommands.length > 0);
+    const bad = await fetch(`${base}/api/topology/adjust`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }); assert.equal(bad.status, 400);
+  });
+});
+
+test('measureBoundaryFlow(ROOT, { dataDir })：泡壁/泡内都 > 0，注入回执后 recentEvents > 0；注入错误回执后 errorRate 与 pressureGradient 上升', () => {
+  const d = mk('flow-'); const ts = new Date().toISOString(); const wr = (xs) => fs.writeFileSync(path.join(d, 'execution_receipts.jsonl'), xs.map((o) => JSON.stringify(o)).join('\n') + '\n');
+  try {
+    wr([{ ts, status: 200 }, { ts, status: 200 }]); const a = measureBoundaryFlow(ROOT, { dataDir: d });
+    assert.ok(a.wallCount > 0 && a.interiorCount > 0); assert.ok(a.runtimeFlux.recentEvents > 0); assert.equal(a.runtimeFlux.errorRate, 0);
+    assert.ok(['CALM_INTERIOR', 'STEADY_CURRENT', 'BOUNDARY_SURGE', 'HIGH_TURBULENCE'].includes(a.worldLocalization.flowRegime));
+    wr([{ ts, status: 200 }, { ts, status: 500 }, { ts, status: 502 }, { ts, status: 503 }]); const b = measureBoundaryFlow(ROOT, { dataDir: d });
+    assert.ok(b.runtimeFlux.errorRate > 0); assert.ok(b.worldLocalization.pressureGradient > a.worldLocalization.pressureGradient); assert.equal(b.worldLocalization.flowRegime, 'HIGH_TURBULENCE');
+    assert.equal(measureBoundaryFlow(ROOT, { dataDir: path.join(d, 'missing') }).runtimeFlux.recentEvents, 0);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('attachPoint 返回 membrane（proxy.mjs=wall、cognitive_exoskeleton.mjs=interior），真实 HTTP GET /api/topology/flow 返回 200', async () => {
+  const fiber = createTopologyFiber({ rootDir: ROOT });
+  const w = fiber.attachPoint({ point: 'cage-app/proxy.mjs' }).membrane; const i = fiber.attachPoint({ point: 'core/cognitive_exoskeleton.mjs' }).membrane;
+  assert.equal(w.layer, 'wall'); assert.equal(i.layer, 'interior');
+  for (const m of [w, i]) { assert.ok(['CALM_INTERIOR', 'STEADY_CURRENT', 'BOUNDARY_SURGE', 'HIGH_TURBULENCE'].includes(m.flowRegime)); assert.equal(typeof m.pressureGradient, 'number'); assert.ok(Array.isArray(m.wallNeighbors) && Array.isArray(m.interiorNeighbors)); }
+  await withApp(async ({ base }) => { const r = await fetch(`${base}/api/topology/flow`); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.readOnly, true); assert.ok(j.wallCount > 0 && j.interiorCount > 0); assert.ok(j.worldLocalization.flowRegime); });
 });
