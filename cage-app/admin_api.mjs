@@ -205,7 +205,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         case '/api/world/self-diagnosis': { // 真读盘上三份账（缺文件=空，坏行跳过），纯计算，绝不写盘
           const rows = (file) => { try { return fs.readFileSync(path.join(dataDir, file), 'utf8').split(/\r?\n/).flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch (e) { return noteFault('admin_api#1', e, []); } }); } catch (e) { return noteFault('admin_api#2', e, []); } };
           let selfModel = { domains: {} };
-          try { selfModel = JSON.parse(fs.readFileSync(path.join(dataDir, 'engineer_self.json'), 'utf8')); } catch { /* 没有个体账就是空自我模型 */ }
+          try { selfModel = JSON.parse(fs.readFileSync(path.join(dataDir, 'engineer_self.json'), 'utf8')); } catch (e) { noteFault('admin_api:engineer_self', e, null); /* 没有个体账就是空自我模型 */ }
           const events = [...rows('decisions.jsonl'), ...rows('dead_letters.jsonl')];
           const q = u.searchParams; const csv = (k) => String(q.get(k) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
           const diagnosis = diagnoseThorns(events);
@@ -258,7 +258,7 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
         }
         case '/api/world/calibration': { // 自认知校准契约 + 样例（嘴吹 0.99 无证据 / 证据齐全）+ 基于 engineer_self.json 的各领域置信度快照；纯计算，绝不写盘
           let selfModel = { domains: {} };
-          try { selfModel = JSON.parse(fs.readFileSync(path.join(dataDir, 'engineer_self.json'), 'utf8')); } catch { /* 没有个体账就是空自我模型 */ }
+          try { selfModel = JSON.parse(fs.readFileSync(path.join(dataDir, 'engineer_self.json'), 'utf8')); } catch (e) { noteFault('admin_api:engineer_self', e, null); /* 没有个体账就是空自我模型 */ }
           send(res, 200, { ok: true, readOnly: true, contract: CALIBRATION_CONTRACT, samples: { boasting: calibrateSelfConfidence({ verbalConfidence: 0.99 }), envMissing: calibrateSelfConfidence({ verbalConfidence: 0.99, envReady: false, hasVerbatimEvidence: true }), grounded: calibrateSelfConfidence({ verbalConfidence: 0.9, hasVerbatimEvidence: true }) }, snapshot: snapshotFromSelfModel(selfModel), dualMode: runDualModeCalibration({ claimInput: { verbalConfidence: 0.99 }, proposerProposals: ['同一个方案', '同一个方案', '同一个方案', '另一个方案'] }) });
           break;
         }

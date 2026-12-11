@@ -55,7 +55,7 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
 5. 命令行、MCP 与底层核心库
    - CLI（tools/cli.mjs）：doctor / graymodel / guard / probe / handoff / dlq / batch；
    - MCP（tools/mcp_server.mjs）：通过标准 stdio JSON-RPC 暴露灰模、校验、交接与世界查询工具；
-   - core/ 目录：82 个零相对 import 的纯计算轻核（完整目录见 CORE_MODULES_MAP.md）。
+   - core/ 目录：84 个零相对 import 的纯计算轻核（磁盘实测 core/*.mjs = 84；另含完整独立外骨骼包 D:\newtype_exoskeleton + 5-Mode 自翻译 + 6 视角复合好视图）（完整目录见 CORE_MODULES_MAP.md）。
 
 三、30 秒上手命令
 -----------------
@@ -88,7 +88,7 @@ Codex、Cursor、SDK 等）和上游 OpenAI / Anthropic 兼容大模型 API 之�
 - README.md                ：英文/双语仓库主页与快速启动
 - PROJECT_TREE.md          ：人话舒心版 + 工程师技术版项目树形导览
 - DSH_STYLE_INTRO.md       ：DSH 插件风格架构与契约表
-- CORE_MODULES_MAP.md      ：76 个 core/ 核心模块自动生成清单
+- CORE_MODULES_MAP.md      ：84 个 core/ 核心模块自动生成清单
 - DESIGN.md                ：三栏透明工作台设计规范
 - NEWTYPE_4ROLE_WORKFLOW.md：多角色协作、数理对抗与 CI 验真流程
 - 项目排查与修复速查手册.txt ：排错与维护速查

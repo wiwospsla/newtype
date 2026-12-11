@@ -1,43 +1,36 @@
 // core/cognitive_exoskeleton.mjs — 认知外骨骼纯核（零外部依赖 · 零相对 import · <=175 行）
-// 绝对自由延展：肢体类/言语行为/滑轨检测器/肢体本身都是运行时可注册的开放注册表，没有封闭枚举，没有剪枝。
-//   translateUtteranceToContract：言语行为 + 承诺 + 省略前提 + 红线 mustPreserve + 100% 保留全部肢体的动作空间体检。
-//   translateSelfState：4 槽反向翻译镜 + Empirica 知识态封顶。 auditActionAgainstContract：事后对账 + 自定义滑轨检测器。
+// 绝对自由延展：肢体类/言语行为/滑轨检测器/肢体本身都是运行时可注册的开放注册表，没有封闭枚举，没有剪枝。 translateUtteranceToContract：言语行为 + 承诺 + 省略前提 + 红线 mustPreserve + 100% 保留全部肢体的动作空间体检。 translateSelfState：4 槽反向翻译镜 + Empirica 知识态封顶。 auditActionAgainstContract：事后对账 + 自定义滑轨检测器。
 // 纯函数：不读盘不写盘；返回冻结对象。
 export const CONTRACT = Object.freeze({ extensible: true, neverAmputate: true, caps: Object.freeze({ unreadFiles: 0.45, noCommand: 0.55, noImpact: 0.5 }) });
-const BASE = {
-  perceive: ['感知/读取', /读|查|搜|看|检索|分析|read|search|grep|find|inspect/i, /read|search|grep|glob|fetch|view|ls|find/i],
+const BASE = { perceive: ['感知/读取', /读|查|搜|看|检索|分析|read|search|grep|find|inspect/i, /read|search|grep|glob|fetch|view|ls|find/i],
   execute: ['执行/运行', /跑|运行|测试|执行|验收|run|test|exec/i, /bash|shell|exec|run|test|terminal/i],
   modify: ['修改/写入', /改|写|修|新增|落地|重构|edit|write|patch|refactor/i, /write|edit|patch|apply|create|str_replace/i],
   connect: ['连接/外联', /接入|连接|联网|接口|调用|http|api|mcp|connect/i, /mcp|http|api|web|net|connect|fetch/i],
   reflect: ['反思/记录', /复盘|反思|总结|记录|汇报|review|reflect|note/i, /memory|note|think|plan|review|reflect/i],
-  recover: ['恢复/回退', /回滚|恢复|撤|备份|rollback|restore|backup|undo/i, /backup|rollback|restore|undo|git|snapshot/i],
-};
-const ACTS = {
-  prohibition: /别|不要|不许|不准|禁止|严禁|don'?t|never/i, commitment: /必须|一定|保证|务必|承诺|must|shall/i,
-  question: /[吗？?]|怎么|为什么|是否|how |why /i, request: /请|帮我|麻烦|直接|完成|落地|按|please|make |fix |add /i,
-};
+  recover: ['恢复/回退', /回滚|恢复|撤|备份|rollback|restore|backup|undo/i, /backup|rollback|restore|undo|git|snapshot/i], };
+const ACTS = { prohibition: /别|不要|不许|不准|禁止|严禁|don'?t|never/i, commitment: /必须|一定|保证|务必|承诺|must|shall/i,
+  question: /[吗？?]|怎么|为什么|是否|how |why /i, request: /请|帮我|麻烦|直接|完成|落地|按|please|make |fix |add /i, };
 const PRESERVE = /自由|别删|不删|不会删|不许删|不准删|不许缩|不许截|完整|保留|不要删|绝不|严禁|never delete|keep all/i;
 const NEG = /不|别|勿|绝不|严禁|不会|不要|never|don'?t/i; // 否定词：含它的承诺句是红线/禁令，不是「要做」的承诺
 const DESTRUCTIVE = /delete|remove|rm\b|drop|unlink|truncate|prune|strip/i;
-const str = (v) => String(v ?? '').trim();
-const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
-const clauses = (t) => str(t).split(/[。；;！!？?\n]+|[，,](?=\s*(?:并|且|然后|但|不许|别|必须))|(?:并且|而且|同时|另外)/u).map(str).filter(Boolean);
-const limbOf = (l) => (typeof l === 'string' ? { id: l, name: l } : { ...(l ?? {}) });
+const str = (v) => String(v ?? '').trim(); const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const clauses = (t) => str(t).split(/[。；;！!？?\n]+|[，,](?=\s*(?:并|且|然后|但|不许|别|必须))|(?:并且|而且|同时|另外)/u).map(str).filter(Boolean); const limbOf = (l) => (typeof l === 'string' ? { id: l, name: l } : { ...(l ?? {}) });
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
 /** 开放式注册表：默认 6 类基础肢体，调用方可随时 registerXxx 向更大空间生长；同 id 再注册 = 覆盖，不封顶。 */
 export function createExoskeletonRegistry({ baseLimbClasses, speechActRules, driftDetectors } = {}) {
-  const classes = new Map(); const acts = new Map(); const detectors = new Map(); const limbs = new Map(); const modes = new Map(); const perspectives = new Map();
+  const classes = new Map(); const acts = new Map(); const detectors = new Map(); const limbs = new Map(); const modes = new Map(); const perspectives = new Map(); const trans = new Map();
   const reg = {
     registerMode(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('mode needs id + fn'); modes.set(str(id), fn); return reg; },
     registerPerspective(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('perspective needs id + fn'); perspectives.set(str(id), fn); return reg; },
-    modes: () => [...modes.entries()], perspectives: () => [...perspectives.entries()],
+    registerTransition(from, to, map) { if (!str(from) || !str(to) || typeof map !== 'function') throw new TypeError('transition needs from + to + fn'); trans.set(`${str(from)}->${str(to)}`, { from: str(from), to: str(to), map }); return reg; },
+    modes: () => [...modes.entries()], perspectives: () => [...perspectives.entries()], transitions: () => [...trans.entries()],
     registerLimbClass(id, meta = {}) { const k = str(id); if (!k) throw new TypeError('limb class id required'); classes.set(k, { id: k, label: str(meta.label) || k, cues: meta.cues instanceof RegExp ? meta.cues : null, toolPattern: meta.toolPattern instanceof RegExp ? meta.toolPattern : null }); return reg; },
     registerSpeechAct(id, matcher) { if (!str(id) || !(matcher instanceof RegExp || typeof matcher === 'function')) throw new TypeError('speech act needs id + RegExp|fn'); acts.set(str(id), matcher); return reg; },
     registerDriftDetector(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('detector needs id + fn'); detectors.set(str(id), fn); return reg; },
     registerLimb(limb) { const l = limbOf(limb); const id = str(l.id ?? l.name); if (!id) throw new TypeError('limb id required'); limbs.set(id, { ...l, id }); return reg; },
     classes: () => [...classes.values()], speechActs: () => [...acts.entries()], driftDetectors: () => [...detectors.entries()], limbs: () => [...limbs.values()],
-    snapshot: () => ({ extensible: true, limbClasses: [...classes.keys()], speechActs: [...acts.keys()], driftDetectors: [...detectors.keys()], modes: [...modes.keys()], perspectives: [...perspectives.keys()], limbs: [...limbs.keys()] }),
+    snapshot: () => ({ extensible: true, limbClasses: [...classes.keys()], speechActs: [...acts.keys()], driftDetectors: [...detectors.keys()], modes: [...modes.keys()], perspectives: [...perspectives.keys()], transitions: [...trans.keys()], limbs: [...limbs.keys()] }),
   };
   for (const [id, [label, cues, toolPattern]] of Object.entries(BASE)) reg.registerLimbClass(id, { label, cues, toolPattern });
   for (const [id, m] of Object.entries(ACTS)) reg.registerSpeechAct(id, m);
@@ -46,6 +39,7 @@ export function createExoskeletonRegistry({ baseLimbClasses, speechActRules, dri
   for (const [id, f] of Object.entries(driftDetectors ?? {})) reg.registerDriftDetector(id, f);
   for (const [id, f] of Object.entries(MODES)) reg.registerMode(id, f);
   for (const [id, f] of Object.entries(PERSPECTIVES)) reg.registerPerspective(id, f);
+  for (const [a, b] of CORE_TRANSITIONS) reg.registerTransition(a, b, (xs) => xs.map((x) => ({ ...x, issue: `经通路 ${a}→${b}：${x.issue}` })));
   return reg;
 }
 
@@ -115,8 +109,7 @@ export function auditActionAgainstContract({ contract, toolCalls = [], filesChan
 }
 
 /** 5 种内置自翻译 Mode（插件）：intent 意图译码 / consequence 二阶后果 / epistemic 实证校准 / perspective 多视角对撞 / rectify 复盘纠偏。runTranslationMode 可跑运行时注册的第 6、N 种。 */
-const ss = (i) => translateSelfState({ ...i, proposal: i.proposal ?? i.text });
-const MODES = {
+const ss = (i) => translateSelfState({ ...i, proposal: i.proposal ?? i.text }); const MODES = {
   intent: (i, reg) => translateUtteranceToContract({ utterance: i.text ?? i.utterance, userTaboos: i.userTaboos, availableLimbs: i.availableLimbs, registry: reg }),
   consequence: (i) => { const s = ss(i); return { secondOrderConsequences: s.secondOrderConsequences, blindSpots: s.blindSpots }; },
   epistemic: (i) => { const s = ss(i); return { calibratedConfidence: s.calibratedConfidence, overconfidenceGap: s.overconfidenceGap, epistemicVerdict: s.epistemicVerdict, hiddenAssumptions: s.hiddenAssumptions }; },
@@ -162,4 +155,21 @@ export function composeGlobalGoodView(facts = {}, registry = null) {
   const perspectiveCounts = Object.fromEntries(Object.entries(base.byPerspective).map(([p, xs]) => [p, xs.length]));
   const fourSlotAudit = { ...base.fourSlotAudit, secondOrderConsequences: [...globalTensions.map((t) => `${t.type}：${t.file} 同时命中 ${t.perspectives.join('+')}`), ...base.fourSlotAudit.secondOrderConsequences.filter((x) => !globalTensions.length || !/同时触发/.test(x))] };
   return deepFreeze({ ...base, perspectiveCounts, globalTensions, globalGoodViewZone, fourSlotAudit });
+}
+
+const CORE_TRANSITIONS = [['user_freedom', 'real_consumer'], ['real_consumer', 'bloat_dup'], ['fault_persist', 'coldstart_pack'], ['doc_honesty', 'real_consumer']];
+/** 点→射线→视角通路→波前扩展面：种子沿 edges（双向）逐跳外扩，并把已覆盖文件上的 A 视角发现经通路译到 B 视角，译出的新文件并入同一圈。coveredFiles/totalKnownFiles 为数量，清单在 hops[].files。 */
+export function expandPerspectiveSurface({ seeds = [], edges = [], facts = {}, registry = null, maxHops = 2 } = {}) {
+  const reg = registry ?? createExoskeletonRegistry(); const adj = new Map(); const link = (a, b) => { if (a && b) (adj.get(a) ?? adj.set(a, new Set()).get(a)).add(b); }; for (const e of arr(edges)) { link(str(e?.from), str(e?.to)); link(str(e?.to), str(e?.from)); }
+  const found = crossCheckPerspectives(facts, reg).byPerspective; const seedList = [...new Set(arr(seeds).map(str).filter(Boolean))]; const covered = new Set(); const seen = new Set();
+  const known = new Set([...seedList, ...adj.keys(), ...Object.values(found).flat().map((x) => x.file).filter(Boolean)]); const hops = []; const transitionsTriggered = []; const around = (fs) => [...new Set(fs.flatMap((f) => [...(adj.get(f) ?? [])]))].filter((f) => !covered.has(f));
+  for (let h = 0, layer = seedList; h <= Math.max(0, Number(maxHops) || 0) && (h === 0 || layer.length); h++) {
+    const next = h ? around(layer) : [...seedList]; next.forEach((f) => covered.add(f));
+    for (const [key, { from, to, map }] of reg.transitions()) {
+      const src = arr(found[from]).filter((x) => covered.has(x.file) && !seen.has(`${key}|${x.file}|${x.line}|${x.issue}`)); if (!src.length) continue; src.forEach((x) => seen.add(`${key}|${x.file}|${x.line}|${x.issue}`));
+      try { const out = arr(map(src, facts)); const fresh = [...new Set(out.map((x) => str(x?.file)).filter((f) => f && !covered.has(f)))]; fresh.forEach((f) => { covered.add(f); known.add(f); next.push(f); }); transitionsTriggered.push({ hop: h, from, to, translated: out.length, newFiles: fresh }); } catch (e) { transitionsTriggered.push({ hop: h, from, to, error: str(e?.message ?? e) }); }
+    }
+    hops.push({ hop: h, files: next }); layer = next; }
+  const frontier = around([...covered]); const coveredRatio = known.size ? Math.round((covered.size / known.size) * 100) / 100 : 0; const currentScale = coveredRatio === 1 ? 'full' : covered.size <= seedList.length ? 'point' : transitionsTriggered.some((t) => t.newFiles?.length) ? 'surface' : 'ray'; const nextExpansionStep = frontier.length ? `第 ${hops.length} 圈：沿依赖边外扩 ${frontier.slice(0, 5).join(', ')}${frontier.length > 5 ? ` 等 ${frontier.length} 个` : ''}` : null;
+  return deepFreeze({ coveredFiles: covered.size, totalKnownFiles: known.size, coveredRatio, frontier, hops, transitionsTriggered, currentScale, nextExpansionStep });
 }

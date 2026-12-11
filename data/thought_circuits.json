@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-e57eeccd",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/mental_simulator.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "3100675db200",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "e57eeccd2c68",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:17:38.085Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T16:18:01.921Z"
-  },
-  {
     "id": "tc-4468e5fa",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/mental_simulator.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5701,5 +5672,34 @@
     "ts": "2026-12-11T03:50:27.518Z",
     "hits": 15,
     "lastHitAt": "2026-12-11T03:53:02.359Z"
+  },
+  {
+    "id": "tc-1633f941",
+    "problemType": "同类问题：请直接读取 data/claude_task_shishan_cleanup_and_wavefront.md，严格按全部 3 步完成首批屎山清理 + 视角通路与波前扩展面升级 + 同步独立包 D:\\",
+    "triggerPattern": "请直接读取|data|claude_task_shishan_cleanup_and_wavefront\\.md|严格按全部|步完成首批屎|山清理",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\core\\\\cognitive_exoskeleton.mjs\"}）踩雷：1 // core/cognitive_exoskeleton.mjs — 认知外骨骼纯核（零外部依赖 · 零相对 import · <=1"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype_exoskeleton; wc -l *.mjs; cat cli.mjs; cat scanner.mjs | head -120; tail -30 test.mjs; head -12 test.mjs;",
+    "conclusionHash": "e3f702198e8c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1633f9418e63",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:00:28.165Z",
+    "hits": 20,
+    "lastHitAt": "2026-12-11T04:03:35.118Z"
   }
 ]

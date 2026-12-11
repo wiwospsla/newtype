@@ -106,7 +106,7 @@ export function restoreBackupSnapshot(backupDir, targetDir, { passphrase } = {})
     try { fs.renameSync(staging, dst); } catch (e) { if (old) fs.renameSync(old, dst); throw e; } // 原子换目录：换不动就把旧的放回去
     if (old) fs.rmSync(old, { recursive: true, force: true });
   } catch (e) {
-    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* 暂存清不掉也不许盖住真实错误 */ }
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch (e) { noteFault('auto_backup:staging_cleanup', e, null); /* 暂存清不掉也不许盖住真实错误 */ }
     return { ok: false, error: 'RESTORE_FAILED', message: String(e?.message || e), tampered: [], missing: [] };
   }
   return { ok: true, targetDir: dst, restoredFiles: written, restoredCount: written.length, verifiedFiles: v.verifiedFiles, encrypted: v.encrypted };
@@ -119,7 +119,7 @@ export function pruneOld(backupRoot, keepMax, { passphrase } = {}) {
   if (valid.length === 0) return []; // 一份完整有效的都没有：宁可一份不删，也绝不删好留坏
   const keepNames = new Set(valid.slice(-keep).map((b) => b.name));
   const drop = all.filter((b) => !keepNames.has(b.name));
-  for (const b of drop) { try { fs.rmSync(b.path, { recursive: true, force: true }); } catch { /* 删不动就留着：清理失败绝不许把已经做成的快照判失败 */ } }
+  for (const b of drop) { try { fs.rmSync(b.path, { recursive: true, force: true }); } catch (e) { noteFault('auto_backup:prune_old', e, null); /* 删不动就留着：清理失败绝不许把已经做成的快照判失败 */ } }
   return drop.filter((b) => !fs.existsSync(b.path)).map((b) => b.name); // 只报真的删掉了的
 }
 /**
@@ -160,7 +160,7 @@ export function runBackupSnapshot(dataDir, { backupRoot, keepMax = 10, passphras
     const pruned = pruneOld(root, keep, { passphrase: pass });
     return { ok: true, name, backupAt: manifest.backupAt, backupDir: target, backupRoot: root, files, missing, skippedSecrets, redactedCount, encrypted: Boolean(pass), selfVerified: selfCheck.verifiedFiles, pruned, backupsCount: listBackups(root).length };
   } catch (e) {
-    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* 暂存清不掉也不许盖住真实错误 */ }
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch (e) { noteFault('auto_backup:staging_cleanup', e, null); /* 暂存清不掉也不许盖住真实错误 */ }
     throw e;
   }
 }
@@ -179,7 +179,7 @@ export function startBackupScheduler(dataDir, { backupRoot, intervalMs = 300000,
       return r;
     } catch (e) {
       st.lastError = String(e?.message || e); // 备份失败绝不静默：lastError 直接吐给 /api/backups
-      if (typeof onError === 'function') { try { onError(e); } catch { /* 回调自己炸不许影响定时器 */ } }
+      if (typeof onError === 'function') { try { onError(e); } catch (e2) { noteFault('auto_backup:onError_cb', e2, null); /* 回调自己炸不许影响定时器 */ } }
       return { ok: false, error: st.lastError };
     }
   };

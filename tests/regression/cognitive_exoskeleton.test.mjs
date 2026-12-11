@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
-import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView } from '../../core/cognitive_exoskeleton.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView, expandPerspectiveSurface } from '../../core/cognitive_exoskeleton.mjs';
 import { runShishanScan } from '../../tools/shishan_scanner.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
@@ -221,4 +221,20 @@ test('GET /api/exoskeleton/global-view：200 且含 globalGoodViewZone 与 globa
     const j = await r.json(); assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.ok(['OUT_OF_DOMAIN', 'NEAR_BOUNDARY', 'CORE_INSIDE'].includes(j.globalGoodViewZone));
     assert.ok(Array.isArray(j.globalTensions)); assert.ok(j.filesScanned > 0); assert.equal(typeof j.normalReport, 'string'); assert.ok(Array.isArray(j.fourSlotAudit.realDefects)); assert.ok(j.perspectiveCounts.user_freedom !== undefined);
   });
+});
+
+test('registerTransition + expandPerspectiveSurface：1 个种子沿边与视角通路扩出多跳波前，coveredRatio 随跳数上升', () => {
+  const reg = createExoskeletonRegistry();
+  assert.ok(reg.transitions().length >= 4); assert.ok(reg.transitions().some(([k]) => k === 'user_freedom->real_consumer'));
+  reg.registerTransition('fault_persist', 'bloat_dup', (xs) => xs.map((x) => ({ ...x, file: 'tail.mjs', issue: 'T 译出' })));
+  const edges = [{ from: 'a.mjs', to: 'b.mjs' }, { from: 'b.mjs', to: 'c.mjs' }, { from: 'c.mjs', to: 'd.mjs' }];
+  const facts = { silentCatches: [{ file: 'a.mjs', line: 3 }] };
+  const h0 = expandPerspectiveSurface({ seeds: ['a.mjs'], edges, facts, registry: reg, maxHops: 0 });
+  const h2 = expandPerspectiveSurface({ seeds: ['a.mjs'], edges, facts, registry: reg, maxHops: 2 });
+  assert.equal(h0.currentScale === 'point' || h0.currentScale === 'surface', true); assert.equal(h0.hops.length, 1);
+  assert.deepEqual(h2.hops.map((h) => h.hop), [0, 1, 2]); assert.ok(h2.hops[1].files.includes('b.mjs') && h2.hops[2].files.includes('c.mjs'));
+  assert.ok(h2.transitionsTriggered.some((t) => t.from === 'fault_persist' && t.to === 'bloat_dup' && t.newFiles.includes('tail.mjs')));
+  assert.ok(h2.coveredRatio > h0.coveredRatio && h2.coveredRatio < 1); assert.deepEqual(h2.frontier, ['d.mjs']);
+  assert.match(h2.nextExpansionStep, /d\.mjs/); assert.equal(expandPerspectiveSurface({ seeds: ['a.mjs'], edges, facts, registry: reg, maxHops: 3 }).frontier.length, 0);
+  assert.throws(() => reg.registerTransition('', 'x', () => []), TypeError);
 });
