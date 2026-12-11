@@ -236,7 +236,7 @@ export function registerWorkbenchRoutes(routeTable, deps) {
 }
 
 const ERR_STATUS = { PROJECT_NOT_FOUND: 404, TASK_NOT_FOUND: 404, INVALID_STATE: 409 };
-const failBody = (e) => { const code = String(e?.message || e); return { status: ERR_STATUS[code] || 400, body: { ok: false, error: code } }; };
+const failBody = (e) => { if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError) return { status: 500, body: { ok: false, error: 'INTERNAL_ERROR' } }; const code = String(e?.message || e); return { status: ERR_STATUS[code] || 400, body: { ok: false, error: code } }; };
 
 /** /api/projects/* 与 /api/tasks/*：免口令（本地单人），所有输入在 registry / runner 内校验 */
 function buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner }) {
@@ -270,6 +270,7 @@ function buildProjectTaskRoutes({ readJsonBody, projectRegistry, taskRunner }) {
       const pid = String(v.projectId || projectRegistry.getActiveProject()?.projectId || '');
       const proj = pid ? projectRegistry.getProject(pid) : null;
       if (pid && !proj) throw new Error('PROJECT_NOT_FOUND');
+      if (!pid && !(v.stack && typeof v.stack === 'object')) return { status: 400, body: { ok: false, error: 'PROJECT_DIR_REQUIRED' } };
       const stack = proj ? { ...proj.stack, buildCommand: proj.config?.buildCommand, testCommand: proj.config?.testCommand } : (v.stack && typeof v.stack === 'object' ? v.stack : {});
       const config = v.config && typeof v.config === 'object' ? v.config : (proj?.config || {});
       return { body: { ...auditProjectSecurity({ projectDir: proj?.projectDir || '', stack, config }), projectId: proj?.projectId || '' } };

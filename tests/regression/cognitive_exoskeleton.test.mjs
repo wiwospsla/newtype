@@ -672,3 +672,47 @@ test('反 Goodhart G2：纯注释骗分串喂给 BENCH_TASKS 全部 check() 必�
   const r = await runAbBenchmark({ mock: true }); assert.equal(r.ok, true); assert.equal(r.evaluationMode, 'executable'); assert.equal(typeof r.usage.promptTokens, 'number'); assert.equal(r.usage.reported, false);
   assert.deepEqual([r.bare.passed, r.cage.passed], [0, 3]);
 });
+
+// ── B1–B5 + proxy.mjs 3D 零泄漏回归（父提交必红、修后必绿）──
+import { saveAgent, listAgents } from '../../cage-app/custom_agents.mjs';
+import { mainDlq, runDlq } from '../../tools/dlq_cli.mjs';
+import { registerWorkbenchRoutes } from '../../cage-app/workbench_routes.mjs';
+
+test('B1+B2: custom_agents 复用 writeJsonAtomic；损坏 JSON 拒绝覆盖且原字节不变', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'cage-app', 'custom_agents.mjs'), 'utf8');
+  assert.match(src, /writeJsonAtomic/); assert.doesNotMatch(src, /process\.pid/);
+  const d = mk('agents-'); const f = path.join(d, 'custom_agents.json'); fs.writeFileSync(f, '{bad json', 'utf8');
+  const r = saveAgent(d, { name: 'a', model: 'm' });
+  assert.equal(r.status, 409); assert.equal(r.error, 'CORRUPT_AGENTS_STORE'); assert.equal(fs.readFileSync(f, 'utf8'), '{bad json');
+  const e = mk('agents-'); assert.deepEqual(listAgents(e), []); assert.equal(saveAgent(e, { name: 'a', model: 'm' }).ok, true);
+});
+
+test('B3: dlq --all 是布尔开关不吞位置参数；replay 带 signal 超时', async () => {
+  const d = mk('dlq-'); const w = process.stdout.write.bind(process.stdout); process.stdout.write = () => true;
+  try { assert.equal(await mainDlq(['--all', 'list', '--data-dir', d]), 0); } finally { process.stdout.write = w; }
+  const { createDlqStore } = await import('../../cage-app/idempotency.mjs');
+  const st = createDlqStore({ dataDir: d }); const keys = Object.keys(st); assert.ok(keys.includes('list'));
+  const src = fs.readFileSync(path.join(ROOT, 'tools', 'dlq_cli.mjs'), 'utf8'); assert.match(src, /signal: AbortSignal\.timeout\(timeoutMs\)/);
+  assert.equal(typeof runDlq, 'function');
+});
+
+test('B4: failBody 内部 TypeError => 500 INTERNAL_ERROR；业务错误仍 404/400；空项目目录 400', async () => {
+  const routes = []; const table = { add: (l) => routes.push(...l) };
+  const boom = { getActiveProject: () => null, getProject: () => { throw new TypeError('secretInternal is undefined'); }, listProjects: () => [], openProject: () => { throw new Error('PROJECT_NOT_FOUND'); } };
+  registerWorkbenchRoutes(table, { dataDir: mk('wb-'), readJsonBody: async (req) => ({ ok: true, value: req.body }), projectRegistry: boom, taskRunner: {} });
+  const call = (p, body) => routes.find((r) => r.method === 'POST' && r.path === p).handler({ req: { body } });
+  const a = await call('/api/projects/security-audit', { projectId: 'x' });
+  assert.equal(a.status, 500); assert.deepEqual(a.body, { ok: false, error: 'INTERNAL_ERROR' });
+  assert.equal((await call('/api/projects/open', {})).status, 404);
+  assert.equal((await call('/api/projects/security-audit', {})).status, 400);
+  assert.equal((await call('/api/projects/security-audit', {})).body.error, 'PROJECT_DIR_REQUIRED');
+});
+
+test('B5: benchmark callReal 带 30s 超时 signal', () => {
+  assert.match(fs.readFileSync(path.join(ROOT, 'tools', 'benchmark_ab_repro.mjs'), 'utf8'), /signal: AbortSignal\.timeout\(30000\)/);
+});
+
+test('3D 零泄漏：proxy.mjs unshieldedLeaks 为空', () => {
+  const r = propagateCausalRipple(ROOT, 'cage-app/proxy.mjs', { maxHops: 2 });
+  assert.deepEqual(r.dim3.unshieldedLeaks, []);
+});

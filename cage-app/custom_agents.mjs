@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { noteFault } from '../core/safe_io.mjs';
+import { noteFault, writeJsonAtomic } from '../core/safe_io.mjs';
 
 export const CHAINS_FILE = 'short_chains.json';
 export const AGENTS_FILE = 'custom_agents.json';
@@ -13,10 +13,9 @@ const MAX_AGENTS = 100;
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fileOf = (dir, name) => path.join(String(dir || ''), name);
 const readList = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(fileOf(dir, name), 'utf8')); return Array.isArray(a) ? a : []; } catch (e) { return noteFault('custom_agents#1', e, []); } };
-const writeList = (dir, name, data) => { // 原子写：tmp + rename，绝不留半截文件
-  const f = fileOf(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true });
-  const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8'); fs.renameSync(tmp, f);
-};
+const writeList = (dir, name, data) => writeJsonAtomic(fileOf(dir, name), data); // 统一复用 core/safe_io 的唯一原子写
+/** 严格读：缺文件 => []；文件存在但不是可解析数组 => corrupt（调用方必须拒绝覆盖） */
+const readListStrict = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(fileOf(dir, name), 'utf8')); return Array.isArray(a) ? { list: a } : { corrupt: true }; } catch (e) { return e?.code === 'ENOENT' ? { list: [] } : (noteFault('custom_agents#2', e, null), { corrupt: true }); } };
 
 /** 短链检索：q 按空白切词，命中词越多越靠前，同分按 MDL 分排（纯读，绝不写盘） */
 export function listShortChains(dataDir, q = '') {
@@ -31,7 +30,9 @@ export const resolveAgent = (dataDir, id) => { const k = String(id ?? '').trim()
 export function saveAgent(dataDir, b = {}, { gate } = {}) {
   const src = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
   const name = clip(src.name, 80), model = typeof src.model === 'string' ? src.model.trim() : '';
-  const list = listAgents(dataDir), old = src.id ? list.find((a) => a && a.id === String(src.id)) : null;
+  const strict = readListStrict(dataDir, AGENTS_FILE);
+  if (strict.corrupt) return { status: 409, ok: false, error: 'CORRUPT_AGENTS_STORE', message: 'custom_agents.json 已损坏，拒绝覆盖现场' };
+  const list = strict.list, old = src.id ? list.find((a) => a && a.id === String(src.id)) : null;
   if (!name) return { status: 400, ok: false, error: 'name_required' };
   if (!model) return { status: 400, ok: false, error: 'model_required', message: 'model 必须是非空字符串：不许用数组/对象/空值把未授权模型洗进白名单' };
   if (src.id && !old) return { status: 404, ok: false, error: 'agent_not_found' };

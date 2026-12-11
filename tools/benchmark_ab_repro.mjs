@@ -124,7 +124,7 @@ export async function runAbBenchmark({ mode = 'both', mock = true, baseUrl = '',
 async function callReal({ baseUrl, model }, content) {
   const headers = { 'content-type': 'application/json' };
   if (process.env.BENCH_API_KEY) headers.authorization = 'Bearer ' + process.env.BENCH_API_KEY;
-  const r = await fetch(baseUrl.replace(/\/+$/, '') + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: [{ role: 'user', content }] }) });
+  const r = await fetch(baseUrl.replace(/\/+$/, '') + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error('上游返回 HTTP ' + r.status);
   const j = await r.json();
   const u = j.usage ?? {}; return { text: j.choices?.[0]?.message?.content ?? '', usage: { promptTokens: Number(u.prompt_tokens) || 0, completionTokens: Number(u.completion_tokens) || 0 } };

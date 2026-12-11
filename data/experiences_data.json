@@ -32013,5 +32013,41 @@
     "contentHash": "7057900ecf80",
     "schemaVersion": 1,
     "ts": "2026-12-11T09:26:38.780Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const readListStrict = (dir, name) => { try { const a = JSON.parse(fs.readFileSync(fileOf(dir, name), 'utf8')); return Array.isArra",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8805127ec91e",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T10:02:56.924Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：[safe_io] 首次兜底 custom_agents#2: SyntaxError Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7395b15ba7b4",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T10:03:30.127Z"
   }
 ]
