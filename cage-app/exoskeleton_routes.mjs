@@ -9,6 +9,7 @@
 // GET  /api/topology/all-nodes 全仓 8 类异构可动节点分布与边总数（只读）
 // GET  /api/topology/pyramid HNSW×Multigrid 三层立体铺点摘要：L0/L1/L2 计数 + L2 全局地标 + 跨层高速边数（只读，15s 缓存）
 // POST /api/topology/navigate 小→大→远 V-Cycle 立体直达：{ from, to? } → vCyclePath / vCycleHops / flatBfsHops / 方位确认（只读）
+// POST /api/topology/ripple 维纪律因果光锥涟漪：{ node, maxHops?, decay? } → 0D→1D→2D→3D 报告（只读，节点不存在 400）
 // POST /api/governor/lasso 局部/放大连点圈面：{ points, zoom, radius, verifiedNodes } → 圈内节点 + 标红 + 暂停卡点 + 进度（只读）
 // POST /api/correspondence/align 多维分层语义×形状对照：{ query, targetShape, zoom: out|bucket|in, bucketBy: kind|layer|directory, topK } → 语言/形状/拓扑三维对照 + 分桶放大缩小（只读，16384 字符 413）
 // GET  /api/topology/flow  泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
@@ -22,7 +23,7 @@ import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
-import { buildMultiscalePyramid, navigateSmallToLarge, lassoFocusSurface } from './multiscale_navigator.mjs';
+import { buildMultiscalePyramid, navigateSmallToLarge, lassoFocusSurface, propagateCausalRipple } from './multiscale_navigator.mjs';
 import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
@@ -78,6 +79,10 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     post('/api/topology/navigate', (v) => {
       const from = String(v.from ?? '').trim(); if (!from) throw new Error('from 不能为空');
       const r = navigateSmallToLarge(buildMultiscalePyramid(REPO_ROOT), from, v.to == null ? null : String(v.to)); if (!r.ok) throw new Error(r.error); return r;
+    }),
+    post('/api/topology/ripple', (v) => {
+      const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空');
+      const opts = { maxHops: Number(v.maxHops) || 3 }; if (v.decay != null) opts.decay = Number(v.decay); const r = propagateCausalRipple(REPO_ROOT, node, opts); if (!r.ok) throw new Error(`${r.error}: ${r.node}`); return r;
     }),
     post('/api/governor/lasso', (v) => {
       if (!Array.isArray(v.points) || !strs(v.points).length) throw new Error('points 必须是非空数组');

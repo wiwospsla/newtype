@@ -1,6 +1,7 @@
 // cage-app/multiscale_navigator.mjs — HNSW 分层小世界 × Multigrid V-Cycle × 地标三角方位：立体小→大铺点与方位直达（零依赖，只读不写盘）
 // L0 = 11 类全息节点 + 原始邻接（无向）；L1 = 每簇（kind，code 按 core/cage-app/tools/gates 目录）连接度前 3 的枢纽 + 跨簇高速边；L2 = 全图度数前 8 的全局地标（含 proxy.mjs/package.json），顶层全互联。
 // V-Cycle：fromNode(L0) → 升维到最近 L1/L2 枢纽 → 沿高速边跃迁 → 降维回落 toNode(L0)；每一步都是真实边（L0 边或高速边），不可达如实返回 ok:false。
+import fs from 'node:fs';
 import path from 'node:path';
 import { scanAllMovableNodes, membraneLayerOf, movFrozen } from './topology_fiber.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
@@ -158,3 +159,79 @@ export function lassoFocusSurface(rootDir, { points = [], zoom = 'focus', radius
   const summary = `${z} 圈面：${seeds.length} 点 + ${bridgeNodes.size} 桥接 → 圈内 ${coreIds.length} 节点${contextShell.length ? `（上下文壳 ${contextShell.length}）` : ''}；红标 ${redNodes.length}，待暂停核对 ${pauseCheckpoints.length}，进度 ${surfaceProgress.progressRatio}`;
   return { ok: true, readOnly: true, rootDir: root, zoom: z, radius: r, points: seeds, unknownPoints, lassoNodes, connectingBridges, contextShell, globalAnchorHubs, redFlags, pauseCheckpoints, surfaceProgress, tensionError, momentumError, droppedPoints, bridgeTrimmed, summary };
 }
+
+// ───────── 维纪律（0D→1D→2D→3D）：1D 接触吹胀 + 2D 推迟格林函数因果光锥涟漪 + 3D 测试墙泄漏点（只读不写盘）─────────
+const RIPPLE_EXPORT_RE = /export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)|export\s*\{([^}]*)\}/g; const RIPPLE_IMPORT_RE = /import\s*\{([^}]*)\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+const RIPPLE_ENV_RE = /process\.env(?:\.([A-Z0-9_]{3,})\b|\[\s*['"]([A-Z0-9_]{3,})['"]\s*\])/g; const RIPPLE_STREAM_RE = /\b[A-Za-z0-9_\-]+\.(?:jsonl|sqlite)\b|\b(?:policy_snapshot|short_chains)\.json\b/g;
+const RIPPLE_WRITE_RE = /\b(?:writeFileSync|appendFileSync|renameSync|unlinkSync|rmSync|writeJsonAtomic|createWriteStream|writeFile|appendFile)\s*\(/; const RIPPLE_CACHE_RE = /\bcache\b|Cache\b|new Map\(|\bTTL\b|_TTL/;
+const RIPPLE_TEXT_KINDS = new Set(['code', 'ui', 'config', 'test', 'script', 'ci']);
+const rippleExports = (t) => { const s = new Set(); for (const m of t.matchAll(RIPPLE_EXPORT_RE)) { if (m[1]) s.add(m[1]); else for (const p of m[2].split(',')) { const n = p.trim().split(/\s+as\s+/).pop().trim(); if (n) s.add(n); } } return s; };
+const rippleOf = (t, re) => new Set([...t.matchAll(re)].map((m) => m[1] || m[2] || m[0]));
+const rippleRead = (root, id, kind) => { if (!RIPPLE_TEXT_KINDS.has(kind)) return ''; try { return fs.readFileSync(path.join(root, id), 'utf8'); } catch { return ''; } };
+const rippleResolve = (from, rel) => { const b = path.posix.normalize(path.posix.join(path.posix.dirname(from), rel)); return [b, `${b}.mjs`, `${b}/index.mjs`]; };
+const rippleMissing = (a, ta, b, tb) => { // a 里 import { x } from b，但 b 没导出 x（b 有 export * 则不判）
+  if (!tb || /export\s*\*/.test(tb)) return []; const ex = rippleExports(tb); const out = [];
+  for (const m of ta.matchAll(RIPPLE_IMPORT_RE)) if (rippleResolve(a, m[2]).includes(b)) for (const p of m[1].split(',')) { const n = p.trim().split(/\s+as\s+/)[0].trim(); if (n && !ex.has(n)) out.push(`${a} 导入了 ${b} 未导出的 ${n}`); }
+  return out;
+};
+const rippleWall = (root, id, nb, kindOf, tSelf) => {
+  const kind = kindOf.get(nb); const tN = rippleRead(root, nb, kind); const dyn = /^(env|stream|route):/.test(nb);
+  const inter = (a, b) => [...a].filter((v) => b.has(v)).sort(); const names = (ex, t) => [...ex].filter((n) => n.length >= 3 && new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(t));
+  const sharedExportsUsed = [...new Set([...names(rippleExports(tN), tSelf), ...names(rippleExports(tSelf), tN)])].sort();
+  const sharedStreams = inter(rippleOf(tSelf, RIPPLE_STREAM_RE), rippleOf(tN, RIPPLE_STREAM_RE)); const sharedEnvs = inter(rippleOf(tSelf, RIPPLE_ENV_RE), rippleOf(tN, RIPPLE_ENV_RE));
+  if (dyn && nb.startsWith('stream:') && tSelf.includes(nb.slice(7))) sharedStreams.push(nb); if (dyn && nb.startsWith('env:') && tSelf.includes(nb.slice(4))) sharedEnvs.push(nb);
+  const mutability = { selfWritesDisk: RIPPLE_WRITE_RE.test(tSelf), neighborWritesDisk: RIPPLE_WRITE_RE.test(tN), selfHasCache: RIPPLE_CACHE_RE.test(tSelf), neighborHasCache: RIPPLE_CACHE_RE.test(tN) };
+  const hints = [...rippleMissing(id, tSelf, nb, tN), ...rippleMissing(nb, tN, id, tSelf)];
+  if (mutability.neighborWritesDisk && mutability.selfHasCache) hints.push(`${nb} 会写盘而 ${id} 带缓存：缓存可能读到旧值`);
+  if (mutability.selfWritesDisk && mutability.neighborHasCache) hints.push(`${id} 会写盘而 ${nb} 带缓存：邻居缓存可能读到旧值`);
+  if (mutability.selfWritesDisk && mutability.neighborWritesDisk && sharedStreams.length) hints.push(`双方都写盘且共享数据流 ${sharedStreams.join(', ')}：写冲突风险`);
+  return { neighbor: nb, kind, layer: membraneLayerOf(nb, kind), sharedExportsUsed, sharedStreams, sharedEnvs, mutability, contractMismatchHints: hints };
+};
+/** 1D 接触吹胀：nodeId 的 1 跳接触邻居（≤maxContacts），逐条展开双方内部态切面。 */
+export function unfoldContactWall(rootDir, nodeId, { maxContacts = 12 } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const id = norm(nodeId); const x = idxOf(buildMultiscalePyramid(root));
+  if (!x.adj.has(id)) return { ok: false, error: 'NODE_NOT_FOUND', node: id };
+  const kindOf = new Map(scanAllMovableNodes(root).nodes.map((n) => [n.id, n.kind])); const kind = kindOf.get(id); const tSelf = rippleRead(root, id, kind);
+  const cap = Math.max(1, Math.floor(Number(maxContacts)) || 12); const contacts = [...x.adj.get(id)].sort();
+  const unfoldedWalls = contacts.slice(0, cap).map((nb) => rippleWall(root, id, nb, kindOf, tSelf));
+  return { ok: true, node: id, kind, layer: membraneLayerOf(id, kind), contactCount: contacts.length, unfoldedWalls };
+}
+function rippleCone(start, next, maxHops, decay, minAmp) { // BFS 逐圈传播，amplitude=decay^hop，低于 minAmp 自然截断
+  const seen = new Map([[start, 0]]); let frontier = [start]; const out = [];
+  for (let hop = 1; hop <= maxHops && frontier.length; hop++) {
+    const amplitude = Math.round(decay ** hop * 1000) / 1000; if (amplitude < minAmp) break; const nf = [];
+    for (const u of frontier) for (const v of next(u)) if (!seen.has(v)) { seen.set(v, hop); nf.push(v); }
+    nf.sort(); for (const v of nf) out.push({ id: v, hop, amplitude }); frontier = nf;
+  }
+  return out;
+}
+function rippleCycles(out, start, allowed, cap = 20) { // 沿有向依赖边找回到 start 的闭环（长度 2..4）
+  const found = []; const dfs = (path_) => {
+    if (found.length >= cap) return; const u = path_.at(-1);
+    for (const v of [...(out.get(u) ?? [])].sort()) { if (v === start && path_.length >= 2) { found.push([...path_]); if (found.length >= cap) return; } else if (path_.length < 4 && allowed.has(v) && !path_.includes(v)) dfs([...path_, v]); }
+  }; dfs([start]);
+  return found.map((p) => ({ path: [...p, start], length: p.length, bidirectional: p.length === 2 }));
+}
+/** 0D→1D→2D（推迟格林函数过去/未来光锥 + 环形回声）→3D（测试墙 vs 无遮挡泄漏点）。只读。 */
+export function propagateCausalRipple(rootDir, nodeId, { maxHops = 3, decay = 0.65, minAmplitude = 0.15 } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const id = norm(nodeId); const pyr = buildMultiscalePyramid(root); const x = idxOf(pyr);
+  if (!x.adj.has(id)) return { ok: false, error: 'NODE_NOT_FOUND', node: id };
+  const hops = Math.min(8, Math.max(1, Math.floor(Number(maxHops)) || 3)); const dk = Number(decay) > 0 && Number(decay) < 1 ? Number(decay) : 0.65; const minAmp = Number.isFinite(Number(minAmplitude)) ? Number(minAmplitude) : 0.15;
+  const g = scanAllMovableNodes(root); const kindOf = new Map(g.nodes.map((n) => [n.id, n.kind])); const isDyn = (n) => ['env', 'route', 'data_stream'].includes(kindOf.get(n));
+  const outE = new Map(); const inE = new Map(); for (const e of g.edges) { if (!kindOf.has(e.from) || !kindOf.has(e.to)) continue; addTo(outE, e.from, e.to); addTo(inE, e.to, e.from); }
+  const kind = kindOf.get(id); const lf = lassoRedFlags(root, [id], kindOf, x.adj, null); const frozen = movFrozen(root).has(id);
+  const dim0 = { node: id, kind, layer: membraneLayerOf(id, kind), degree: x.adj.get(id).size, isFrozen: frozen, redFlags: lf.flags.map((f) => ({ kind: f.kind, severity: f.severity, reasons: f.reasons })) };
+  const dim1 = unfoldContactWall(root, id);
+  const pastNext = (u) => [...(outE.get(u) ?? [])].sort(); // 前因：我依赖/调用/读取的东西
+  const futureNext = (u) => { const s = new Set(inE.get(u) ?? []); for (const d of outE.get(u) ?? []) if (isDyn(d)) for (const w of inE.get(d) ?? []) if (w !== u) s.add(w); return [...s].sort(); }; // 后果：依赖我的 + 经共享 env/stream/route 间接牵连的
+  const pastCone = rippleCone(id, pastNext, hops, dk, minAmp).map((n) => ({ ...n, kind: kindOf.get(n.id) })); const futureCone = rippleCone(id, futureNext, hops, dk, minAmp).map((n) => ({ ...n, kind: kindOf.get(n.id) }));
+  const inFuture = new Set([id, ...futureCone.map((n) => n.id)]); const echoCycles = rippleCycles(outE, id, inFuture);
+  const longRangeTargets = []; for (const lm of x.lmIds) if (lm !== id && !inFuture.has(lm)) { const nav = navigateSmallToLarge(pyr, id, lm); if (nav.ok) longRangeTargets.push({ id: lm, kind: kindOf.get(lm), vCycleHops: nav.vCycleHops, flatBfsHops: nav.flatBfsHops, viaHighPoints: nav.highPointsVisited }); }
+  longRangeTargets.sort((a, b) => b.vCycleHops - a.vCycleHops || a.id.localeCompare(b.id));
+  const boundTests = (n) => [...(x.adj.get(n) ?? [])].filter((t) => kindOf.get(t) === 'test').sort(); const codeCone = futureCone.filter((n) => n.kind === 'code' && n.amplitude >= minAmp);
+  const shielded = codeCone.filter((n) => boundTests(n.id).length).map((n) => ({ ...n, boundTests: boundTests(n.id) })); const unshieldedLeaks = codeCone.filter((n) => !boundTests(n.id).length);
+  const testSet = new Set([...shielded.flatMap((n) => n.boundTests), ...(kind === 'code' ? boundTests(id) : [])]);
+  const dim3 = { shieldedCount: shielded.length, shieldedByTests: shielded, unshieldedLeaks, deterministicBoundarySize: codeCone.length + testSet.size, readyToEdit: !frozen && unshieldedLeaks.length === 0 };
+  return { ok: true, readOnly: true, node: id, params: { maxHops: hops, decay: dk, minAmplitude: minAmp }, dim0, dim1, dim2: { pastCone, futureCone, longRangeTargets: longRangeTargets.slice(0, 8), echoCycles }, dim3, summary: `${id}：过去光锥 ${pastCone.length} / 未来光锥 ${futureCone.length} / 回声环 ${echoCycles.length} / 测试墙内 ${shielded.length} / 无遮挡泄漏点 ${unshieldedLeaks.length}${frozen ? '（冻结文件，需受控流程）' : ''}` };
+}
+const addTo = (m, k, v) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v); };

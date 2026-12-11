@@ -121,6 +121,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
   try {
     const root = path.resolve(opt('--root') ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+    if (a.includes('--ripple')) { // 维纪律 0D→1D→2D→3D 涟漪报告：只读；节点不存在 exit 1。用 promise 链而非顶层 await：navigator 反向 import 本文件，顶层 await 会循环死锁
+      const node = opt('--ripple'); if (!node || node.startsWith('--')) throw new Error('--ripple 需要 <节点>');
+      import('../cage-app/multiscale_navigator.mjs').then(({ propagateCausalRipple }) => {
+        const r = propagateCausalRipple(root, node, { maxHops: Number(opt('--hops') ?? 3) }); if (!r.ok) throw new Error(`${r.error}: ${r.node}`);
+        console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : [r.summary, `0D ${r.dim0.kind}/${r.dim0.layer} 度 ${r.dim0.degree} 冻结 ${r.dim0.isFrozen} 红标 ${r.dim0.redFlags.length}`, `1D 接触邻居 ${r.dim1.contactCount}`, ...r.dim1.unfoldedWalls.flatMap((w) => w.contractMismatchHints.map((h) => `  ⚠ ${h}`)), `2D 过去 ${r.dim2.pastCone.length} / 未来 ${r.dim2.futureCone.length} / 回声环 ${r.dim2.echoCycles.length} / 远程跃迁 ${r.dim2.longRangeTargets.length}`, `3D 测试墙内 ${r.dim3.shieldedCount} / 泄漏点 ${r.dim3.unshieldedLeaks.length}：${r.dim3.unshieldedLeaks.map((n) => n.id).join(', ') || '无'} · readyToEdit=${r.dim3.readyToEdit}`].join('\n'));
+      }).catch((e) => { console.error(`❌ ${e.message}`); process.exit(1); });
+    } else {
     if (a.includes('--pluck')) { // 只报告：有断弦也 exit 0，崩溃才 exit 1
       const dbOpt = opt('--db'); const r = pluckWebStrings({ rootDir: root, maxHops: Number(opt('--hops') ?? 3), dbPath: dbOpt ? path.resolve(root, dbOpt) : null });
       console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : `${r.verdict}\n${r.jumps.map((j) => `- ${j.point} hop0-3=${j.hop0}/${j.hop1}/${j.hop2}/${j.hop3} 通路 ${j.transitionsTriggered} 共振 ${j.resonanceScore}${j.deadString ? ' ⚠断弦' : ''}`).join('\n')}`);
@@ -129,5 +136,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const r = runShishanScan(root); const out = opt('--out');
     if (out) { writeJsonAtomic(path.resolve(root, out), { facts: r.facts, report: r.report }); console.error(`报告已落盘: ${path.resolve(root, out)}`); }
     console.log(a.includes('--json') ? JSON.stringify({ facts: r.facts, report: r.report }, null, 2) : r.markdown);
+    }
   } catch (e) { console.error(`❌ ${e.stack ?? e.message}`); process.exit(1); }
 }

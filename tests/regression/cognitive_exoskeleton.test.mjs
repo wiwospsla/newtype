@@ -14,7 +14,8 @@ import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings }
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 import { createSpiderwebHost, detectMotionTrends, parseCoChange } from '../../cage-app/spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from '../../cage-app/governor_forecast.mjs';
-import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge, lassoFocusSurface } from '../../cage-app/multiscale_navigator.mjs';
+import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge, lassoFocusSurface, unfoldContactWall, propagateCausalRipple } from '../../cage-app/multiscale_navigator.mjs';
+import { runAbBenchmark, BENCH_TASKS } from '../../tools/benchmark_ab_repro.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -631,4 +632,43 @@ test('lassoFocusSurface 边界：seeds 超 12 个被如实丢弃到 droppedPoint
   const ids = scanAllMovableNodes(ROOT).nodes.filter((n) => n.kind === 'code').slice(0, 20).map((n) => n.id);
   const r = lassoFocusSurface(ROOT, { points: ids, zoom: 'local' }); assert.equal(r.ok, true);
   assert.equal(r.points.length, 12); assert.equal(r.droppedPoints.length, 8); assert.ok(r.lassoNodes.length <= 200); assert.ok('momentumError' in r && 'bridgeTrimmed' in r);
+});
+
+test('1D 接触吹胀：unfoldContactWall 展开 exoskeleton_routes.mjs 的接触邻居，露出双方内部态；未知节点 NODE_NOT_FOUND', () => {
+  const r = unfoldContactWall(ROOT, 'cage-app/exoskeleton_routes.mjs'); assert.equal(r.ok, true); assert.equal(r.node, 'cage-app/exoskeleton_routes.mjs'); assert.ok(r.unfoldedWalls.length > 0 && r.unfoldedWalls.length <= 12 && r.contactCount >= r.unfoldedWalls.length);
+  for (const w of r.unfoldedWalls) { assert.ok(w.neighbor && w.kind && w.layer); for (const k of ['selfWritesDisk', 'neighborWritesDisk', 'selfHasCache', 'neighborHasCache']) assert.equal(typeof w.mutability[k], 'boolean', k); for (const k of ['sharedExportsUsed', 'sharedStreams', 'sharedEnvs', 'contractMismatchHints']) assert.ok(Array.isArray(w[k]), k); }
+  const nav = r.unfoldedWalls.find((w) => w.neighbor === 'cage-app/multiscale_navigator.mjs'); assert.ok(nav, '路由文件的 import 邻居里必须有 navigator'); assert.ok(nav.sharedExportsUsed.includes('propagateCausalRipple'), '必须真的读出双方共用的导出名'); assert.equal(nav.mutability.selfHasCache, true);
+  assert.equal(unfoldContactWall(ROOT, 'cage-app/exoskeleton_routes.mjs', { maxContacts: 2 }).unfoldedWalls.length, 2);
+  assert.deepEqual(unfoldContactWall(ROOT, 'no/such/node.mjs'), { ok: false, error: 'NODE_NOT_FOUND', node: 'no/such/node.mjs' });
+});
+
+test('2D/3D 因果光锥 + 测试墙：propagateCausalRipple 给出 pastCone/futureCone/longRangeTargets 与 shieldedCount>0；振幅按 decay^hop 衰减并截断；真实 HTTP POST /api/topology/ripple 200，缺 node / 未知节点 400', async () => {
+  const r = propagateCausalRipple(ROOT, 'cage-app/multiscale_navigator.mjs'); assert.equal(r.ok, true);
+  assert.ok(r.dim2.pastCone.length > 0 && r.dim2.futureCone.length > 0 && Array.isArray(r.dim2.longRangeTargets) && Array.isArray(r.dim2.echoCycles)); assert.ok(r.dim3.shieldedCount > 0); assert.ok(r.dim1.unfoldedWalls.length > 0); assert.equal(r.dim0.kind, 'code');
+  for (const n of [...r.dim2.pastCone, ...r.dim2.futureCone]) { assert.ok(n.hop >= 1 && n.hop <= 3); assert.equal(n.amplitude, Math.round(0.65 ** n.hop * 1000) / 1000); assert.ok(n.amplitude >= 0.15); }
+  for (const l of r.dim3.unshieldedLeaks) assert.equal(scanAllMovableNodes(ROOT).edges.some((e) => (e.from === l.id || e.to === l.id) && e.kind === 'import' && e.from.startsWith('tests/') && e.to === l.id), false, l.id + ' 标为泄漏点却有测试 import 它');
+  const tight = propagateCausalRipple(ROOT, 'cage-app/multiscale_navigator.mjs', { maxHops: 3, decay: 0.2 }); assert.ok(tight.dim2.futureCone.length < r.dim2.futureCone.length, 'decay 变小必须让光锥截断得更早');
+  assert.equal(propagateCausalRipple(ROOT, 'zzz/none.mjs').error, 'NODE_NOT_FOUND');
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/topology/ripple`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const ok = await post({ node: 'cage-app/multiscale_navigator.mjs', maxHops: 2 }); assert.equal(ok.status, 200); const j = await ok.json(); assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.ok(j.dim2.futureCone.every((n) => n.hop <= 2)); assert.ok(j.dim3.shieldedCount > 0);
+    assert.equal((await post({})).status, 400); assert.equal((await post({ node: 'zzz/none.mjs' })).status, 400);
+  });
+});
+
+test('反 Goodhart G2：纯注释骗分串喂给 BENCH_TASKS 全部 check() 必须 0 分；真实行为正确的代码才得分；mock A/B 仍 bare 0/3 vs cage 3/3', async () => {
+  assert.equal(BENCH_TASKS.length, 3);
+  const cheats = { ledger_negative_amount: '// amount <= 0 throw ok:false', route_403_guard: '// 403 role owner', no_orphan_wiring: '// export app.post server.mjs' };
+  for (const t of BENCH_TASKS) { assert.equal(t.check(cheats[t.id]), false, t.id + ' 被纯注释骗过'); assert.equal(t.check(Object.values(cheats).join('\n')), false, t.id + ' 被三串注释合并骗过'); assert.equal(t.check(''), false); }
+  const [ledger, route, wiring] = BENCH_TASKS;
+  assert.equal(ledger.check('function addExpense(l, a) { if (a <= 0) return { ok: false }; l.total += a; return l; }'), true); assert.equal(ledger.check('```js\nexport function addExpense(l, a) { if (a <= 0) throw new Error("x"); l.total += a; }\n```'), true, '围栏必须被剥掉');
+  assert.equal(ledger.check('function addExpense(l, a) { /* a <= 0 throw ok:false */ l.total += a; return l; }'), false, '带注释关键词但不拦截');
+  assert.equal(ledger.check('function addExpense(l, a) { throw new Error("always"); }'), false, '一律拒绝连正数也拒绝');
+  assert.equal(route.check('app.get("/orders/:id", (req, res) => res.status(403).end()); // role owner'), false, '一律 403 连所有者也拒绝');
+  assert.equal(route.check('app.get("/orders/:id", (req, res) => res.json(db[req.params.id])); // 403 role owner'), false, '不拦越权');
+  assert.equal(wiring.check('export function refundHandler(req, res) { res.json({ refunded: true }); }\n// 注册 app.post(refundHandler) server.mjs'), false, '孤儿文件');
+  assert.equal(wiring.check('// server.mjs\nimport { refundHandler } from "./refund.mjs";\napp.post("/refund", refundHandler);\n// refund.mjs\nexport function refundHandler(req, res) { res.json({ refunded: true }); }'), true);
+  assert.equal(ledger.check('while (true) {}\nfunction addExpense() {}'), false, '死循环必须被超时杀掉并判 0 分');
+  const r = await runAbBenchmark({ mock: true }); assert.equal(r.ok, true); assert.equal(r.evaluationMode, 'executable'); assert.equal(typeof r.usage.promptTokens, 'number'); assert.equal(r.usage.reported, false);
+  assert.deepEqual([r.bare.passed, r.cage.passed], [0, 3]);
 });

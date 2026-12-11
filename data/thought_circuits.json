@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-fe452956",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：MISSING_FILE:tests/lean_error_learning_and_gpt_math_fixes.test.mjs [VSM 阻尼] SWITC",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"core/mental_simulator.mj）踩雷：[core/mental_simulator.mjs lines 1-120 of 122] 1: // core/mental_simul"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "5968252a4edb",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "fe452956f54e",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:58:44.222Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-b10df47c",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：MISSING_FILE:tests/lean_error_learning_and_gpt_math_fixes.test.mjs。连续 2 步没缩小：别再原样",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":120,\"offset\":1,\"rel_path\":\"core/mental_simulator.mj）踩雷：[core/mental_simulator.mjs lines 1-120 of 122] 1: // core/mental_simul"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "7341f9bfb27e",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "b10df47caca7",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:58:51.736Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T16:59:35.488Z"
-  },
-  {
     "id": "tc-6472a46c",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s7.1:run_node_test | s11.1:",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5708,5 +5651,63 @@
     "ts": "2026-12-11T08:35:01.572Z",
     "hits": 22,
     "lastHitAt": "2026-12-11T08:38:04.841Z"
+  },
+  {
+    "id": "tc-84bc1c96",
+    "problemType": "同类问题：请直接读取 data/claude_task_dimensional_ripple_and_exec_ab.md，严格按全部 4 项要求完成：1) 在现有 cage-app/multiscale_na",
+    "triggerPattern": "请直接读取|data|claude_task_dimensional_ripple_and_exec_ab\\.md|严格按全部|项要求完成|在现有",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_dimensional_ripple_）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_dimensional_ripple_and_ex"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -n 80,133p tools/shishan_scanner.mjs",
+    "conclusionHash": "516a1a1b95d1",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "84bc1c962ca0",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T09:25:17.464Z",
+    "hits": 20,
+    "lastHitAt": "2026-12-11T09:30:22.841Z"
+  },
+  {
+    "id": "tc-bb5185d7",
+    "problemType": "同类问题：读取 tests/regression/cognitive_exoskeleton.test.mjs 用例 61（POST /api/topology/ripple）：报错 'Failed to pa",
+    "triggerPattern": "读取|tests|regression|cognitive_exoskeleton\\.test\\.mjs|用例|post",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Grep 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n读取 tests）踩雷：✅ 已落黑板 (taboo=false): 读取 tests/regression/cognitive_exoskeleton.test.m"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Grep 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "ba5334816e4c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "bb5185d7f1d3",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T09:34:11.880Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-11T09:34:46.415Z"
   }
 ]

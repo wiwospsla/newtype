@@ -2,7 +2,7 @@
   "schema": "newtype.graymodel/1",
   "mode": "existing_repo",
   "goal": "newtype 3 动词极简门面",
-  "createdAt": "2026-12-11T08:47:38.012Z",
+  "createdAt": "2026-12-11T09:37:26.897Z",
   "blueprint": {
     "entities": [
       {
