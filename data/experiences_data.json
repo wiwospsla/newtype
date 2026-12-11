@@ -32427,5 +32427,59 @@
     "contentHash": "aa5a1c4d5d02",
     "schemaVersion": 1,
     "ts": "2026-12-11T11:48:56.742Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：5. `core/thinking_engine.mjs`（7 处）：`createThinkingSession(null)`、`verifyThinkingTrajectory(undefined/null)`（`session` 无 `getState` ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ecedfede029b",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T12:23:02.846Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const guard = (f) => { try { return f(); } catch (e) { return { ok: false, error: String(e?.message ?? e) }; } };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4197706c2227",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T12:23:19.901Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：177: if (a.includes('--probe')) { // 动态隔离探针：只报告，有真 Bug 也 exit 0；文件不存在/越界/导入失败 exit 1",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "de5b2223084a",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T12:23:43.026Z"
   }
 ]

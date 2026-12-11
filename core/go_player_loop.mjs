@@ -32,10 +32,8 @@ export function computeSelfState(traceEvents = [], { targetFiles = [], allowedSc
   if (rr.length >= E.fearRepeatReads) alert('fear', rr, `对 ${lastRead} 连续重复 read ${rr.length} 次`);
   const failed = evs.map((e, i) => (e?.ok === false && e.errorSig ? i : -1)).filter((i) => i >= 0);
   const lastSig = failed.length && failed.at(-1) === evs.map((e, i) => (kindOf(e) === 'verify' || e?.ok === false ? i : -1)).filter((i) => i >= 0).at(-1) ? evs[failed.at(-1)].errorSig : null;
-  const sameSig = lastSig === null ? [] : failed.slice(-E.stubbornRepeatErrors).filter((i) => evs[i].errorSig === lastSig);
   let run = 0; for (let k = failed.length - 1; k >= 0 && evs[failed[k]].errorSig === lastSig; k--) run++;
   if (lastSig !== null && run >= E.stubbornRepeatErrors) alert('stubborn', failed.slice(-run), `相同错误 ${lastSig} 连续失败 ${run} 次`);
-  void sameSig;
   const ag = trailing(evs, (e) => e?.type === 'agree');
   if (ag.length >= E.glideConsecutiveAgrees) alert('glide', ag, `连续 ${ag.length} 次附和无验证动作`);
   const out = scope.length ? evs.map((e, i) => (e?.type === 'edit' && !inScope(norm(e.target), scope) ? i : -1)).filter((i) => i >= 0) : [];
@@ -53,12 +51,12 @@ export function decideNextMove(opts) { opts = opts && typeof opts === 'object' ?
   if (EDIT_TOOLS.has(tool) && target !== undefined && !arr(selfState.readFiles).includes(norm(target))) return move('PROBE_READ', 'read_file', 'UNREAD_BEFORE_EDIT', target);
   if (FINISH_TOOLS.has(tool) && arr(selfState.untestedEdits).length > 0) return move('RUN_VERIFY', 'run_tests', 'UNTESTED_EDITS', selfState.untestedEdits[0]);
   const blocked = board && arr(board.moves).find((m) => m.tool === tool && m.target === target && m.liberties?.available === false);
+  if (blocked) return move('ASK_USER', 'ask_user', `LIBERTY_BLOCKED:${blocked.liberties.blockedReason}`);
   if (h.haste && !VERIFY_TOOLS.has(tool)) return move('RUN_VERIFY', 'run_tests', 'HEART_HASTE');
   if (h.stubborn) return move('SWITCH_STRATEGY', 'search_or_ask', 'HEART_STUBBORN');
   if (h.fear || h.greed) return move('ASK_USER', 'ask_user', 'HEART_FEAR_OR_GREED');
   if (h.glide && tool !== 'read_file') return move('PROBE_READ', 'read_file', 'HEART_GLIDE');
   if (thinkingAudit?.thinkingVerdict === 'REFRAME_BEFORE_ACTING') return move('SWITCH_STRATEGY', 'reframe_or_ask', 'THINKING_WITNESS_REFRAME'); // 无更急迫的五心告警时，思维本身的盲区才转向
-  if (blocked) return move('ASK_USER', 'ask_user', `LIBERTY_BLOCKED:${blocked.liberties.blockedReason}`);
   return pass;
 }
 

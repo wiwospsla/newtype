@@ -11,7 +11,7 @@ const bad = (op, error) => ({ ok: false, error, actionSignal: sig(op, `输入不
  * 各连通分量内从单点起做最小极差凝聚：每次合并并集极差(max z-min z)最小且严格<threshold 的两簇，并列取最小节点编号裁决。
  * 输入 adjacency（n×n 对称非负矩阵）或 edges [[i,j,w]]，加 n 与 s0。
  */
-export function laplacianScaleLift({ adjacency = null, edges = [], n = null, s0 = [], tau = 1, threshold = 1 } = {}) {
+export function laplacianScaleLift(o) { const { adjacency = null, edges = [], n = null, s0 = [], tau = 1, threshold = 1 } = o && typeof o === 'object' ? o : {};
   const sv = Array.isArray(s0) ? s0.map((x) => num(x, NaN)) : [];
   const N = Number.isInteger(n) ? n : Array.isArray(adjacency) ? adjacency.length : sv.length;
   if (!(N >= 1) || sv.length !== N || sv.some((x) => !Number.isFinite(x))) return bad('laplacianScaleLift', 'BAD_S0_OR_SIZE');
@@ -56,7 +56,7 @@ const mm = (A, B) => A.map((row) => B[0].map((_, j) => row.reduce((s, v, k) => s
 const isMat = (M) => Array.isArray(M) && M.length > 0 && M.every((r) => Array.isArray(r) && r.length === M.length && r.every((x) => Number.isFinite(Number(x))));
 
 /** 非交换换序子：[A,B]=AB-BA 的 Frobenius 范数；matrices 或对向量 state 的函数算子均可。范数>eps = 顺序会改变结果，必须固定顺序 */
-export function nonAbelianCommutator({ opA, opB, state = null, eps = 1e-9 } = {}) {
+export function nonAbelianCommutator(o) { const { opA, opB, state = null, eps = 1e-9 } = o && typeof o === 'object' ? o : {};
   let ab; let ba;
   if (typeof opA === 'function' && typeof opB === 'function') {
     if (!Array.isArray(state) || state.some((x) => !Number.isFinite(Number(x)))) return bad('nonAbelianCommutator', 'FUNCTION_OPS_NEED_VECTOR_STATE');
@@ -79,7 +79,7 @@ export function nonAbelianCommutator({ opA, opB, state = null, eps = 1e-9 } = {}
 const dist = (a, b) => { const x = [].concat(a); const y = [].concat(b); return x.length !== y.length ? Infinity : Math.max(0, ...x.map((v, i) => Math.abs(num(v, NaN) - num(y[i], NaN)))); };
 
 /** 反事实商：动作按「结果是否与基线（不做）等价」取商。等价于基线的动作 = 去掉也不影响结果，是冗余步；其余按结果归类 */
-export function counterfactualQuotient({ baseline, actions = [], tol = 1e-9 } = {}) {
+export function counterfactualQuotient(o) { const { baseline, actions = [], tol = 1e-9 } = o && typeof o === 'object' ? o : {};
   const list = Array.isArray(actions) ? actions.filter((a) => a && a.id !== undefined) : [];
   if (baseline === undefined || !list.length) return bad('counterfactualQuotient', 'NEED_BASELINE_AND_ACTIONS');
   const t = Math.max(0, num(tol, 1e-9)); const redundant = []; const classes = [];
@@ -115,7 +115,7 @@ function residualSS(y, basis) {
  * 联合线性+模 p 相位残差周期震荡检测（N≥6）：先对 {1,n} 回归得 R0；R0≤ε → 恒/线性趋势，严格 oscillating:false；
  * 否则对 p∈[2,⌊N/2⌋] 加 p 个相位指示基求 R_p；存在 R_p≤0.15·R0 即判震荡，取 R_p/R0 最小的 p 为 dominantPeriod。另附 R0 残差的实数 DFT 主周期作参考。
  */
-export function spectralCycleDetect(series = [], { epsilon = 1e-9, ratio = 0.15 } = {}) {
+export function spectralCycleDetect(series = [], o) { const { epsilon = 1e-9, ratio = 0.15 } = o && typeof o === 'object' ? o : {};
   const y = Array.isArray(series) ? series.map((x) => num(x, NaN)) : [];
   const N = y.length;
   if (N < 6 || y.some((x) => !Number.isFinite(x))) return bad('spectralCycleDetect', 'NEED_6_FINITE_POINTS');

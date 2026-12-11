@@ -41,7 +41,7 @@ export function measureAgreement(samples = []) {
 }
 
 /** ② 扒皮校准 + 控制门禁：先按多采样一致率与历史胜率压低，再按证据/环境物理封顶，最后给硬动作裁决 */
-export function calibrateSelfConfidence({ verbalConfidence = 0.9, domainHistory = { n: 0, wins: 0 }, agreement = 1, envReady = true, hasVerbatimEvidence = false } = {}) {
+export function calibrateSelfConfidence(o) { const { verbalConfidence = 0.9, domainHistory = { n: 0, wins: 0 }, agreement = 1, envReady = true, hasVerbatimEvidence = false } = o && typeof o === 'object' ? o : {};
   const verbal = clamp01(num(verbalConfidence, 0.9));
   const agree = clamp01(num(agreement, 1));
   const capsApplied = [];
@@ -61,8 +61,8 @@ export function calibrateSelfConfidence({ verbalConfidence = 0.9, domainHistory 
 }
 
 /** ③ Brier 记账：每次「预测置信度 vs 实际成败」追加一条；返回整本账的平均 Brier 与「说很稳却翻车」比例 */
-export function recordCalibrationOutcome(ledger = { records: [] }, { predicted, actual, domain = 'general' } = {}) {
-  if (!Array.isArray(ledger?.records)) ledger.records = [];
+export function recordCalibrationOutcome(ledger, o) { const { predicted, actual, domain = 'general' } = o && typeof o === 'object' ? o : {}; if (!ledger || typeof ledger !== 'object') ledger = {};
+  if (!Array.isArray(ledger.records)) ledger.records = [];
   const p = clamp01(num(predicted, 0.5));
   const hit = actual ? 1 : 0;
   ledger.records.push({ domain: String(domain), predicted: p, actual: Boolean(actual), brier: r4((p - hit) ** 2) });
@@ -73,7 +73,7 @@ export function recordCalibrationOutcome(ledger = { records: [] }, { predicted, 
 }
 
 /** 工程师自我模型 → 各领域校准快照（只读纯计算）：用 domains[*] 里的 n/wins（或 attempts/passes）算历史胜率，再校准一个假想的「嘴上 0.9」 */
-export function snapshotFromSelfModel(selfModel = {}, { verbalConfidence = 0.9, envReady = true } = {}) {
+export function snapshotFromSelfModel(selfModel = {}, o) { const { verbalConfidence = 0.9, envReady = true } = o && typeof o === 'object' ? o : {};
   const domains = selfModel && typeof selfModel.domains === 'object' && selfModel.domains ? selfModel.domains : {};
   const rows = Object.entries(domains).map(([domain, d]) => {
     const n = num(d?.n ?? d?.attempts, 0); const wins = num(d?.wins ?? d?.passes ?? d?.success, 0);
@@ -84,7 +84,7 @@ export function snapshotFromSelfModel(selfModel = {}, { verbalConfidence = 0.9, 
 }
 
 /** Mode B 反模式坍缩检测：不考对错，只测多样度（互异提议数 / 总数）。低于 minDiversity = 变异产生器雷同坍缩，必须升温并松弛假设 */
-export function detectProposerCollapse(proposals = [], { minDiversity = 0.4 } = {}) {
+export function detectProposerCollapse(proposals = [], o) { const { minDiversity = 0.4 } = o && typeof o === 'object' ? o : {};
   const list = arr(proposals);
   const floor = clamp01(num(minDiversity, 0.4));
   if (!list.length) return { ok: true, collapsed: false, diversity: 0, samples: 0, minDiversity: floor, action: 'AWAIT_PROPOSALS' };
@@ -96,7 +96,7 @@ export function detectProposerCollapse(proposals = [], { minDiversity = 0.4 } = 
 const CHANNEL_LABELS = Object.freeze({ read_file: '文件原文(只读)', grep_code: '全仓正则检索', run_node_test: '0/1物理测试裁判', lookup_experience: '历史经验库', query_world_graph: '场景依赖图', pre_act_check: '动作前风险预演', checkpoint_workspace: '多文件事务快照' });
 
 /** 立体自认知：① 我能拿到哪些一手证据通道 ② 此刻盲什么 ③ 怎么补盲 ④ 历史准度封顶后的置信度与硬动作。纯函数，不读盘 */
-export function buildStereoscopicSelfModel({ availableTools = [], hasTests = true, hasSpatialTool = false, hasNetwork = false, userSpecClear = true, domainHistory = { n: 0, wins: 0 }, verbalConfidence = 0.85 } = {}) {
+export function buildStereoscopicSelfModel(o) { const { availableTools = [], hasTests = true, hasSpatialTool = false, hasNetwork = false, userSpecClear = true, domainHistory = { n: 0, wins: 0 }, verbalConfidence = 0.85 } = o && typeof o === 'object' ? o : {};
   const tools = [...new Set(arr(availableTools).map(String))];
   const observableChannels = tools.map((tool) => ({ tool, channel: Object.hasOwn(CHANNEL_LABELS, tool) ? CHANNEL_LABELS[tool] : tool }));
   const hits = [
@@ -115,7 +115,7 @@ export function buildStereoscopicSelfModel({ availableTools = [], hasTests = tru
 }
 
 /** 工具认知 = 外界 ∩ 自认知 的 Affordance + 调用记忆驱动升维/演化（纯函数）：每把工具消除哪个盲区、作用在世界哪个对象；用得好升 L2 经验，连败提重构，没人桥接的盲区发“造新工具”信号 */
-export function evaluateToolCognition({ toolSpecs = [], worldContext = {}, selfModel = null, usageHistory = [] } = {}) {
+export function evaluateToolCognition(o) { const { toolSpecs = [], worldContext = {}, selfModel = null, usageHistory = [] } = o && typeof o === 'object' ? o : {};
   const blinds = arr(selfModel?.blindSpots).map((b) => ({ code: String(b?.code ?? b), meaning: String(b?.meaning ?? '') }));
   const blindSet = new Set(blinds.map((b) => b.code));
   const world = worldContext && typeof worldContext === 'object' ? worldContext : {};
@@ -150,7 +150,7 @@ export function evaluateToolCognition({ toolSpecs = [], worldContext = {}, selfM
 }
 
 /** A/B 双模式同工程并行：A（断言保守）守主干，B（变异提议反坍缩）驱动隔离分支。两者各算各的、互不输入，一边出错也不拖垮另一边 */
-export function runDualModeCalibration({ claimInput = {}, proposerProposals = [], minDiversity = 0.4 } = {}) {
+export function runDualModeCalibration(o) { const { claimInput = {}, proposerProposals = [], minDiversity = 0.4 } = o && typeof o === 'object' ? o : {};
   const guard = (f) => { try { return f(); } catch (e) { return { ok: false, error: String(e?.message ?? e) }; } };
   const mainTrunk = guard(() => calibrateSelfConfidence(claimInput ?? {}));
   const variantBranch = guard(() => detectProposerCollapse(proposerProposals, { minDiversity }));
@@ -161,7 +161,7 @@ export function runDualModeCalibration({ claimInput = {}, proposerProposals = []
 }
 
 /** 开放式自定位（算力 × 模态 × 生态 三根轴）：按客观缺口给「破界动作」而不是只停手；纯函数，只给建议、不执行任何命令 */
-export function assessOpenSelfPosition({ taskComplexity = 0.5, currentModel = 'local', availableModels = [], hostTools = [], modalities = [], missingModalities = [], unknownTools = [], computeBudget = { latencyMs: 5000, maxSteps: 10 }, confidence = 0.5 } = {}) {
+export function assessOpenSelfPosition(o) { const { taskComplexity = 0.5, currentModel = 'local', availableModels = [], hostTools = [], modalities = [], missingModalities = [], unknownTools = [], computeBudget = { latencyMs: 5000, maxSteps: 10 }, confidence = 0.5 } = o && typeof o === 'object' ? o : {};
   const strs = (v) => [...new Set(arr(v).map(String).filter(Boolean))];
   const [have, miss, unknown, tools] = [strs(modalities), strs(missingModalities), strs(unknownTools), strs(hostTools)];
   const complexity = clamp01(num(taskComplexity, 0.5)); const conf = clamp01(num(confidence, 0.5));

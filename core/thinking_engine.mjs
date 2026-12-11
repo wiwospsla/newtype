@@ -19,7 +19,7 @@ export const BREAKER = Object.freeze({
 });
 
 /** maxWordsPerStep：单步解释字数上限；maxStallSteps：允许连续无新证据的步数。 */
-export function createThinkingSession({ maxWordsPerStep = 200, maxStallSteps = 2 } = {}) {
+export function createThinkingSession(o) { const { maxWordsPerStep = 200, maxStallSteps = 2 } = o && typeof o === 'object' ? o : {};
   const hypotheses = [];
   const trajectory = [];
   let currentId = null;
@@ -91,6 +91,7 @@ export function createThinkingSession({ maxWordsPerStep = 200, maxStallSteps = 2
 
 /** 外部复核思维回路健康度；会话不能自己给自己打分。 */
 export function verifyThinkingTrajectory(session) {
+  if (!session || typeof session.getState !== 'function') return { ok: false, error: 'INVALID_SESSION' };
   const st = session.getState();
   const count = (fn) => st.trajectory.filter(fn).length;
   const evidenceSteps = count((s) => s.newEvidence);

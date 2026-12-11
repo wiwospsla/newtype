@@ -1,6 +1,6 @@
 // tools/go_coder_glue.mjs — caged_coder 与围棋棋手闭环(core/go_player_loop.mjs)的胶水：真实工具执行记录 → traceEvents → 自省状态 / 真改下一步
 import { computeSelfState, decideNextMove, reconstructBoardFromTrace } from '../core/go_player_loop.mjs';
-const KIND = { read_file: 'read', edit_file: 'edit', write_file: 'edit', run_node_test: 'test' };
+const KIND = { read_file: 'read', edit_file: 'edit', write_file: 'edit', write_big_code: 'edit', run_node_test: 'test' };
 export function createGoTracker() {
   const events = []; const redirects = []; const edited = new Set();
   return {
@@ -29,7 +29,8 @@ export function createGoTracker() {
         const thinkingAudit = fns.auditOwnThinking({ reasoning: String(msg?.content ?? ''), proposedAction: act, userGoal: String(task ?? ''), traceEvents: events });
         const nextMove = fns.decideNextMove({ board, selfState, proposedAction: act, thinkingAudit });
         Object.assign(traceRow, { goNextMove: nextMove, thinkingVerdict: thinkingAudit.thinkingVerdict, ...(thinkingAudit.thinkingVerdict === 'CLEAR' ? {} : { thinkingAudit }) });
-        return nextMove.altered && nextMove.reason === 'THINKING_WITNESS_REFRAME' ? `[GO_PLAYER:THINKING_WITNESS_REFRAME] 思维自省发现盲区，先改眼再动手：${thinkingAudit.suggestedReframe}` : null;
+        if (!nextMove.altered) return null;
+        return nextMove.reason === 'THINKING_WITNESS_REFRAME' ? `[GO_PLAYER:THINKING_WITNESS_REFRAME] 思维自省发现盲区，先改眼再动手：${thinkingAudit.suggestedReframe}` : `[GO_PLAYER:${nextMove.reason}] 自省改道：原动作 ${act.tool ?? ''}${act.target ? ' ' + act.target : ''} 先不执行，改为 ${nextMove.tool}${nextMove.target ? ' ' + nextMove.target : ''}（${nextMove.actionType}）`;
       } catch { return null; }
     },
     snap(step) {

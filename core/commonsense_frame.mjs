@@ -51,7 +51,7 @@ function gatherViews(utterance, views, userProfile, projectLayout) {
   return all.filter((v) => v.claim);
 }
 
-export function inferImplicature({ utterance = '', views = [], userProfile = {}, projectLayout = {} } = {}) {
+export function inferImplicature(o) { const { utterance = '', views = [], userProfile = {}, projectLayout = {} } = o && typeof o === 'object' ? o : {};
   const u = text(utterance);
   const byClaim = new Map();
   for (const v of gatherViews(u, views, userProfile, projectLayout)) {

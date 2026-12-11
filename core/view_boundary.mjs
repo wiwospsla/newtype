@@ -15,7 +15,7 @@ const DEFAULT_SIGNAL = Object.freeze({
 });
 
 /** 定义一张视图的适用边界。validRanges 形如 { 键: [下限, 上限] }；onExit[zone] 可覆盖该区的动作信号 */
-export function defineViewBoundary({ id, validRanges = {}, requiredTags = [], forbiddenTags = [], freshnessTtlMs = 300000, onExit = {} } = {}) {
+export function defineViewBoundary(o) { const { id, validRanges = {}, requiredTags = [], forbiddenTags = [], freshnessTtlMs = 300000, onExit = {} } = o && typeof o === 'object' ? o : {};
   const ranges = {};
   for (const [k, r] of Object.entries(validRanges && typeof validRanges === 'object' ? validRanges : {})) {
     if (k === '__proto__' || !Array.isArray(r)) continue;
@@ -43,7 +43,7 @@ function buildSignal(boundary, zone, marginToEdge, violated) {
  * 把状态定位到四区之一。优先级：过期 > 越界 > 贴边 > 域内。
  * marginToEdge ∈ [0,1]：各数值键到最近边界的距离 / 半宽，与新鲜度余量 (1 - 年龄/ttl) 取最小；越界与过期恒为 0。
  */
-export function locateInBoundary(boundary, state = {}, { nowMs = Date.now(), observedAtMs = nowMs } = {}) {
+export function locateInBoundary(boundary, state, o) { state = state && typeof state === 'object' ? state : {}; const { nowMs = Date.now(), observedAtMs = nowMs } = o && typeof o === 'object' ? o : {};
   const b = boundary && typeof boundary === 'object' && boundary.validRanges ? boundary : defineViewBoundary(boundary ?? {});
   const s = state && typeof state === 'object' ? state : {};
   const now = Number(nowMs); const seen = Number(observedAtMs);

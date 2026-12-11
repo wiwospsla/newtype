@@ -12,7 +12,7 @@ const edgeKey = (a, b, l) => `${a}\u0000${b}\u0000${str(l)}`;
  * 函子桥迁移：把源领域 C 的做法经 F 迁到目标领域 D。source/target = { objects:[], morphisms:[{from,to,label}] }，mapping = { 源对象: 目标对象 }。
  * 检查：对象全有像；每条源态射的像 F(a)→F(b) 在目标里有同名态射（保结构）；源里可复合的 a→b→c 若有 a→c，像也必须有 F(a)→F(c)（保复合）。
  */
-export function functorialBridgeMigrate({ source = {}, target = {}, mapping = {} } = {}) {
+export function functorialBridgeMigrate(o) { const { source = {}, target = {}, mapping = {} } = o && typeof o === 'object' ? o : {};
   const sObj = arr(source.objects).map(str).filter(Boolean); const tObj = new Set(arr(target.objects).map(str));
   const F = mapOf(mapping);
   if (!sObj.length || !tObj.size) return bad('functorialBridgeMigrate', 'NEED_SOURCE_AND_TARGET_OBJECTS');
@@ -41,7 +41,7 @@ export function functorialBridgeMigrate({ source = {}, target = {}, mapping = {}
 }
 
 /** 负空间反演：该出现却缺席的东西本身是信号。universe=应有项（可带 weights），present=实际出现项；按权重降序给出最值得补查的缺席项 */
-export function negativeSpaceInvert({ universe = [], present = [], weights = {}, top = 5 } = {}) {
+export function negativeSpaceInvert(o) { const { universe = [], present = [], weights = {}, top = 5 } = o && typeof o === 'object' ? o : {};
   const U = [...new Set(arr(universe).map(str).filter(Boolean))];
   if (!U.length) return bad('negativeSpaceInvert', 'NEED_UNIVERSE');
   const P = new Set(arr(present).map(str)); const w = mapOf(weights);
@@ -56,7 +56,7 @@ export function negativeSpaceInvert({ universe = [], present = [], weights = {},
 }
 
 /** 双联想混合：两个互不相干的框架，共享特征 = 泛型空间(桥)，各自独有特征两两配对成候选新点子；无桥时诚实标 bridgeless */
-export function bisociateBlend({ frameA = {}, frameB = {}, maxIdeas = 6 } = {}) {
+export function bisociateBlend(o) { const { frameA = {}, frameB = {}, maxIdeas = 6 } = o && typeof o === 'object' ? o : {};
   const fa = [...new Set(arr(frameA.features).map(str).filter(Boolean))]; const fb = [...new Set(arr(frameB.features).map(str).filter(Boolean))];
   if (!fa.length || !fb.length) return bad('bisociateBlend', 'NEED_FEATURES_ON_BOTH_FRAMES');
   const sb = new Set(fb); const sa = new Set(fa);
@@ -79,7 +79,7 @@ const hOf = (w, hmap) => { const v = Number(hmap.has(worldId(w)) ? hmap.get(worl
  * E 可为：函数 world→bool / id 列表（即 [E]）/ {键:值} 匹配对象。A=U∩[E]。
  * revised=min_ρ(A)（优先 A∩W，空则取 A 中固着度最高层）；anomaly=(A 为空)；contracted=W∪min_ρ(U\A)；auditTopEntrenched=argmax_{w∈W} h(w)（并列取最小 id）。
  */
-export function couplePossibleWorlds({ universe = [], current = [], entrenchment = {}, evidence } = {}) {
+export function couplePossibleWorlds(o) { const { universe = [], current = [], entrenchment = {}, evidence } = o && typeof o === 'object' ? o : {};
   const U = arr(universe).filter((w) => worldId(w)); const hmap = new Map(Object.entries(entrenchment && typeof entrenchment === 'object' ? entrenchment : {}));
   if (!U.length || evidence === undefined || evidence === null) return bad('couplePossibleWorlds', 'NEED_UNIVERSE_AND_EVIDENCE');
   const ids = new Set(U.map(worldId)); const W = new Set(arr(current).map(worldId).filter((x) => ids.has(x)));
