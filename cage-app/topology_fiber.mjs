@@ -209,7 +209,7 @@ function scanDynamicNodes(files, kinds, text) {
 }
 
 const movGroup = (ids, kindOf) => { const o = Object.fromEntries(MOVABLE_KINDS.map((k) => [k, []])); for (const id of [...ids].sort()) (o[kindOf.get(id)] ??= []).push(id); return o; };
-function movFrozen(root) {
+export function movFrozen(root) {
   try { const out = new Set(); const walkJ = (v) => { if (typeof v === 'string') out.add(movNorm(v)); else if (Array.isArray(v)) v.forEach(walkJ); else if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) { out.add(movNorm(k)); walkJ(x); } } }; walkJ(JSON.parse(fs.readFileSync(path.join(root, 'gates', 'frozen.json'), 'utf8'))); return out; } catch (e) { if (e?.code === 'ENOENT') return new Set(); return noteFault('topology_fiber.frozen', e, new Set()); }
 }
 

@@ -31797,5 +31797,59 @@
     "contentHash": "8cbdf7879273",
     "schemaVersion": 1,
     "ts": "2026-12-11T07:28:06.503Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/spiderweb_host.mjs:60:function tensionFilesOf(root, dataDir = null) { // 跨视角冲突涉及的文件（30s 缓存，扫描失败只登记故障不拦趋势）",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "814ea1aa4cea",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T07:47:21.041Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：357:function tensionFilesOf(root, dataDir = null) { // 跨视角冲突涉及的文件（30s 缓存，扫描失败只登记故障不拦趋势）",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0800d5dccb7d",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T07:48:52.964Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：SyntaxError: Identifier 'tensionCache' has already been declared",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "471080911d00",
+    "schemaVersion": 1,
+    "ts": "2026-12-11T07:49:14.734Z"
   }
 ]

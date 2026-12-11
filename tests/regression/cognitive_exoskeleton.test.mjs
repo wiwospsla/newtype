@@ -14,7 +14,7 @@ import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings }
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 import { createSpiderwebHost, detectMotionTrends, parseCoChange } from '../../cage-app/spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from '../../cage-app/governor_forecast.mjs';
-import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge } from '../../cage-app/multiscale_navigator.mjs';
+import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge, lassoFocusSurface } from '../../cage-app/multiscale_navigator.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -546,5 +546,43 @@ test('真实 HTTP：GET /api/topology/pyramid 与 POST /api/topology/navigate �
     assert.equal(nj.ok, true); assert.equal(nj.readOnly, true); assert.ok(nj.vCyclePath.length > 0); assert.ok(nj.bearingFrom.found && nj.bearingTo.found);
     assert.equal((await (await post({ from: 'core/ucb_ranker.mjs' })).json()).ok, true);
     assert.equal((await post({})).status, 400); assert.equal((await post({ from: 'nope/none.xyz' })).status, 400);
+  });
+});
+
+test('lassoFocusSurface(ROOT, focus)：连点圈面含 lassoNodes/connectingBridges/redFlags（冻结 core/world_facade.mjs 必标 critical）/pauseCheckpoints/surfaceProgress，纯只读', () => {
+  const r = lassoFocusSurface(ROOT, { points: ['core/world_facade.mjs', 'cage-app/proxy.mjs'], zoom: 'focus' });
+  assert.equal(r.ok, true); assert.equal(r.readOnly, true); assert.equal(r.zoom, 'focus');
+  assert.ok(r.lassoNodes.length >= 2 && r.lassoNodes.some((n) => n.id === 'core/world_facade.mjs' && n.role === 'seed'));
+  assert.equal(r.connectingBridges.length, 1); assert.deepEqual([r.connectingBridges[0].from, r.connectingBridges[0].to], ['core/world_facade.mjs', 'cage-app/proxy.mjs']); assert.ok(r.connectingBridges[0].path.length >= 2);
+  const frozen = r.redFlags.find((f) => f.node === 'core/world_facade.mjs' && f.kind === 'FROZEN_FILE'); assert.ok(frozen); assert.equal(frozen.severity, 'critical');
+  for (const f of r.redFlags) { assert.ok(['critical', 'high', 'medium'].includes(f.severity)); assert.ok(f.reasons.length >= 1 && f.layer); }
+  const pause = r.pauseCheckpoints.find((p) => p.atNode === 'core/world_facade.mjs'); assert.ok(pause); assert.ok(pause.whyPause && pause.requiredCheckBeforeResume);
+  assert.equal(r.surfaceProgress.totalInLasso, r.lassoNodes.length); assert.equal(r.surfaceProgress.shouldPause, true); assert.equal(r.surfaceProgress.verifiedCount, 0);
+  assert.ok(r.contextShell.length > 0 && r.contextShell.every((id) => !r.lassoNodes.some((n) => n.id === id)));
+  const bad = lassoFocusSurface(ROOT, { points: [] }); assert.equal(bad.ok, false); assert.match(bad.error, /points/);
+  assert.deepEqual(lassoFocusSurface(ROOT, { points: ['no/such.mjs', 'core/world_facade.mjs'] }).unknownPoints, ['no/such.mjs']);
+});
+
+test('lassoFocusSurface：local 不带上下文壳与全局锚点，global 含 globalAnchorHubs；红标节点放进 verifiedNodes 后 progressRatio 上升、remainingRedFlags 下降、暂停卡点消失', () => {
+  const pts = ['core/world_facade.mjs', 'cage-app/proxy.mjs'];
+  const loc = lassoFocusSurface(ROOT, { points: pts, zoom: 'local', radius: 3 }); const glo = lassoFocusSurface(ROOT, { points: pts, zoom: 'global' }); const foc = lassoFocusSurface(ROOT, { points: pts, zoom: 'focus' });
+  assert.equal(loc.radius, 1); assert.deepEqual(loc.contextShell, []); assert.deepEqual(loc.globalAnchorHubs, []);
+  assert.ok(glo.globalAnchorHubs.length > 0 && glo.globalAnchorHubs.every((h) => h.id && ['L1', 'L2'].includes(h.tier) && h.covers >= 1)); assert.deepEqual(glo.contextShell, []);
+  assert.deepEqual(foc.globalAnchorHubs, []); assert.ok(foc.contextShell.length > 0); assert.notEqual(loc.lassoNodes.length, foc.lassoNodes.length + foc.contextShell.length);
+  const reds = [...new Set(foc.redFlags.map((f) => f.node))]; assert.ok(reds.length >= 2);
+  const done = lassoFocusSurface(ROOT, { points: pts, zoom: 'focus', verifiedNodes: reds });
+  assert.ok(done.surfaceProgress.progressRatio > foc.surfaceProgress.progressRatio); assert.ok(done.surfaceProgress.remainingRedFlags < foc.surfaceProgress.remainingRedFlags);
+  assert.equal(done.surfaceProgress.remainingRedFlags, 0); assert.equal(done.surfaceProgress.clearedRedFlags, reds.length); assert.equal(done.surfaceProgress.shouldPause, false); assert.deepEqual(done.pauseCheckpoints, []); assert.equal(done.surfaceProgress.nextRedFlag, null);
+  const part = lassoFocusSurface(ROOT, { points: pts, zoom: 'focus', verifiedNodes: ['core/world_facade.mjs'] }); assert.ok(!part.pauseCheckpoints.some((p) => p.atNode === 'core/world_facade.mjs')); assert.equal(part.surfaceProgress.clearedRedFlags, 1);
+});
+
+test('真实 HTTP：POST /api/governor/lasso 返回 200 且含标红/暂停/进度；空 points、非数组 points、全部未知点均 400', async () => {
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/governor/lasso`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const ok = await post({ points: ['core/world_facade.mjs', 'cage-app/proxy.mjs'], zoom: 'focus' }); assert.equal(ok.status, 200); const j = await ok.json();
+    assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.ok(j.lassoNodes.length > 0 && j.connectingBridges.length === 1); assert.ok(j.redFlags.some((f) => f.node === 'core/world_facade.mjs' && f.kind === 'FROZEN_FILE')); assert.ok(j.pauseCheckpoints.length > 0); assert.equal(j.surfaceProgress.shouldPause, true);
+    const g = await (await post({ points: ['cage-app/proxy.mjs'], zoom: 'global' })).json(); assert.ok(g.globalAnchorHubs.length > 0);
+    for (const bad of [{ points: [] }, { points: 'cage-app/proxy.mjs' }, {}, { points: ['no/such/file.mjs'] }]) assert.equal((await post(bad)).status, 400);
+    const ui = await (await fetch(`${base}/metrics`)).text(); assert.ok(ui.includes('/api/governor/lasso') && ui.includes('连点圈面'));
   });
 });

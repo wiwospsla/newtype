@@ -93,6 +93,14 @@
     <div class="grid"><div class="card"><b>最可能改动 / 出事的节点</b><div id="fcHot" style="display:grid;gap:6px;margin-top:6px"></div></div>
       <div class="card"><b>最可能的故障模式</b><div id="fcModes" style="display:grid;gap:6px;margin-top:6px"></div></div></div>
     <div class="card"><b>5 层混合搜 Bug 蓝图</b><div id="fcBlue" style="display:grid;gap:6px;margin-top:6px"></div></div>
+    <div class="card"><b>🔍 局部/放大连点圈面（标红 · 暂停 · 进度）</b>
+      <div class="row" style="margin-top:8px"><input type="text" id="lPoints" maxlength="800" value="cage-app/proxy.mjs,core/cognitive_exoskeleton.mjs" aria-label="连点节点（逗号分隔）" />
+        <select id="lZoom" aria-label="缩放档位"><option value="local">local 局部放大</option><option value="focus" selected>focus 聚焦带上下文</option><option value="global">global 全局拉远</option></select>
+        <button type="button" class="primary" id="btnLasso">连点圈面</button></div>
+      <div class="s" id="lMeta">输入 1 个或多个节点，点「连点圈面」。暂停 = 高危红标前停下核对，不是停工。</div>
+      <div class="bar" id="lBarWrap" role="img" aria-label="圈面进度 0%"><i id="lBar" style="width:0%"></i></div>
+      <div id="lPause" style="display:grid;gap:6px;margin-top:8px"></div>
+      <div id="lFlags" style="display:grid;gap:6px;margin-top:8px"></div></div>
   </section>
   <section role="tabpanel" id="panel-raw" aria-labelledby="tab-raw" hidden>
     <div class="card"><div class="row" style="justify-content:space-between"><b>原始监控文本（给 Grafana / 运维工具抓取用）</b>
@@ -176,6 +184,20 @@ function renderForecast() {
   fill($('fcModes'), (p.nextLikelyFailureModes || []).filter((m) => hit(q, m.mode, m.evidence, m.guard)).map((m) => el('div', 'item', null, el('h4', '', m.mode, el('b', m.likelihood >= 0.6 ? 'bad' : m.likelihood >= 0.35 ? 'warn' : 'ok', pct(m.likelihood) + '%')), el('div', 'muted', '证据：' + m.evidence), el('div', '', '防护：' + m.guard))), '暂无故障模式预测');
   fill($('fcBlue'), (c.bugHuntBlueprint || []).map((b) => el('div', 'item', null, el('h4', '', b.name), b.focus?.length ? el('div', 'muted', '聚焦：' + b.focus.join('、')) : null, el('div', '', b.action))), '无蓝图');
 }
+const SEV = { critical: ['bad', '致命'], high: ['bad', '高危'], medium: ['warn', '中危'] };
+function renderLasso(r) {
+  const sp = r.surfaceProgress || {}, ratio = sp.totalInLasso ? sp.verifiedCount / sp.totalInLasso : 0;
+  $('lMeta').textContent = (r.summary || '—') + ' · 已核验 ' + (sp.verifiedCount ?? 0) + '/' + (sp.totalInLasso ?? 0) + ' · 红标已清 ' + (sp.clearedRedFlags ?? 0) + '/' + (sp.redFlagCount ?? 0) + (r.unknownPoints?.length ? ' · 不在蛛网内：' + r.unknownPoints.join('、') : '');
+  $('lBar').style.width = pct(ratio) + '%'; $('lBarWrap').setAttribute('aria-label', '圈面进度 ' + pct(ratio) + '%');
+  fill($('lPause'), (r.pauseCheckpoints || []).map((p) => el('div', 'item', null, el('h4', '', '⏸ 暂停卡点：' + p.atNode, el('span', 'tag ' + SEV[p.severity][0], SEV[p.severity][1])), el('div', '', '为何暂停：' + p.whyPause), el('div', 'muted', '放行前必须：' + p.requiredCheckBeforeResume))), '✓ 当前没有需要暂停核对的高危红标');
+  fill($('lFlags'), (r.redFlags || []).map((f) => { const s = SEV[f.severity] || SEV.medium; return el('div', 'item', null, el('h4', '', '🚩 ' + f.node, el('span', 'tag ' + s[0], s[1]), el('span', 'tag info', f.kind), el('span', 'muted', (f.layer === 'wall' ? '泡壁' : '泡内') + (f.cleared ? ' · 已核验' : ''))), el('div', 'muted', (f.reasons || []).join('；'))); }), '圈内没有红标');
+}
+async function runLasso() {
+  const btn = $('btnLasso'), points = $('lPoints').value.split(',').map((s) => s.trim()).filter(Boolean); btn.disabled = true; btn.textContent = '圈面中…';
+  try { renderLasso(await getJson('/api/governor/lasso', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ points, zoom: $('lZoom').value }) })); }
+  catch (e) { $('lMeta').textContent = '连点圈面失败：' + (e?.message || e); }
+  finally { btn.disabled = false; btn.textContent = '连点圈面'; }
+}
 const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); };
 
 let topoBusy = false;
@@ -202,7 +224,7 @@ const TABS = ['flow', 'trends', 'forecast', 'raw'];
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role=tab]'); if (t) selectTab(t.id.slice(4)); });
 $('tabs').addEventListener('keydown', (e) => { const i = TABS.findIndex((n) => 'tab-' + n === document.activeElement.id); if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return; e.preventDefault(); selectTab(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]); });
 $('btnRefresh').addEventListener('click', () => { refreshMetrics(); refreshTopo(); });
-$('btnForecast').addEventListener('click', runForecast);
+$('btnForecast').addEventListener('click', runForecast); $('btnLasso').addEventListener('click', runLasso);
 $('uText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runForecast(); });
 $('fFilter').addEventListener('input', renderFlow); $('tFilter').addEventListener('input', renderTrends); $('fcFilter').addEventListener('input', renderForecast);
 refreshMetrics(); refreshTopo();
