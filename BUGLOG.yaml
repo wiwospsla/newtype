@@ -1,0 +1,41 @@
+# BUGLOG.yaml — 防复发红线台账（纯文本 YAML 子集：顶层 bugs: 列表，每条 "- id:" 起头，其后 "key: value"，值可用双引号）
+# 规矩：修复必须带 repro（失败复现测试）；gate 指明由哪一级门禁守住（l0 提交前 / l1 CI / l2 发布）。
+# 解析器：gates/buglog.mjs（零依赖）。冻结文件要走 FROZEN_UPDATE=1 逃生流程，必须在这里有 file: 指向它的条目。
+bugs:
+  - id: BUG-2026-1211-001
+    class: ghost-doc
+    status: fixed
+    repro: tests/world_state_no_ghost_docs.test.mjs
+    invariant: "NEWTYPE_4ROLE_WORKFLOW.md 引用的顶层 .md 文件必须在仓库和发布 tar 包中真实存在且非空"
+    gate: l0
+  - id: BUG-2026-1211-002
+    class: corrupt-overwrite
+    status: fixed
+    repro: tests/regression/anti_recurrence_gates.test.mjs
+    invariant: "loadClosureLedger 读到损坏文件后，saveClosureLedger 必须拒绝覆写且磁盘原文件字节 100% 不变"
+    gate: l1
+  - id: BUG-2026-1211-003
+    class: frozen-deadlock
+    status: fixed
+    repro: tests/regression/anti_recurrence_gates.test.mjs
+    invariant: "冻结文件门禁必须支持 FROZEN_UPDATE=1 + BUGLOG 关联条目的受控哈希更新逃生流程，绝不永久锁死合法修复"
+    gate: l2
+  - id: BUG-2026-1211-004
+    class: auth-bypass
+    status: fixed
+    repro: tests/charter_v1_bug_regressions.test.mjs
+    invariant: "sheaf_glue.checkGlueWithBridges 强制 verify:true，禁止调用方传 verify:false 绕过签章"
+    gate: l1
+  - id: BUG-2026-1211-005
+    class: invariant-breach
+    status: fixed
+    repro: tests/charter_v1_bug_regressions.test.mjs
+    invariant: "living_world_atlas.tickAtlas 涌现节点 u 必须严格 >= U_FLOOR(0.45)"
+    gate: l1
+  - id: BUG-2026-1211-006
+    class: frozen-debt
+    status: open
+    file: core/world_facade.mjs
+    severity: P2
+    invariant: "seedRanker 应在 policy_snapshot 更新后刷新、thinkingSession 应跨调用累积，需通过 FROZEN_UPDATE=1 逃生流程专项改造"
+    gate: l2

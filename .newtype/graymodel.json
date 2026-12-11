@@ -2,7 +2,7 @@
   "schema": "newtype.graymodel/1",
   "mode": "existing_repo",
   "goal": "newtype 3 动词极简门面",
-  "createdAt": "2026-12-11T00:01:56.885Z",
+  "createdAt": "2026-12-11T00:31:54.684Z",
   "blueprint": {
     "entities": [
       {
@@ -101,16 +101,16 @@
   },
   "sorryHoles": 0,
   "orphans": [
+    "gates/l0_precommit.mjs",
+    "gates/l1_ci.mjs",
+    "gates/l2_release.mjs",
     "tools/_probe_gate_once.mjs",
     "tools/_probe_taboos.mjs",
     "tools/act_guard.mjs",
     "tools/agent_portability.mjs",
     "tools/benchmark_ab_repro.mjs",
     "tools/coder_brief_plugins.mjs",
-    "tools/coder_microkernel_sources.mjs",
-    "tools/ds_audit_cycle.mjs",
-    "tools/export_dsh_bridge.mjs",
-    "tools/forge_specialist.mjs"
+    "tools/coder_microkernel_sources.mjs"
   ],
   "acceptance": [
     "npm test"

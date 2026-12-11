@@ -123,7 +123,7 @@ export function tickAtlas(atlas, { now = Date.now(), uncertaintyThreshold = 0.45
       }
       const conflict = refuted(nA) !== refuted(nB) && ((nA.action !== '' && nA.action === nB.action) || shared.some((c) => hasTag(nA, c) && hasTag(nB, c)));
       const w = (atlas.worlds[dE] ??= { nodes: {} });
-      const d = w.nodes[eid]?.epistemic.d ?? 0;
+      const d = Math.min(w.nodes[eid]?.epistemic?.d ?? 0, r6(1 - U_FLOOR)); // 夹住旧 d，保证新涌现节点 u >= U_FLOOR
       const b = Math.min(Math.floor(Math.min(nA.reliability, nB.reliability) * CALICO_OVERLAP_DISCOUNT * 1e6) / 1e6, r6(1 - U_FLOOR - d)); // 向下取整：绝不因舍入越过打折线
       const e = { id: eid, domain: dE, label: `${nA.label}×${nB.label}`, pre: shared, action: nA.action || nB.action, post: uniq([...nA.post, ...nB.post]), tags: uniq([...shared, 'emergent']),
         sourceTier: 'guess', provenance: 'emergent_overlap', epistemic: opinion(b, d), extendability: r6((nA.extendability + nB.extendability) / 2),

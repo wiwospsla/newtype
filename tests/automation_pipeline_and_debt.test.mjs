@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAuditPayload, runDsAuditCycle, readApiKey, parseArgs } from '../tools/ds_audit_cycle.mjs';
-import { verifyExtractedRelease, RULE_DOCS, parseArgs as gateArgs } from '../tools/release_gate.mjs';
+import { verifyExtractedRelease, RULE_DOCS, GATE_FILES, parseArgs as gateArgs } from '../tools/release_gate.mjs';
 import { projectPurposePotential } from '../core/mental_simulator.mjs';
 import { recordDecisionA, runReviewB } from '../core/ab_loop.mjs';
 
@@ -76,6 +76,8 @@ test('⑤ verifyExtractedRelease：缺任一规则 md / 为空必红，齐全必
   assert.equal(verifyExtractedRelease(d).ok, false);
   for (const f of RULE_DOCS) fs.writeFileSync(path.join(d, f), '# rule');
   fs.writeFileSync(path.join(d, 'package.json'), '{}');
+  assert.deepEqual(verifyExtractedRelease(d).missing.map((m) => m.file), GATE_FILES, '缺 BUGLOG/L0/L2 门禁文件必红');
+  for (const f of GATE_FILES) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), 'x'); }
   assert.deepEqual(verifyExtractedRelease(d), { ok: true, missing: [] });
   for (const f of RULE_DOCS) {
     const bak = fs.readFileSync(path.join(d, f));
@@ -134,6 +136,7 @@ test('⑩ release_gate 源码不含 shell:true / shell: process.platform；verif
   assert.equal(r.ok, false);
   assert.ok(r.missing.some((m) => m.file === 'package.json' && m.reason === 'MISSING'));
   fs.writeFileSync(path.join(d, 'package.json'), '{}');
+  for (const f of GATE_FILES) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), 'x'); }
   assert.equal(verifyExtractedRelease(d).ok, true);
 });
 
@@ -157,4 +160,24 @@ test('⑫ mental_simulator：10 级前置链被截断时 unresolved 非空', asy
   const { paths } = derivePathsFromWorld({ worldNodes, goalPosts: ['f9'], knownFacts: [] });
   assert.ok(paths[0].steps.length <= 9);
   assert.ok(paths[0].unresolved.length > 0, '截断后不能静默丢前置');
+});
+
+import { parseReflectRules, applyReflectRules } from '../tools/ds_audit_cycle.mjs';
+
+test('⑦ buildAuditPayload 的 user 强制要求必要三节；system 仍仅章程', () => {
+  const p = buildAuditPayload(fixtureRoot(), ['core/a.mjs']);
+  assert.equal(p.system, 'CHARTER-ONLY-SYSTEM');
+  for (const s of ['一、逐行评测代码/项目', '二、说出来开发者 AI 的问题', '三、设计/迭代审计流程']) assert.ok(p.user.includes(s), s);
+  assert.ok(p.user.includes('export const a = 1;'));
+});
+
+test('⑧ --apply-rules：解析自省两条规则并不重复地追加进两份铁则文件', () => {
+  assert.equal(parseArgs(['--apply-rules']).applyRules, true);
+  const root = fixtureRoot();
+  fs.writeFileSync(path.join(root, 'PROGRAMMER_IRON_LAWS.md'), '1. old\n');
+  const txt = '1. **给自己（审计官）**：规则甲必须遵守。\n2. **给开发者**：规则乙必须遵守。';
+  assert.deepEqual(parseReflectRules(txt), { auditor: '规则甲必须遵守。', developer: '规则乙必须遵守。' });
+  assert.deepEqual(applyReflectRules(root, txt), { auditor: true, developer: true });
+  assert.deepEqual(applyReflectRules(root, txt), { auditor: false, developer: false });
+  assert.match(fs.readFileSync(path.join(root, 'PROGRAMMER_IRON_LAWS.md'), 'utf8'), /2\. 规则乙必须遵守。/);
 });

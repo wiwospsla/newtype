@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "note": "每项=该门禁最近一次被真实构造出红状态并确认报红的时间；验证方式即对应测试用例",
+  "l0_ghost_docs": { "lastRedAt": "2026-12-11T00:21:05.000Z", "method": "tests/regression/anti_recurrence_gates.test.mjs 在临时目录夹具上构造并断言必红：WORKFLOW 引用 GHOST.md 不存在 / EMPTY.md 为空 → runL0Checks ok:false（用例④）" },
+  "l0_placeholder": { "lastRedAt": "2026-12-11T00:21:05.000Z", "method": "tests/regression/anti_recurrence_gates.test.mjs 在临时目录夹具上构造并断言必红：core/a.mjs 含 ?? ['domain:x'] → runL0Checks 报 core/a.mjs:1（用例④）" },
+  "l1_corrupt_save": { "lastRedAt": "2026-12-11T00:21:05.000Z", "method": "tests/regression/anti_recurrence_gates.test.mjs 在临时目录夹具上构造并断言必红：损坏账本 saveClosureLedger 返回 REFUSE_OVERWRITE_CORRUPT 且字节不变（用例①）" },
+  "l2_frozen_hash": { "lastRedAt": "2026-12-11T00:21:05.000Z", "method": "tests/regression/anti_recurrence_gates.test.mjs 在临时目录夹具上构造并断言必红：改 facade 后 runL2FrozenCheck 报 FROZEN_HASH_MISMATCH；注入 open+P1 报 FROZEN_P1_DEBT_BLOCKED（用例②③）" }
+}

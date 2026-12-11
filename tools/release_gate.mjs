@@ -8,8 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TAR = path.join(path.dirname(ROOT), 'newtype_release.tar.gz');
+export const GATE_FILES = ['BUGLOG.yaml', 'gates/l0_precommit.mjs', 'gates/l2_release.mjs'];
 export const RULE_DOCS = ['AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md'];
-const GATES = [['npm', ['run', 'audit:arch']], ['npm', ['run', 'bench:load']], ['npm', ['test']], ['npm', ['run', 'bench:ab']]];
+const GATES = [['node', ['gates/l0_precommit.mjs']], ['node', ['gates/l2_release.mjs']], ['npm', ['run', 'audit:arch']], ['npm', ['run', 'bench:load']], ['npm', ['test']], ['npm', ['run', 'bench:ab']]];
 const KEEP = new Set(['.git', '.gitignore']);
 
 /** 世界状态强检：3 个规则 .md 必须真实存在且非空。返回 { ok, missing:[{file,reason}] }，不抛错 */
@@ -20,6 +21,13 @@ export function verifyExtractedRelease(repoDir) {
       const st = fs.statSync(path.join(repoDir, f));
       if (!st.isFile()) missing.push({ file: f, reason: 'NOT_A_FILE' });
       else if (st.size === 0 || !fs.readFileSync(path.join(repoDir, f), 'utf8').trim()) missing.push({ file: f, reason: 'EMPTY' });
+    } catch { missing.push({ file: f, reason: 'MISSING' }); }
+  }
+  for (const f of GATE_FILES) {
+    try {
+      const st = fs.statSync(path.join(repoDir, f));
+      if (!st.isFile()) missing.push({ file: f, reason: 'NOT_A_FILE' });
+      else if (st.size === 0) missing.push({ file: f, reason: 'EMPTY' });
     } catch { missing.push({ file: f, reason: 'MISSING' }); }
   }
   try {

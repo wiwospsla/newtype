@@ -1,0 +1,83 @@
+// gates/l2_release.mjs — L2 发布门禁：冻结文件哈希（含 FROZEN_UPDATE 逃生流程）+ 冻结 P1 债 + 行数上限（零依赖）
+// 独立运行：node gates/l2_release.mjs；导出 runL2FrozenCheck / runL2Checks 供测试调用。
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readBuglog } from './buglog.mjs';
+
+const LINE_LIMITS = [['cage-app/proxy.mjs', (n) => n < 1730, '< 1730'], ['core/storage_runtime.mjs', (n) => n <= 220, '<= 220']];
+const sha256File = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const norm = (p) => path.posix.normalize(String(p ?? '').replace(/\\/g, '/')).replace(/^\.\//, '');
+
+function loadFrozen(rootDir) {
+  const f = path.join(rootDir, 'gates', 'frozen.json');
+  try {
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!j || typeof j !== 'object' || !j.files || typeof j.files !== 'object' || Array.isArray(j.files)) return { error: 'FROZEN_MANIFEST_INVALID', file: f };
+    return { file: f, data: j };
+  } catch (e) { return { error: e?.code === 'ENOENT' ? 'FROZEN_MANIFEST_MISSING' : 'FROZEN_MANIFEST_INVALID', file: f }; }
+}
+
+/**
+ * 冻结检查。返回 { ok, error?, ... }。
+ * 顺序：① 清单可读 ② BUGLOG 可读 ③ 冻结 P1 债（status:open + severity:P1 + file 指向冻结文件）直接红 ④ 逐文件校验 sha256；
+ * 不匹配时仅当 env.FROZEN_UPDATE==='1' 且 BUGLOG 有 status:open 且 file: 指向该文件的条目才更新清单哈希并 { ok:true, updated:true }。
+ */
+export function runL2FrozenCheck(rootDir, { env = process.env } = {}) {
+  const fr = loadFrozen(rootDir);
+  if (fr.error) return { ok: false, error: fr.error, file: fr.file };
+  const bugs = readBuglog(rootDir);
+  if (bugs === null) return { ok: false, error: 'BUGLOG_MISSING' };
+  const names = Object.keys(fr.data.files).map(norm);
+  const debt = bugs.filter((b) => b.status === 'open' && b.severity === 'P1' && names.includes(norm(b.file ?? '')));
+  if (debt.length) return { ok: false, error: 'FROZEN_P1_DEBT_BLOCKED', bugIds: debt.map((b) => b.id), message: '冻结文件上挂着未修的 P1 缺陷，不许用冻结保护它' };
+  const mismatched = [];
+  for (const name of Object.keys(fr.data.files)) {
+    const p = path.join(rootDir, norm(name));
+    let actual = null; try { actual = sha256File(p); } catch { /* 缺失按不匹配处理 */ }
+    if (actual !== fr.data.files[name]?.sha256) mismatched.push({ file: name, expected: fr.data.files[name]?.sha256, actual });
+  }
+  if (!mismatched.length) return { ok: true, updated: false, checked: names.length };
+  if (env.FROZEN_UPDATE !== '1') return { ok: false, error: 'FROZEN_HASH_MISMATCH', mismatched };
+  const missing = mismatched.filter((m) => m.actual === null);
+  if (missing.length) return { ok: false, error: 'FROZEN_FILE_MISSING', mismatched: missing };
+  const unlinked = mismatched.filter((m) => !bugs.some((b) => b.status === 'open' && norm(b.file ?? '') === norm(m.file)));
+  if (unlinked.length) return { ok: false, error: 'FROZEN_UPDATE_NO_OPEN_BUGLOG_ENTRY', mismatched, unlinked: unlinked.map((m) => m.file) };
+  for (const m of mismatched) fr.data.files[m.file].sha256 = m.actual;
+  const tmp = `${fr.file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(fr.data, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmp, fr.file);
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* 尽力清理 */ }
+    return { ok: false, error: 'FROZEN_WRITE_FAILED', message: String(e?.message ?? e) };
+  }
+  return { ok: true, updated: true, updatedFiles: mismatched.map((m) => m.file) };
+}
+
+function lineCount(f) { const t = fs.readFileSync(f, 'utf8'); return t === '' ? 0 : t.split(/\r?\n/).length - (t.endsWith('\n') ? 1 : 0); }
+
+/** 汇总：冻结检查 + 行数上限。返回 { ok, problems, frozen, lines } */
+export function runL2Checks(rootDir, opts = {}) {
+  const frozen = runL2FrozenCheck(rootDir, opts);
+  const lines = []; const problems = [];
+  if (!frozen.ok) problems.push(`冻结检查失败：${frozen.error}${frozen.mismatched ? ' ' + frozen.mismatched.map((m) => m.file).join(',') : ''}${frozen.bugIds ? ' ' + frozen.bugIds.join(',') : ''}`);
+  for (const [rel, okFn, rule] of LINE_LIMITS) {
+    let n = null; try { n = lineCount(path.join(rootDir, rel)); } catch { /* 缺失 */ }
+    lines.push({ file: rel, lines: n, rule });
+    if (n === null) problems.push(`${rel} 不存在，无法核对行数上限`);
+    else if (!okFn(n)) problems.push(`${rel} 行数 ${n} 违反上限 ${rule}`);
+  }
+  return { ok: problems.length === 0, problems, frozen, lines };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const r = runL2Checks(root);
+  if (r.ok) { console.log(`✅ L2 通过：冻结哈希一致${r.frozen.updated ? '（已按 FROZEN_UPDATE 更新）' : ''}，行数上限未破`); process.exit(0); }
+  console.error('❌ L2 失败：');
+  for (const p of r.problems) console.error('  - ' + p);
+  console.error('复现：node gates/l2_release.mjs（合法修冻结文件：FROZEN_UPDATE=1 node gates/l2_release.mjs，且 BUGLOG.yaml 必须有 status: open 且 file: 指向它的条目）');
+  process.exit(1);
+}

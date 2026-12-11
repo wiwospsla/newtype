@@ -256,7 +256,7 @@ export function applyBridge(sections = [], bridges = [], { dataDir = '', verify 
 export function checkGlueWithBridges(sections = [], bridges = [], opts = {}) {
   const base = checkGlue(sections);
   if (base.verdict === 'CONSISTENT') return { ...base, bridged: false, bridgesApplied: [] };
-  return applyBridge(sections, bridges, opts);
+  return applyBridge(sections, bridges, { ...opts, verify: true }); // 禁止透传 verify:false 后门
 }
 
 // ── 胶合检查器（核心，语义与旧版逐字兼容） ──────────────────────────────────

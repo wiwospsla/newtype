@@ -68,6 +68,7 @@ export function checkClosureGate(ledger, { minBlockingWeight = 'MUST_CLOSE' } = 
 }
 
 export function saveClosureLedger(filePath, ledger) {
+  if (ledger?.corrupt === true) return { ok: false, error: 'REFUSE_OVERWRITE_CORRUPT' }; // 损坏账本绝不静默覆写成空结构
   if (!isLedger(ledger)) return { ok: false, error: 'INVALID_LEDGER' };
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.tmp`;
@@ -100,6 +101,7 @@ export function closureLedgerStatus(dataDir, opts = {}) {
     ok: true,
     readOnly: true,
     persisted: fs.existsSync(file),
+    corrupt: ledger?.corrupt === true,
     contract: CLOSURE_CONTRACT,
     open: ledger.loops,
     closedCount: ledger.closed.length,

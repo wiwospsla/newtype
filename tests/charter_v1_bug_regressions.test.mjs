@@ -570,3 +570,45 @@ test('批ABC-8 living_world_atlas：上游节点 post 的概念被证伪时，�
   assert.equal(at.worlds.d.nodes.down.upstreamRefuted, true);
   assert.ok(at.worlds.d.nodes.down.reliability < before);
 });
+
+import { checkGlueWithBridges as _sgCheckB, checkGlue as _sgCheck } from '../core/sheaf_glue.mjs';
+import { closureLedgerStatus as _clStatus } from '../core/closure_ledger.mjs';
+
+test('批D-D1 closure_ledger：损坏账本物理拒绝被覆写，closureLedgerStatus 暴露 corrupt', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-corrupt-'));
+  const file = path.join(dir, 'closure_ledger.json');
+  fs.writeFileSync(file, '{broken json', 'utf8');
+  const l = _clLoad(file);
+  assert.equal(l.corrupt, true);
+  const r = _clSave(file, l);
+  assert.deepEqual(r, { ok: false, error: 'REFUSE_OVERWRITE_CORRUPT' });
+  assert.equal(fs.readFileSync(file, 'utf8'), '{broken json');
+  assert.equal(_clStatus(dir).corrupt, true);
+  assert.equal(_clStatus(fs.mkdtempSync(path.join(os.tmpdir(), 'cl-ok-'))).corrupt, false);
+});
+
+test('批D-D3 sheaf_glue：checkGlueWithBridges 传 verify:false 也不能绕过签章校验（伪桥必挂，空桥必挂）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-verify-'));
+  const c1 = _sgSec({ source: 'A', scope: ['port'], values: { port: 1 } });
+  const c2 = _sgSec({ source: 'B', scope: ['port'], values: { port: 2 } });
+  assert.equal(_sgCheck([c1, c2]).verdict, 'CONFLICT');
+  const forged = { from: c1.id, to: c2.id, key: 'port', leftValue: 1, rightValue: 2, relation: 'equivalence', sig: 'forged' };
+  const r = _sgCheckB([c1, c2], [forged], { dataDir: dir, verify: false });
+  assert.notEqual(r.verdict, 'BRIDGED');
+  assert.equal(_sgCheckB([c1, c2], [], { dataDir: dir, verify: false }).verdict, 'CONFLICT');
+  const real = _sgSign(dir, { from: c1.id, to: c2.id, key: 'port', leftValue: 1, rightValue: 2 });
+  assert.equal(_sgCheckB([c1, c2], [real], { dataDir: dir, verify: false }).verdict, 'BRIDGED');
+});
+
+test('批D-D5 living_world_atlas：旧涌现节点 d=0.9 时，重算后的新涌现节点 u 仍 >= U_FLOOR(0.45)', () => {
+  const at = _awNew();
+  _awUp(at, 'a', { id: 'na', pre: ['shared'], post: ['x'], sourceTier: 'physical_test', ref: 'r1' });
+  _awUp(at, 'b', { id: 'nb', pre: ['shared'], post: ['y'], sourceTier: 'physical_test', ref: 'r2' });
+  _awTick(at);
+  const dom = Object.keys(at.worlds).find((k) => at.worlds[k].nodes['na~nb']);
+  assert.ok(dom, '应已涌现 na~nb');
+  at.worlds[dom].nodes['na~nb'].epistemic.d = 0.9;
+  _awTick(at);
+  const e = at.worlds[dom].nodes['na~nb'].epistemic;
+  assert.ok(e.u >= 0.45 - 1e-9, `u=${e.u}`);
+});

@@ -1,0 +1,210 @@
+// tests/regression/anti_recurrence_gates.test.mjs — 防复发门禁回归：BUG-2026-1211-002 / 003 + L0/L2 必红必绿
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { runL0Checks } from '../../gates/l0_precommit.mjs';
+import { runL1Checks } from '../../gates/l1_ci.mjs';
+import { runL2FrozenCheck, runL2Checks } from '../../gates/l2_release.mjs';
+import { parseBuglog } from '../../gates/buglog.mjs';
+import { loadClosureLedger, saveClosureLedger } from '../../core/closure_ledger.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const mk = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
+const rm = (d) => fs.rmSync(d, { recursive: true, force: true });
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const FACADE = 'core/world_facade.mjs';
+
+/** 造一个最小仓库夹具：facade + frozen.json（哈希与 facade 一致）+ BUGLOG */
+function fixture(buglog) {
+  const d = mk('anti-rec-');
+  fs.mkdirSync(path.join(d, 'core'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'gates'), { recursive: true });
+  fs.writeFileSync(path.join(d, FACADE), 'export const v = 1;\n');
+  fs.writeFileSync(path.join(d, 'gates', 'frozen.json'), JSON.stringify({ version: 1, files: { [FACADE]: { sha256: sha(fs.readFileSync(path.join(d, FACADE))), reason: 't', bugId: 'B' } } }));
+  fs.writeFileSync(path.join(d, 'BUGLOG.yaml'), buglog ?? 'bugs:\n  - id: BUG-X\n    status: open\n    file: core/world_facade.mjs\n    severity: P2\n');
+  return d;
+}
+
+test('① saveClosureLedger 遇 corrupt 拒写，磁盘原文件字节 100% 不变', () => {
+  const d = mk('anti-rec-ledger-');
+  try {
+    const f = path.join(d, 'closure_ledger.json');
+    fs.writeFileSync(f, Buffer.from('{"loops":[ 损坏 \u0000 {{'));
+    const before = fs.readFileSync(f);
+    const l = loadClosureLedger(f);
+    assert.equal(l.corrupt, true);
+    assert.deepEqual(saveClosureLedger(f, l), { ok: false, error: 'REFUSE_OVERWRITE_CORRUPT' });
+    const after = fs.readFileSync(f);
+    assert.equal(Buffer.compare(before, after), 0);
+    assert.deepEqual(fs.readdirSync(d), ['closure_ledger.json'], '不许留下 .tmp 残渣');
+  } finally { rm(d); }
+});
+
+test('② 冻结文件逃生：默认必红 FROZEN_HASH_MISMATCH；FROZEN_UPDATE=1 + BUGLOG 关联条目变绿并更新哈希；无关联条目仍红', () => {
+  const d = fixture();
+  try {
+    assert.equal(runL2FrozenCheck(d, { env: {} }).ok, true, '未改动时应绿');
+    fs.writeFileSync(path.join(d, FACADE), 'export const v = 2;\n');
+    const red = runL2FrozenCheck(d, { env: {} });
+    assert.equal(red.ok, false); assert.equal(red.error, 'FROZEN_HASH_MISMATCH');
+    assert.equal(runL2FrozenCheck(d, { env: { FROZEN_UPDATE: '0' } }).error, 'FROZEN_HASH_MISMATCH', '只认 FROZEN_UPDATE=1');
+    const green = runL2FrozenCheck(d, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(green.ok, true); assert.equal(green.updated, true);
+    const j = JSON.parse(fs.readFileSync(path.join(d, 'gates', 'frozen.json'), 'utf8'));
+    assert.equal(j.files[FACADE].sha256, sha(fs.readFileSync(path.join(d, FACADE))), '清单哈希必须真被更新');
+    assert.equal(runL2FrozenCheck(d, { env: {} }).ok, true, '更新后默认也绿');
+  } finally { rm(d); }
+  const d2 = fixture('bugs:\n  - id: BUG-Y\n    status: fixed\n    file: core/other.mjs\n');
+  try {
+    fs.writeFileSync(path.join(d2, FACADE), 'export const v = 3;\n');
+    const r = runL2FrozenCheck(d2, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(r.ok, false); assert.equal(r.error, 'FROZEN_UPDATE_NO_OPEN_BUGLOG_ENTRY');
+  } finally { rm(d2); }
+});
+
+test('③ 冻结债必红：BUGLOG 里 open + P1 指向冻结文件 → FROZEN_P1_DEBT_BLOCKED（即使哈希一致、即使带 FROZEN_UPDATE）', () => {
+  const d = fixture('bugs:\n  - id: BUG-P1\n    status: open\n    severity: P1\n    file: core/world_facade.mjs\n');
+  try {
+    for (const env of [{}, { FROZEN_UPDATE: '1' }]) {
+      const r = runL2FrozenCheck(d, { env });
+      assert.equal(r.ok, false); assert.equal(r.error, 'FROZEN_P1_DEBT_BLOCKED'); assert.deepEqual(r.bugIds, ['BUG-P1']);
+    }
+    fs.writeFileSync(path.join(d, 'BUGLOG.yaml'), 'bugs:\n  - id: BUG-P1\n    status: fixed\n    severity: P1\n    file: core/world_facade.mjs\n');
+    assert.equal(runL2FrozenCheck(d, { env: {} }).ok, true, 'P1 修完（fixed）后必须放行');
+  } finally { rm(d); }
+});
+
+test('④ L0 必红：缺被引用 .md / 空 .md / 占位符 / 白名单缺项；真实仓库 L0 与 L2 全绿', () => {
+  const d = mk('anti-rec-l0-');
+  try {
+    fs.mkdirSync(path.join(d, 'core'), { recursive: true }); fs.mkdirSync(path.join(d, 'tools'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'NEWTYPE_4ROLE_WORKFLOW.md'), '见 `GHOST.md` 和 `EMPTY.md`\n');
+    fs.writeFileSync(path.join(d, 'EMPTY.md'), '');
+    fs.writeFileSync(path.join(d, 'core', 'a.mjs'), "const x = y ?? ['domain:x'];\n");
+    fs.writeFileSync(path.join(d, 'tools', 'pack_release.mjs'), "const FILES = ['README.md'];\n");
+    const r = runL0Checks(d);
+    assert.equal(r.ok, false);
+    assert.ok(r.checks.ghostDocs.some((p) => p.includes('GHOST.md')));
+    assert.ok(r.checks.ghostDocs.some((p) => p.includes('EMPTY.md')));
+    assert.ok(r.checks.placeholders.some((p) => p.includes('core/a.mjs:1')));
+    assert.ok(r.checks.whitelist.some((p) => p.includes('BUGLOG.yaml')));
+    assert.equal(runL0Checks(path.join(d, 'nope')).ok, false, '空目录必红');
+  } finally { rm(d); }
+  const l0 = runL0Checks(ROOT); assert.equal(l0.ok, true, l0.problems.join('\n'));
+  const l2 = runL2Checks(ROOT, { env: {} }); assert.equal(l2.ok, true, l2.problems.join('\n'));
+});
+
+test('⑤ 真实 BUGLOG.yaml 可解析：6 条目、006 为 open+P2 指向 world_facade；repro 文件都存在', () => {
+  const bugs = parseBuglog(fs.readFileSync(path.join(ROOT, 'BUGLOG.yaml'), 'utf8'));
+  assert.deepEqual(bugs.map((b) => b.id), [1, 2, 3, 4, 5, 6].map((n) => `BUG-2026-1211-00${n}`));
+  const b6 = bugs[5];
+  assert.equal(b6.status, 'open'); assert.equal(b6.severity, 'P2'); assert.equal(b6.file, FACADE);
+  for (const b of bugs.filter((x) => x.repro)) assert.ok(fs.existsSync(path.join(ROOT, b.repro)), `${b.id} 的 repro 不存在：${b.repro}`);
+});
+
+test('⑥ D1：NEWTYPE_4ROLE_WORKFLOW.md 引用带子目录的不存在 .md 必红；逃出根目录必红；存在则绿', () => {
+  const d = mk('anti-rec-d1-');
+  try {
+    fs.mkdirSync(path.join(d, 'core'), { recursive: true }); fs.mkdirSync(path.join(d, 'cage-app'), { recursive: true });
+    fs.mkdirSync(path.join(d, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'docs', 'real.md'), 'x');
+    fs.writeFileSync(path.join(d, 'NEWTYPE_4ROLE_WORKFLOW.md'), '见 `docs/real.md` `docs/ghost.md` `../outside.md`\n');
+    const g = runL0Checks(d).checks.ghostDocs;
+    assert.ok(g.some((p) => p.includes('docs/ghost.md') && p.includes('不存在')));
+    assert.ok(g.some((p) => p.includes('../outside.md')));
+    assert.ok(!g.some((p) => p.includes('docs/real.md')));
+  } finally { rm(d); }
+});
+
+test('⑦ D2：gates/ 目录里的 ?? [\'domain: 占位符必红（含空白变体）', () => {
+  const d = mk('anti-rec-d2-');
+  try {
+    fs.mkdirSync(path.join(d, 'core'), { recursive: true }); fs.mkdirSync(path.join(d, 'gates'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'gates', 'x.mjs'), "const a = b ?? [ ' domain : x'];\n");
+    assert.ok(runL0Checks(d).checks.placeholders.some((p) => p.includes('gates/x.mjs:1')));
+  } finally { rm(d); }
+});
+
+test('⑧ D4：core/ 目录缺失必红（不得静默算绿）', () => {
+  const d = mk('anti-rec-d4-');
+  try {
+    fs.mkdirSync(path.join(d, 'cage-app'), { recursive: true });
+    const r = runL0Checks(d);
+    assert.equal(r.ok, false);
+    assert.ok(r.checks.placeholders.some((p) => p.includes('目录缺失') && p.includes('core')));
+  } finally { rm(d); }
+});
+
+test('⑨ D5：tests/regression/sub/bad.test.mjs 子目录失败测试必红', () => {
+  const d = mk('anti-rec-d5-');
+  try {
+    fs.mkdirSync(path.join(d, 'tests', 'regression', 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'tests', 'regression', 'sub', 'bad.test.mjs'), "import test from 'node:test';\nimport assert from 'node:assert';\ntest('bad', () => assert.equal(1, 2));\n");
+    const r = runL1Checks(d);
+    assert.ok(r.regression.files.some((f) => f.split(path.sep).join('/') === 'tests/regression/sub/bad.test.mjs'));
+    assert.ok(r.problems.some((p) => p.includes('回归测试失败')), r.problems.join('\n'));
+  } finally { rm(d); }
+});
+
+test('⑩ D7/D8：./ 前缀不能绕过 FROZEN_P1_DEBT_BLOCKED，也不影响合法 FROZEN_UPDATE=1', () => {
+  const d = fixture('bugs:\n  - id: BUG-P1\n    status: open\n    severity: P1\n    file: ./core/world_facade.mjs\n');
+  try {
+    const r = runL2FrozenCheck(d, { env: {} });
+    assert.equal(r.error, 'FROZEN_P1_DEBT_BLOCKED'); assert.deepEqual(r.bugIds, ['BUG-P1']);
+    fs.writeFileSync(path.join(d, 'BUGLOG.yaml'), 'bugs:\n  - id: BUG-F\n    status: open\n    severity: P2\n    file: ./core/world_facade.mjs\n');
+    fs.writeFileSync(path.join(d, FACADE), 'export const v = 9;\n');
+    const u = runL2FrozenCheck(d, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(u.ok, true, JSON.stringify(u)); assert.equal(u.updated, true);
+  } finally { rm(d); }
+});
+
+test('⑪ D4：FROZEN_UPDATE=1 只认 status:open 的关联条目；fixed/closed 必拒且哈希不变', () => {
+  for (const st of ['fixed', 'closed']) {
+    const d = fixture(`bugs:\n  - id: BUG-OLD\n    status: ${st}\n    severity: P2\n    file: core/world_facade.mjs\n`);
+    try {
+      const before = fs.readFileSync(path.join(d, 'gates', 'frozen.json'), 'utf8');
+      fs.writeFileSync(path.join(d, FACADE), 'export const v = 5;\n');
+      const r = runL2FrozenCheck(d, { env: { FROZEN_UPDATE: '1' } });
+      assert.equal(r.ok, false); assert.equal(r.error, 'FROZEN_UPDATE_NO_OPEN_BUGLOG_ENTRY');
+      assert.equal(fs.readFileSync(path.join(d, 'gates', 'frozen.json'), 'utf8'), before, '拒绝时不许改清单');
+    } finally { rm(d); }
+  }
+  const d = fixture('bugs:\n  - id: BUG-OPEN\n    status: open\n    severity: P2\n    file: core/world_facade.mjs\n');
+  try {
+    fs.writeFileSync(path.join(d, FACADE), 'export const v = 5;\n');
+    const r = runL2FrozenCheck(d, { env: { FROZEN_UPDATE: '1' } });
+    assert.equal(r.ok, true); assert.equal(r.updated, true);
+  } finally { rm(d); }
+});
+
+test('⑫ D3：workflow 里 Markdown 链接指向不存在 .md 必红；外链跳过；存在则绿', () => {
+  const d = mk('anti-rec-d3-');
+  try {
+    fs.mkdirSync(path.join(d, 'core'), { recursive: true }); fs.mkdirSync(path.join(d, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'docs', 'real.md'), 'x');
+    fs.writeFileSync(path.join(d, 'NEWTYPE_4ROLE_WORKFLOW.md'), '见 [真](docs/real.md) [鬼](docs/ghost_link.md) [外](https://example.com/a.md)\n');
+    const g = runL0Checks(d).checks.ghostDocs;
+    assert.ok(g.some((p) => p.includes('docs/ghost_link.md') && p.includes('不存在')), g.join('\n'));
+    assert.ok(!g.some((p) => p.includes('real.md') || p.includes('example.com')));
+  } finally { rm(d); }
+});
+
+test('⑬ D2/D6：占位符无引号变体必红；空文件行数记 0', () => {
+  const d = mk('anti-rec-d2b-');
+  try {
+    fs.mkdirSync(path.join(d, 'core'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'core', 'b.mjs'), 'const a = b ?? [domain];\n');
+    assert.ok(runL0Checks(d).checks.placeholders.some((p) => p.includes('core/b.mjs:1')));
+    fs.mkdirSync(path.join(d, 'cage-app'), { recursive: true }); fs.mkdirSync(path.join(d, 'gates'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'cage-app', 'proxy.mjs'), '');
+    fs.writeFileSync(path.join(d, 'core', 'storage_runtime.mjs'), '');
+    fs.writeFileSync(path.join(d, 'gates', 'frozen.json'), JSON.stringify({ version: 1, files: {} }));
+    fs.writeFileSync(path.join(d, 'BUGLOG.yaml'), 'bugs:\n');
+    const r = runL2Checks(d, { env: {} });
+    assert.deepEqual(r.lines.map((l) => l.lines), [0, 0]);
+  } finally { rm(d); }
+});

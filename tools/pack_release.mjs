@@ -11,8 +11,11 @@ import { redactSecrets } from '../cage-app/auto_backup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.env.CAGE_PACK_OUT || path.join(path.dirname(ROOT), 'newtype_release.tar.gz'));
-const DIRS = ['cage-app', 'core', 'tools', 'tests', '.github'];
-const FILES = ['package.json', 'LICENSE', 'README.md', 'PROJECT_INTRO.txt', 'PROJECT_TREE.md', 'CORE_MODULES_MAP.md', 'DESIGN.md', 'DSH_STYLE_INTRO.md','NEWTYPE_4ROLE_WORKFLOW.md', '极简上手指南.md', '详细上手指南.md', 'NewType_全量思想理论与工程架构总纲_v3.txt', 'AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt', '项目排查与修复速查手册.txt', '启动笼子面板.cmd', '.coderabbit.yaml', '专家级项目复盘与共通经验合集.md', 'Dockerfile', 'docker-compose.yml', '.env.example', 'AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md'];
+const DIRS = ['cage-app', 'core', 'tools', 'tests', 'gates', '.gate-meta', '.github'];
+const FILES = ['package.json', 'LICENSE', 'README.md', 'PROJECT_INTRO.txt', 'PROJECT_TREE.md', 'CORE_MODULES_MAP.md', 'DESIGN.md', 'DSH_STYLE_INTRO.md','NEWTYPE_4ROLE_WORKFLOW.md', '极简上手指南.md', '详细上手指南.md', 'NewType_全量思想理论与工程架构总纲_v3.txt', 'AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt', '项目排查与修复速查手册.txt', '启动笼子面板.cmd', '.coderabbit.yaml', '专家级项目复盘与共通经验合集.md', 'Dockerfile', 'docker-compose.yml', '.env.example', 'AUDITOR_CHARTER_V1.md', 'PROGRAMMER_IRON_LAWS.md', 'ANTI_GOODHART_LAWS.md', 'BUGLOG.yaml'];
+// .claude 只点名收 agents/skills 两个子目录里的 .md（审查员与技能文档）；.claude 根目录的 settings*.json / 本地缓存一概不碰
+const CLAUDE_DIRS = ['.claude/agents', '.claude/skills'];
+const CLAUDE_EXT = new Set(['.md']);
 const DATA = ['experiences_data.json', 'thought_circuits.json', 'evolved_guards.json', 'custom_rules.json', 'allowed_models.json', 'mode_templates.json', 'short_chains.json', 'ace_playbook.json'];
 const BANNED = ['warden_token.txt', 'live_traces.json', 'upstream_alerts.json', 'adaptive_cage.json', 'backups', '全部_大包', 'user原话全集.txt', '黑板.md', 'user_data.json', 'quotes.sqlite', 'scold_lessons.json', 'experience_challenges.json', 'kill_switch.json', 'security_audit.jsonl', 'security_approvals.json'];
 const TEXT_EXT = new Set(['.json', '.md', '.txt', '.csv']);
@@ -23,12 +26,13 @@ const decodeListing = (buf) => { const u = buf.toString('utf8'); return u.includ
 
 // ① 只按白名单收内容：目录递归收，单文件点名收；撞红线的直接进 skipped 名单，绝不悄悄带上
 const picked = []; const skipped = [];
-function walk(dir) {
+function walk(dir, onlyExt) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const src = path.join(dir, e.name);
     if (isBanned(e.name)) { skipped.push(path.relative(ROOT, src) + '（红线，绝不打包）'); continue; }
-    if (e.isDirectory()) { walk(src); continue; }
+    if (e.isDirectory()) { walk(src, onlyExt); continue; }
     if (!e.isFile()) continue;
+    if (onlyExt && !onlyExt.has(path.extname(e.name).toLowerCase())) { skipped.push(path.relative(ROOT, src) + '（.claude 只收 .md，不打包）'); continue; }
     if (isDeadTest(src)) continue;
     picked.push(src);
   }
@@ -64,6 +68,7 @@ function unpackedRootRef(name, text) {
   return '';
 }
 for (const d of DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk(p); else skipped.push(d + '（不存在）'); }
+for (const d of CLAUDE_DIRS) { const p = path.join(ROOT, d); if (fs.existsSync(p)) walk(p, CLAUDE_EXT); else skipped.push(d + '（不存在）'); }
 for (const f of FILES) { const p = path.join(ROOT, f); if (fs.existsSync(p)) picked.push(p); else skipped.push(f + '（不存在）'); }
 for (const f of DATA) { const p = path.join(ROOT, 'data', f); if (fs.existsSync(p)) picked.push(p); else skipped.push(`data/${f}（库里还没长出来，跳过）`); }
 // 根目录/数据目录里的红线项：存在就点名列进 skipped，证明红线是被真检查过的，不是碰巧没带上
