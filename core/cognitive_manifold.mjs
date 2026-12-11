@@ -122,6 +122,7 @@ export function evaluateHolonomy(manifold, { requiredFibers = DEFAULT_REQUIRED_F
   if (!validManifold(manifold)) return { ok: false, error: 'INVALID_MANIFOLD' };
   const all = allFibers(manifold);
   const req = (Array.isArray(requiredFibers) ? requiredFibers : []).filter((f) => isFiber(manifold, f));
+  if (Array.isArray(requiredFibers) && requiredFibers.length > 0 && req.length === 0) return { ok: false, error: 'INVALID_REQUIRED_FIBERS', invalidFibers: requiredFibers };
   const required = req.length ? [...new Set(req)] : [...DEFAULT_REQUIRED_FIBERS];
   const vector = Object.fromEntries(all.map((f) => [f, manifold.fibers[f] ? { ...manifold.fibers[f] } : { status: 'missing', metrics: {}, evidenceRef: '', ungrounded: false, note: '' }]));
   const missingFibers = required.filter((f) => !manifold.fibers[f]);

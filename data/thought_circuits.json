@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-3df6fae0",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/examiner_round2_receipts_and_atlas_hotpath.test.mjs、TEST_NOT_G",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":400,\"offset\":1,\"rel_path\":\"core/storage_runtime.mjs）踩雷：[core/storage_runtime.mjs lines 1-98 of 98] 1: // core/storage_runtime"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "1f38924f3959",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "3df6fae04950",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T15:23:41.515Z",
-    "hits": 13,
-    "lastHitAt": "2026-12-08T15:27:09.556Z"
-  },
-  {
     "id": "tc-edd94518",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/l2_receipts_and_flywheel_hotpath.test.mjs、TEST_NOT_GREEN",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5697,5 +5668,34 @@
     "ts": "2026-12-10T15:31:09.755Z",
     "hits": 1,
     "lastHitAt": "2026-12-10T15:31:49.584Z"
+  },
+  {
+    "id": "tc-9a2dab02",
+    "problemType": "同类问题：请直接读取 data/claude_task_batch_abc.md，严格按全部 8 项要求完成修复、在 tests/charter_v1_bug_regressions.test.mjs 追加回归",
+    "triggerPattern": "请直接读取|data|claude_task_batch_abc\\.md|严格按全部|项要求完成修|tests",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_batch_abc.md，严格按全部 ）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_batch_abc.md，严格按全部 8 项要求完"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python - <<'E' 2>/dev/null || node -e \" const fs=require('fs'); let s=fs.readFileSync('scene_world_kernel.mjs','utf8');",
+    "conclusionHash": "c2e10f439bac",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "9a2dab024155",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-10T23:58:34.967Z",
+    "hits": 12,
+    "lastHitAt": "2026-12-11T00:00:14.517Z"
   }
 ]

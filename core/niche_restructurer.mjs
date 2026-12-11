@@ -122,7 +122,7 @@ export function evaluateExperienceRegressionGate(bank, { baselineScore, currentS
   if (!(delta < -tol)) return { ok: true, regressed: false, action: 'KEEP_ACTIVE', delta, quarantinedIds: [] };
   const quarantinedIds = [];
   for (const id of new Set(Array.isArray(touchedIds) ? touchedIds.map(String) : [])) {
-    const it = bank.items[id];
+    const it = Object.hasOwn(bank.items, id) ? bank.items[id] : (isObj(bank.archived) && Object.hasOwn(bank.archived, id) ? bank.archived[id] : undefined);
     if (!isObj(it) || quarantined(it)) continue;
     Object.assign(it, { grade: 'QUARANTINED_REGRESSION', rollbackCount: fin(it.rollbackCount, 0) + 1, regressionDelta: delta });
     quarantinedIds.push(id);

@@ -49,6 +49,9 @@ export function closeLoop(ledger, id, { evidenceRef = '', note = '', now = Date.
 }
 
 export function checkClosureGate(ledger, { minBlockingWeight = 'MUST_CLOSE' } = {}) {
+  if (ledger?.corrupt === true) {
+    return { ok: true, canSwitchTopic: false, corrupt: true, reason: 'LEDGER_CORRUPT', tension: 0, blockingLoops: [], directive: '账本文件损坏，fail-closed：禁止切题，先人工修复账本！' };
+  }
   const min = WEIGHT_ORDER[minBlockingWeight] ?? WEIGHT_ORDER.MUST_CLOSE;
   const loops = isLedger(ledger) ? ledger.loops : [];
   const blockingLoops = loops.filter((l) => (WEIGHT_ORDER[l.weight] ?? 0) >= min);
@@ -73,13 +76,19 @@ export function saveClosureLedger(filePath, ledger) {
   return { ok: true, file: filePath, open: ledger.loops.length, closed: ledger.closed.length };
 }
 
+// corrupt 标记设为不可枚举：对旧调用方仍 deepEqual 于空账本，但 checkClosureGate 读得到 ledger.corrupt === true
+function corruptLedger() {
+  return Object.defineProperty(createClosureLedger(), 'corrupt', { value: true, enumerable: false });
+}
+
 export function loadClosureLedger(filePath) {
   try {
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!isLedger(raw)) return createClosureLedger();
+    if (!isLedger(raw)) return corruptLedger();
     return { version: 1, loops: raw.loops, closed: raw.closed };
-  } catch {
-    return createClosureLedger();
+  } catch (e) {
+    if (e?.code === 'ENOENT') return createClosureLedger();
+    return corruptLedger();
   }
 }
 

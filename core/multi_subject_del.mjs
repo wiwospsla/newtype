@@ -73,6 +73,13 @@ export function checkSubjectCoherence(world, subjectId, { action = '', reliesOn 
   return { ok: violations.length === 0, subjectId: s.id, violations };
 }
 
+// 严格一致：类型必须相同；undefined 不可序列化，只与 undefined 相等，绝不与 {} / null 混同
+const sameValue = (a, b) => {
+  if (typeof a !== typeof b) return false;
+  if (a === undefined || b === undefined) return a === b;
+  return JSON.stringify(a) === JSON.stringify(b);
+};
+
 /** 多模型并行抽取合并：缺非空 verbatimRef 的值拒入（rejectedNoEvidence）；同 slot 值一致 = AGREED；值不一致 = CONFLICT 并保留全部候选与原文指针，绝不多数票静默选一个 */
 export function mergeVerifiedExtractions(claims = []) {
   const rejectedNoEvidence = [];
@@ -87,7 +94,7 @@ export function mergeVerifiedExtractions(claims = []) {
   }
   const merged = [];
   for (const [slot, list] of bySlot) {
-    const same = list.every((x) => JSON.stringify(x.value) === JSON.stringify(list[0].value));
+    const same = list.every((x) => sameValue(x.value, list[0].value));
     merged.push(same
       ? { slot, status: 'AGREED', value: list[0].value, evidence: list.map((x) => ({ agentId: x.agentId, verbatimRef: x.verbatimRef })) }
       : { slot, status: 'CONFLICT', candidates: list });

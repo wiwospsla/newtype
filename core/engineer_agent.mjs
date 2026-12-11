@@ -35,7 +35,8 @@ function fallbackMode({ budgetI = 0, inertia = 1, viscosity = 1, confirmC = 0, r
   return { reynolds, mode: 'laminar_execute', why: '层流：确认度够、残差小，直接执行' };
 }
 const weakOf = (domains) => Object.entries(domains).filter(([, d]) => num(d?.n) >= WEAK_MIN_N && num(d.wins) / num(d.n) < WEAK_RATE).map(([k]) => k);
-const emptyMem = () => ({ goal: '', stack: [], deadEnds: [], errCounts: {}, completedKeys: {}, mode: 'laminar_execute', modeWhy: '', updatedAt: '' });
+const COMPLETED_KEYS_MAX = 500;
+const emptyMem =() => ({ goal: '', stack: [], deadEnds: [], errCounts: {}, completedKeys: {}, mode: 'laminar_execute', modeWhy: '', updatedAt: '' });
 
 export function createEngineerAgent({ dataDir, ports = {} } = {}) {
   if (!dataDir) throw new Error('createEngineerAgent: 缺少 dataDir');
@@ -156,7 +157,8 @@ export function createEngineerAgent({ dataDir, ports = {} } = {}) {
     const hot = Object.values(plainObj(eulerField?.slots ?? eulerField)).filter((x) => x && typeof x === 'object' && num(x.errorGrad) > 0).sort((a, b) => num(b.errorGrad) - num(a.errorGrad))[0];
     if (hot) return { risk: 'R1', kind: 'probe_hot_slot', target: str(hot.slotId), goal: `只读复现并定位热点槽位 ${hot.slotId} 的报错`, why: `errorGrad=${hot.errorGrad} 最高` };
     const nodes = worldGraph?.nodes instanceof Map ? [...worldGraph.nodes.values()] : [];
-    const proven = new Set((worldGraph?.edges ?? []).filter((e) => e.relation === 'belongs_to' && str(e.from).startsWith('Evidence:')).map((e) => e.to));
+    const edgeList = Array.isArray(worldGraph?.edges) ? worldGraph.edges : worldGraph?.edges instanceof Map ? [...worldGraph.edges.values()] : [];
+    const proven = new Set(edgeList.filter((e) => e.relation === 'belongs_to' && str(e.from).startsWith('Evidence:')).map((e) => e.to));
     const gap = nodes.find((n) => n.layer === 'CausalRule' && !n.archived && !proven.has(n.id));
     if (gap) return { risk: 'R1', kind: 'fill_graph_gap', target: str(gap.id), goal: `为因果规则 ${gap.id} 补一条真实测试物证`, why: '世界图谱缺口：规则没有物证' };
     return null;
@@ -175,6 +177,11 @@ export function createEngineerAgent({ dataDir, ports = {} } = {}) {
       const result = await fn();
       const m = loadWorkingMemory(); // 重读：fn 期间别的步骤可能改过账
       m.completedKeys[k] = { at: now(), result: result === undefined ? null : result };
+      const ks = Object.keys(m.completedKeys);
+      if (ks.length > COMPLETED_KEYS_MAX) {
+        const oldest = ks.filter((x) => x !== k).sort((x, y) => str(m.completedKeys[x]?.at).localeCompare(str(m.completedKeys[y]?.at)));
+        for (const old of oldest.slice(0, ks.length - COMPLETED_KEYS_MAX)) delete m.completedKeys[old];
+      }
       const persisted = writeAtomic(memFile, { ...m, updatedAt: now() });
       return { skipped: false, result, persisted };
     })().finally(() => inflight.delete(k));

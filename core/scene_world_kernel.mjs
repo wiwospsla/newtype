@@ -112,7 +112,7 @@ export function resolveSceneNode(world, nodeId) { // 按层序合并读出当前
     if (!o) continue;
     applied.push(lid);
     for (const k of ['summary', 'label']) if (has(o, k)) out[k] = str(o[k]);
-    for (const [a, p] of Object.entries(o.viewpoints ?? {})) if (!BAD.has(a)) out.viewpoints[a] = p;
+    for (const [a, p] of Object.entries(o.viewpoints ?? {})) if (!BAD.has(a)) out.viewpoints[a] = clone(p);
   }
   return { ok: true, node: out, layers: applied };
 }

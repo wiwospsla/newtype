@@ -94,8 +94,10 @@ export function tickAtlas(atlas, { now = Date.now(), uncertaintyThreshold = 0.45
     for (const n of ns) n.upstreamRefuted = false;
     for (let pass = 0; pass <= ns.length; pass += 1) {
       let changed = false;
+      const refutedSrc = new Map(); // 概念名/节点 id -> 被证伪的来源节点 id 集合
+      for (const m of ns) if (refuted(m) || m.upstreamRefuted) for (const c of [m.id, ...(Array.isArray(m.post) ? m.post : [])]) { if (!refutedSrc.has(c)) refutedSrc.set(c, new Set()); refutedSrc.get(c).add(m.id); }
       for (const n of ns) {
-        const up = n.pre.some((p) => p !== n.id && Object.hasOwn(w.nodes, p) && (refuted(w.nodes[p]) || w.nodes[p].upstreamRefuted));
+        const up = n.pre.some((p) => p !== n.id && refutedSrc.has(p) && [...refutedSrc.get(p)].some((s) => s !== n.id));
         if (up !== n.upstreamRefuted) { n.upstreamRefuted = up; changed = true; }
       }
       if (!changed) break;

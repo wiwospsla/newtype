@@ -206,13 +206,19 @@ export function applyBridge(sections = [], bridges = [], { dataDir = '', verify 
   if (base.verdict === 'UNCERTAIN') {
     // 无重叠：桥是唯一通路，桥把两侧值分别保留（绝不合并成一个值）
     const explained = {};
-    for (const b of accepted) explained[norm(b.key)] = { a: b.leftValue ?? null, b: b.rightValue ?? null, relation: b.relation };
-    if (!accepted.length) {
-      return { verdict: 'UNCERTAIN', bridged: false, bridgesApplied: [], rejectedBridges: [], conflicts: [], overlapKeys: [], curvature: 1, globalSection: null, reason: 'disjoint_scopes_need_bridge' };
+    const knownKeys = new Set();
+    for (const s of list) {
+      for (const k of asArray(s.scope)) knownKeys.add(norm(k));
+      for (const k of Object.keys(s.values && typeof s.values === 'object' ? s.values : {})) knownKeys.add(norm(k));
+    }
+    const effective = accepted.filter((b) => knownKeys.has(norm(b.key)));
+    for (const b of effective) explained[norm(b.key)] = { a: b.leftValue ?? null, b: b.rightValue ?? null, relation: b.relation };
+    if (!effective.length) {
+      return { verdict: 'UNCERTAIN', bridged: false, bridgesApplied: [], rejectedBridges: [], conflicts: [], overlapKeys: [], curvature: 1, globalSection: null, reason: accepted.length ? 'bridge_key_outside_scopes' : 'disjoint_scopes_need_bridge' };
     }
     return {
       verdict: 'BRIDGED', bridged: true,
-      bridgesApplied: accepted.map((b) => ({ bridgeId: b.id || `br:${b.from}->${b.to}:${b.key}`, key: b.key, relation: b.relation })),
+      bridgesApplied: effective.map((b) => ({ bridgeId: b.id || `br:${b.from}->${b.to}:${b.key}`, key: b.key, relation: b.relation })),
       rejectedBridges: [], conflicts: [], overlapKeys: [], curvature: 0, globalSection: explained,
       reason: 'disjoint_scopes_bridged_by_explicit_data',
     };

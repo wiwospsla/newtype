@@ -467,3 +467,106 @@ test('批12 Q3：本地私钥不能签 platform/external 证据；伪标 platfor
     assert.equal(_sealVerify(d, ok, { actualClaim: claim, actualDocContent: doc }).status, 'GREEN');
   } finally { fsX.rmSync(d, { recursive: true, force: true }); }
 });
+
+// ───────── Claude 批次 A/B/C 八项修复回归（data/claude_task_batch_abc.md） ─────────
+import { createSceneWorld as _swNew, growSceneNode as _swGrow, applyOverlayLayer as _swLayer, resolveSceneNode as _swResolve } from '../core/scene_world_kernel.mjs';
+import { createEngineerAgent as _eaNew } from '../core/engineer_agent.mjs';
+import { createClosureLedger as _clNew, addOpenLoop as _clAdd, saveClosureLedger as _clSave, loadClosureLedger as _clLoad, checkClosureGate as _clGate } from '../core/closure_ledger.mjs';
+import { createLocalSection as _sgSec, signBridge as _sgSign, applyBridge as _sgApply } from '../core/sheaf_glue.mjs';
+import { createManifoldState as _cmNew, recordFiberEvaluation as _cmRec, evaluateHolonomy as _cmEval } from '../core/cognitive_manifold.mjs';
+import { mergeVerifiedExtractions as _mvMerge } from '../core/multi_subject_del.mjs';
+import { evaluateExperienceRegressionGate as _nrGate } from '../core/niche_restructurer.mjs';
+import { createWorldAtlas as _awNew, upsertWorldNode as _awUp, tickAtlas as _awTick } from '../core/living_world_atlas.mjs';
+
+test('批ABC-1 scene_world_kernel：resolveSceneNode 返回的 viewpoints 是副本，改它不污染 layers', () => {
+  const w = _swNew();
+  assert.equal(_swGrow(w, { id: 'n1', scale: 1, label: 'x', allowPlaceholder: true }).ok, true);
+  assert.equal(_swLayer(w, 'L1', { n1: { viewpoints: { eye: { v: 1 } } } }).ok, true);
+  const r = _swResolve(w, 'n1');
+  r.node.viewpoints.eye.v = 999;
+  assert.equal(w.layers.L1.overrides.n1.viewpoints.eye.v, 1);
+});
+
+test('批ABC-2 engineer_agent：completedKeys 有界(500)淘汰最旧；pickIdleExploration 兼容 Map 型 edges', async () => {
+  const d = tmpDir('abc2');
+  try {
+    const ck = {};
+    for (let i = 0; i < 500; i += 1) ck[`old${i}`] = { at: new Date(1000 + i).toISOString(), result: i };
+    fsX.writeFileSync(pathX.join(d, 'working_memory.json'), JSON.stringify({ completedKeys: ck }));
+    const a = _eaNew({ dataDir: d });
+    await a.runIdempotentStep('fresh', async () => 1);
+    const keys = Object.keys(a.loadWorkingMemory().completedKeys);
+    assert.equal(keys.length, 500);
+    assert.ok(keys.includes('fresh'));
+    assert.ok(!keys.includes('old0'));
+    const nodes = new Map([['R1', { id: 'R1', layer: 'CausalRule' }]]);
+    const edges = new Map([['e1', { relation: 'belongs_to', from: 'Evidence:1', to: 'R1' }]]);
+    assert.doesNotThrow(() => a.pickIdleExploration({ worldGraph: { nodes, edges } }));
+    assert.equal(a.pickIdleExploration({ worldGraph: { nodes, edges } }), null);
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批ABC-3 closure_ledger：缺文件=正常空账本；损坏文件=corrupt 且闸门 fail-closed', () => {
+  const d = tmpDir('abc3');
+  try {
+    const f = pathX.join(d, 'l.json');
+    const missing = _clLoad(f);
+    assert.equal(missing.corrupt, undefined);
+    assert.equal(_clGate(missing).canSwitchTopic, true);
+    fsX.writeFileSync(f, '{not json');
+    const bad = _clLoad(f);
+    assert.equal(bad.corrupt, true);
+    const g = _clGate(bad);
+    assert.equal(g.canSwitchTopic, false); assert.equal(g.corrupt, true); assert.equal(g.reason, 'LEDGER_CORRUPT');
+    fsX.writeFileSync(f, JSON.stringify({ loops: 1, closed: [] }));
+    assert.equal(_clLoad(f).corrupt, true);
+    const l = _clNew(); _clAdd(l, { id: 'a', title: 't', verbatimRef: 'r' }); _clSave(f, l);
+    assert.equal(_clLoad(f).corrupt, undefined);
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批ABC-4 sheaf_glue：UNCERTAIN 下 key 不在两侧 scope/values 的空桥不得 BRIDGED', () => {
+  const d = tmpDir('abc4');
+  try {
+    const A = _sgSec({ scope: ['x'], values: { x: 1 }, objectId: 'o1' });
+    const B = _sgSec({ scope: ['y'], values: { y: 2 }, objectId: 'o2' });
+    const empty = _sgSign(d, { from: 'A', to: 'B', key: 'zzz', leftValue: 1, rightValue: 2 });
+    const r = _sgApply([A, B], [empty], { dataDir: d });
+    assert.equal(r.verdict, 'UNCERTAIN'); assert.equal(r.bridged, false);
+    const real = _sgSign(d, { from: 'A', to: 'B', key: 'x', leftValue: 1, rightValue: 2 });
+    assert.equal(_sgApply([A, B], [empty, real], { dataDir: d }).verdict, 'BRIDGED');
+  } finally { fsX.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('批ABC-5 cognitive_manifold：显式传全非法 requiredFibers 报错；未传/空数组仍用默认', () => {
+  const m = _cmNew('t'); _cmRec(m, 'logic', { status: 'pass', evidenceRef: 'e' });
+  const bad = _cmEval(m, { requiredFibers: ['lgoic'] });
+  assert.equal(bad.ok, false); assert.equal(bad.error, 'INVALID_REQUIRED_FIBERS'); assert.deepEqual(bad.invalidFibers, ['lgoic']);
+  assert.equal(_cmEval(m, { requiredFibers: [] }).requiredFibers.length, 5);
+  assert.equal(_cmEval(m).requiredFibers.length, 5);
+});
+
+test('批ABC-6 multi_subject_del：undefined 与 {} / null / 类型不同 绝不 AGREED', () => {
+  const st = (v2) => _mvMerge([{ slot: 's', value: undefined, verbatimRef: 'r', agentId: 'a' }, { slot: 's', value: v2, verbatimRef: 'r', agentId: 'b' }]).merged[0].status;
+  assert.equal(st({}), 'CONFLICT');
+  assert.equal(st(null), 'CONFLICT');
+  assert.equal(st(undefined), 'AGREED');
+  assert.equal(_mvMerge([{ slot: 's', value: 1, verbatimRef: 'r' }, { slot: 's', value: '1', verbatimRef: 'r' }]).merged[0].status, 'CONFLICT');
+});
+
+test('批ABC-7 niche_restructurer：退化时 archived 里被触及的条目也被隔离', () => {
+  const bank = { items: {}, archived: { z: { grade: 'A' } } };
+  const r = _nrGate(bank, { baselineScore: 1, currentScore: 0.5, touchedIds: ['z'] });
+  assert.deepEqual(r.quarantinedIds, ['z']);
+  assert.equal(bank.archived.z.grade, 'QUARANTINED_REGRESSION');
+});
+
+test('批ABC-8 living_world_atlas：上游节点 post 的概念被证伪时，下游 pre 引用该概念名也级联降权', () => {
+  const at = _awNew();
+  _awUp(at, 'd', { id: 'up', pre: [], post: ['conceptX'], sourceTier: 'physical_test', ref: 'r1', supports: false });
+  _awUp(at, 'd', { id: 'down', pre: ['conceptX'], post: ['out'], sourceTier: 'physical_test', ref: 'r2' });
+  const before = at.worlds.d.nodes.down.reliability;
+  _awTick(at);
+  assert.equal(at.worlds.d.nodes.down.upstreamRefuted, true);
+  assert.ok(at.worlds.d.nodes.down.reliability < before);
+});
