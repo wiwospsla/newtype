@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { composeGlobalGoodView, expandPerspectiveSurface } from '../core/cognitive_exoskeleton.mjs';
 import { openShishanIndex, readIntro } from './shishan_index_db.mjs';
 import { writeJsonAtomic } from '../core/safe_io.mjs';
@@ -117,6 +118,51 @@ export function pluckWebStrings({ rootDir, jumpPoints = [], maxHops = 3, dbPath 
   return { ok, jumpedCount: jumps.length, resonantCount, deadStrings, overallResonanceRatio, jumps, verdict };
 }
 
+// ───────── 动态隔离探针：真 import 模块导出函数，投喂 6 类对抗载荷，区分「显式校验报错」与「未判空崩溃真 Bug」─────────
+const PROBE_SKIP_TOKENS = ['write', 'save', 'delete', 'remove', 'rm', 'start', 'serve', 'listen', 'stop', 'push', 'exec', 'spawn', 'runloop', 'main', 'kill', 'unlink', 'append', 'mkdir', 'send', 'exit', 'close', 'install', 'deploy'];
+const PROBE_SIDE_SRC = '\\b(?:writeFileSync|appendFileSync|unlinkSync|rmSync|renameSync|mkdirSync|copyFileSync|createWriteStream|spawnSync|spawn|execSync|execFileSync|exec|fork|process\\.exit|process\\.kill)\\s*\\(';
+const PROBE_CASES = { undefined: '', null: 'null', empty_string: '``', NaN: 'NaN', proto_pollution: 'JSON.parse(`{"__proto__":{"__ntPolluted":true}}`)', long_string: '`x`.repeat(20000)' };
+const PROBE_CHILD = String.raw`
+const cfg = JSON.parse(process.env.NT_PROBE_CFG); const emit = (o) => process.stdout.write('\n@@NT@@' + JSON.stringify(o) + '\n');
+process.on('unhandledRejection', () => {}); process.on('uncaughtException', () => {});
+let mod; try { mod = await import(cfg.url); } catch (e) { emit({ t: 'import_error', message: String(e?.message ?? e).slice(0, 300) }); process.exit(0); }
+const side = new RegExp(cfg.sideSrc); const skip = new Set(cfg.skipTokens); const tokens = (n) => n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+const probe = []; const skipped = [];
+for (const [name, fn] of Object.entries(mod)) { if (typeof fn !== 'function') continue; let src = ''; try { src = Function.prototype.toString.call(fn); } catch {} if (/^class\b/.test(src)) continue; if (tokens(name).some((t) => skip.has(t)) || name.toLowerCase().includes('runloop') || side.test(src)) skipped.push(name); else probe.push([name, fn]); }
+emit({ t: 'plan', probe: probe.map(([n]) => n), skipped });
+const mk = { undefined: () => [], null: () => [null], empty_string: () => [''], NaN: () => [NaN], proto_pollution: () => [JSON.parse('{"__proto__":{"__ntPolluted":true}}')], long_string: () => ['x'.repeat(20000)] };
+const BAD = /Cannot read propert|Cannot destructure|is not iterable|is not a function/;
+for (const [name, fn] of probe) for (const [caseName, build] of Object.entries(mk)) {
+  emit({ t: 'start', fn: name, caseName }); let err = null;
+  try { const r = fn(...build()); if (r && typeof r.then === 'function') { r.catch(() => {}); await Promise.race([r, new Promise((res) => setTimeout(res, 300))]); } } catch (e) { err = e; }
+  const polluted = Object.prototype.__ntPolluted !== undefined; if (polluted) delete Object.prototype.__ntPolluted;
+  const errorType = err ? String(err?.name ?? typeof err) : null; const message = err ? String(err?.message ?? err).slice(0, 200) : null;
+  const bug = polluted || (errorType === 'TypeError' && BAD.test(message)) || (errorType === 'RangeError' && /Maximum call stack|Invalid (array|string|typed array) length|Array buffer allocation|out of memory/i.test(message));
+  emit({ t: 'res', fn: name, caseName, errorType: polluted && !err ? 'ProtoPollution' : errorType, message: polluted && !err ? 'Object.prototype.__ntPolluted 被污染' : message, bug, polluted });
+}
+`;
+/** 隔离子进程动态证伪：只读权限（支持 --permission 时零写盘/零子进程），超时强杀。返回确认的运行时 Bug 与 reproCmd。 */
+export function probeModuleBoundaries(rootDir, relFile, { timeoutMs = 4000 } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const relIn = String(relFile ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!relIn || !/\.(?:mjs|js|cjs)$/.test(relIn)) return { ok: false, error: 'BAD_FILE', file: relIn };
+  let realRoot; let abs; try { realRoot = fs.realpathSync(root); abs = fs.realpathSync(path.resolve(root, relIn)); } catch { return { ok: false, error: 'FILE_NOT_FOUND', file: relIn }; }
+  const inside = path.relative(realRoot, abs); if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) return { ok: false, error: 'PATH_OUTSIDE_ROOT', file: relIn };
+  const flags = process.allowedNodeEnvironmentFlags; const permFlag = flags.has('--permission') ? '--permission' : flags.has('--experimental-permission') ? '--experimental-permission' : null;
+  const cfg = { url: pathToFileURL(abs).href, sideSrc: PROBE_SIDE_SRC, skipTokens: PROBE_SKIP_TOKENS };
+  const args = [...(permFlag ? [permFlag, `--allow-fs-read=${realRoot}`] : []), '--input-type=module', '-e', PROBE_CHILD];
+  const ms = Math.max(500, Number(timeoutMs) || 4000);
+  const run = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024, env: { SystemRoot: process.env.SystemRoot ?? '', NT_PROBE_CFG: JSON.stringify(cfg) }, cwd: realRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+  const msgs = (run.stdout ?? '').split('\n').filter((l) => l.startsWith('@@NT@@')).map((l) => { try { return JSON.parse(l.slice(6)); } catch { return null; } }).filter(Boolean);
+  const imp = msgs.find((m) => m.t === 'import_error'); if (imp) return { ok: false, error: 'IMPORT_FAILED', file: relIn, message: imp.message };
+  const plan = msgs.find((m) => m.t === 'plan'); if (!plan) return { ok: false, error: 'PROBE_CRASHED', file: relIn, message: String(run.error?.message ?? run.stderr ?? '').slice(0, 300) };
+  const res = msgs.filter((m) => m.t === 'res'); const done = new Set(res.map((m) => `${m.fn}\0${m.caseName}`));
+  const lastStart = [...msgs].reverse().find((m) => m.t === 'start'); const timedOut = run.error?.code === 'ETIMEDOUT' || run.signal === 'SIGKILL';
+  const timeout = timedOut && lastStart && !done.has(`${lastStart.fn}\0${lastStart.caseName}`) ? { fn: lastStart.fn, caseName: lastStart.caseName } : null;
+  const repro = (fn, c) => { const call = `m.${fn}(${PROBE_CASES[c] ?? ''})`; return `node --input-type=module -e 'import(\`./${relIn}\`).then((m)=>{${call}})'`; };
+  const confirmedBugs = res.filter((m) => m.bug).map((m) => ({ fn: m.fn, caseName: m.caseName, errorType: m.errorType, message: m.message, status: 'CONFIRMED_RUNTIME_BUG', reproCmd: repro(m.fn, m.caseName) }));
+  return { ok: true, file: relIn, sandbox: permFlag ? `${permFlag} (read-only: ${realRoot})` : 'none (node 不支持 --permission，仅靠副作用函数跳过)', probedFunctions: plan.probe, skippedSideEffectFunctions: plan.skipped, confirmedBugs, handledCount: res.filter((m) => !m.bug).length, protoPolluted: res.some((m) => m.polluted), timeout };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
   try {
@@ -128,6 +174,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : [r.summary, `0D ${r.dim0.kind}/${r.dim0.layer} 度 ${r.dim0.degree} 冻结 ${r.dim0.isFrozen} 红标 ${r.dim0.redFlags.length}`, `1D 接触邻居 ${r.dim1.contactCount}`, ...r.dim1.unfoldedWalls.flatMap((w) => w.contractMismatchHints.map((h) => `  ⚠ ${h}`)), `2D 过去 ${r.dim2.pastCone.length} / 未来 ${r.dim2.futureCone.length} / 回声环 ${r.dim2.echoCycles.length} / 远程跃迁 ${r.dim2.longRangeTargets.length}`, `3D 测试墙内 ${r.dim3.shieldedCount} / 泄漏点 ${r.dim3.unshieldedLeaks.length}：${r.dim3.unshieldedLeaks.map((n) => n.id).join(', ') || '无'} · readyToEdit=${r.dim3.readyToEdit}`].join('\n'));
       }).catch((e) => { console.error(`❌ ${e.message}`); process.exit(1); });
     } else {
+    if (a.includes('--probe')) { // 动态隔离探针：只报告，有真 Bug 也 exit 0；文件不存在/越界/导入失败 exit 1
+      const file = opt('--probe'); if (!file || file.startsWith('--')) throw new Error('--probe 需要 <相对文件>');
+      const r = probeModuleBoundaries(root, file, { timeoutMs: Number(opt('--timeout') ?? 4000) }); if (!r.ok) throw new Error(`${r.error}${r.message ? `: ${r.message}` : ''}: ${r.file}`);
+      console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : `探针 ${r.file}：探测 ${r.probedFunctions.length} 个函数 · 跳过副作用 ${r.skippedSideEffectFunctions.length} · 已处理 ${r.handledCount} · 实锤 Bug ${r.confirmedBugs.length} · 原型污染 ${r.protoPolluted}\n${r.confirmedBugs.map((b) => `- ${b.fn}[${b.caseName}] ${b.errorType}: ${b.message}\n  复现: ${b.reproCmd}`).join('\n')}`);
+      process.exit(0);
+    }
     if (a.includes('--pluck')) { // 只报告：有断弦也 exit 0，崩溃才 exit 1
       const dbOpt = opt('--db'); const r = pluckWebStrings({ rootDir: root, maxHops: Number(opt('--hops') ?? 3), dbPath: dbOpt ? path.resolve(root, dbOpt) : null });
       console.log(a.includes('--json') ? JSON.stringify(r, null, 2) : `${r.verdict}\n${r.jumps.map((j) => `- ${j.point} hop0-3=${j.hop0}/${j.hop1}/${j.hop2}/${j.hop3} 通路 ${j.transitionsTriggered} 共振 ${j.resonanceScore}${j.deadString ? ' ⚠断弦' : ''}`).join('\n')}`);

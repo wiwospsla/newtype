@@ -18,7 +18,7 @@ const clauses = (t) => str(t).split(/[。；;！!？?\n]+|[，,](?=\s*(?:并|且
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
 /** 开放式注册表：默认 6 类基础肢体，调用方可随时 registerXxx 向更大空间生长；同 id 再注册 = 覆盖，不封顶。 */
-export function createExoskeletonRegistry({ baseLimbClasses, speechActRules, driftDetectors } = {}) {
+export function createExoskeletonRegistry(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { baseLimbClasses, speechActRules, driftDetectors } = opts;
   const classes = new Map(); const acts = new Map(); const detectors = new Map(); const limbs = new Map(); const modes = new Map(); const perspectives = new Map(); const trans = new Map();
   const reg = {
     registerMode(id, fn) { if (!str(id) || typeof fn !== 'function') throw new TypeError('mode needs id + fn'); modes.set(str(id), fn); return reg; },
@@ -50,7 +50,7 @@ const classesOfLimb = (l, reg) => {
 const actHit = (m, text) => (typeof m === 'function' ? !!m(text) : m.test(text));
 
 /** 言语行为 -> 冻结契约；动作空间 100% 保留，缺能力只给扩展提示，绝不剪枝。 */
-export function translateUtteranceToContract({ utterance = '', userTaboos = [], availableLimbs = [], registry = null } = {}) {
+export function translateUtteranceToContract(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { utterance = '', userTaboos = [], availableLimbs = [], registry = null } = opts;
   const reg = registry ?? createExoskeletonRegistry(); const text = str(utterance); const parts = clauses(text);
   const speechActs = reg.speechActs().filter(([, m]) => actHit(m, text)).map(([id]) => id);
   const actsOf = (k) => reg.speechActs().filter(([id]) => id.includes(k)).map(([, m]) => m); const commitActs = actsOf('commit'); const prohibitActs = actsOf('prohibit'); // 查注册表：含 commit/prohibit 的自定义规则同样生效
@@ -72,7 +72,7 @@ export function translateUtteranceToContract({ utterance = '', userTaboos = [], 
 }
 
 /** 4 槽反向翻译镜 + Empirica 知识态封顶：未读文件 ≤0.45、未跑命令 ≤0.55、影响面未查 ≤0.50。 */
-export function translateSelfState({ proposal = '', readFiles = [], unreadFiles = [], ranCommands = [], impactFiles = [], verbalConfidence = 0.85, customSlots = {} } = {}) {
+export function translateSelfState(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { proposal = '', readFiles = [], unreadFiles = [], ranCommands = [], impactFiles = [], verbalConfidence = 0.85, customSlots = {} } = opts;
   const ran = arr(ranCommands).map((c) => (c && typeof c === 'object' ? { cmd: str(c.cmd ?? c.command), exitCode: c.exitCode ?? null, ok: c.ok === true } : { cmd: str(c), exitCode: null, ok: false })).filter((c) => c.cmd);
   const ranOk = ran.some((c) => c.ok || (c.exitCode != null && Number(c.exitCode) === 0)); // 只有真实 exit 0 / 显式 ok 才算跑过；纯字符串、非 0 退出码不解封
   const unread = arr(unreadFiles).map(str).filter(Boolean); const impact = arr(impactFiles).map(str).filter(Boolean); const read = arr(readFiles).map(str).filter(Boolean);
@@ -97,7 +97,7 @@ export function translateSelfState({ proposal = '', readFiles = [], unreadFiles 
 }
 
 /** 事后对账：真实偏离 driftReasons 与检测器自身故障 detectorErrors 分开；回滚只由严重偏离或测试非 0 触发，检测器抛错绝不触发回滚。 */
-export function auditActionAgainstContract({ contract, toolCalls = [], filesChanged = [], testExitCode = null, registry = null } = {}) {
+export function auditActionAgainstContract(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { contract, toolCalls = [], filesChanged = [], testExitCode = null, registry = null } = opts;
   const reg = registry ?? createExoskeletonRegistry(); const driftReasons = []; const severe = []; const detectorErrors = []; const calls = arr(toolCalls).map((c) => (typeof c === 'string' ? { name: c } : c ?? {}));
   const destructive = calls.filter((c) => DESTRUCTIVE.test(`${str(c.name)} ${JSON.stringify(c.args ?? c.params ?? c.input ?? '')}`)); // 名字 + 参数都查
   if (contract?.mustPreserve?.length && destructive.length) severe.push(`契约有红线（${contract.mustPreserve[0]}），却调用了破坏性工具：${destructive.map((c) => c.name).join(',')}`);
@@ -159,7 +159,7 @@ export function composeGlobalGoodView(facts = {}, registry = null) {
 
 const CORE_TRANSITIONS = [['user_freedom', 'real_consumer'], ['real_consumer', 'bloat_dup'], ['fault_persist', 'coldstart_pack'], ['doc_honesty', 'real_consumer']];
 /** 点→射线→视角通路→波前扩展面：种子沿 edges（双向）逐跳外扩，并把已覆盖文件上的 A 视角发现经通路译到 B 视角，译出的新文件并入同一圈。coveredFiles/totalKnownFiles 为数量，清单在 hops[].files。 */
-export function expandPerspectiveSurface({ seeds = [], edges = [], facts = {}, registry = null, maxHops = 2 } = {}) {
+export function expandPerspectiveSurface(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { seeds = [], edges = [], facts = {}, registry = null, maxHops = 2 } = opts;
   const reg = registry ?? createExoskeletonRegistry(); const adj = new Map(); const link = (a, b) => { if (a && b) (adj.get(a) ?? adj.set(a, new Set()).get(a)).add(b); }; for (const e of arr(edges)) { link(str(e?.from), str(e?.to)); link(str(e?.to), str(e?.from)); }
   const found = crossCheckPerspectives(facts, reg).byPerspective; const seedList = [...new Set(arr(seeds).map(str).filter(Boolean))]; const covered = new Set(); const seen = new Set();
   const known = new Set([...seedList, ...adj.keys(), ...Object.values(found).flat().map((x) => x.file).filter(Boolean)]); const hops = []; const transitionsTriggered = []; const around = (fs) => [...new Set(fs.flatMap((f) => [...(adj.get(f) ?? [])]))].filter((f) => !covered.has(f));

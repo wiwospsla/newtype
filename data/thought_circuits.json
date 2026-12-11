@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-b88c11a8",
-    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:core/field_to_chain_bridge.mjs、MISSING_FILE:tests/field_to_chain_bri",
-    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|core",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":41,\"offset\":75,\"rel_path\":\"core/morphable_conduit_n）踩雷：[core/morphable_conduit_net.mjs lines 75-115 of 242] 75: export functi"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "ed960def8c4d",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "b88c11a8e466",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T17:14:57.218Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-08T17:15:54.194Z"
-  },
-  {
-    "id": "tc-a520ccd9",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/field_to_chain_bridge.test.mjs、TEST_NOT_GREEN",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":41,\"offset\":75,\"rel_path\":\"core/morphable_conduit_n）踩雷：[core/morphable_conduit_net.mjs lines 75-115 of 242] 75: export functi"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "abef2ac347c8",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "a520ccd9b09e",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T17:16:31.367Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-08T17:23:52.062Z"
-  },
-  {
     "id": "tc-db90a2c2",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/field_to_chain_bridge.test.mjs、TEST_NOT_GREEN [VSM 阻尼] SWITCH_",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5709,5 +5651,63 @@
     "ts": "2026-12-11T11:08:21.975Z",
     "hits": 12,
     "lastHitAt": "2026-12-11T11:11:44.283Z"
+  },
+  {
+    "id": "tc-74e4dda1",
+    "problemType": "同类问题：请直接读取 data/claude_task_holon_envelope_and_dynamic_probe.md，严格按全部 4 项要求完成：1) 在 cage-app/multiscale_na",
+    "triggerPattern": "请直接读取|data|claude_task_holon_envelope_and_dynamic_probe\\.md|严格按全部|项要求完成|cage",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_holon_envelope_and_）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_holon_envelope_and_dynami"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; node -v; node -p \"[...process.allowedNodeEnvironmentFlags].filter(f=>/perm|allow-fs/.test(f))\"; sed -n 18",
+    "conclusionHash": "ea686152ff6c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "74e4dda1e471",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T11:44:16.507Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-11T11:47:11.897Z"
+  },
+  {
+    "id": "tc-cd7e12fe",
+    "problemType": "同类问题：刚上线的动态隔离探针 node tools/shishan_scanner.mjs --probe 立刻抓出了 8 处真实 null 解构崩溃真 Bug：1) core/cognitive_exosk",
+    "triggerPattern": "刚上线的动态|隔离探针|node|tools|shishan_scanner\\.mjs|probe",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 落黑板.mjs --stdin <<'EOF_MSG'\\n刚上线的动态隔离探针 nod）踩雷：✅ 已落黑板 (taboo=true): 刚上线的动态隔离探针 node tools/shishan_scanner.mjs --probe"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -nE \"^export (async )?function|^function\" core/cognitive_exoskeleton.mjs core/go_player_loop.mjs; diff -q core/cogn",
+    "conclusionHash": "c0a753780622",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "cd7e12fe2ebd",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T11:48:52.469Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-11T11:49:52.417Z"
   }
 ]

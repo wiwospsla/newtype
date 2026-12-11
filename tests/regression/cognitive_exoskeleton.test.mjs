@@ -10,11 +10,11 @@ import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView, expandPerspectiveSurface } from '../../core/cognitive_exoskeleton.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from '../../cage-app/topology_fiber.mjs';
 import { runFullPlaybookAudit } from '../../tools/playbook_audit.mjs';
-import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
+import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings, probeModuleBoundaries } from '../../tools/shishan_scanner.mjs';
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 import { createSpiderwebHost, detectMotionTrends, parseCoChange } from '../../cage-app/spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from '../../cage-app/governor_forecast.mjs';
-import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge, lassoFocusSurface, unfoldContactWall, propagateCausalRipple } from '../../cage-app/multiscale_navigator.mjs';
+import { buildMultiscalePyramid, locateWithBearing, navigateSmallToLarge, lassoFocusSurface, unfoldContactWall, propagateCausalRipple, computeHolonEnvelope } from '../../cage-app/multiscale_navigator.mjs';
 import { runAbBenchmark, BENCH_TASKS } from '../../tools/benchmark_ab_repro.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
@@ -715,4 +715,37 @@ test('B5: benchmark callReal 带 30s 超时 signal', () => {
 test('3D 零泄漏：proxy.mjs unshieldedLeaks 为空', () => {
   const r = propagateCausalRipple(ROOT, 'cage-app/proxy.mjs', { maxHops: 2 });
   assert.deepEqual(r.dim3.unshieldedLeaks, []);
+});
+
+test('全子自治包络：computeHolonEnvelope(go_player_loop) 为 STANDALONE_HOLON、可干净拆出、≥2 环；executedNodes 从走廊排除；未知节点 NODE_NOT_FOUND；不写盘', () => {
+  const r = computeHolonEnvelope(ROOT, 'core/go_player_loop.mjs'); assert.equal(r.ok, true); assert.equal(r.readOnly, true);
+  assert.equal(r.localAutonomy.autonomyLevel, 'STANDALONE_HOLON'); assert.equal(r.localAutonomy.zeroRelativeDeps, true); assert.equal(r.detachableClosure.cleanlyDetachable, true); assert.deepEqual(r.detachableClosure.requiredFiles, ['core/go_player_loop.mjs']);
+  assert.ok(r.multiStepEnvelope.rings.length >= 2); assert.ok(r.multiStepEnvelope.untakenCorridors.length > 0 && r.multiStepEnvelope.untakenCorridors.length <= 8);
+  const top = r.multiStepEnvelope.untakenCorridors[0].id; const r2 = computeHolonEnvelope(ROOT, 'core/go_player_loop.mjs', { executedNodes: [top] }); assert.ok(!r2.multiStepEnvelope.untakenCorridors.some((c) => c.id === top));
+  for (const c of r.multiStepEnvelope.chokePoints) assert.ok(c.blocksNodes > 0 && c.reasons.length > 0);
+  assert.equal(computeHolonEnvelope(ROOT, 'cage-app/proxy.mjs').localAutonomy.autonomyLevel, 'COUPLED_NODE');
+  assert.deepEqual(computeHolonEnvelope(ROOT, 'zzz/none.mjs'), { ok: false, error: 'NODE_NOT_FOUND', node: 'zzz/none.mjs' });
+});
+
+test('真实 HTTP POST /api/topology/holon：已知节点 200 + 包络，缺 node / 未知节点 400', async () => {
+  await withApp(async ({ base }) => {
+    const post = (b) => fetch(`${base}/api/topology/holon`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const ok = await post({ node: 'core/go_player_loop.mjs', horizon: 2 }); assert.equal(ok.status, 200); const j = await ok.json();
+    assert.equal(j.ok, true); assert.equal(j.readOnly, true); assert.equal(j.localAutonomy.autonomyLevel, 'STANDALONE_HOLON'); assert.ok(j.multiStepEnvelope.rings.length <= 2);
+    assert.equal((await post({})).status, 400); assert.equal((await post({ node: 'zzz/none.mjs' })).status, 400);
+  });
+});
+
+test('动态隔离探针：probeModuleBoundaries 精准抓出未判空崩溃 CONFIRMED_RUNTIME_BUG，显式校验报错与副作用函数不误报；真实模块无原型污染；越界/不存在被拒', () => {
+  const d = mk('probe-'); try {
+    fs.writeFileSync(path.join(d, 'm.mjs'), 'export function bad(x) { return x.foo.bar; }\nexport function guarded(x) { if (!x) throw new Error("REQUIRED"); return 1; }\nexport function saveIt(x) { return x.foo.bar; }\n');
+    const r = probeModuleBoundaries(d, 'm.mjs'); assert.equal(r.ok, true);
+    assert.ok(r.confirmedBugs.some((b) => b.fn === 'bad' && b.caseName === 'undefined' && b.errorType === 'TypeError' && b.status === 'CONFIRMED_RUNTIME_BUG' && b.reproCmd.includes('m.bad(')));
+    assert.ok(!r.confirmedBugs.some((b) => b.fn === 'guarded')); assert.deepEqual(r.skippedSideEffectFunctions, ['saveIt']); assert.deepEqual(r.probedFunctions, ['bad', 'guarded']); assert.ok(r.handledCount >= 6); assert.equal(r.protoPolluted, false);
+    assert.equal(probeModuleBoundaries(d, 'nope.mjs').error, 'FILE_NOT_FOUND'); assert.equal(probeModuleBoundaries(path.join(d), '../package.json').ok, false);
+    fs.writeFileSync(path.join(d, 'pp.mjs'), 'export function merge(o) { for (const k of Object.keys(o)) { Object.prototype[k] = o[k]; } return 1; }\nexport function mergeDeep(o) { const t = {}; (function m(a, b) { for (const k in b) { if (typeof b[k] === "object") { m(a[k] ?? (a[k] = {}), b[k]); } else a[k] = b[k]; } })(t, o); return t; }\n');
+    const p = probeModuleBoundaries(d, 'pp.mjs'); assert.equal(p.protoPolluted, true); assert.ok(p.confirmedBugs.some((b) => b.caseName === 'proto_pollution'));
+    assert.equal(({}).__ntPolluted, undefined, '父进程不能被子进程污染');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  const real = probeModuleBoundaries(ROOT, 'core/cognitive_exoskeleton.mjs'); assert.equal(real.ok, true); assert.equal(real.protoPolluted, false); assert.ok(real.probedFunctions.length > 0);
 });

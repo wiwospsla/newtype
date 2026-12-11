@@ -235,3 +235,37 @@ export function propagateCausalRipple(rootDir, nodeId, { maxHops = 3, decay = 0.
   return { ok: true, readOnly: true, node: id, params: { maxHops: hops, decay: dk, minAmplitude: minAmp }, dim0, dim1, dim2: { pastCone, futureCone, longRangeTargets: longRangeTargets.slice(0, 8), echoCycles }, dim3, summary: `${id}：过去光锥 ${pastCone.length} / 未来光锥 ${futureCone.length} / 回声环 ${echoCycles.length} / 测试墙内 ${shielded.length} / 无遮挡泄漏点 ${unshieldedLeaks.length}${frozen ? '（冻结文件，需受控流程）' : ''}` };
 }
 const addTo = (m, k, v) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v); };
+
+// ───────── 全子自治多步边界包络：整体局部可拆出 + 独立意志 + 未走走廊 + 咽喉点（只读不写盘）─────────
+const HOLON_CLOSURE_MAX = 6; const HOLON_HUB_DEGREE = 8; const HOLON_CHOKE_CANDIDATES = 40;
+const holonReach = (adj, start, hops, banned = null) => { // 多源有界 BFS，可屏蔽 banned 节点；返回 id -> hop
+  const dist = new Map([[start, 0]]); let frontier = [start];
+  for (let h = 1; h <= hops && frontier.length; h++) { const nf = []; for (const u of frontier) for (const v of adj.get(u) ?? []) if (v !== banned && !dist.has(v)) { dist.set(v, h); nf.push(v); } frontier = nf; }
+  return dist;
+};
+/** 全子自治包络：localAutonomy（独立意志）+ detachableClosure（可拆闭包）+ multiStepEnvelope（1..horizon 环 / 未走走廊 / 咽喉点）。只读。 */
+export function computeHolonEnvelope(rootDir, nodeId, { horizon = 3, executedNodes = [] } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const id = norm(nodeId); const x = idxOf(buildMultiscalePyramid(root));
+  if (!x.adj.has(id)) return { ok: false, error: 'NODE_NOT_FOUND', node: id };
+  const hz = Math.min(6, Math.max(1, Math.floor(Number(horizon)) || 3)); const done = new Set((Array.isArray(executedNodes) ? executedNodes : []).map(norm).filter(Boolean));
+  const g = scanAllMovableNodes(root); const kindOf = new Map(g.nodes.map((n) => [n.id, n.kind])); const kind = kindOf.get(id);
+  const imports = new Map(); for (const e of g.edges) if (e.kind === 'import' && kindOf.get(e.from) === 'code' && kindOf.get(e.to) === 'code') { if (!imports.has(e.from)) imports.set(e.from, new Set()); imports.get(e.from).add(e.to); }
+  const closureOf = (start) => { const seen = new Set([start]); const q = [start]; for (let i = 0; i < q.length; i++) for (const v of imports.get(q[i]) ?? []) if (!seen.has(v)) { seen.add(v); q.push(v); } return [...seen].sort(); };
+  const deps = [...(imports.get(id) ?? [])].sort(); const boundTests = [...x.adj.get(id)].filter((t) => kindOf.get(t) === 'test').sort();
+  const lightDeps = deps.every((d) => closureOf(d).length <= 3);
+  const autonomyLevel = deps.length === 0 ? 'STANDALONE_HOLON' : deps.length <= 3 && lightDeps ? 'SEMI_AUTONOMOUS' : 'COUPLED_NODE';
+  const localAutonomy = { internalDepCount: deps.length, internalDeps: deps, zeroRelativeDeps: deps.length === 0, inPureCore: id.startsWith('core/'), hasOwnTest: boundTests.length > 0, boundTests, autonomyLevel };
+  const requiredFiles = closureOf(id); const detachableClosure = { requiredFiles, closureSize: requiredFiles.length, cleanlyDetachable: requiredFiles.length <= HOLON_CLOSURE_MAX };
+  const dist = holonReach(x.adj, id, hz); const frozen = movFrozen(root); const deg = (n) => x.adj.get(n)?.size ?? 0;
+  const rings = []; for (let h = 1; h <= hz; h++) { const ids = [...dist].filter(([, d]) => d === h).map(([n]) => n).sort(); if (!ids.length) break; const byKind = {}; for (const n of ids) byKind[kindOf.get(n)] = (byKind[kindOf.get(n)] ?? 0) + 1; rings.push({ hop: h, nodeCount: ids.length, kindCount: Object.keys(byKind).length, byKind }); }
+  const reach = [...dist].filter(([, d]) => d >= 1).map(([n, d]) => ({ id: n, hop: d }));
+  const untakenCorridors = reach.filter((r) => !done.has(r.id) && !frozen.has(r.id)).map((r) => { const nk = new Set([...x.adj.get(r.id)].map((v) => kindOf.get(v))); return { id: r.id, kind: kindOf.get(r.id), hop: r.hop, degree: deg(r.id), crossKindCoverage: nk.size, freedom: deg(r.id) * (1 + nk.size) }; })
+    .sort((a, b) => b.freedom - a.freedom || a.id.localeCompare(b.id)).slice(0, 8);
+  const cand = reach.filter((r) => r.hop < hz).map((r) => { const reasons = []; if (frozen.has(r.id)) reasons.push('FROZEN_FILE'); if (deg(r.id) >= HOLON_HUB_DEGREE) reasons.push('HIGH_COUPLING'); if (kindOf.get(r.id) === 'code' && ![...x.adj.get(r.id)].some((t) => kindOf.get(t) === 'test')) reasons.push('NO_TEST'); return { ...r, reasons }; })
+    .filter((r) => r.reasons.length).sort((a, b) => deg(b.id) - deg(a.id) || a.id.localeCompare(b.id)).slice(0, HOLON_CHOKE_CANDIDATES);
+  const chokePoints = cand.map((r) => { const without = holonReach(x.adj, id, hz, r.id); const lost = [...dist.keys()].filter((n) => n !== r.id && !without.has(n)).length; return { id: r.id, kind: kindOf.get(r.id), hop: r.hop, reasons: r.reasons, blocksNodes: lost, advice: `守住或绕开 ${r.id}：它是 ${lost} 个更远节点的必经点（${r.reasons.join('+')}）` }; })
+    .filter((c) => c.blocksNodes > 0).sort((a, b) => b.blocksNodes - a.blocksNodes || a.id.localeCompare(b.id)).slice(0, 8);
+  const multiStepEnvelope = { horizon: hz, rings, untakenCorridors, chokePoints };
+  const summary = `${id}：${autonomyLevel}（仓内依赖 ${deps.length}）；拆出闭包 ${requiredFiles.length} 文件${detachableClosure.cleanlyDetachable ? '，可干净拆出' : '，需带闭包拆出'}；${rings.length} 环可达，未走走廊 ${untakenCorridors.length}，咽喉点 ${chokePoints.length}`;
+  return { ok: true, readOnly: true, node: id, kind, layer: membraneLayerOf(id, kind), localAutonomy, detachableClosure, multiStepEnvelope, summary };
+}

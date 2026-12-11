@@ -45,7 +45,7 @@ export function computeSelfState(traceEvents = [], { targetFiles = [], allowedSc
 }
 
 /** A2/A5：开自省 = 真改下一步动作（先手动作）；关自省 = 原样放行（对照组）。 */
-export function decideNextMove({ board = null, selfState = {}, proposedAction = {}, introspectionEnabled = true, thinkingAudit = null } = {}) {
+export function decideNextMove(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { board = null, selfState = {}, proposedAction = {}, introspectionEnabled = true, thinkingAudit = null } = opts;
   const p = proposedAction && typeof proposedAction === 'object' ? proposedAction : {}; const tool = String(p.tool ?? ''); const target = p.target;
   const pass = { actionType: 'EXECUTE_TOOL', tool: p.tool, target, altered: false };
   if (introspectionEnabled === false) return pass;
@@ -91,7 +91,7 @@ const INERTIA = [[/新建(?:一个)?(?:文件|脚本|模块)|再写个新|new fi
 const NEW_FILE_TOOLS = new Set(['write_file', 'create_file', 'write_big_code']);
 const GOALS = [[/别删|不要删|不删|不准删/, '别删', (t, r) => /delete|remove|rm_|drop/i.test(t) || /删除|删掉|删工具/.test(r)], [/不阉割|别阉割|不准阉割/, '不阉割', (t, r) => /阉割|截肢|精简掉|砍掉/.test(r)], [/做减法|别加新/, '做减法', (t, r) => NEW_FILE_TOOLS.has(t) || /新建(?:一个)?(?:文件|脚本|模块)|加(?:一)?条(?:新)?规则/.test(r)]];
 /** 对思维本身的 4 层自省（Sakshi Witness）：前提 / 框架惯性 / 卡顿别扭感 / 目标对齐。只读文本与事件流，纯函数。 */
-export function auditOwnThinking({ reasoning = '', proposedAction = null, userGoal = '', traceEvents = [], priorActions = [] } = {}) {
+export function auditOwnThinking(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { reasoning = '', proposedAction = null, userGoal = '', traceEvents = [], priorActions = [] } = opts;
   const r = String(reasoning ?? ''); const g = String(userGoal ?? ''); const evs = arr(traceEvents); const pa = proposedAction && typeof proposedAction === 'object' ? proposedAction : {}; const tool = String(pa.tool ?? '');
   const target = pa.target === undefined ? null : norm(pa.target); const seen = [...evs, ...arr(priorActions)].filter((e) => e && typeof e === 'object');
   const hasEvidence = seen.some((e) => /^(read|verify|run|test)/.test(String(e.type ?? e.tool ?? '')));
@@ -110,7 +110,7 @@ export function auditOwnThinking({ reasoning = '', proposedAction = null, userGo
 
 const sameMove =(a, b) => a.actionType === b.actionType && a.tool === b.tool && a.reason === b.reason && a.target === b.target;
 /** C1–C6：只改一个眼；复发不许再加规则；证据只认 actionDiff.changed。 */
-export function proposeEyeMutation({ issueKey, priorIssueHistory = [], currentEyes = DEFAULT_EYES, candidateEyeKey, newValue, pruneTarget = null, traceBefore = [], proposedAction = null, targetFiles = [], allowedScope = [] } = {}) {
+export function proposeEyeMutation(opts) { opts = opts && typeof opts === 'object' ? opts : {}; const { issueKey, priorIssueHistory = [], currentEyes = DEFAULT_EYES, candidateEyeKey, newValue, pruneTarget = null, traceBefore = [], proposedAction = null, targetFiles = [], allowedScope = [] } = opts;
   const before = eyesOf(currentEyes); const repeat = arr(priorIssueHistory).some((h) => (h && typeof h === 'object' ? h.issueKey : h) === issueKey);
   if (!issueKey) return { ok: false, error: 'ISSUE_KEY_REQUIRED' };
   if (Array.isArray(candidateEyeKey) || (newValue && typeof newValue === 'object')) return { ok: false, error: 'ONE_EYE_PER_GAME', repeat };
