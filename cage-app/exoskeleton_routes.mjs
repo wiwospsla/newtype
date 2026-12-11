@@ -9,6 +9,7 @@
 // GET  /api/topology/all-nodes 全仓 8 类异构可动节点分布与边总数（只读）
 // GET  /api/topology/flow   泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
 // GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
+// GET|POST /api/governor/forecast 统御官可能性与预测：3–5 条概率分支 + 热点/故障模式预测 + 5 层混合搜 Bug 蓝图（只读，POST 可带 utterance/windowMs）
 // GET  /api/topology/web    100% 铺满的观察哨蛛网摘要（只读）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
@@ -18,6 +19,7 @@ import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
+import { forecastGovernorPossibilities } from './governor_forecast.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,7 +28,10 @@ const CAPABILITY_CLASS = { runtime: 'execute', test: 'execute', shell: 'execute'
 // 模块级缓存：detectHostTools 是同步 spawn，60s 内跨请求/跨 buildExoskeletonRoutes 调用复用（原先放在函数里，每次重建路由就失效）
 const hostCache = { at: 0, tools: [] };
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const viewCache = { at: 0, value: null }; // 全局好视图 30s 模块级缓存：全仓同步扫描不阻塞每个请求
+const viewCaches = new WeakMap(); // registry 实例 -> { at, value }：全局好视图 30s 缓存，不同 registry 互不串（全仓同步扫描不阻塞每个请求）
+const viewCacheOf = (reg) => { let c = viewCaches.get(reg); if (!c) { c = { at: 0, value: null }; viewCaches.set(reg, c); } return c; };
+const limbsOr = (v, fallback) => (Array.isArray(v) && v.length > 0 ? v : fallback()); // 显式传空数组 = 未提供，仍采集默认肢体，不让空数组悄悄抹掉全部肢体
+const winOf = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 60000 && n <= 30 * 86400000 ? n : 3600000; };
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
@@ -54,9 +59,11 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     post('/api/topology/adjust', (v) => { const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空'); return { adjust: centralAdjustFromNode(REPO_ROOT, node, { changeIntent: String(v.changeIntent ?? '') }) }; }),
     { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: { ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true } }) },
     { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: { ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true } }) },
+    { method: 'GET', path: '/api/governor/forecast', auth: 'public', handler: () => ({ body: { ...forecastGovernorPossibilities(REPO_ROOT, { dataDir }), readOnly: true } }) },
+    post('/api/governor/forecast', (v) => forecastGovernorPossibilities(REPO_ROOT, { dataDir, utterance: String(v.utterance ?? '').slice(0, 2000), windowMs: winOf(v.windowMs) })),
     { method: 'GET', path: '/api/topology/all-nodes', auth: 'public', handler: () => { const { nodes, edges, ...rest } = scanAllMovableNodes(REPO_ROOT); return { body: { ok: true, readOnly: true, ...rest, edgeCount: edges.length } }; } },
     post('/api/exoskeleton/translate', (v) => {
-      const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs, registry });
+      const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: limbsOr(v.availableLimbs, () => collectLimbs().limbs), registry });
       return { contract };
     }),
     { method: 'GET', path: '/api/exoskeleton/contract', auth: 'public', handler: () => ({ body: { ok: true, readOnly: true, contract: CONTRACT } }) },
@@ -65,7 +72,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     post('/api/governor/translate', (v) => {
       const text = String(v.text ?? '').trim(); const mode = String(v.mode ?? 'all').trim() || 'all'; const userTaboos = strs(v.userTaboos);
       const gov = dispatchDownstreamCommand(text, { userTaboos }); if (!gov.ok) throw new Error(gov.error);
-      const availableLimbs = Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs; const self = { readFiles: strs(v.readFiles), unreadFiles: strs(v.unreadFiles), ranCommands: cmds(v.ranCommands), impactFiles: strs(v.impactFiles) };
+      const availableLimbs = limbsOr(v.availableLimbs, () => collectLimbs().limbs); const self = { readFiles: strs(v.readFiles), unreadFiles: strs(v.unreadFiles), ranCommands: cmds(v.ranCommands), impactFiles: strs(v.impactFiles) };
       const input = { ...v, ...self, text, userTaboos, availableLimbs };
       const output = mode === 'all' ? Object.fromEntries(MODE_IDS.map((id) => [id, runTranslationMode(id, input, registry).output])) : runTranslationMode(mode, input, registry).output; // all = 一次跑完 5 Mode，按 Mode 名分键
       const mirror = translateSelfState({ proposal: text, ...self, verbalConfidence: v.verbalConfidence ?? 0.85 });
@@ -73,6 +80,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       return { mode, normalOutput: separate ? output : { ...output, fourSlot: mirror }, fourSlotMirror: separate ? mirror : null, governorCommitments: { ledgerId: gov.ledgerId, commitmentIds: gov.commitmentIds, subTasks: gov.subTasks, attachedTaboos: gov.attachedTaboos, needConfirm: gov.needConfirm, confirmQuestion: gov.confirmQuestion } };
     }),
     { method: 'GET', path: '/api/exoskeleton/global-view', auth: 'public', handler: () => {
+      const viewCache = viewCacheOf(registry);
       if (!viewCache.value || Date.now() - viewCache.at > 30000) { const facts = scanRepoFacts(REPO_ROOT); viewCache.value = { filesScanned: facts.filesScanned, view: composeGlobalGoodView(facts, registry) }; viewCache.at = Date.now(); }
       const { filesScanned, view } = viewCache.value;
       return { body: { ok: true, readOnly: true, filesScanned, totalIssues: view.totalIssues, perspectiveCounts: view.perspectiveCounts, globalTensions: view.globalTensions, globalGoodViewZone: view.globalGoodViewZone, normalReport: view.normalReport, fourSlotAudit: view.fourSlotAudit, perspectiveErrors: view.perspectiveErrors } };

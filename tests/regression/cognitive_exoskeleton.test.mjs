@@ -12,7 +12,8 @@ import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centr
 import { runFullPlaybookAudit } from '../../tools/playbook_audit.mjs';
 import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
-import { createSpiderwebHost, detectMotionTrends } from '../../cage-app/spiderweb_host.mjs';
+import { createSpiderwebHost, detectMotionTrends, parseCoChange } from '../../cage-app/spiderweb_host.mjs';
+import { forecastGovernorPossibilities } from '../../cage-app/governor_forecast.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -391,4 +392,57 @@ test('detectMotionTrends(ROOT) 返回非空 latentTargets 与 trendVectors，真
 
 test('mcp_bridge / exp_tree / ext_importer 不再有裸 catch {}（全部走 noteFault）', () => {
   for (const f of ['mcp_bridge', 'exp_tree', 'ext_importer']) { const src = fs.readFileSync(path.join(ROOT, 'cage-app', `${f}.mjs`), 'utf8'); assert.equal((src.match(/catch\s*\{/g) ?? []).length, 0, f); assert.ok(src.includes('noteFault')); }
+});
+
+test('createSpiderwebHost 精修：reinforceEdge 对不存在边返回 null 且不写幽灵信息素；unmount 清空空 listener Map', () => {
+  const host = createSpiderwebHost();
+  host.mount({ id: 'A', slot: 'retriever', provides: ['docs'], setup(api) { api.on('ping', () => {}); } });
+  host.mount({ id: 'B', slot: 'ranker', requires: ['docs'], setup(api) { api.on('ping', () => {}); } });
+  assert.equal(host.reinforceEdge('A', 'ghost', 0.5), null); assert.equal(host.reinforceEdge('B', 'A', 0.5), null);
+  assert.deepEqual(Object.keys(host.snapshot().pheromones), ['A->B']);
+  assert.equal(host.reinforceEdge('A', 'B', 0.5), 1.5);
+  assert.equal(host.emit('ping'), 2); host.unmount('A'); assert.equal(host.emit('ping'), 1); host.unmount('B');
+  assert.equal(host.emit('ping'), 0); assert.deepEqual(host.snapshot().pheromones, {});
+  // 空 Map 残留的可观察后果：全部卸载后重挂同事件仍只触发新监听
+  let n = 0; host.mount({ id: 'C', slot: 'planner', setup(api) { api.on('ping', () => { n++; }); } }); assert.equal(host.emit('ping'), 1); assert.equal(n, 1);
+});
+
+test('gitCoChangeBoost：注入共变对使未修改节点动量上升；非 git 目录降级 available:false；parseCoChange 跳过 >40 文件的批量提交', () => {
+  const r0 = detectMotionTrends(ROOT, { windowMs: 7 * 24 * 3600000, coChange: null });
+  assert.equal(typeof r0.gitCoChange.available, 'boolean');
+  const target = r0.latentTargets[0].id; const mover = r0.activeMovers[0].id;
+  const co = { available: true, commits: 9, pair: (a, b) => ((a === target && b === mover) || (a === mover && b === target) ? 3 : 0) };
+  const r1 = detectMotionTrends(ROOT, { windowMs: 7 * 24 * 3600000, coChange: co, tensionFiles: [] });
+  const r2 = detectMotionTrends(ROOT, { windowMs: 7 * 24 * 3600000, coChange: { available: false, commits: 0, pair: () => 0 }, tensionFiles: [] });
+  const find = (r) => r.latentTargets.find((x) => x.id === target); const at = (r) => r.latentTargets.concat([]).find((x) => x.id === target);
+  if (find(r1) && find(r2)) { assert.ok(find(r1).momentum >= find(r2).momentum); assert.ok(find(r1).coBoost >= 0); }
+  assert.equal(detectMotionTrends(ROOT, { coChange: co, tensionFiles: [] }).gitCoChange.available, true); void at;
+  const big = ['---', ...Array.from({ length: 41 }, (_, i) => `f${i}.mjs`), '', '---', 'a.mjs', 'b.mjs'].join('\n'); const p = parseCoChange(big);
+  assert.equal(p.commits, 2); assert.equal(p.pair('a.mjs', 'b.mjs'), 1); assert.equal(p.pair('f0.mjs', 'f1.mjs'), 0);
+  const d = mk('nogit-'); try { fs.writeFileSync(path.join(d, 'x.mjs'), 'export const x = 1;\n'); assert.equal(detectMotionTrends(d).gitCoChange.available, false); } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('forecastGovernorPossibilities(ROOT)：3–5 条概率在 [0.05,0.95] 且降序、含校准来源；predictions 与 5 层 bugHuntBlueprint 合法；带 utterance 多出意图分支；纯只读', () => {
+  const before = fs.readdirSync(path.join(ROOT, 'data')).length;
+  const r = forecastGovernorPossibilities(ROOT, { dataDir: path.join(ROOT, 'data') });
+  assert.ok(r.possibilities.length >= 3 && r.possibilities.length <= 5); assert.equal(r.calibration.backtested, false);
+  for (const p of r.possibilities) { assert.ok(p.probability >= 0.05 && p.probability <= 0.95, p.id); for (const k of ['id', 'title', 'horizon', 'triggerCondition', 'riskLevel', 'recommendedAction', 'calibration']) assert.ok(p[k], k); assert.ok(Array.isArray(p.expectedImpactNodes)); }
+  const ps = r.possibilities.map((p) => p.probability); assert.deepEqual(ps, [...ps].sort((a, b) => b - a));
+  const pr = r.predictions; assert.ok(pr.nextLikelyHotspots.length > 0 && pr.nextLikelyHotspots.length <= 5); assert.ok(pr.nextLikelyFailureModes.length >= 2 && pr.nextLikelyFailureModes.length <= 4);
+  assert.equal(pr.antiOverthinkLimit, 3); assert.ok(pr.dominantTrend && pr.confidence >= 0.05 && pr.confidence <= 0.95);
+  assert.deepEqual(r.bugHuntBlueprint.map((b) => b.layer), [1, 2, 3, 4, 5]); assert.match(r.bugHuntBlueprint[4].name, /DS 四段论对抗复核/);
+  const u = forecastGovernorPossibilities(ROOT, { utterance: '重构 proxy 路由，然后补测试' }); assert.ok(u.possibilities.some((p) => p.id === 'P_INTENT_SCOPE_CREEP')); assert.equal(u.governor.subTaskCount, 2);
+  assert.equal(fs.readdirSync(path.join(ROOT, 'data')).length, before);
+});
+
+test('真实 HTTP：GET / POST /api/governor/forecast 返回 200 且含可能性与预测；坏 windowMs 回落默认；GET /metrics 为零外链零 innerHTML 的 4 Tab 监控中心', async () => {
+  await withApp(async ({ base }) => {
+    const g = await fetch(`${base}/api/governor/forecast`); assert.equal(g.status, 200); const gj = await g.json(); assert.equal(gj.readOnly, true); assert.ok(gj.possibilities.length >= 3 && gj.predictions.nextLikelyHotspots && gj.bugHuntBlueprint.length === 5);
+    const p = await fetch(`${base}/api/governor/forecast`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ utterance: '修改 workspace_ui.html 并补测试', windowMs: -5 }) });
+    assert.equal(p.status, 200); const pj = await p.json(); assert.equal(pj.readOnly, true); assert.equal(pj.windowMs, 3600000); assert.ok(pj.possibilities.some((x) => x.id === 'P_INTENT_SCOPE_CREEP'));
+    const m = await fetch(`${base}/metrics`); assert.equal(m.status, 200); assert.match(m.headers.get('content-type'), /html/); const h = await m.text();
+    for (const id of ['panel-flow', 'panel-trends', 'panel-forecast', 'panel-raw']) assert.ok(h.includes(`id="${id}"`), id);
+    for (const s of ['/api/topology/flow', '/api/topology/trends', '/api/governor/forecast', 'mHealth', 'mReqs', 'mTtft', 'mCanary', 'rawProm']) assert.ok(h.includes(s), s);
+    assert.ok(!/https?:\/\//i.test(h), '不得含外链'); assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(h), '不得有 HTML 注入口');
+  });
 });

@@ -3,89 +3,208 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>NewType · 实时运行监控</title>
+<title>NewType · 实时运行监控中心</title>
 <style>
-  :root { --bg:#f8fafc; --card:#fff; --line:#e2e8f0; --fg:#0f172a; --muted:#64748b; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --brand:#2563eb; }
+  :root { --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --fg:#0f172a; --muted:#64748b; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --brand:#2563eb; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
-  header { display:flex; align-items:center; gap:14px; padding:12px 18px; background:var(--card); border-bottom:1px solid var(--line); }
+  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); }
   header b { font-size:16px; }
-  header a { color:var(--brand); text-decoration:none; }
-  header .sp { margin-left:auto; display:flex; gap:12px; align-items:center; }
-  main { max-width:1040px; margin:18px auto; padding:0 16px; display:grid; gap:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  a { color:var(--brand); text-decoration:none; } a:hover { text-decoration:underline; }
+  header .sp { margin-left:auto; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  main { max-width:1120px; margin:16px auto; padding:0 16px; display:grid; gap:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; min-width:0; }
   .card .k { color:var(--muted); font-size:12.5px; }
-  .card .v { font-size:24px; font-weight:700; margin:4px 0; }
-  .card .s { color:var(--muted); font-size:12px; }
-  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
-  button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; font:inherit; }
+  .card .v { font-size:24px; font-weight:700; margin:4px 0; overflow-wrap:anywhere; }
+  .card .s, .muted { color:var(--muted); font-size:12px; }
+  .mini { display:flex; justify-content:space-between; gap:8px; font-size:12.5px; border-top:1px dashed var(--line); padding-top:4px; margin-top:4px; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); } .info { color:var(--brand); }
+  button, input { font:inherit; min-height:36px; }
+  button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
   button:hover { border-color:var(--brand); color:var(--brand); }
-  pre { margin:0; white-space:pre-wrap; word-break:break-all; font:12.5px/1.5 ui-monospace,Consolas,monospace; background:#f1f5f9; padding:10px; border-radius:8px; max-height:320px; overflow:auto; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; } button.primary:hover { color:#fff; opacity:.9; }
+  button:disabled { opacity:.55; cursor:wait; }
+  input[type=search], input[type=text] { padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; min-width:0; }
+  :focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  [role=tablist] { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); }
+  [role=tab] { border:0; border-bottom:3px solid transparent; border-radius:8px 8px 0 0; background:transparent; color:var(--muted); }
+  [role=tab][aria-selected=true] { color:var(--brand); border-bottom-color:var(--brand); font-weight:600; }
+  [role=tabpanel] { display:grid; gap:12px; } [hidden] { display:none !important; }
+  .bar { height:10px; border-radius:6px; background:#e2e8f0; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--brand); }
+  .bar.ok > i { background:var(--ok); } .bar.warn > i { background:var(--warn); } .bar.bad > i { background:var(--bad); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .row > input { flex:1 1 220px; }
+  .banner { padding:10px 14px; border-radius:10px; border:1px solid var(--warn); background:#fffbeb; color:#92400e; }
+  .item { border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:grid; gap:4px; background:#fff; }
+  .item h4 { margin:0; font-size:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .tag { font-size:11.5px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  pre { margin:0; white-space:pre-wrap; word-break:break-all; font:12.5px/1.5 ui-monospace,Consolas,monospace; background:#f1f5f9; padding:10px; border-radius:8px; max-height:420px; overflow:auto; }
+  @media (prefers-reduced-motion:no-preference) { .bar > i { transition:width .3s; } }
 </style>
 </head>
 <body>
 <header>
-  <b>📊 实时运行监控（人话版）</b>
-  <span id="statusBadge" class="ok">● 连接中…</span>
+  <b>📊 实时运行监控中心</b>
+  <span id="statusBadge" class="ok" role="status" aria-live="polite">● 连接中…</span>
   <div class="sp">
-    <button type="button" onclick="refresh()">🔄 立即刷新</button>
-    <a href="/studio">🎛️ 三栏工作台</a>
-    <a href="/">← 返回首页</a>
+    <button type="button" id="btnRefresh">🔄 立即刷新</button>
+    <a href="/workspace">🧭 工作台</a><a href="/studio">🎛️ 三栏工作台</a><a href="/">← 返回首页</a>
   </div>
 </header>
 <main>
-  <div class="grid">
-    <div class="card"><div class="k">系统状态</div><div class="v" id="mHealth">—</div><div class="s" id="mUp">刷新中…</div></div>
-    <div class="card"><div class="k">总共处理请求</div><div class="v" id="mReqs">—</div><div class="s" id="mRej">并发保护拦下 — 次</div></div>
-    <div class="card"><div class="k">首次响应速度（多数 / 慢时）</div><div class="v" id="mTtft">—</div><div class="s" id="mTotal">完整回答耗时 —</div></div>
-    <div class="card"><div class="k">灰度切流保护</div><div class="v" id="mCanary">—</div><div class="s" id="mSentry">错误上报 —</div></div>
+  <section class="grid" aria-label="核心指标">
+    <div class="card"><div class="k">① 系统状态与响应速度</div><div class="v" id="mHealth">—</div><div class="s" id="mUp">刷新中…</div>
+      <div class="mini"><span>处理请求</span><b id="mReqs">—</b></div><div class="s" id="mRej">并发保护拦下 — 次</div>
+      <div class="mini"><span>首响 p50 / p95</span><b id="mTtft">—</b></div><div class="s" id="mTotal">完整回答耗时 —</div>
+      <div class="mini"><span>灰度保护</span><b id="mCanary">—</b></div><div class="s" id="mSentry">错误上报 —</div></div>
+    <div class="card"><div class="k">② 泡壁 / 泡内流态</div><div class="v" id="kFlow">—</div><div class="s" id="kPressure">压差 —</div></div>
+    <div class="card"><div class="k">③ 动的趋势 · 潜在延伸数</div><div class="v" id="kLatent">—</div><div class="s" id="kNarrow">狭隘视野：—</div></div>
+    <div class="card"><div class="k">④ 统御官最高概率预测</div><div class="v" id="kTop">—</div><div class="s" id="kTopSub">—</div></div>
+  </section>
+  <div role="tablist" aria-label="监控分区" id="tabs">
+    <button role="tab" type="button" id="tab-flow" aria-controls="panel-flow" aria-selected="true">🌊 过程与泡壁流速</button>
+    <button role="tab" type="button" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1">📈 趋势与潜在延伸</button>
+    <button role="tab" type="button" id="tab-forecast" aria-controls="panel-forecast" aria-selected="false" tabindex="-1">🔮 统御官可能性与预测</button>
+    <button role="tab" type="button" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1">📜 原始监控指标</button>
   </div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <b>原始监控文本（给 Grafana / 运维工具抓取用）</b>
-      <a href="/api/metrics?format=prometheus" target="_blank">打开纯文本接口 ↗</a>
-    </div>
-    <pre id="rawProm">正在拉取…</pre>
-  </div>
+  <section role="tabpanel" id="panel-flow" aria-labelledby="tab-flow">
+    <div class="card"><div class="k">泡壁（路由 / UI / 配置 / CI）vs 泡内（核心逻辑）占比</div>
+      <div class="row"><b id="fRegime">—</b><span class="muted" id="fDir">—</span></div>
+      <div class="bar" role="img" aria-label="泡壁占比" id="fBarWrap"><i id="fBar" style="width:0%"></i></div>
+      <div class="s" id="fCounts">泡壁 — / 泡内 —</div>
+      <div class="s" id="fFlux">变更流速 — · 运行时事件 —</div>
+      <div class="banner" id="fAdvice">定位建议：—</div></div>
+    <div class="card"><div class="row"><b>近期变更热点</b><input type="search" id="fFilter" placeholder="按文件名 / 类型过滤" aria-label="过滤热点" /></div>
+      <table><thead><tr><th>节点</th><th>类型</th><th>层</th><th>距今</th></tr></thead><tbody id="fRows"></tbody></table><div class="s" id="fEmpty"></div></div>
+  </section>
+  <section role="tabpanel" id="panel-trends" aria-labelledby="tab-trends" hidden>
+    <div class="banner" id="tWarn" hidden></div>
+    <div class="card"><div class="row"><b>趋势与潜在延伸</b><input type="search" id="tFilter" placeholder="按文件名 / 原因 / 建议过滤" aria-label="过滤趋势列表" /></div></div>
+    <div class="card"><b>正在动的节点（activeMovers）</b><div id="tMovers" class="grid"></div></div>
+    <div class="card"><b>潜在延伸对象（latentTargets）</b><div id="tLatent" style="display:grid;gap:8px;margin-top:8px"></div></div>
+    <div class="card"><b>趋势向量（trendVectors）</b><div id="tVectors" style="display:grid;gap:8px;margin-top:8px"></div></div>
+  </section>
+  <section role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast" hidden>
+    <div class="card"><div class="row"><input type="text" id="uText" maxlength="500" placeholder="输入一句新意图 / 计划，例如：重构 proxy 路由，然后补测试" aria-label="新意图" />
+      <button type="button" class="primary" id="btnForecast">推演可能性</button></div>
+      <div class="s" id="fcMeta">概率为启发式先验，未经历史回测，仅用于排序与风险提示。</div></div>
+    <div class="card"><div class="row"><b>可能性分支</b><input type="search" id="fcFilter" placeholder="按标题 / 节点 / 建议过滤" aria-label="过滤预测" /></div><div id="fcList" style="display:grid;gap:8px;margin-top:8px"></div></div>
+    <div class="grid"><div class="card"><b>最可能改动 / 出事的节点</b><div id="fcHot" style="display:grid;gap:6px;margin-top:6px"></div></div>
+      <div class="card"><b>最可能的故障模式</b><div id="fcModes" style="display:grid;gap:6px;margin-top:6px"></div></div></div>
+    <div class="card"><b>5 层混合搜 Bug 蓝图</b><div id="fcBlue" style="display:grid;gap:6px;margin-top:6px"></div></div>
+  </section>
+  <section role="tabpanel" id="panel-raw" aria-labelledby="tab-raw" hidden>
+    <div class="card"><div class="row" style="justify-content:space-between"><b>原始监控文本（给 Grafana / 运维工具抓取用）</b>
+      <a href="/api/metrics?format=prometheus" target="_blank" rel="noopener">打开纯文本接口 ↗</a></div><pre id="rawProm">正在拉取…</pre></div>
+  </section>
 </main>
 <script>
+'use strict';
+// 所有外部数据只经 textContent / setAttribute 进入 DOM（零 XSS）；零外链、零框架。
 const $ = (id) => document.getElementById(id);
-async function refresh() {
+const el = (tag, cls, text, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); for (const k of kids) if (k) n.appendChild(k); return n; };
+const pct = (x) => Math.round(Math.max(0, Math.min(1, Number(x) || 0)) * 100);
+const RISK = { high: ['bad', '高风险'], medium: ['warn', '中风险'], low: ['ok', '低风险'] };
+const riskOf = (r) => RISK[r] || RISK.low;
+const bar = (p, cls) => { const b = el('div', 'bar ' + cls); b.setAttribute('role', 'img'); b.setAttribute('aria-label', pct(p) + '%'); const i = document.createElement('i'); i.style.width = pct(p) + '%'; b.appendChild(i); return b; };
+const fill = (box, nodes, empty) => box.replaceChildren(...(nodes.length ? nodes : [el('div', 'muted', empty)]));
+const hit = (q, ...fs) => { q = String(q || '').trim().toLowerCase(); return !q || fs.some((f) => String(f ?? '').toLowerCase().includes(q)); };
+const age = (ms) => { const s = Math.round((Number(ms) || 0) / 1000); return s < 90 ? s + ' 秒前' : s < 5400 ? Math.round(s / 60) + ' 分钟前' : Math.round(s / 3600) + ' 小时前'; };
+const REGIME = { CALM_INTERIOR: ['ok', '平静'], STEADY_CURRENT: ['info', '稳定层流'], BOUNDARY_SURGE: ['warn', '泡壁高流速'], HIGH_TURBULENCE: ['bad', '高湍流'] };
+const S = { flow: null, trends: null, fc: null };
+const getJson = (url, init) => fetch(url, init).then((r) => { if (!r.ok) throw new Error(url + ' → ' + r.status); return r.json(); });
+
+async function refreshMetrics() {
   try {
-    const [h, m, p] = await Promise.all([
-      fetch('/api/healthz').then((r) => r.json()),
-      fetch('/api/metrics').then((r) => r.json()),
-      fetch('/api/metrics?format=prometheus').then((r) => r.text()),
-    ]);
-    const prod = m.production || {};
-    const lat = prod.latency || {};
-    const bh = prod.bulkhead || {};
-    const cn = prod.canary || {};
-    $('statusBadge').textContent = h.ok ? '● 正常运行（每 3 秒自动刷新）' : '● 异常';
-    $('statusBadge').className = h.ok ? 'ok' : 'bad';
-    $('mHealth').textContent = h.ok ? '正常' : '异常';
-    $('mHealth').className = 'v ' + (h.ok ? 'ok' : 'bad');
+    const [h, m, p] = await Promise.all([getJson('/api/healthz'), getJson('/api/metrics'), fetch('/api/metrics?format=prometheus').then((r) => r.text())]);
+    const prod = m.production || {}, lat = prod.latency || {}, bh = prod.bulkhead || {}, cn = prod.canary || {};
+    $('statusBadge').textContent = h.ok ? '● 正常运行（指标 3 秒 / 拓扑 20 秒自动刷新）' : '● 异常'; $('statusBadge').className = h.ok ? 'ok' : 'bad';
+    $('mHealth').textContent = h.ok ? '正常' : '异常'; $('mHealth').className = 'v ' + (h.ok ? 'ok' : 'bad');
     $('mUp').textContent = '最近刷新：' + new Date().toLocaleTimeString();
-    const totalReqs = (bh.admittedTotal || 0) + (bh.rejectedTotal || 0);
-    $('mReqs').textContent = String(totalReqs) + ' 次';
+    $('mReqs').textContent = String((bh.admittedTotal || 0) + (bh.rejectedTotal || 0)) + ' 次';
     $('mRej').textContent = '并发超载保护拦下 ' + (bh.rejectedTotal || 0) + ' 次，当前正在跑 ' + (bh.activeTotal || 0) + ' 个';
-    const t50 = lat.ttft?.p50 ?? 0, t95 = lat.ttft?.p95 ?? 0;
-    const all50 = lat.total?.p50 ?? 0, all95 = lat.total?.p95 ?? 0;
-    $('mTtft').textContent = t50 + 'ms / ' + t95 + 'ms';
-    $('mTotal').textContent = '完整耗时：多数 ' + all50 + 'ms，较慢 ' + all95 + 'ms';
-    $('mCanary').textContent = cn.rolledBack ? '已自动退回' : (cn.enabled ? '灰度开启' : '全量稳定');
-    $('mCanary').className = 'v ' + (cn.rolledBack ? 'warn' : 'ok');
+    $('mTtft').textContent = (lat.ttft?.p50 ?? 0) + 'ms / ' + (lat.ttft?.p95 ?? 0) + 'ms';
+    $('mTotal').textContent = '完整耗时：多数 ' + (lat.total?.p50 ?? 0) + 'ms，较慢 ' + (lat.total?.p95 ?? 0) + 'ms';
+    $('mCanary').textContent = cn.rolledBack ? '已自动退回' : (cn.enabled ? '灰度开启' : '全量稳定'); $('mCanary').className = cn.rolledBack ? 'warn' : 'ok';
     $('mSentry').textContent = '链路追踪上报 ' + (prod.otelExported || 0) + ' 条 · 报错上报 ' + (prod.sentryExported || 0) + ' 条';
     $('rawProm').textContent = p;
   } catch (e) {
-    $('statusBadge').textContent = '● 暂时连不上监控接口';
-    $('statusBadge').className = 'bad';
-    $('rawProm').textContent = '拉取失败：' + (e?.message || e);
+    $('statusBadge').textContent = '● 暂时连不上监控接口'; $('statusBadge').className = 'bad'; $('rawProm').textContent = '拉取失败：' + (e?.message || e);
   }
 }
-refresh();
-setInterval(refresh, 3000);
+
+function renderKpi() {
+  const f = S.flow, t = S.trends, c = S.fc;
+  if (f) { const w = f.worldLocalization || {}, r = REGIME[w.flowRegime] || ['info', w.flowRegime || '—']; $('kFlow').textContent = r[1]; $('kFlow').className = 'v ' + r[0]; $('kPressure').textContent = '压差 ' + (w.pressureGradient ?? '—') + ' · 泡壁 ' + (f.wallCount ?? '—') + ' / 泡内 ' + (f.interiorCount ?? '—'); }
+  if (t) { $('kLatent').textContent = String((t.latentTargets || []).length) + ' 个'; $('kLatent').className = 'v ' + (t.narrowVisionWarning ? 'warn' : 'ok'); $('kNarrow').textContent = t.narrowVisionWarning ? '⚠ ' + t.narrowVisionWarning : '✓ 视野正常（动量跨多类）'; }
+  const top = c && (c.possibilities || [])[0];
+  if (top) { $('kTop').textContent = pct(top.probability) + '% ' + top.title; $('kTop').className = 'v ' + riskOf(top.riskLevel)[0]; $('kTopSub').textContent = riskOf(top.riskLevel)[1] + ' · ' + top.recommendedAction; }
+}
+function renderFlow() {
+  const f = S.flow; if (!f) return;
+  const w = f.worldLocalization || {}, r = REGIME[w.flowRegime] || ['info', w.flowRegime || '—'], tot = (f.wallCount || 0) + (f.interiorCount || 0), ratio = tot ? f.wallCount / tot : 0;
+  $('fRegime').textContent = r[1] + '（' + (w.flowRegime || '—') + '）'; $('fRegime').className = r[0];
+  $('fDir').textContent = '主冲击方向：' + (w.dominantDirection || '—') + ' · 压差 ' + (w.pressureGradient ?? '—');
+  $('fBar').style.width = pct(ratio) + '%'; $('fBarWrap').setAttribute('aria-label', '泡壁占比 ' + pct(ratio) + '%');
+  $('fCounts').textContent = '泡壁 ' + (f.wallCount ?? 0) + ' 个（' + pct(ratio) + '%） / 泡内 ' + (f.interiorCount ?? 0) + ' 个（' + (100 - pct(ratio)) + '%）';
+  const cf = f.changeFlux || {}, rf = f.runtimeFlux || {};
+  $('fFlux').textContent = '窗口内变更 ' + (cf.activeNodes ?? 0) + ' 个（壁 ' + (cf.wallChanged ?? 0) + ' / 内 ' + (cf.interiorChanged ?? 0) + '）· 运行时事件 ' + (rf.recentEvents ?? 0) + '，错误率 ' + pct(rf.errorRate) + '%';
+  $('fAdvice').textContent = '定位建议：' + (w.positioningAdvice || '—');
+  const rows = (cf.hotspots || []).filter((h) => hit($('fFilter').value, h.id, h.kind, h.layer)).map((h) => { const tr = el('tr'); for (const v of [h.id, h.kind, h.layer === 'wall' ? '泡壁' : '泡内', age(h.ageMs)]) tr.appendChild(el('td', '', v)); return tr; });
+  $('fRows').replaceChildren(...rows); $('fEmpty').textContent = rows.length ? '' : '窗口内没有匹配的变更热点';
+}
+
+function renderTrends() {
+  const t = S.trends; if (!t) return; const q = $('tFilter').value;
+  const warn = $('tWarn'); warn.hidden = !t.narrowVisionWarning; warn.textContent = t.narrowVisionWarning ? '⚠ ' + t.narrowVisionWarning : '';
+  fill($('tMovers'), (t.activeMovers || []).filter((m) => hit(q, m.id, m.kind, m.layer)).map((m) => el('div', 'item', null, el('h4', '', m.id, el('span', 'tag info', m.kind)), bar(m.momentum, 'ok'), el('span', 'muted', '动量 ' + pct(m.momentum) + '% · ' + (m.layer === 'wall' ? '泡壁' : '泡内')))), '没有匹配的在动节点');
+  fill($('tLatent'), (t.latentTargets || []).filter((x) => hit(q, x.id, x.kind, x.whyLatent, x.nextExtension)).map((x) => el('div', 'item', null,
+    el('h4', '', x.id, el('span', 'tag info', x.kind), el('span', 'tag ' + (x.layer === 'wall' ? 'warn' : 'ok'), x.layer === 'wall' ? '泡壁' : '泡内'), el('span', 'muted', '动量 ' + pct(x.momentum) + '%')),
+    bar(x.momentum, x.momentum >= 0.6 ? 'bad' : x.momentum >= 0.35 ? 'warn' : 'ok'),
+    el('div', '', '为何潜在：' + (x.whyLatent || '—') + (x.coBoost > 0 ? '（含历史共变 +' + x.coBoost + '）' : '')), el('div', 'muted', '下一步：' + (x.nextExtension || '—')))), '没有匹配的潜在延伸对象');
+  fill($('tVectors'), (t.trendVectors || []).filter((v) => hit(q, v.fromCluster, (v.towardKinds || []).join(' '), v.nextExtensionStep)).map((v) => el('div', 'item', null,
+    el('h4', '', '➜ ' + v.fromCluster + ' → ' + (v.towardKinds || []).join(' / '), el('span', 'muted', '强度 ' + pct(v.strength) + '%')), bar(v.strength, 'warn'), el('div', 'muted', v.nextExtensionStep))), '没有匹配的趋势向量');
+}
+function renderForecast() {
+  const c = S.fc; if (!c) return; const q = $('fcFilter').value, p = c.predictions || {};
+  $('fcMeta').textContent = '置信度 ' + pct(p.confidence) + '% · 主趋势：' + (p.dominantTrend || '—') + ' · 校准：' + (c.calibration?.note || '—') + ' · 防越想越傻上限 ' + (p.antiOverthinkLimit ?? 3) + ' 步' + (c.governor ? ' · 意图拆出 ' + c.governor.subTaskCount + ' 个子任务' : '');
+  fill($('fcList'), (c.possibilities || []).filter((x) => hit(q, x.title, x.recommendedAction, x.triggerCondition, (x.expectedImpactNodes || []).join(' '))).map((x) => { const r = riskOf(x.riskLevel); return el('div', 'item', null,
+    el('h4', '', x.title, el('span', 'tag ' + r[0], r[1]), el('b', r[0], pct(x.probability) + '%')), bar(x.probability, r[0]),
+    el('div', '', '触发条件：' + x.triggerCondition), el('div', 'muted', '预期波及：' + ((x.expectedImpactNodes || []).join('、') || '无')), el('div', '', '建议动作：' + x.recommendedAction), el('div', 'muted', '时间范围：' + x.horizon + ' · 概率来源：' + x.calibration)); }), '没有匹配的可能性分支');
+  fill($('fcHot'), (p.nextLikelyHotspots || []).filter((h) => hit(q, h.id, h.reason)).map((h) => el('div', 'item', null, el('h4', '', h.id, el('span', 'tag info', h.kind), el('b', '', pct(h.probability) + '%')), el('div', 'muted', h.reason))), '暂无热点预测');
+  fill($('fcModes'), (p.nextLikelyFailureModes || []).filter((m) => hit(q, m.mode, m.evidence, m.guard)).map((m) => el('div', 'item', null, el('h4', '', m.mode, el('b', m.likelihood >= 0.6 ? 'bad' : m.likelihood >= 0.35 ? 'warn' : 'ok', pct(m.likelihood) + '%')), el('div', 'muted', '证据：' + m.evidence), el('div', '', '防护：' + m.guard))), '暂无故障模式预测');
+  fill($('fcBlue'), (c.bugHuntBlueprint || []).map((b) => el('div', 'item', null, el('h4', '', b.name), b.focus?.length ? el('div', 'muted', '聚焦：' + b.focus.join('、')) : null, el('div', '', b.action))), '无蓝图');
+}
+const renderAll = () => { renderKpi(); renderFlow(); renderTrends(); renderForecast(); };
+
+let topoBusy = false;
+async function refreshTopo() {
+  if (topoBusy) return; topoBusy = true; $('btnRefresh').disabled = true;
+  try {
+    const [f, t, c] = await Promise.allSettled([getJson('/api/topology/flow'), getJson('/api/topology/trends'), getJson('/api/governor/forecast')]);
+    if (f.status === 'fulfilled') S.flow = f.value; if (t.status === 'fulfilled') S.trends = t.value; if (c.status === 'fulfilled') S.fc = c.value;
+    const bad = [f, t, c].filter((x) => x.status === 'rejected'); if (bad.length) $('fcMeta').textContent = '部分接口拉取失败：' + bad.map((x) => x.reason?.message || x.reason).join('；');
+    renderAll();
+  } finally { topoBusy = false; $('btnRefresh').disabled = false; }
+}
+async function runForecast() {
+  const btn = $('btnForecast'); btn.disabled = true; btn.textContent = '推演中…';
+  try { S.fc = await getJson('/api/governor/forecast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ utterance: $('uText').value.trim() }) }); renderAll(); }
+  catch (e) { $('fcMeta').textContent = '推演失败：' + (e?.message || e); }
+  finally { btn.disabled = false; btn.textContent = '推演可能性'; }
+}
+function selectTab(name) {
+  for (const t of document.querySelectorAll('[role=tab]')) { const on = t.id === 'tab-' + name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) t.focus(); }
+  for (const p of document.querySelectorAll('[role=tabpanel]')) p.hidden = p.id !== 'panel-' + name;
+}
+const TABS = ['flow', 'trends', 'forecast', 'raw'];
+$('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role=tab]'); if (t) selectTab(t.id.slice(4)); });
+$('tabs').addEventListener('keydown', (e) => { const i = TABS.findIndex((n) => 'tab-' + n === document.activeElement.id); if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return; e.preventDefault(); selectTab(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]); });
+$('btnRefresh').addEventListener('click', () => { refreshMetrics(); refreshTopo(); });
+$('btnForecast').addEventListener('click', runForecast);
+$('uText').addEventListener('keydown', (e) => { if (e.key === 'Enter') runForecast(); });
+$('fFilter').addEventListener('input', renderFlow); $('tFilter').addEventListener('input', renderTrends); $('fcFilter').addEventListener('input', renderForecast);
+refreshMetrics(); refreshTopo();
+setInterval(refreshMetrics, 3000); setInterval(refreshTopo, 20000);
 </script>
-</body>
-</html>
