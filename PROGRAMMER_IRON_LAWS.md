@@ -49,3 +49,4 @@
 34. `*SelfCheck` 的 `ok` 断言必须由独立 repro 脚本复算，禁止在自检函数内硬编码期望值（如 `reasons.length===3`）；自检失败须输出哪条断言挂。（来自 DS 自省自动立规）
 35. 每个门禁函数必须附一条“绕过该门禁的最小输入”作为必挂测试，测试不过不许合并。（来自 DS 自省自动立规）
 36. 同一仓库内 `load*Store` 对坏 JSON 必须统一策略（抛错或空库二选一），并在文件头注释写明；当前 refinery/entrenchment 静默空库、belief_digest 抛错，属跨模块契约分裂。（来自 DS 自省自动立规）
+37. 调用工具必须绝对自由：严禁在网关（proxy / l2_gateway_bridge）从 `ctx.body.tools` 删除、过滤或改写工具，也不得因此改动 `tool_choice`；L2 toolMask 只允许做只读观测（advisory）。（来自用户红线：绝不截肢）

@@ -40,3 +40,9 @@ bugs:
     invariant: "seedRanker 应在 policy_snapshot 更新后刷新、thinkingSession 应跨调用累积，需通过 FROZEN_UPDATE=1 逃生流程专项改造"
     gate: l2
     repro: tests/regression/anti_recurrence_gates.test.mjs
+  - id: BUG-2026-1211-007
+    class: tool-amputation
+    status: fixed
+    repro: tests/regression/cognitive_exoskeleton.test.mjs
+    invariant: "网关转发前后 reqBody.tools 必须 100% 完整保留，绝不删工具"
+    gate: l1

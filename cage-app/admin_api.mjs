@@ -40,6 +40,7 @@ import { translateForLevel, buildCounterfactualConfirm, payloadFromHealth } from
 import { diagnoseThorns, evaluateAbstention } from '../core/vigil_self_heal.mjs';
 import { discoverToolForm, buildC4ContextMap } from '../core/global_discovery.mjs';
 import { loadAttentionBank, focusWindow, nicheHealth } from '../core/niche_restructurer.mjs';
+import { translateUtteranceToContract } from '../core/cognitive_exoskeleton.mjs';
 import { synthesizeUpstreamReport, dispatchDownstreamCommand, sourceFromHealth } from '../core/mediator_governor.mjs';
 import { persistedTaboos, readNegativeSpace } from '../core/negative_space.mjs';
 import { buildCompass } from '../core/five_d_compass.mjs';
@@ -241,7 +242,8 @@ export function createWorldAdminApi({ dataDir, rootDir = REPO_ROOT, idleStatus =
             { subsystem: 'compile-view', id: 'compile-view', title: '读时编译', summary: `候选 ${cv.considered ?? 0} · 待确认 ${cv.needConfirm?.length ?? 0}`, status: cv.ok === false ? 'failed' : (cv.needConfirm?.length ?? 0) > 0 ? 'risk' : 'ok', risk: (cv.needConfirm?.length ?? 0) > 0 ? '有前置未就绪的状态' : '', verbatimRef: `state_ledger#${prod ? 'production' : 'empty'}`, rawData: cv },
           ];
           const cmd = q.get('cmd');
-          const dispatch = cmd ? dispatchDownstreamCommand(cmd, { userTaboos: [...csv('taboos'), ...persistedTaboos(dataDir)], availableSubs: sources.map((s) => s.subsystem), level }) : null;
+          const userTaboos = [...csv('taboos'), ...persistedTaboos(dataDir)]; const dispatch0 = cmd ? dispatchDownstreamCommand(cmd, { userTaboos, availableSubs: sources.map((s) => s.subsystem), level }) : null;
+          const dispatch = dispatch0 ? { ...dispatch0, exoskeletonContract: translateUtteranceToContract({ utterance: cmd, userTaboos: userTaboos.map((t) => (typeof t === 'string' ? t : t?.pattern)), availableLimbs: sources.map((s) => ({ id: s.subsystem, name: s.title })) }) } : null; // 向后兼容：只追加字段
           const report = synthesizeUpstreamReport(sources, { level, prefs: { conclusionsFirst: q.get('conclusionsFirst') === '1', hideJargon: q.get('hideJargon') === '1', ...(q.has('maxItems') ? { maxItems: Number(q.get('maxItems')) } : {}) }, expectedCommitIds: dispatch?.commitmentIds ?? [] });
           send(res, report.ok && (dispatch?.ok ?? true) ? 200 : 400, { readOnly: true, report, ...(dispatch ? { dispatch } : {}) });
           break;

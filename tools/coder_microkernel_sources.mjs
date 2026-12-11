@@ -16,6 +16,7 @@ import { computeMomentumRide, spawnRewardRespectingSubtasks, stepTriadCayley, cr
 import { createFieldBridge } from '../core/field_to_chain_bridge.mjs';
 import { spectralCycleDetect } from '../core/goodview_ops_geometry.mjs';
 import { defineViewBoundary, locateInBoundary } from '../core/view_boundary.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState } from '../core/cognitive_exoskeleton.mjs';
 import { createCellComplex, addPoint, addLine, computeTopologicalInvariants } from '../core/topological_cell_complex.mjs';
 
 const plain = (out) => { try { return JSON.parse(JSON.stringify(out ?? null)); } catch { return String(out).slice(0, 200); } }; // 遥测值必须可序列化
@@ -161,6 +162,16 @@ export function registerCoderMicrokernelSources(board, deps) {
     if (!sandbox || !ids.length) return { dryRun: true, ok: false, error: 'NO_SCENE' };
     const r = applyOverlayLayer(sandbox, 'dryrun:overlay', { [ids[0]]: { summary: `失配预演:${String(task ?? '').slice(0, 40)}` } }); // 仅作用于沙盘拷贝
     return { dryRun: true, ok: r.ok, error: r.error ?? null, nodes: r.nodes ?? [] };
+  } });
+  // 认知外骨骼：4 槽反向翻译镜 + 自由肢体完整度（只提示缺口，绝不删工具）注入热路径；注册表运行时可扩展
+  const exoReg = createExoskeletonRegistry();
+  reg({ id: 'exoskeleton_mirror', circle: 'self', canTrigger: (b) => b.phase === 'pre' || b.cognition.risk.failed === true, urgency: () => 0.5, run: () => {
+    const limbs = typeof deps.limbs === 'function' ? deps.limbs() : []; const ran = trace.length ? [`trace:${trace.length}`] : [];
+    const c = translateUtteranceToContract({ utterance: String(task ?? ''), availableLimbs: limbs, registry: exoReg });
+    const m = translateSelfState({ proposal: String(task ?? ''), ranCommands: ran, readFiles: [], unreadFiles: [], impactFiles: [] });
+    const a = c.actionSpace; const line = `[外骨骼镜] 置信度 ${m.calibratedConfidence}(${m.epistemicVerdict}) 盲区:${m.blindSpots.slice(0, 3).join('；') || '无'} | 肢体 ${a.totalLimbs} 个全开 缺口:${a.missingCapabilities.join(',') || '无'} 红线:${c.mustPreserve.length}`;
+    emit('exoskeleton_mirror', [{ kind: 'INJECT_STEP', section: 'exoskeleton_mirror', priority: 55, text: line }]);
+    return { allLimbsOpen: a.allLimbsOpen, totalLimbs: a.totalLimbs, missing: a.missingCapabilities, verdict: m.epistemicVerdict, mirror: m.mirrorMarkdown.slice(0, 200) };
   } });
   reg({ id: 'governor_post_audit', circle: 'metacog', canTrigger: (b) => b.phase === 'post', urgency: () => 0.45, run: () => {
     const { greenAfterEdit, sawFail } = st();

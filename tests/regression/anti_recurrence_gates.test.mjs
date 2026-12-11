@@ -12,7 +12,8 @@ import { runL2FrozenCheck, runL2Checks } from '../../gates/l2_release.mjs';
 import { parseBuglog } from '../../gates/buglog.mjs';
 import { loadClosureLedger, saveClosureLedger } from '../../core/closure_ledger.mjs';
 import http from 'node:http';
-import { deriveGatewayChains } from '../../cage-app/l2_gateway_bridge.mjs';
+import { deriveGatewayChains, applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
+import { writeMode } from '../../cage-app/cage_mode.mjs';
 import { createWorldFacade } from '../../core/world_facade.mjs';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 
@@ -106,11 +107,12 @@ test('④ L0 必红：缺被引用 .md / 空 .md / 占位符 / 白名单缺项�
   const l2 = runL2Checks(ROOT, { env: {} }); assert.equal(l2.ok, true, l2.problems.join('\n'));
 });
 
-test('⑤ 真实 BUGLOG.yaml 可解析：6 条目、006 已 fixed 且 repro 指向本文件；repro 文件都存在', () => {
+test('⑤ 真实 BUGLOG.yaml 可解析：7 条目、006 已 fixed、007 为 tool-amputation 已 fixed 且 repro 指向本文件；repro 文件都存在', () => {
   const bugs = parseBuglog(fs.readFileSync(path.join(ROOT, 'BUGLOG.yaml'), 'utf8'));
-  assert.deepEqual(bugs.map((b) => b.id), [1, 2, 3, 4, 5, 6].map((n) => `BUG-2026-1211-00${n}`));
+  assert.deepEqual(bugs.map((b) => b.id), [1, 2, 3, 4, 5, 6, 7].map((n) => `BUG-2026-1211-00${n}`));
   const b6 = bugs[5];
   assert.equal(b6.status, 'fixed'); assert.equal(b6.severity, 'P2'); assert.equal(b6.file, FACADE); assert.equal(b6.repro, 'tests/regression/anti_recurrence_gates.test.mjs');
+  const b7 = bugs[6]; assert.equal(b7.class, 'tool-amputation'); assert.equal(b7.status, 'fixed'); assert.equal(b7.repro, 'tests/regression/cognitive_exoskeleton.test.mjs');
   for (const b of bugs.filter((x) => x.repro)) assert.ok(fs.existsSync(path.join(ROOT, b.repro)), `${b.id} 的 repro 不存在：${b.repro}`);
 });
 
@@ -402,4 +404,46 @@ test('㉕ Q6：行数超限时 FROZEN_UPDATE=1 也必红，且 gates/frozen.json
     const ok = runL2Checks(d, { env: { FROZEN_UPDATE: '1' } });
     assert.equal(ok.ok, true); assert.equal(ok.frozen.updated, true);
   } finally { rm(d); }
+});
+
+const fnTool = (name) => ({ type: 'function', function: { name } });
+
+test('㉚ L2 toolMask 只读观测：deny 命中的 write_big_code 只进 advisory，body.tools 与 tool_choice 一字节不动', () => {
+  const body = { tools: [fnTool('read_file'), fnTool('write_big_code')], tool_choice: 'auto' }; const snap = JSON.stringify(body);
+  const r = applyL2ToolMask(body, { allow: '*', deny: ['write_big_code'] });
+  assert.deepEqual(r, { changed: false, removed: [], allToolsPreserved: true, advisory: ['write_big_code'] });
+  assert.equal(JSON.stringify(body), snap, '绝不删工具');
+  const none = { tools: [fnTool('write_big_code')] };
+  assert.equal(applyL2ToolMask(none, null).changed, false); assert.equal(applyL2ToolMask({ messages: [] }, { deny: ['x'] }).allToolsPreserved, true);
+  assert.equal(JSON.stringify(none), JSON.stringify({ tools: [fnTool('write_big_code')] }));
+});
+
+test('㉛ L2 toolMask 永不截肢：具名/required tool_choice 与全删场景下 tools、tool_choice 100% 保留', () => {
+  const cases = [
+    { tools: [fnTool('read_file'), fnTool('write_big_code')], tool_choice: { type: 'function', function: { name: 'write_big_code' } } },
+    { tools: [fnTool('read_file'), { name: 'write_big_code' }], tool_choice: { type: 'tool', name: 'write_big_code' } },
+    { tools: [fnTool('write_big_code')], tool_choice: 'required' },
+  ];
+  for (const c of cases) { const snap = JSON.stringify(c); applyL2ToolMask(c, { allow: '*', deny: ['write_big_code'] }); assert.equal(JSON.stringify(c), snap); }
+});
+
+test('㉜ 网关端到端永不截肢：chaotic 请求转发后上游 reqBody.tools 100% 完整，无 x-newtype-l2-masked 头；shadow 同样完整', async () => {
+  const run = async (shadow) => {
+    const d = mk('anti-rec-mask-'); const seen = [];
+    if (shadow) writeMode(d, 'shadow', 't', 't');
+    const up = http.createServer((req, res) => { const cs = []; req.on('data', (c) => cs.push(c)); req.on('end', () => { try { seen.push(JSON.parse(Buffer.concat(cs).toString('utf8'))); } catch { seen.push(null); } res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'x', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] })); }); });
+    await new Promise((r) => up.listen(0, '127.0.0.1', r));
+    const app = createCageApp({ upstream: `http://127.0.0.1:${up.address().port}/v1`, dataDir: d, port: 0 });
+    try {
+      const { port } = await app.start();
+      const r = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'm', messages: [{ role: 'user', content: '系统崩溃紧急止血，先回滚' }, { role: 'assistant', content: '', tool_calls: [{ id: 'r1', type: 'function', function: { name: 'read_file', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'r1', content: 'ok' }], tools: [fnTool('read_file'), fnTool('write_big_code')] }) }); await r.text(); // 带一轮 read_file 查证往返，隔离 cognitive_gate 步级监督，只验 L2 路径
+      return { header: r.headers.get('x-newtype-l2-masked'), tools: seen[0]?.tools?.map((t) => t.function.name), plan: r.headers.get('x-newtype-l2-plan') };
+    } finally { await app.stop(); up.close(); up.closeAllConnections?.(); rm(d); }
+  };
+  const live = await run(false);
+  assert.match(live.plan ?? '', /domain=chaotic/, '夹具必须落在 chaotic 域');
+  assert.deepEqual(live.tools, ['read_file', 'write_big_code'], '上游收到的 tools 必须 100% 完整');
+  assert.equal(live.header, null);
+  const sh = await run(true);
+  assert.deepEqual(sh.tools, ['read_file', 'write_big_code']);
 });

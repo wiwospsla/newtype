@@ -78,7 +78,7 @@ import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
-import { deriveGatewayChains, buildL2Directive } from './l2_gateway_bridge.mjs';
+import { deriveGatewayChains, buildL2Directive, applyL2ToolMask } from './l2_gateway_bridge.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
@@ -386,14 +386,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       const plan = worldFacade.planTurn({ userText, preState, chains: deriveGatewayChains(userText, dataDir), bucket: 'gateway' });
       if (!plan || typeof plan !== 'object') { l2Fail('planTurn.empty', new Error('planTurn returned non-object')); return null; }
       const top = Array.isArray(plan.ranked) ? plan.ranked[0] : null; const action = String(top?.id ?? top?.name ?? top?.chainId ?? 'none').replace(/[^\w.:-]/g, '_').slice(0, 64);
-      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, ts: new Date().toISOString() }; decision.directive = buildL2Directive(decision);
+      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, toolMask: plan.toolMask, ts: new Date().toISOString() }; decision.directive = buildL2Directive(decision);
       l2RuntimeHits.planTurn += 1; l2RuntimeHits.lastPlanAt = decision.ts; l2RuntimeHits.lastDecision = decision;
       if (res && !res.headersSent) { try { res.setHeader('x-newtype-l2-plan', `${decision.action};bucket=${decision.bucket};ranked=${decision.rankedCount};domain=${decision.domain}`); } catch (e) { noteFault('proxy.l2.planHeader', e, null); } }
       return decision;
     } catch (e) { l2Fail('planTurn', e); return null; }
   };
   const l2LastStatus = new Map(); let l2FailStreak = 0;
-  const l2Commit = (model, status, upstreamName = '') => {
+  const l2Commit = (model, status, upstreamName = '', rawResponse = '') => {
     if (!worldFacade) return null;
     try {
       const passed = Number(status) < 400; const key = `${String(model || 'unknown')}|${String(upstreamName || upstream || '')}`;
@@ -717,7 +717,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
         //   上游没报用量时也要记一次「请求」（次数配额靠它，绝不因为没 token 就不计数）
         if (upStatus < 400) noteQuotaUsage(dataDir, modelName(), usageFromPayload(text) || { promptTokens: 0, completionTokens: 0, totalTokens: 0 });
         ctx.status = upRes.statusCode; ctx.rawResponse = text;
-        l2Commit(modelName(), upRes.statusCode);
+        l2Commit(modelName(), upRes.statusCode, '', text);
         bus.run('onResponseComplete', ctx).catch(() => {}); // 流已结束，旁路执行行为锁检测 + 加压 + 自学习
       });
       upRes.on('error', () => { try { res.destroy(); } catch (e) { noteFault('proxy.res.destroy', e, null); } });
@@ -763,7 +763,7 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
     const key = resolveUpstreamAuth(route.upstream) || fallbackKey;
     const headers = { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), accept: wantStream ? 'text/event-stream' : 'application/json', 'anthropic-version': String(req.headers['anthropic-version'] || '2023-06-01') };
     if (key) headers['x-api-key'] = key;
-    const auditAs = (status, text) => { if (ctx) { ctx.status = status; ctx.rawResponse = text; l2Commit(ctx?.body?.model, status); bus.run('onResponseComplete', ctx).catch(() => {}); } }; // 旁路审计走 OpenAI 结构，行为锁照常生效
+    const auditAs = (status, text) => { if (ctx) { ctx.status = status; ctx.rawResponse = text; l2Commit(ctx?.body?.model, status, '', text); bus.run('onResponseComplete', ctx).catch(() => {}); } }; // 旁路审计走 OpenAI 结构，行为锁照常生效
     const finish = (status, text) => {
       let body = text; let converted = null;
       if (status < 400) { try { converted = anthropicToOpenaiJson(JSON.parse(text), modelName); body = JSON.stringify(converted); } catch { body = text; } }
@@ -916,14 +916,14 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
       try {
         await bus.scan(pluginsDir).catch(() => {});
         ctx = { protocol, upstream: effectiveUpstream, dataDir, state, body, req, cageMode: readModeState(dataDir).mode, skipAudit: !gen, pathname, route };
-        await bus.run('onRequest', ctx);
+        await bus.run('onRequest', ctx); // 插件链（行为锁/认知门）可能已先删工具：记下前置名单供 L2 头判定
         if (ctx.blockResponse) { // 行为锁物理断流：绝不转发上游
           const s = JSON.stringify(ctx.blockResponse.body);
           res.writeHead(ctx.blockResponse.status || 403, { ...JSON_H, 'content-length': Buffer.byteLength(s) });
           res.end(s);
           return;
         }
-        const l2d = gen ? l2Plan(ctx.body, res) : null; // 仅非 direct_forward、非 anthropic 协议、messages 在、未设 CAGE_L2_INJECT=0 时注入 system 策略；其余路径字节透传
+        const l2d = gen ? l2Plan(ctx.body, res) : null; if (l2d && process.env.CAGE_L2_INJECT !== '0' && ctx.cageMode !== 'shadow') { l2d.toolAdvisory = applyL2ToolMask(ctx.body, l2d.toolMask).advisory; } // 仅非 direct_forward、非 anthropic 协议、messages 在、未设 CAGE_L2_INJECT=0 时注入 system 策略；其余路径字节透传
         if (l2d && l2d.action !== 'gw:direct_forward' && protocol !== 'anthropic' && process.env.CAGE_L2_INJECT !== '0' && Array.isArray(ctx.body.messages) && ctx.cageMode !== 'shadow') { const m0 = ctx.body.messages[0]; ctx.body.messages = m0?.role === 'system' && typeof m0.content === 'string' ? [{ ...m0, content: `${m0.content}\n\n${l2d.directive}` }, ...ctx.body.messages.slice(1)] : [{ role: 'system', content: l2d.directive }, ...ctx.body.messages]; }
         out = Buffer.from(JSON.stringify(ctx.body), 'utf8');
       } catch (e) { noteFault('proxy.onRequest', e, null); out = raw; } // Fail-Open 仅指代理自身崩溃时原样转发；状态损坏由行为锁插件切只读，不会走到这里

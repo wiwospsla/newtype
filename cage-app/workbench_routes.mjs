@@ -19,6 +19,7 @@ import { BUILTIN_ACTIONS } from './task_runner.mjs';
 import { splitTaskFlow, recomposeTaskFlow, buildPartialRerun, flowToTaskSteps } from './task_flow_composer.mjs';
 import { redactSecrets } from './security_control_plane.mjs';
 import { auditProjectSecurity } from '../core/project_security_policy.mjs';
+import { buildExoskeletonRoutes } from './exoskeleton_routes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,6 +30,7 @@ export function registerWorkbenchRoutes(routeTable, deps) {
   const l2Routes = l2Runtime ? buildL2RuntimeRoutes({ dataDir, l2Runtime }) : [];
   routeTable.add([
   ...l2Routes,
+  ...buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry }), // 认知外骨骼：translate / self-check / limbs catalog
   // 人类驾驶舱：总览与目的预检只读（免口令，绝不写本体）；确认 / 撤销走 wardenTokenOk（auth:'admin'）+ CSRF
   { method: 'GET', path: '/api/cockpit/overview', auth: 'public', handler: (ctx) => {
     const q = ctx?.url?.searchParams; const list = (k) => String(q?.get(k) || '').split(',').map((s) => s.trim()).filter(Boolean);

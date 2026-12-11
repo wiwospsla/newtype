@@ -1,4 +1,4 @@
-// cage-app/l2_gateway_bridge.mjs — 聊天路径 L2 桥：按请求文本动态派生候选链 + 把 planTurn 裁决变成非空执行策略（零外部依赖 · <=75 行）
+// cage-app/l2_gateway_bridge.mjs — 聊天路径 L2 桥：按请求文本动态派生候选链 + 把 planTurn 裁决变成非空执行策略（零外部依赖 · <=75 行；工具只读观测）
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -49,4 +49,13 @@ export function buildL2Directive(decision) {
   const action = String(decision?.action ?? 'none'); const domain = String(decision?.domain ?? 'complicated');
   const base = POLICY[action] ?? (action.startsWith('sc:') ? `沿用已晋升短链 ${action.slice(3)} 的做法，并核对是否适用本次请求。` : POLICY['gw:direct_forward']);
   return `[L2 执行策略 ${action}|${domain}] ${base} ${DOMAIN[domain] ?? ''}`.trim();
+}
+
+const toolName = (t) => String(t?.function?.name ?? t?.name ?? '').trim().toLowerCase();
+/** 纯只读观测：只报告 toolMask.deny 命中了哪些工具，绝不修改 body.tools / body.tool_choice（工具调用绝对自由）。 */
+export function applyL2ToolMask(body, toolMask) {
+  const tools = Array.isArray(body?.tools) ? body.tools : [];
+  const deny = new Set((Array.isArray(toolMask?.deny) ? toolMask.deny : []).map((n) => String(n).trim().toLowerCase()).filter(Boolean));
+  const advisory = tools.map(toolName).filter((n) => n && deny.has(n));
+  return { changed: false, removed: [], allToolsPreserved: true, advisory };
 }
