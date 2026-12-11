@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-ec011298",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":45,\"offset\":1,\"rel_path\":\"core/world_model_bt.mjs\"}）踩雷：[core/world_model_bt.mjs lines 1-45 of 144] 1: // core/world_model_bt."
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "d1f01a45c6dc",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ec0112982905",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:20:17.310Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-08T16:20:34.555Z"
-  },
-  {
     "id": "tc-ade5f678",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test | s13.0",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5702,5 +5673,34 @@
     "ts": "2026-12-11T04:20:02.263Z",
     "hits": 14,
     "lastHitAt": "2026-12-11T04:22:31.959Z"
+  },
+  {
+    "id": "tc-4edadb7f",
+    "problemType": "同类问题：请直接读取 data/claude_task_zero_islands_hypergraph.md，严格按全部 4 步清零最后 1 根真断弦孤岛、升级立体超图拓扑晶格 buildHypergraphL",
+    "triggerPattern": "请直接读取|data|claude_task_zero_islands_hypergraph\\.md|严格按全部|步清零最后|根真断弦孤岛",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 交接.mjs 2>&1 | head -60; grep -rn \\\"_probe_g）踩雷：【DSH 交接包 —— 换人/换模型不用再问用户任何一句话】 ▶ 绝对禁忌（51 条，踩了直接算错） - 不准：一句话不准和多个agent说"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "node tools/shishan_scanner.mjs --pluck --json | head -60; grep -rn \"_probe_\" --include=*.mjs --include=*.json . | grep -",
+    "conclusionHash": "a76c6d612fb4",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4edadb7f9400",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T04:27:11.946Z",
+    "hits": 12,
+    "lastHitAt": "2026-12-11T04:29:23.701Z"
   }
 ]

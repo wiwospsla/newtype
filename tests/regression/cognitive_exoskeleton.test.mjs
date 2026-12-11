@@ -8,7 +8,8 @@ import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { applyL2ToolMask } from '../../cage-app/l2_gateway_bridge.mjs';
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, auditActionAgainstContract, runTranslationMode, crossCheckPerspectives, composeGlobalGoodView, expandPerspectiveSurface } from '../../core/cognitive_exoskeleton.mjs';
-import { createTopologyFiber } from '../../cage-app/topology_fiber.mjs';
+import { createTopologyFiber, buildHypergraphLattice } from '../../cage-app/topology_fiber.mjs';
+import { runFullPlaybookAudit } from '../../tools/playbook_audit.mjs';
 import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
 
@@ -298,4 +299,17 @@ test('pluckWebStrings：D:\\newtype 6 个异质跳跃点，入口/核心/安全�
     assert.ok(pluckWebStrings({ rootDir: d }).deadStrings.includes('tools/island.mjs'), '自动选点必含度数最低的边缘节点');
     assert.ok(pluckWebStrings({ rootDir: d, jumpPoints: ['nope.mjs'] }).deadStrings.includes('nope.mjs'));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('立体超图拓扑晶格 buildHypergraphLattice(ROOT)：零真孤岛、超边>0、5 层齐全；GET /api/topology/hypergraph 返回同形快照', async () => {
+  assert.equal(typeof runFullPlaybookAudit, 'function'); // playbook_audit 为真实 CLI 工具，静态 import 不触发运行（main 守卫）
+  const h = buildHypergraphLattice(ROOT);
+  assert.equal(h.zeroIslands, true); assert.equal(h.trueIslands.length, 0); assert.ok(h.hyperedgeCount > 0); assert.equal(h.connectedRatio, 1);
+  assert.deepEqual(Object.keys(h.layers), ['entry', 'core', 'plane', 'gate', 'tool']);
+  await withApp(async ({ base }) => { const r = await fetch(`${base}/api/topology/hypergraph`); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.readOnly, true); assert.equal(j.zeroIslands, true); assert.equal(j.hyperedgeCount, h.hyperedgeCount); });
+});
+
+test('pluckWebStrings(ROOT) 实测：deadStrings 为空且 overallResonanceRatio===1（全部跳跃点都有次级推进）', () => {
+  const r = pluckWebStrings({ rootDir: ROOT });
+  assert.deepEqual(r.deadStrings, []); assert.equal(r.overallResonanceRatio, 1); assert.equal(r.ok, true);
 });

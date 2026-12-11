@@ -64,6 +64,17 @@ export function runL2FrozenCheck(rootDir, { env = process.env, allowWrite = true
   return { ok: true, updated: true, updatedFiles: mismatched.map((m) => m.file) };
 }
 
+const PROD_DIRS = ['core', 'cage-app', 'tools', 'gates'];
+function listMjs(dir, out = []) { let es; try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; } for (const e of es) { const p = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== 'node_modules' && !e.name.startsWith('.')) listMjs(p, out); } else if (/\.(mjs|json)$/.test(e.name)) out.push(p); } return out; }
+/** 零真孤岛：仅当 cage-app/ 与 tools/ 都存在（完整生产结构）才检查；_probe_*.mjs 临时探针若无任何文件引用其文件名即为死孤岛。 */
+export function findDeadProbes(rootDir) {
+  if (!PROD_DIRS.every((d) => fs.existsSync(path.join(rootDir, d)))) return [];
+  const all = [...PROD_DIRS, 'tests'].flatMap((d) => listMjs(path.join(rootDir, d)));
+  const texts = new Map(all.map((f) => [f, fs.readFileSync(f, 'utf8')]));
+  const probes = all.filter((f) => /(^|[\\/])_probe_[^\\/]*\.mjs$/.test(f) && PROD_DIRS.some((d) => path.relative(rootDir, f).replace(/\\/g, '/').startsWith(d + '/')));
+  return probes.filter((f) => { const base = path.basename(f); return ![...texts].some(([g, t]) => g !== f && t.includes(base)); }).map((f) => norm(path.relative(rootDir, f)));
+}
+
 function lineCount(f) { const t = fs.readFileSync(f, 'utf8'); return t === '' ? 0 : t.split(/\r?\n/).length - (t.endsWith('\n') ? 1 : 0); }
 
 /** 汇总：冻结检查 + 行数上限。返回 { ok, problems, frozen, lines } */
@@ -80,7 +91,9 @@ export function runL2Checks(rootDir, opts = {}) {
   const problems = [];
   if (!frozen.ok) problems.push(`冻结检查失败：${frozen.error}${frozen.mismatched ? ' ' + frozen.mismatched.map((m) => `${m.file}(exp=${String(m.expected ?? '').slice(0, 12)},act=${String(m.actual ?? '').slice(0, 12)})`).join(',') : ''}${frozen.bugIds ? ' ' + frozen.bugIds.join(',') : ''}`);
   problems.push(...lineProblems);
-  return { ok: problems.length === 0, problems, frozen, lines };
+  const deadProbes = findDeadProbes(rootDir);
+  for (const f of deadProbes) problems.push(`真孤岛：${f} 是无任何入口/依赖/测试引用的临时探针，删除或接入工具链`);
+  return { ok: problems.length === 0, problems, frozen, lines, deadProbes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

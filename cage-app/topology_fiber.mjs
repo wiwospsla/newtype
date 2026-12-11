@@ -38,6 +38,30 @@ const adjacency = (files, edges) => { const adj = new Map(files.map((f) => [f, n
 const componentsOf = (nodes, adj) => { const seen = new Set(); const out = []; for (const n of nodes) { if (seen.has(n)) continue; const comp = []; const q = [n]; seen.add(n); while (q.length) { const x = q.pop(); comp.push(x); for (const y of adj.get(x) ?? []) if (!seen.has(y)) { seen.add(y); q.push(y); } } out.push(comp.sort()); } return out; };
 const coveredBy = (seeds, edges, facts, registry) => new Set(expandPerspectiveSurface({ seeds, edges, facts, registry, maxHops: 200 }).hops.flatMap((h) => h.files));
 
+const LAYERS = ['entry', 'core', 'plane', 'gate', 'tool'];
+const layerOf = (f) => (/^gates\//.test(f) ? 'gate' : /^core\//.test(f) ? 'core' : /^tools\//.test(f) ? 'tool' : /^cage-app\//.test(f) && f !== 'cage-app/proxy.mjs' ? 'plane' : 'entry');
+
+/**
+ * 立体超图拓扑晶格：每个生产节点一条 N 元超边 [调用方/入口, 核心节点, 下游依赖, 绑定测试, 触发视角]。
+ * 真孤岛 = 生产节点既不是入口/CLI，也没有任何调用方、下游依赖。只读，不写盘。
+ */
+export function buildHypergraphLattice(rootDir) {
+  const root = path.resolve(rootDir ?? '.'); const g = loadGraph(root); const facts = scanRepoFacts(root);
+  const view = composeGlobalGoodView(facts, createExoskeletonRegistry()); const hitsOf = new Map();
+  for (const [perspective, xs] of Object.entries(view.byPerspective ?? {})) for (const x of xs) { const s = hitsOf.get(x.file) ?? new Set(); s.add(perspective); hitsOf.set(x.file, s); }
+  const prod = g.files.filter((f) => !isTest(f)); const layers = Object.fromEntries(LAYERS.map((l) => [l, 0])); const hyperedges = []; const trueIslands = [];
+  for (const f of prod) {
+    const callers = [...new Set(g.edges.filter((e) => e.to === f).map((e) => e.from))].sort();
+    const downstream = [...new Set(g.edges.filter((e) => e.from === f).map((e) => e.to))].sort();
+    const layer = layerOf(f); layers[layer]++;
+    if (!callers.length && !downstream.length && !ENTRY_RE.test(g.text.get(f))) { trueIslands.push(f); continue; }
+    const perspectives = [...(hitsOf.get(f) ?? [])].sort();
+    hyperedges.push({ core: f, layer, members: { callers: callers.filter((c) => !isTest(c)), entries: callers.filter((c) => !isTest(c) && ENTRY_RE.test(g.text.get(c))), core: f, downstream, boundTests: callers.filter(isTest), perspectives }, arity: 1 + callers.length + downstream.length + perspectives.length });
+  }
+  const connectedRatio = prod.length ? Math.round(((prod.length - trueIslands.length) / prod.length) * 1000) / 1000 : 1;
+  return { ok: trueIslands.length === 0 && hyperedges.length > 0, totalProdNodes: prod.length, hyperedgeCount: hyperedges.length, trueIslands, connectedRatio, layers, hyperedges, zeroIslands: trueIslands.length === 0 };
+}
+
 export function createTopologyFiber({ rootDir, dataDir = null, registry = null, limbProvider = null } = {}) {
   const root = path.resolve(rootDir ?? '.'); const reg = registry ?? createExoskeletonRegistry();
   let cache = null; const state = () => { if (!cache || Date.now() - cache.at > 30000) { const g = loadGraph(root); cache = { at: Date.now(), ...g, facts: scanRepoFacts(root), view: null }; } return cache; };
