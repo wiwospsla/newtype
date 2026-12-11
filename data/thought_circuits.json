@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-7c84f5d8",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/deepseek_4_realworld_scenarios.test.mjs、TEST_NOT_GREEN。连续 2 步没",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":150,\"offset\":45,\"rel_path\":\"core/storage_runtime.mj）踩雷：[core/storage_runtime.mjs lines 45-188 of 188] 45: const tryCreate = ("
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "c5e47e3692bc",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "7c84f5d84b6a",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-08T16:30:39.795Z",
-    "hits": 0
-  },
-  {
     "id": "tc-72873dd4",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/deepseek_4_realworld_scenarios.test.mjs、TEST_NOT_GREEN。连续 2 步没",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5702,5 +5674,34 @@
     "ts": "2026-12-11T04:42:35.641Z",
     "hits": 10,
     "lastHitAt": "2026-12-11T04:45:07.991Z"
+  },
+  {
+    "id": "tc-78dcfbbf",
+    "problemType": "同类问题：请直接读取 data/claude_task_spiderweb_host_trends_and_cleanup.md，严格按全部 4 步完成：1) 新增 cage-app/spiderweb_hos",
+    "triggerPattern": "请直接读取|data|claude_task_spiderweb_host_trends_and_cleanup\\.md|严格按全部|步完成|新增",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\data\\\\claude_task_spiderweb_host_）踩雷：1 # Claude Code 专职任务单：落地 IVMU 插件化蛛网宿主 + “动的趋势→下一步延伸”潜在对象趋势引擎 + 实战清理首批高"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype 2>/dev/null || cd D:/newtype; grep -rn \"scanAllMovableNodes\\|measureBoundaryFlow\" --include=*.mjs -l . | g",
+    "conclusionHash": "da7b8726d4fe",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "78dcfbbf3de7",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-11T05:36:21.256Z",
+    "hits": 17,
+    "lastHitAt": "2026-12-11T05:41:05.488Z"
   }
 ]

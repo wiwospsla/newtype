@@ -77,7 +77,7 @@ const CLOSE_GRACE_MS = 1500;
 function taskkillPath() {
   const root = process.env.SystemRoot || process.env.windir || '';
   const abs = root ? path.join(root, 'System32', 'taskkill.exe') : '';
-  try { if (abs && fs.existsSync(abs)) return abs; } catch { /* 退回 PATH 查找 */ }
+  try { if (abs && fs.existsSync(abs)) return abs; } catch (e) { noteFault('mcp_bridge.swallowed#1', e, null); /* 退回 PATH 查找 */ }
   return 'taskkill';
 }
 /** 干掉整棵进程树：Windows 用 taskkill /PID <pid> /T /F（父+子+孙一起），POSIX 用进程组 -pid SIGKILL 再补一刀 */
@@ -87,11 +87,11 @@ export function killProcessTree(child, { evenIfExited = false } = {}) {
   const alreadyExited = child.exitCode !== null || child.signalCode !== null;
   if (alreadyExited && !evenIfExited) return false;
   if (process.platform === 'win32') {
-    try { spawnSync(taskkillPath(), ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 }); } catch { /* taskkill 不在也继续补刀 */ }
+    try { spawnSync(taskkillPath(), ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 }); } catch (e) { noteFault('mcp_bridge.swallowed#2', e, null); /* taskkill 不在也继续补刀 */ }
   } else {
-    try { process.kill(-pid, 'SIGKILL'); } catch { /* 不是组长 / 已退 */ }
+    try { process.kill(-pid, 'SIGKILL'); } catch (e) { noteFault('mcp_bridge.swallowed#3', e, null); /* 不是组长 / 已退 */ }
   }
-  if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch { /* 已退 */ } }
+  if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch (e) { noteFault('mcp_bridge.swallowed#4', e, null); /* 已退 */ } }
   return true;
 }
 /** 等子进程真的退出（拿不到 close 事件就超时返回 false），绝不用“大概退了”糊过去 */
@@ -99,7 +99,7 @@ export function waitExit(child, ms = 3000) {
   return new Promise((resolve) => {
     if (!child || child.exitCode !== null || child.signalCode !== null) return resolve(true);
     let done = false, timer = null;
-    const finish = (v) => { if (done) return; done = true; if (timer) clearTimeout(timer); try { child.removeListener('close', onClose); child.removeListener('exit', onClose); } catch { /* 已移除 */ } resolve(v); };
+    const finish = (v) => { if (done) return; done = true; if (timer) clearTimeout(timer); try { child.removeListener('close', onClose); child.removeListener('exit', onClose); } catch (e) { noteFault('mcp_bridge.swallowed#5', e, null); /* 已移除 */ } resolve(v); };
     const onClose = () => finish(true);
     timer = setTimeout(() => finish(false), ms);
     timer.unref?.();
@@ -142,7 +142,7 @@ function spawnAttempt(exe, argv, { cwd, env }) {
 }
 function waitSpawn(child) {
   return new Promise((resolve, reject) => {
-    const cleanup = () => { try { child.removeListener('spawn', onSpawn); child.removeListener('error', onError); } catch { /* 已移除 */ } };
+    const cleanup = () => { try { child.removeListener('spawn', onSpawn); child.removeListener('error', onError); } catch (e) { noteFault('mcp_bridge.swallowed#6', e, null); /* 已移除 */ } };
     const onSpawn = () => { cleanup(); resolve(child); };
     const onError = (e) => { cleanup(); reject(e); };
     child.once('spawn', onSpawn); child.once('error', onError);
@@ -156,7 +156,7 @@ function makeMcpClient(child, timeoutMs) {
     buf += chunk;
     for (let nl = buf.indexOf('\n'); nl >= 0; nl = buf.indexOf('\n')) {
       const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1); if (!line) continue;
-      let msg; try { msg = JSON.parse(line); } catch { continue; } // 脏行/半包直接跳过，绝不崩
+      let msg; try { msg = JSON.parse(line); } catch (e) { noteFault('mcp_bridge.swallowed#7', e, null); continue; } // 脏行/半包直接跳过，绝不崩
       const p = pending.get(msg.id); if (!p) continue; // 通知与别人的响应跳过
       pending.delete(msg.id); clearTimeout(p.timer);
       if (msg.error) p.reject(new Error(`mcp_error: ${msg.error.message || JSON.stringify(msg.error)}`)); else p.resolve(msg.result);
@@ -166,7 +166,7 @@ function makeMcpClient(child, timeoutMs) {
   const failAll = (err) => { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(err); } pending.clear(); };
   child.on('error', (e) => failAll(e));
   child.on('exit', (code, signal) => failAll(new Error(`mcp_child_exited: 子进程提前退出(code=${code} signal=${signal})${stderr ? `（stderr: ${stderr.slice(0, 200)}）` : ''}`)));
-  const send = (obj) => { try { child.stdin.write(`${JSON.stringify(obj)}\n`); } catch { /* 子进程已退 */ } };
+  const send = (obj) => { try { child.stdin.write(`${JSON.stringify(obj)}\n`); } catch (e) { noteFault('mcp_bridge.swallowed#8', e, null); /* 子进程已退 */ } };
   const request = (method, params) => new Promise((resolve, reject) => {
     const id = ++seq;
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`mcp_timeout: ${method} 超过 ${timeoutMs}ms 无响应${stderr ? `（stderr: ${stderr.slice(0, 200)}）` : ''}`)); }, timeoutMs);
@@ -177,7 +177,7 @@ function makeMcpClient(child, timeoutMs) {
   const close = async ({ force = false } = {}) => {
     failAll(new Error('mcp_closed'));
     if (!force) {
-      try { child.stdin.end(); } catch { /* 已关 */ }
+      try { child.stdin.end(); } catch (e) { noteFault('mcp_bridge.swallowed#9', e, null); /* 已关 */ }
       if (await waitExit(child, CLOSE_GRACE_MS)) return; // 自己退干净了：不去 taskkill 已经回收的 PID（防 PID 复用误杀）
     }
     killProcessTree(child, { evenIfExited: force }); // 先杀：Windows 上是 taskkill /PID <pid> /T /F 整棵树
@@ -302,11 +302,11 @@ export function serveStdio({ dataDir, allowedRoot = '', input = process.stdin, o
   const rl = readline.createInterface({ input, crlfDelay: Infinity });
   rl.on('line', (line) => {
     const t = line.trim(); if (!t) return;
-    let msg; try { msg = JSON.parse(t); } catch { return; } // 连 JSON 都不是的半包/脏行：没有 id 可回填，直接跳过，绝不崩
+    let msg; try { msg = JSON.parse(t); } catch (e) { noteFault('mcp_bridge.swallowed#10', e, null); return; } // 连 JSON 都不是的半包/脏行：没有 id 可回填，直接跳过，绝不崩
     if (Array.isArray(msg)) { const rs = msg.map((m) => handler(m)).filter(Boolean); if (rs.length) output.write(`${JSON.stringify(rs)}\n`); return; } // JSON-RPC 2.0 批次：单个数组一行返回，通知不回，全是通知则不输出
     const r = handler(msg); if (r) output.write(`${JSON.stringify(r)}\n`);
   });
-  rl.on('close', () => { try { process.exit(0); } catch { /* 已在退出 */ } });
+  rl.on('close', () => { try { process.exit(0); } catch (e) { noteFault('mcp_bridge.swallowed#11', e, null); /* 已在退出 */ } });
   return handler;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

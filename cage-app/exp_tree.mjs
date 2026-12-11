@@ -210,7 +210,7 @@ function mergeSqliteFts(dataDir, queryText, limit, hits, now) {
       const dom = classifyDomain(`${h.scene} ${h.trap} ${h.action}`);
       hits.push({ domain: dom.title, situation, disputed: false, doubtSignal: '', practice, trap: deSpecialize(String(h.trap || '')), boundary: '无已知反例', verificationGrade: String(h.grade || GRADE_LOCAL), ts: String(h.ts || ''), decay, literalHits: 0, semanticScore: 0, via: 'sqlite_fts5', score: (3 - i * 0.01) * decay });
     });
-  } catch { /* FTS 任何故障都不拦检索：保持纯 JSON 结果 */ }
+  } catch (e) { noteFault('exp_tree.swallowed#1', e, null); /* FTS 任何故障都不拦检索：保持纯 JSON 结果 */ }
 }
 
 /**

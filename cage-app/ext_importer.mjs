@@ -2,6 +2,7 @@
 // 任意外部文本/对象 → 自动识别 ① JSON ② CSV ③ Markdown ④ SQLite .dump → 统一映射成 createOpenExpCard 标准经验卡
 // （contentHash 防篡改 + 去重）→ 写 experiences_data.json；exp_tree.mjs 每次读文件现算树，写完立刻能被 buildExperienceTree / queryExperienceTree 检索到 —— 不需要重跑任务，也不需要人工抄字段。
 import path from 'node:path';
+import { noteFault } from '../core/safe_io.mjs';
 import { createOpenExpCard } from '../core/open_experience.mjs';
 import { readList, writeJson } from './builtin_locks.mjs';
 import { GRADE_IMPORTED } from './exp_tree.mjs';
@@ -78,7 +79,7 @@ function fromSql(text) { // ④ SQLite .dump 里的 INSERT INTO ... VALUES (...)
 export function detectFormat(input) {
   const s = String(typeof input === 'string' ? input : JSON.stringify(input ?? '')).replace(/^\uFEFF/, '').trim(); if (!s) return 'json';
   if (/INSERT\s+INTO\s/i.test(s)) return 'sql';
-  if (/^[[{]/.test(s)) { try { JSON.parse(s); return 'json'; } catch { /* 不是合法 JSON 就继续往下猜 */ } }
+  if (/^[[{]/.test(s)) { try { JSON.parse(s); return 'json'; } catch (e) { noteFault('ext_importer.swallowed#2', e, null); /* 不是合法 JSON 就继续往下猜 */ } }
   if (/^\s*#{1,6}\s+\S/m.test(s) || /^\s*[-*+]\s+\S/m.test(s)) return 'md';
   return (s.split(/\r?\n/, 1)[0] || '').includes(',') ? 'csv' : 'md';
 }
@@ -114,7 +115,7 @@ export function importExternalToExperiences({ dataDir, content, format = 'auto',
   const seen = new Set(existing.map((c) => c && c.contentHash).filter(Boolean));
   const cards = []; let skippedDuplicates = 0;
   for (const rec of records) {
-    let card = null; try { card = toCard(rec, String(source || '外部导入')); } catch { card = null; }
+    let card = null; try { card = toCard(rec, String(source || '外部导入')); } catch (e) { card = noteFault('ext_importer.toCard', e, null); }
     if (!card) continue;
     if (seen.has(card.contentHash)) { skippedDuplicates++; continue; }
     seen.add(card.contentHash); cards.push(card);

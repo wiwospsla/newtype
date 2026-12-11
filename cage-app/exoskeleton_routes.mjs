@@ -8,6 +8,7 @@
 // POST /api/topology/adjust  防越想越傻中心调节器：任意可动节点 → 1 跳/2 跳牵连 + 验真命令 + ≤3 条调节动作（只读）
 // GET  /api/topology/all-nodes 全仓 8 类异构可动节点分布与边总数（只读）
 // GET  /api/topology/flow   泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
+// GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
 // GET  /api/topology/web    100% 铺满的观察哨蛛网摘要（只读）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
@@ -16,6 +17,7 @@ import { detectHostTools } from '../tools/detect_host_tools.mjs';
 import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
+import { detectMotionTrends } from './spiderweb_host.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,6 +53,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; } },
     post('/api/topology/adjust', (v) => { const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空'); return { adjust: centralAdjustFromNode(REPO_ROOT, node, { changeIntent: String(v.changeIntent ?? '') }) }; }),
     { method: 'GET', path: '/api/topology/flow', auth: 'public', handler: () => ({ body: { ...measureBoundaryFlow(REPO_ROOT, { dataDir }), readOnly: true } }) },
+    { method: 'GET', path: '/api/topology/trends', auth: 'public', handler: () => ({ body: { ...detectMotionTrends(REPO_ROOT, { dataDir }), readOnly: true } }) },
     { method: 'GET', path: '/api/topology/all-nodes', auth: 'public', handler: () => { const { nodes, edges, ...rest } = scanAllMovableNodes(REPO_ROOT); return { body: { ok: true, readOnly: true, ...rest, edgeCount: edges.length } }; } },
     post('/api/exoskeleton/translate', (v) => {
       const contract = translateUtteranceToContract({ utterance: v.utterance, userTaboos: strs(v.userTaboos), availableLimbs: Array.isArray(v.availableLimbs) ? v.availableLimbs : collectLimbs().limbs, registry });

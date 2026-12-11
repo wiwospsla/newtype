@@ -12,6 +12,7 @@ import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centr
 import { runFullPlaybookAudit } from '../../tools/playbook_audit.mjs';
 import { runShishanScan, scanRepoFacts, runIndexedShishanScan, pluckWebStrings } from '../../tools/shishan_scanner.mjs';
 import { openShishanIndex } from '../../tools/shishan_index_db.mjs';
+import { createSpiderwebHost, detectMotionTrends } from '../../cage-app/spiderweb_host.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
@@ -365,4 +366,29 @@ test('attachPoint 返回 membrane（proxy.mjs=wall、cognitive_exoskeleton.mjs=i
   assert.equal(w.layer, 'wall'); assert.equal(i.layer, 'interior');
   for (const m of [w, i]) { assert.ok(['CALM_INTERIOR', 'STEADY_CURRENT', 'BOUNDARY_SURGE', 'HIGH_TURBULENCE'].includes(m.flowRegime)); assert.equal(typeof m.pressureGradient, 'number'); assert.ok(Array.isArray(m.wallNeighbors) && Array.isArray(m.interiorNeighbors)); }
   await withApp(async ({ base }) => { const r = await fetch(`${base}/api/topology/flow`); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.readOnly, true); assert.ok(j.wallCount > 0 && j.interiorCount > 0); assert.ok(j.worldLocalization.flowRegime); });
+});
+
+test('createSpiderwebHost：2 个 IVMU 插件按 provides/requires 自动连边，reinforceEdge 加粗，unmount 调 cleanup 且零残留；同 id 重挂先拆再装', () => {
+  const host = createSpiderwebHost(); const log = [];
+  host.mount({ id: 'A', slot: 'retriever', provides: ['docs'], setup(api) { api.on('ping', () => log.push('A:ping')); return () => log.push('A:cleanup'); } });
+  host.mount({ id: 'B', slot: 'my_custom_slot', requires: ['docs'], setup() { return () => log.push('B:cleanup'); } });
+  let s = host.snapshot(); assert.deepEqual(s.pluginEdges, [{ from: 'A', to: 'B', via: 'docs' }]); assert.deepEqual(s.slots.my_custom_slot, ['B']); assert.equal(s.pheromones['A->B'], 1);
+  assert.equal(host.reinforceEdge('A', 'B', 0.5), 1.5); assert.equal(host.reinforceEdge('A', 'B', 99), 5); host.decayEdges(0); assert.equal(host.snapshot().pheromones['A->B'], 0.05);
+  assert.equal(host.emit('ping'), 1);
+  host.mount({ id: 'A', slot: 'retriever', provides: ['docs'], setup() {} }); assert.ok(log.includes('A:cleanup')); assert.equal(host.emit('ping'), 0); // 旧监听已拆
+  assert.equal(host.unmount('B'), true); assert.ok(log.includes('B:cleanup'));
+  s = host.snapshot(); assert.deepEqual(s.pluginEdges, []); assert.deepEqual(s.pheromones, {}); assert.deepEqual(s.plugins.map((p) => p.id), ['A']);
+  assert.equal(host.unmount('nope'), false); assert.throws(() => host.mount({ id: 'x' }));
+});
+
+test('detectMotionTrends(ROOT) 返回非空 latentTargets 与 trendVectors，真实 HTTP GET /api/topology/trends 返回 200', async () => {
+  const r = detectMotionTrends(ROOT, { windowMs: 7 * 24 * 3600000 });
+  assert.ok(r.latentTargets.length > 0 && r.latentTargets.length <= 12 && r.trendVectors.length > 0);
+  for (const t of r.latentTargets) assert.ok(t.id && t.kind && t.layer && t.momentum > 0 && t.whyLatent && t.nextExtension);
+  const v = r.trendVectors[0]; assert.ok(v.fromCluster && v.towardKinds.length && v.strength > 0 && v.nextExtensionStep);
+  await withApp(async ({ base }) => { const res = await fetch(`${base}/api/topology/trends`); assert.equal(res.status, 200); const j = await res.json(); assert.equal(j.readOnly, true); assert.ok(Array.isArray(j.activeMovers) && j.latentTargets.length > 0 && j.trendVectors.length > 0); });
+});
+
+test('mcp_bridge / exp_tree / ext_importer 不再有裸 catch {}（全部走 noteFault）', () => {
+  for (const f of ['mcp_bridge', 'exp_tree', 'ext_importer']) { const src = fs.readFileSync(path.join(ROOT, 'cage-app', `${f}.mjs`), 'utf8'); assert.equal((src.match(/catch\s*\{/g) ?? []).length, 0, f); assert.ok(src.includes('noteFault')); }
 });
