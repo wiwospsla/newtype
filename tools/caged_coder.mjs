@@ -35,7 +35,7 @@ import { retractPremise, createBeliefStore, assertBelief } from '../core/belief_
 import { createSceneWorld, applyOverlayLayer, removeOverlayLayer } from '../core/scene_world_kernel.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
 import { createDelWorld, applyDelEvent, checkSubjectCoherence } from '../core/multi_subject_del.mjs';
-import { detectHostTools } from './detect_host_tools.mjs';
+import { detectHostTools } from './detect_host_tools.mjs'; import { createGoTracker } from './go_coder_glue.mjs'; import { computeSelfState, decideNextMove, reconstructBoardFromTrace, auditOwnThinking } from '../core/go_player_loop.mjs'; // 围棋棋手闭环：真实工具记录→自省状态，未读先改真改道（A2/A5）
 import { closureLedgerStatus } from '../core/closure_ledger.mjs';
 import { entrenchmentStatus } from '../core/epistemic_entrenchment.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -503,7 +503,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const messages = [{ role: 'user', content: `${task}\n\n[工程师个体·聚焦工作窗]\n${brief}\n${modeBrief}` }];
   const events = []; let sawFail = false; // events = 本轮真实事件流（工具成败/门禁打回/步数耗尽），收尾失败时交给 VIGIL 反推根因
   const selfDiagnosis = () => (sawFail || events.some((e) => e.ok === false) ? { selfDiagnosis: { boundaryCheck, ...diagnoseThorns(events) } } : {});
-  const trace = []; const edited = new Set(); let greenAfterEdit = false; let wired = false; let bounces = 0;
+  const go = createGoTracker(); let goHint = null; const trace = []; const edited = new Set(); let greenAfterEdit = false; let wired = false; let bounces = 0;
   // 认知中枢：任务里明确要求交付的文件 = 期望态；每步实地读磁盘算偏差 Δ，OPEN-DAG 折叠长链
   const expectedFiles = extractExpectedFiles(task); let devBounces = 0; let wiringOk = true; const mags = [];
   const dag = createExecutionDag(String(task).slice(0, 60));
@@ -598,7 +598,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
   const finalizeResult = (patch) => ({ ...patch, blueprintReconcile: blueprintNow(), modeStack: composedModes, appliedStrategy: activeStrategy, autoCheckpoint: autoTx, activeEffects: activeEffectsNow(), toolStats: toolStatsNow(), closureGate: closureNow(), entrenchment: entrenchNow(), dagSummary: dagSummary(dag), microkernel: mkSnapshot(), vsm: vsmSummary(), cageMorph: morphNow(), effectAudit: busAuditReport(effectBus), harnessSelfCheck: diagnoseHarnessSelf({ toolStats: toolStatsNow(), effectAudit: busAuditReport(effectBus), activeEffects: activeEffectsNow(), trace, createdOrphans: createdOrphansNow() }), ...selfDiagnosis() });
   const finish = (passed, why) => { try { eng?.updateCompetence({ domain: [...edited][0]?.split('/')[0] || 'general', passed, strategy: why }); } catch (e) { noteFault('caged_coder#L598', e, null); } };
   for (let step = 1; step <= maxSteps; step++) {
-    if (msgChars(messages) > FOLD_CHAR_BUDGET) foldBigReads(messages); // 按真实上下文字节压力动态折叠（不再写死 step>=8）
+    if (goHint) { messages.push({ role: 'user', content: goHint }); goHint = null; } if (msgChars(messages) > FOLD_CHAR_BUDGET) foldBigReads(messages); // 按真实上下文字节压力动态折叠（不再写死 step>=8）
     const r = await cageFetch(CAGE_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -610,7 +610,7 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
     const msg = j?.choices?.[0]?.message || {};
     messages.push(msg);
     const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-    trace.push({ step, toolCalls: calls.map((c) => c.function?.name), hasContent: Boolean(msg.content), attempts: r.attempts });
+    trace.push({ step, toolCalls: calls.map((c) => c.function?.name), hasContent: Boolean(msg.content), attempts: r.attempts }); goHint = go.witness({ computeSelfState, decideNextMove, reconstructBoardFromTrace, auditOwnThinking }, { msg, calls, task, edited, traceRow: trace[trace.length - 1] }) ?? goHint; // 围棋决策点：盘面→自省→思维4层自省→下一步进 trace，THINKING_WITNESS_REFRAME 送入下一轮提示
     if (!calls.length) {
       // 交卷硬闸：改了文件却没在最后一次改动后跑绿测，打回继续修（最多 2 次，防死循环）
       const gate = eng ? eng.checkDeliveryGate({ editedFiles: [...edited], ranGreenTest: greenAfterEdit, ranWiringCheck: wired }) : { ok: true };
@@ -659,18 +659,18 @@ export async function runCagedCodingTask({ model = 'deepseek-chat', task, maxSte
       await Promise.all(batch.map(async (p) => {
         if (hardLock && morphGate.blockedCapabilities.includes(p.name)) { morphBlockedCount++; outs[p.idx] = `Error: [MORPH_CAGE_BLOCKED:${morphGate.primaryMode}] 当前笼子形态禁止调用 ${p.name}`; return; }
         if (readBlocked && blockFx.toolNames.includes(p.name)) { outs[p.idx] = `Error: [BLOCK_TOOL:READ_PARALYSIS] ${blockFx.reasons[0] ?? '连续只读'}；请改用 edit_file / write_file / run_node_test，不要再重复 ${p.name}`; recordTool(p.name, true, 0); return; }
-        const t0 = Date.now(); const o = exec.execTool(p.name, p.args); outs[p.idx] = o;
+        const t0 = Date.now(); const o = go.guard(p.name, p.args, (a) => exec.execTool('read_file', a), step) ?? exec.execTool(p.name, p.args); outs[p.idx] = o;
         recordTool(p.name, /^Error/.test(String(o).trim()), Date.now() - t0);
       }));
     }
-    trace[trace.length - 1].batches = plan.batches.map((b) => b.map((p) => p.idx)); trace[trace.length - 1].conflictsResolved = plan.conflictsResolved;
+    trace[trace.length - 1].batches = plan.batches.map((b) => b.map((p) => p.idx)); trace[trace.length - 1].conflictsResolved = plan.conflictsResolved; Object.assign(trace[trace.length - 1], go.snap(step));
     madeProgress = false;
     for (const { c, args, name, idx } of parsed) {
       const out = outs[idx] ?? `Error: tool ${name} 未执行`;
       messages.push({ role: 'tool', tool_call_id: c.id, content: out });
       const bad = /^Error/.test(String(out).trim());
       const testRed = name === 'run_node_test' && (bad || /(?:ℹ|#)\s*fail\s+[1-9]/.test(String(out)) || !/(?:ℹ|#)\s*fail\s+0\b/.test(String(out)) || !/(?:ℹ|#)\s*pass\s+[1-9]/.test(String(out)));
-      if (testRed) sawFail = true;
+      if (testRed) sawFail = true; go.record(name, args, out, bad, testRed);
       events.push({ source: name, ok: !(bad || testRed), ...(bad || testRed ? { error: errSig(name, out).replace(/^[^:]*:/, '') } : {}) });
       if (events.length > 200) events.shift();
       if (bad && /路径越界|物理禁止/.test(String(out))) vsmRedline = true; // 只认真实工具报错（Error 开头）；grep/read 回显的任务词不算红线

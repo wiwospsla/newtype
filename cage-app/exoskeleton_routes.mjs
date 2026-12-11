@@ -16,6 +16,9 @@
 // GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
 // GET|POST /api/governor/forecast 统御官可能性与预测：3–5 条概率分支 + 热点/故障模式预测 + 5 层混合搜 Bug 蓝图（只读，POST 可带 utterance/windowMs）
 // GET  /api/topology/web    100% 铺满的观察哨蛛网摘要（只读）
+// POST /api/go/board   { traceEvents, universe, candidateMoves } → 事件溯源重建唯一盘面（子与空 + 气 + 厚薄先后）
+// POST /api/go/step    { traceEvents, targetFiles, allowedScope, proposedAction, introspectionEnabled, eyes } → selfState(五心) + 真实 nextMove
+// POST /api/go/iterate { issueKey, priorIssueHistory, currentEyes, candidateEyeKey, newValue, pruneTarget, traceBefore, proposedAction } → 改眼不改词 + actionDiff
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -24,6 +27,7 @@ import { loadMcpServers } from './mcp_bridge.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createTopologyFiber, buildHypergraphLattice, scanAllMovableNodes, centralAdjustFromNode, measureBoundaryFlow } from './topology_fiber.mjs';
 import { buildMultiscalePyramid, navigateSmallToLarge, lassoFocusSurface, propagateCausalRipple } from './multiscale_navigator.mjs';
+import { computeSelfState, decideNextMove, reconstructBoardFromTrace, proposeEyeMutation, auditOwnThinking } from '../core/go_player_loop.mjs';
 import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
@@ -56,6 +60,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     if (tooLarge(b.value, ['text', 'utterance', 'proposal', 'query'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
+  const arrOf = (v) => (Array.isArray(v) ? v.slice(0, 5000) : []);
   const strs = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
   const cmds = (v) => (Array.isArray(v) ? v : []); // ranCommands 保留 { cmd, exitCode } 对象，不能 strs() 压成字符串
   const hostTools = () => { if (Date.now() - hostCache.at > 60000) { const tools = detectHostTools().tools ?? []; hostCache.tools = tools; hostCache.at = Date.now(); } return hostCache.tools; };
@@ -84,6 +89,14 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const node = String(v.node ?? '').trim(); if (!node) throw new Error('node 不能为空');
       const opts = { maxHops: Number(v.maxHops) || 3 }; if (v.decay != null) opts.decay = Number(v.decay); const r = propagateCausalRipple(REPO_ROOT, node, opts); if (!r.ok) throw new Error(`${r.error}: ${r.node}`); return r;
     }),
+    post('/api/go/board', (v) => ({ board: reconstructBoardFromTrace(arrOf(v.traceEvents), { universe: strs(v.universe), candidateMoves: arrOf(v.candidateMoves) }) })),
+    post('/api/go/step', (v) => {
+      const traceEvents = arrOf(v.traceEvents); const selfState = computeSelfState(traceEvents, { targetFiles: strs(v.targetFiles), allowedScope: strs(v.allowedScope), eyes: v.eyes });
+      const board = v.candidateMoves ? reconstructBoardFromTrace(traceEvents, { universe: strs(v.universe), candidateMoves: arrOf(v.candidateMoves) }) : null;
+      const thinkingAudit = v.reasoning || v.userGoal ? auditOwnThinking({ reasoning: String(v.reasoning ?? '').slice(0, MAX_INPUT_CHARS), userGoal: String(v.userGoal ?? '').slice(0, MAX_INPUT_CHARS), proposedAction: v.proposedAction ?? null, traceEvents, priorActions: arrOf(v.priorActions) }) : null;
+      return { selfState, ...(thinkingAudit ? { thinkingAudit } : {}), nextMove: decideNextMove({ board, selfState, proposedAction: v.proposedAction ?? {}, introspectionEnabled: v.introspectionEnabled !== false, thinkingAudit }) };
+    }),
+    post('/api/go/iterate', (v) => { const r = proposeEyeMutation({ ...v, priorIssueHistory: arrOf(v.priorIssueHistory), traceBefore: arrOf(v.traceBefore), targetFiles: strs(v.targetFiles), allowedScope: strs(v.allowedScope) }); if (!r.ok) throw new Error(r.error); return r; }),
     post('/api/governor/lasso', (v) => {
       if (!Array.isArray(v.points) || !strs(v.points).length) throw new Error('points 必须是非空数组');
       const r = lassoFocusSurface(REPO_ROOT, { points: strs(v.points).slice(0, 12), zoom: String(v.zoom ?? 'focus'), radius: Number(v.radius) || 1, verifiedNodes: strs(v.verifiedNodes).slice(0, 500), dataDir }); if (!r.ok) throw new Error(r.error); return r;

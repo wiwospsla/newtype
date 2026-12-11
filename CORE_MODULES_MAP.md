@@ -2,7 +2,7 @@
 
 > 自动生成，请勿手改；重新生成：`node tools/generate_core_map.mjs`。静态扫描 `core/*.mjs`，不执行任何代码。
 
-共 84 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
+共 85 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
 
 | 模块 | 行数 | 职责（首行注释） | 主要导出（≤5） | 被谁引用 | 对应测试 |
 |---|---|---|---|---|---|
@@ -35,6 +35,7 @@
 | `core/flow_bus.mjs` | 33 | core/flow_bus.mjs — 生产三流事件扇出总线（零外部依赖 · 零相对 import（只用 node: 内置）· 全靠 ports 联动 · <=145 行） | `FLOW_FILES`<br>`createFlowBus` | — | `tests/flow_bus_live.test.mjs` |
 | `core/forced_learning.mjs` | 180 | core/forced_learning.mjs — 零外部依赖纯 Node.js ESM | `lockOnMistake`<br>`isLocked`<br>`submitLessonAndUnlock`<br>`checkAgainstLearnedLessons` | `cage-app/behavioral_monitor.mjs`<br>`cage-app/universal_behavior_composer.mjs` | `tests/engineering_debt_hardening.test.mjs`<br>`tests/forced_learning.test.mjs` |
 | `core/global_discovery.mjs` | 103 | core/global_discovery.mjs — 圈 3（主体 → 全局）：依赖完备的最小工具形态发现 + C4 系统上下文坐标 | `discoverToolForm`<br>`buildC4ContextMap` | `cage-app/admin_api.mjs`<br>`tools/caged_coder.mjs` | `tests/circle34_vigil_discovery.test.mjs` |
+| `core/go_player_loop.mjs` | 123 | core/go_player_loop.mjs — 围棋棋手三合一闭环（零依赖、零相对 import、纯函数、确定性） | `DEFAULT_EYES`<br>`computeSelfState`<br>`decideNextMove`<br>`reconstructBoardFromTrace`<br>`auditOwnThinking` | `cage-app/exoskeleton_routes.mjs`<br>`tools/caged_coder.mjs`<br>`tools/go_coder_glue.mjs` | — |
 | `core/goodview_ops_algebra.mjs` | 107 | core/goodview_ops_algebra.mjs — 好视图代数类算子 4 个（零 import · 纯确定性函数 · <=195 行） | `functorialBridgeMigrate`<br>`negativeSpaceInvert`<br>`bisociateBlend`<br>`couplePossibleWorlds` | `cage-app/goodview_operators_hub.mjs` | `tests/goodview_8ops_persona_cartridge_skeptic.test.mjs` |
 | `core/goodview_ops_geometry.mjs` | 144 | core/goodview_ops_geometry.mjs — 好视图几何类算子 4 个（零 import · 纯确定性函数 · <=195 行） | `laplacianScaleLift`<br>`nonAbelianCommutator`<br>`counterfactualQuotient`<br>`spectralCycleDetect` | `cage-app/goodview_operators_hub.mjs`<br>`tools/coder_microkernel_sources.mjs` | `tests/goodview_8ops_persona_cartridge_skeptic.test.mjs` |
 | `core/guard.mjs` | 342 | core/guard.mjs — 零外部依赖纯 Node.js ESM | `resolveIdentity`<br>`verifyEvidence`<br>`checkEntryGate`<br>`guardOutput`<br>`applyReward` | `cage-app/universal_behavior_composer.mjs` | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/core_guard.test.mjs`<br>`tests/engineering_debt_hardening.test.mjs` |
