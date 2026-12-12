@@ -86,8 +86,8 @@ export function runRoleSpace(input = {}, options = {}) {
 }
 const DEFAULT_BUDGET ={ steps: 12, exploreRatio: 0.3, verifyReserveRatio: 0.1 };
 const good = (r, detail = '') => ({ ok: Boolean(r) && r.ok !== false, detail: String(detail).slice(0, 120) });
-
-export function createComputeSpaceHub({ rootDir, dataDir } = {}) {
+import { createFactSpaceApi } from './smart_context_engine.mjs'; // 阶段 2 事实空间纯逻辑在引擎内，hub 只做唯一宿主挂载
+export function createComputeSpaceHub({ rootDir, dataDir, goodViewHub = null } = {}) {
   const shared = path.join(path.resolve(dataDir ?? os.tmpdir()), 'wishes', '_shared_evolution');
   const caps = new Map(); let seq = 0;
   /** 登记能力：run(ctx) 必须同步真调用某个老核，返回 { ok, detail }；重名拒收。 */
@@ -171,5 +171,5 @@ export function createComputeSpaceHub({ rootDir, dataDir } = {}) {
     return { ok: true, state: space.state, committed: space.committed };
   };
   const catalog = () => ({ ok: true, chains: Object.entries(FIXED_CHAINS).map(([id, c]) => ({ id, name: c.name, steps: c.steps })), capabilities: [...caps.values()].map((c) => ({ id: c.id, source: c.source })), gapKinds: Object.keys(GAP_PLANS) });
-  return { FIXED_CHAINS, registerCapability, openWorkspace, runChain, expandScratch, composeSpaces, verifyAndCommit, catalog, resolveRoleSpace, evaluateRole, runRoleSpace };
+  return { FIXED_CHAINS, registerCapability, openWorkspace, runChain, expandScratch, composeSpaces, verifyAndCommit, catalog, resolveRoleSpace, evaluateRole, runRoleSpace, ...createFactSpaceApi({ rootDir, goodViewHub }) };
 }

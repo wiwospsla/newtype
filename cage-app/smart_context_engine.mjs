@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { scanAllMovableNodes } from './topology_fiber.mjs';
+import { scanAllMovableNodes, membraneLayerOf } from './topology_fiber.mjs';
+import { createGoodViewOperatorsHub } from './goodview_operators_hub.mjs';
 
 const DYNAMIC = new Set(['route', 'env', 'data_stream']);
 const KIND_W = { code: 1, ui: 0.7, test: 0.6, config: 0.5, script: 0.5, rule_doc: 0.4 };
@@ -82,4 +83,84 @@ export function gatherContext({ task = '', rootDir, dataDir = null, tokenBudget 
   let allowedDeps = []; try { const pj = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); allowedDeps = Object.keys({ ...pj.dependencies, ...pj.devDependencies }); } catch { allowedDeps = []; }
   const estimatedTokens = measure(); const coverage = { levels: Object.fromEntries(['L0', 'L1', 'L2', 'L3'].map((l) => [l, levelsRead.includes(l)])), ratio: levelsRead.length / 4, seedCount: seedIds.length, receiptCount: toolReceipts.length };
   return { ok: true, task: text, taskId: tid, dataDir, seedIds, repoMap, levelsRead, excerpts, toolReceipts, worldSnapshot: { taskId: tid, files: nodes.map((x) => x.id), routes: routeIds, allowedDeps }, gaps, coverage, stopReason, usage: { estimatedTokens, budget } };
+}
+
+// ── 阶段 2：立体事实空间（同次扫描快照 + 有向图投影 + 反向依赖失效重算；全程只读）──
+const REL_IMPORT = /(?:from\s*|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g; const lastScan = new Map();
+const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
+const relOf = (x) => String(x ?? '').trim().replace(/^repo:/, '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, ''); const fileHash = (root, rel) => { try { return createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'); } catch { return null; } };
+/** 同次只扫一次 scanAllMovableNodes；保留全部节点与原始有向边；预算内读文件并签发 SHA-256 宿主回执，没读到的标 UNREAD 并记 gaps。 */
+export function buildFactSnapshot({ rootDir, task = '', tokenBudget = 6000, nowMs = Date.now(), revision = 1, maxAgeMs = 300000 } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const graph = scanAllMovableNodes(root); const b = Number(tokenBudget); const budget = Number.isFinite(b) && b >= 0 ? b : 6000; const text = String(task ?? '').slice(0, 16384);
+  const files = graph.nodes.filter((x) => !DYNAMIC.has(x.kind)); const pathHits = (text.match(/[\w./-]+\.(?:mjs|json|html|md|cmd|yaml)\b/g) ?? []).map((m) => m.replace(/^\.\//, '')); const tokens = tokensOf(text);
+  const seeds = files.filter((x) => pathHits.some((h) => x.id === h || x.id.endsWith(`/${h}`)) || tokens.some((t) => x.id.toLowerCase().includes(t))).map((x) => x.id);
+  const derived = new Map(); const digests = new Map(); const receipts = []; const gaps = []; const missingDeps = []; const unreadByBudget = []; let used = 0; let full = false; const kindOf = new Map(graph.nodes.map((x) => [x.id, x.kind])); const have = new Set(graph.nodes.map((x) => x.id));
+  const mk = (id, digest) => ({ receiptId: `rcpt:${revision}:${sha256(id).slice(0, 16)}`, nodeId: `repo:${id}`, filePath: id, digest, observedAt: nowMs, maxAgeMs, revision, verifiedByHost: true });
+  for (const { id } of computePersonalizedPageRank(files, graph.edges, seeds).map((r) => ({ id: r.id }))) {
+    const cost = estTokens(JSON.stringify(mk(id, '0'.repeat(64)))); if (full || used + cost > budget) { full = true; unreadByBudget.push(id); continue; }
+    let body = null; try { body = fs.readFileSync(path.join(root, id)); } catch { gaps.push({ code: 'READ_FAILED', nodeId: `repo:${id}` }); continue; }
+    used += cost; const d = createHash('sha256').update(body).digest('hex'); digests.set(id, d); receipts.push(mk(id, d));
+    if (['code', 'test'].includes(kindOf.get(id))) { const hits = new Set(); for (const m of body.toString('utf8').matchAll(REL_IMPORT)) { const base = path.posix.normalize(path.posix.join(path.posix.dirname(id), m[1])); const cand = [base, `${base}.mjs`, `${base}/index.mjs`].find((c) => have.has(c)); if (cand) { if (cand !== id) hits.add(cand); } else { missingDeps.push({ from: `repo:${id}`, target: `repo:${base}`, spec: m[1] }); gaps.push({ code: 'MISSING_DEPENDENCY', nodeId: `repo:${id}`, target: `repo:${base}` }); } } derived.set(id, hits); }
+  }
+  // 对磁盘实时校验：用本次真读的文件正文重新推导 import 边，与（可能是 10s 旧缓存的）扫描图比对；不一致则以磁盘为准修正 import 边并标记拓扑不可信
+  const curImports = new Map(); for (const e of graph.edges) if (e.kind === 'import') { if (!curImports.has(e.from)) curImports.set(e.from, new Set()); curImports.get(e.from).add(e.to); }
+  const edgeDrift = [...derived].some(([id, set]) => { const c = curImports.get(id) ?? new Set(); return c.size !== set.size || [...set].some((t) => !c.has(t)); });
+  const diskDrift = gaps.some((g) => g.code === 'READ_FAILED') || unreadByBudget.some((id) => !fs.existsSync(path.join(root, id)));
+  const srcEdges = edgeDrift ? [...graph.edges.filter((e) => !(e.kind === 'import' && derived.has(e.from))), ...[...derived].flatMap(([from, set]) => [...set].map((to) => ({ from, to, kind: 'import' })))] : graph.edges;
+  for (const id of unreadByBudget) gaps.push({ code: 'UNREAD', nodeId: `repo:${id}`, reason: 'BUDGET_EXHAUSTED' });
+  const prev = lastScan.get(root); const scanStale = edgeDrift || diskDrift || Boolean(prev && prev.ref === graph && [...digests].some(([id, d]) => prev.digests.has(id) && prev.digests.get(id) !== d)); lastScan.set(root, { ref: graph, digests: new Map([...digests, ...(prev?.ref === graph ? prev.digests : [])]) });
+  if (scanStale) gaps.push({ code: 'SCAN_CACHE_STALE', detail: 'topology_fiber 10s 扫描缓存与磁盘内容不一致，边可能是旧的' });
+  const nodes = graph.nodes.map((x) => ({ nodeId: `repo:${x.id}`, id: x.id, kind: x.kind, layer: membraneLayerOf(x.id, x.kind), readState: DYNAMIC.has(x.kind) ? 'VIRTUAL' : digests.has(x.id) ? 'READ' : 'UNREAD', digest: digests.get(x.id) ?? null }));
+  const edges = srcEdges.map((e) => ({ from: `repo:${e.from}`, to: `repo:${e.to}`, kind: e.kind })); const facts = nodes.filter((x) => x.digest).map((x) => ({ factId: `fact:${x.nodeId}`, nodeId: x.nodeId, kind: 'file_digest', digest: x.digest }));
+  return deepFreeze({ snapshotId: sha256(JSON.stringify([root, revision, nowMs, nodes, edges])).slice(0, 16), revision, observedAt: nowMs, rootDir: root, task: text, maxAgeMs, nodes, edges, facts, receipts, gaps, missingDeps, scanStale, topologyTrusted: !scanStale, budgetExhausted: unreadByBudget.length > 0 });
+}
+const adjOf = (edges, a, b) => { const m = new Map(); for (const e of edges) { if (!m.has(e[a])) m.set(e[a], new Set()); m.get(e[a]).add(e[b]); } return m; };
+const reach = (m, start) => { const seen = new Set(); const st = [start]; while (st.length) for (const y of m.get(st.pop()) ?? []) if (!seen.has(y)) { seen.add(y); st.push(y); } seen.delete(start); return [...seen].sort(); };
+const cyclic = (fwd, x, color = new Map()) => { color.set(x, 1); for (const y of fwd.get(x) ?? []) { const c = color.get(y); if (c === 1 || (!c && cyclic(fwd, y, color))) return true; } color.set(x, 2); return false; };
+function resolveAnchor(snap, input) {
+  const raw = String(input ?? '').trim(); if (/^plan:/.test(raw)) return { plan: true }; const rel = relOf(raw); const hit = snap.nodes.filter((n) => n.id === rel); const suf = hit.length ? hit : snap.nodes.filter((n) => n.id.endsWith(`/${rel}`));
+  if (rel && suf.length === 1) return { node: suf[0] }; if (suf.length > 1) return { ambiguous: suf.map((n) => n.nodeId) };
+  const dep = rel ? snap.missingDeps.find((d) => d.target === `repo:${rel}` || d.target.endsWith(`/${rel}`)) : null; return dep ? { missingDep: dep.target } : null;
+}
+function checkReceipt(snap, node, rc, nowMs) { // 外部回执：绑定 → 版本 → 真实读盘摘要 → 时效，逐项拒用
+  if (!rc || typeof rc !== 'object') return { reason: 'MALFORMED_RECEIPT', state: 'UNKNOWN' }; if (rc.nodeId !== node.nodeId) return { reason: 'NODE_BINDING_MISMATCH', state: 'UNKNOWN' };
+  if (rc.revision !== snap.revision) return { reason: 'REVISION_MISMATCH', state: 'STALE' }; const disk = fileHash(snap.rootDir, node.id); if (disk === null || rc.digest !== disk) return { reason: 'DIGEST_MISMATCH', state: 'UNKNOWN' };
+  const age = nowMs - Number(rc.observedAt); return !Number.isFinite(age) || age < 0 || age > Math.min(Number(rc.maxAgeMs) || snap.maxAgeMs, snap.maxAgeMs) ? { reason: 'RECEIPT_EXPIRED', state: 'STALE' } : null;
+}
+function computeProjection(snap, hub, nodeId, { nowMs = Date.now(), boundary = null, role = 'architect', perspective = 'structural', verifyReceipt = null, state = {} } = {}) {
+  const hit = resolveAnchor(snap, nodeId); const base = { ok: true, topologyStale: snap.topologyTrusted === false, namespace: hit?.plan ? 'plan' : 'repo', revision: snap.revision, upstream: [], downstream: [], lateral: [], impactPaths: [], hasCycle: false, receiptRejected: false, rejectReason: null, role, perspective };
+  const coord = (n, evidenceState, observedAt = snap.observedAt) => ({ nodeId: n, namespace: base.namespace, layer: null, role, perspective, revision: snap.revision, observedAt, evidenceState });
+  if (!hit?.node) { const id = hit?.missingDep ?? `repo:${relOf(nodeId)}`; const up = hit?.missingDep ? [...new Set(snap.missingDeps.filter((d) => d.target === id).map((d) => d.from))].sort() : []; return { ...base, nodeId: id, evidenceState: 'MISSING', reason: hit?.plan ? 'PLAN_NODE_NOT_IN_REPO_SNAPSHOT' : hit?.ambiguous ? 'AMBIGUOUS_ANCHOR' : hit?.missingDep ? 'MISSING_DEPENDENCY' : 'NODE_NOT_IN_SNAPSHOT', upstream: up, coordinates: coord(id, 'MISSING'), dependsOnNodes: [id, ...up] }; }
+  const node = hit.node; const fwd = adjOf(snap.edges, 'from', 'to'); const rev = adjOf(snap.edges, 'to', 'from'); const upstream = reach(rev, node.nodeId); const downstream = reach(fwd, node.nodeId); const related = new Set([...upstream, ...downstream]);
+  const lateral = [...new Set([...(rev.get(node.nodeId) ?? [])].flatMap((p) => [...(fwd.get(p) ?? [])]))].filter((s) => s !== node.nodeId && !related.has(s) && snap.nodes.find((n) => n.nodeId === s)?.layer === node.layer).sort();
+  const impactPaths = []; const walk = (x, trail) => { const nx = [...(fwd.get(x) ?? [])].sort().filter((y) => !trail.includes(y)); if (!nx.length || trail.length >= 12) { if (trail.length > 1 && impactPaths.length < 200) impactPaths.push(trail); return; } for (const y of nx) walk(y, [...trail, y]); }; walk(node.nodeId, [node.nodeId]);
+  const own = snap.receipts.find((r) => r.nodeId === node.nodeId); const bad = verifyReceipt ? checkReceipt(snap, node, verifyReceipt, nowMs) : null; const rc = verifyReceipt && !bad ? verifyReceipt : verifyReceipt ? null : own; const obs = Number((bad ? verifyReceipt?.observedAt : rc?.observedAt) ?? snap.observedAt);
+  const ttl = Number(rc?.maxAgeMs) || snap.maxAgeMs; const ev = hub.evaluateSituation({ boundary: boundary ?? { id: 'fact_space_freshness', freshnessTtlMs: ttl }, state: { ...(state && typeof state === 'object' ? state : {}), tags: [`layer:${node.layer}`, `kind:${node.kind}`, 'namespace:repo'] }, nowMs, observedAtMs: obs, maxSignals: 1 });
+  const zone = ev.vetoedByBoundary ? ev.zone : ev.results?.[0]?.value?.zone ?? null; const age = nowMs - Number(rc?.observedAt);
+  const evidenceState = node.readState === 'VIRTUAL' ? 'UNKNOWN' : bad ? bad.state : !rc ? 'UNREAD' : !Number.isFinite(age) || age < 0 || age > ttl || zone === 'STALE_EXPIRED' ? 'STALE' : zone === 'OUT_OF_DOMAIN' ? 'OUT_OF_BOUNDARY' : ev.ok === false || !zone ? 'UNKNOWN' : snap.topologyTrusted === false ? 'STALE' : 'VERIFIED';
+  return { ...base, nodeId: node.nodeId, kind: node.kind, evidenceState, topologyStale: snap.topologyTrusted === false, upstream, downstream, lateral, impactPaths, hasCycle: cyclic(fwd, node.nodeId), receipt: rc ?? null, receiptRejected: Boolean(bad), rejectReason: bad?.reason ?? null, boundary: { zone, ok: ev.ok, vetoedByBoundary: ev.vetoedByBoundary === true, error: ev.error ?? null }, coordinates: { ...coord(node.nodeId, evidenceState, Number.isFinite(obs) ? obs : snap.observedAt), layer: node.layer }, dependsOnNodes: [node.nodeId, ...upstream, ...downstream] };
+}
+/** 唯一事实宿主的三个只读方法：openFactSpace / projectNode / refreshFactSpace（goodViewHub 缺省则自建，评估仍真走 evaluateSituation）。 */
+export function createFactSpaceApi({ rootDir, goodViewHub = null } = {}) {
+  const hub = goodViewHub ?? createGoodViewOperatorsHub(); let seq = 0; const keyOf = (r, p, role, v) => `${r}|${p}|${role}|${v}`;
+  const openFactSpace = ({ rootDir: r, task = '', tokenBudget = 6000, nowMs = Date.now(), maxAgeMs = 300000 } = {}) => { const snap = buildFactSnapshot({ rootDir: r ?? rootDir, task, tokenBudget, nowMs, revision: 1, maxAgeMs }); return { ok: true, id: `fs-${snap.snapshotId.slice(0, 8)}-${(seq += 1)}`, rootDir: snap.rootDir, task: snap.task, history: [snap], currentRevision: 1, current: snap, projections: [] }; };
+  const projectNode = (space, nodeId, o = {}) => {
+    if (!space?.current) return { ok: false, error: 'BAD_FACT_SPACE' }; const nowMs = o.nowMs ?? Date.now(); const res = computeProjection(space.current, hub, nodeId, { ...o, nowMs }); if (res.evidenceState === 'MISSING') return { ...res, projectionId: null };
+    const id = `proj:${sha256(keyOf(res.nodeId, '', res.role, res.perspective)).slice(0, 12)}`; const rec = { id, nodeId: res.nodeId, revision: space.current.revision, observedAt: res.coordinates.observedAt, invalidated: false, dependsOnNodes: res.dependsOnNodes, params: { boundary: o.boundary ?? null, role: res.role, perspective: res.perspective, state: o.state }, result: res, invalidationLog: [] };
+    const at = space.projections.findIndex((p) => p.id === id); if (at >= 0) space.projections[at] = rec; else space.projections.push(rec); return { ...res, projectionId: id };
+  };
+  const refreshFactSpace = (space, { nowMs = Date.now(), tokenBudget = 6000, maxAgeMs } = {}) => {
+    if (!space?.current) return { ok: false, error: 'BAD_FACT_SPACE' }; const prev = space.current; const next = buildFactSnapshot({ rootDir: space.rootDir, task: space.task, tokenBudget, nowMs, revision: prev.revision + 1, maxAgeMs: maxAgeMs ?? prev.maxAgeMs });
+    const pd = new Map(prev.nodes.map((n) => [n.nodeId, n])); const nd = new Map(next.nodes.map((n) => [n.nodeId, n])); const changedNodes = [...nd].filter(([id, n]) => pd.has(id) && (pd.get(id).readState !== n.readState || pd.get(id).digest !== n.digest)).map(([id]) => id).sort(); // READ↔UNREAD 与摘要变化都算变化
+    const addedNodes = [...nd.keys()].filter((id) => !pd.has(id)).sort(); const removedNodes = [...pd.keys()].filter((id) => !nd.has(id)).sort(); const ek = (e) => `${e.from}\0${e.to}\0${e.kind}`; const pe = new Map(prev.edges.map((e) => [ek(e), e])); const ne = new Map(next.edges.map((e) => [ek(e), e]));
+    const changedEdges = [...[...ne].filter(([k]) => !pe.has(k)).map(([, e]) => ({ ...e, change: 'added' })), ...[...pe].filter(([k]) => !ne.has(k)).map(([, e]) => ({ ...e, change: 'removed' }))];
+    const expiredEvidence = prev.receipts.filter((r) => !(nowMs - r.observedAt <= r.maxAgeMs)).map((r) => r.nodeId); const hot = new Set([...changedNodes, ...addedNodes, ...removedNodes, ...expiredEvidence, ...changedEdges.flatMap((e) => [e.from, e.to])]);
+    const ownExpired = (p) => { const evTtl = Number(p.result?.receipt?.maxAgeMs) || prev.maxAgeMs; const bTtl = Number(p.params?.boundary?.freshnessTtlMs); const ttl = Number.isFinite(bTtl) && bTtl > 0 ? Math.min(evTtl, bTtl) : evTtl; return [p.result?.observedAt, p.result?.receipt?.observedAt, p.observedAt].some((t) => t !== undefined && t !== null && !(nowMs - Number(t) <= ttl)); }; // 投影自身持有的证据时效（不只看上一版回执）
+    const expiredProjectionIds = space.projections.filter(ownExpired).map((p) => p.id);
+    const trustFlipped = Boolean(prev.topologyTrusted) !== Boolean(next.topologyTrusted); const hit = space.projections.filter((p) => trustFlipped || expiredProjectionIds.includes(p.id) || p.dependsOnNodes.some((n) => hot.has(n))); const redone = hit.map((p) => ({ p, res: computeProjection(next, hub, p.nodeId, { ...p.params, nowMs }) })); // 先全部算完再原子切换，任何一步抛错旧版本原样保留
+    for (const { p, res } of redone) { p.invalidationLog.push({ revision: next.revision, byNodes: p.dependsOnNodes.filter((n) => hot.has(n)), ...(trustFlipped ? { byTopologyTrust: next.topologyTrusted } : {}) }); Object.assign(p, { revision: next.revision, observedAt: res.coordinates.observedAt, dependsOnNodes: res.dependsOnNodes, result: res, invalidated: false }); }
+    space.history.push(next); space.current = next; space.currentRevision = next.revision; const recomputedIds = hit.map((p) => p.id); const stableIds = space.projections.filter((p) => !recomputedIds.includes(p.id)).map((p) => p.id);
+    return { ok: true, prevRevision: prev.revision, newRevision: next.revision, changedNodes, addedNodes, removedNodes, changedEdges, expiredEvidence, expiredProjectionIds, trustFlipped, invalidatedIds: recomputedIds, recomputedIds, stableIds, scanStale: next.scanStale };
+  };
+  return { openFactSpace, projectNode, refreshFactSpace };
 }

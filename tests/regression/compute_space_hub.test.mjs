@@ -68,7 +68,7 @@ test('验收④：wish_amplifier 6 处缺陷回归 + core 总数保持 90 + 源�
   assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 90, 'core/*.mjs 总数不变');
   const hubSrc = fs.readFileSync(path.join(ROOT, 'cage-app/compute_space_hub.mjs'), 'utf8'); assert.ok(hubSrc.split(/\r?\n/).length - 1 <= 175); assert.equal(hubSrc.includes(".split('\\n')"), false);
   assert.ok(fs.readFileSync(path.join(ROOT, 'tools/pack_release.mjs'), 'utf8').includes('cage-app/compute_space_hub.mjs'));
-  assert.equal([...hubSrc.matchAll(/^import .* from '([^']+)'/gm)].every((m) => m[1].startsWith('node:') || m[1].startsWith('../core/') || m[1] === './compute_space_plan.mjs'), true, '零外部依赖（仅允许同目录拆出的 plan 模块）');
+  assert.equal([...hubSrc.matchAll(/^import .* from '([^']+)'/gm)].every((m) => m[1].startsWith('node:') || m[1].startsWith('../core/') || ['./compute_space_plan.mjs', './smart_context_engine.mjs', './goodview_operators_hub.mjs'].includes(m[1])), true, '零外部依赖（仅允许同目录仓内模块：plan / smart_context_engine / goodview_operators_hub）');
 });
 
 test('真 HTTP：GET /api/compute-space/catalog 与 POST /api/compute-space/run 返回 200，run 带真实调用核清单与分支轨迹', async () => {
