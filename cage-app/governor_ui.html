@@ -21,6 +21,22 @@
   .gv-hist ul{list-style:none;margin:0;padding:0}
   .gv-hist li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed var(--nt-line)}
   .gv-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px;color:var(--nt-muted)}
+  .tf{font-size:1em}
+  .tf-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+  .tf-bar>b{font-size:.85em;color:var(--nt-muted)}
+  .tf textarea{font-size:.9em}
+  .tf-node{margin:6px 0 0 1.2em;padding-left:.6em;border-left:2px solid var(--nt-line)}
+  .tf-card{border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:6px 8px;background:var(--nt-card);cursor:pointer}
+  .tf-card.sel{outline:2px solid var(--nt-brand)}
+  .tf-card.bp{border-left:6px solid var(--nt-warn,#d97706)}
+  .tf-card.focus{border:2px solid var(--nt-bad);background:var(--nt-bad-soft)}
+  .tf-card input[type=text]{width:100%;font-size:1em}
+  .tf-line{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0;font-size:.85em}
+  .tf-sub{font-size:.85em;color:var(--nt-muted);margin:2px 0;word-break:break-all}
+  .tf-note{display:inline-flex;gap:4px;align-items:center;margin:2px 4px 2px 0;padding:1px 8px;border:1px dashed var(--nt-warn);border-radius:99px;font-size:.85em}
+  .tf-note button{padding:0 6px;min-height:0}
+  .tf-out{white-space:pre-wrap;word-break:break-all;max-height:360px;overflow:auto;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:8px;font-size:.9em}
+  .tf-saved .tf-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--nt-line);font-size:.9em}
 </style>
 </head>
 <body class="nt-page">
@@ -30,6 +46,38 @@
     <div><h1>统御官控制台</h1><p>每个输入、参数和接口原文都摆在台面上。左栏填原话与事件轨迹，中栏拨参数，右栏看 4 个结果分区，可重放、可撤回。</p></div>
     <div class="nt-row"><span class="nt-badge" id="gvState">空闲</span></div>
   </div>
+  <section class="nt-card tf" id="tfStudio" aria-labelledby="tfH">
+    <div class="nt-col-h"><span>主视图</span><b id="tfH">方案 TXT 与分形任务图</b></div>
+    <div class="tf-bar">
+      <b>字号</b><div class="nt-pills" id="tfSize" role="group" aria-label="字号四档"></div>
+      <b>版本</b><div class="nt-pills" id="tfView" role="group" aria-label="技术版或人话版"></div>
+      <b>增添版</b><div class="nt-pills" id="tfMode" role="group" aria-label="按统御模式看增添版"></div>
+    </div>
+    <label class="nt-f" for="tfText">粘贴需求 / 大纲文本，或上传 .txt / .md 文件</label>
+    <textarea id="tfText" rows="6" placeholder="例如：&#10;1. 必须先查证接口再动手&#10;  1.1 修复 proxy.mjs 报错&#10;  1.2 补回归测试&#10;2. 页面字号要能调"></textarea>
+    <div class="nt-row" style="margin-top:8px">
+      <input type="file" id="tfFile" accept=".txt,.md,text/plain,text/markdown" aria-label="上传 TXT 或 MD 文件">
+      <button class="primary" id="tfParse" type="button">生成分形任务图</button>
+      <button id="tfExport" type="button" disabled>一键导出方案 TXT（含项目功能注释）</button>
+      <button id="tfMerge" type="button" disabled>同步回完整分形图</button>
+      <button id="tfRestore" type="button" disabled>恢复全图</button>
+      <button id="tfBpJump" type="button" disabled>断点 0 个</button>
+      <span class="nt-mute" id="tfMsg" role="status" aria-live="polite"></span>
+    </div>
+    <h3>快捷注释（点一下贴到当前选中的任务里）</h3>
+    <div class="nt-pills" id="tfStickers" role="group" aria-label="快捷注释"></div>
+    <div class="nt-row" style="margin-top:6px"><input type="text" id="tfNewSticker" placeholder="自定义快捷注释，例如：[找老王确认]" autocomplete="off" aria-label="自定义快捷注释"><button id="tfAddSticker" type="button">加入快捷注释</button></div>
+    <h3 id="tfSel">还没有选中任务</h3>
+    <div id="tfTree"><div class="nt-empty">粘贴文本后点「生成分形任务图」。</div></div>
+    <div id="tfOutBox" hidden>
+      <h3>方案 TXT 预览</h3>
+      <textarea id="tfOut" class="tf-out" rows="12" aria-label="方案 TXT（可直接改）" spellcheck="false"></textarea>
+      <div class="nt-row"><button id="tfCopy" type="button">复制方案 TXT</button><button id="tfDownload" type="button">下载 .txt</button><button id="tfFromTxt" type="button">从 TXT 同步回分形图</button></div>
+    </div>
+    <h3>任务流储存</h3>
+    <div class="nt-row"><input type="text" id="tfName" placeholder="任务流名称（可空，默认取标题）" autocomplete="off" aria-label="任务流名称"><button id="tfSave" type="button" disabled>保存当前任务流</button></div>
+    <div id="tfSaved" class="tf-saved"><div class="nt-empty">还没有已保存的任务流。</div></div>
+  </section>
   <div class="gv-modes" role="group" aria-label="统御官分模式"><b>统御模式</b><div class="nt-pills" id="gvModes"></div><span class="nt-mute" id="gvModeHint" style="font-size:12px"></span></div>
 
   <div class="nt-tri">
@@ -313,6 +361,182 @@ core/cognitive_exoskeleton.mjs</textarea>
     $('gvUndo').addEventListener('click', function () { if (st.hist.length < 2) return; st.hist.pop(); restore(st.hist[st.hist.length - 1].s); renderHist(); $('gvUndo').disabled = st.hist.length < 2; });
     $('gvCopy').addEventListener('click', function () { var rs = st.res[st.sec]; if (rs) NT.copy(NT.pretty(rs.map(function (r) { return { ep: r.ep, input: r.input, data: r.data }; }))).then(function () { setState('已复制', 'ok'); }, function () { setState('复制失败', 'bad'); }); });
     syncLabels(); paintModes(); paintZoom(); renderTabs();
+  });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, E = function () { return NT.el.apply(null, arguments); };
+  var SIZES = [['小', 13], ['标准', 15], ['大', 17], ['特大', 19]];
+  var VIEWS = [['plain', '人话版'], ['tech', '技术版']];
+  var TMODES = [['all', '全部增添'], ['intent', '听懂意图'], ['consequence', '二阶后果'], ['epistemic', '实证核查'], ['perspective', '多视角对撞'], ['rectify', '复盘纠偏']];
+  var DEFAULT_STICKERS = ['[必须先查证]', '[不许删工具]', '[优先处理]', '[需人工确认]', '[补回归测试]', '[人话解释]'];
+  var KEY_SIZE = 'nt_gov_fontsize', KEY_STK = 'nt_gov_stickers';
+  var tf = { full: null, shown: null, isolated: false, sel: null, flowId: null, view: 'plain', mode: 'all', size: 15, custom: [], text: '' };
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { msg('浏览器不让存本地设置，刷新后会恢复默认'); } }
+  function msg(t, bad) { var m = $('tfMsg'); m.textContent = t; m.style.color = bad ? 'var(--nt-bad)' : ''; }
+  function find(n, id) { if (n.id === id) return n; for (var i = 0; i < n.children.length; i++) { var r = find(n.children[i], id); if (r) return r; } return null; }
+  function parentOf(n, id) { for (var i = 0; i < n.children.length; i++) { if (n.children[i].id === id) return n; var r = parentOf(n.children[i], id); if (r) return r; } return null; }
+  function count(n) { return n.children.reduce(function (s, c) { return s + count(c); }, 1); }
+  function uid() { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function pills(host, items, cur, on) {
+    NT.clear(host);
+    items.forEach(function (it) { var b = E('button', null, it[1], { type: 'button', 'aria-pressed': it[0] === cur ? 'true' : 'false' }); b.addEventListener('click', function () { on(it[0]); }); host.appendChild(b); });
+  }
+  function applySize() { document.querySelector('.nt-main').style.fontSize = tf.size + 'px'; pills($('tfSize'), SIZES.map(function (s) { return [s[1], s[0] + '(' + s[1] + 'px)']; }), tf.size, function (v) { tf.size = v; lsSet(KEY_SIZE, String(v)); applySize(); }); }
+  function paintBars() {
+    pills($('tfView'), VIEWS, tf.view, function (v) { tf.view = v; paintBars(); renderTree(); });
+    pills($('tfMode'), TMODES, tf.mode, function (v) { tf.mode = v; paintBars(); renderTree(); });
+  }
+  function paintStickers() {
+    var host = NT.clear($('tfStickers'));
+    DEFAULT_STICKERS.concat(tf.custom).forEach(function (s) { var b = E('button', null, s, { type: 'button' }); b.addEventListener('click', function () { pasteNote(s); }); host.appendChild(b); });
+  }
+  function pasteNote(s) {
+    var n = tf.shown && tf.sel && find(tf.shown, tf.sel);
+    if (!n) { msg('先点一下要贴注释的任务卡片', true); return; }
+    if (n.notes.indexOf(s) < 0) n.notes.push(s);
+    msg('已贴到「' + n.title.slice(0, 20) + '」'); renderTree();
+  }
+  // 改标题后让后端重新算角色/功能标签，保留用户手动设的重点
+  function rederive(n) {
+    NT.post('/api/governor/taskflow/parse', { text: n.title, mode: 'all' }).then(function (d) {
+      var c = d && d.ok && d.tree && d.tree.children[0]; if (!c) return;
+      n.plainTitle = c.plainTitle; n.techTitle = c.techTitle; n.assignee = c.assignee; n.matchedCapabilities = c.matchedCapabilities; n.matchedFiles = c.matchedFiles; n.augments = n.priority === 'focus' ? c.augments.length ? c.augments : n.augments : [];
+      renderTree();
+    });
+  }
+  function card(n) {
+    var wrap = E('div', 'tf-node'), c = E('div', 'tf-card' + (n.priority === 'focus' ? ' focus' : '') + (tf.sel === n.id ? ' sel' : '') + (n.breakpoint ? ' bp' : ''));
+    c.addEventListener('click', function () { if (tf.sel !== n.id) { tf.sel = n.id; renderTree(); } });
+    var inp = E('input', null, null, { type: 'text', 'aria-label': '任务标题', value: n.title }); inp.value = n.title;
+    inp.addEventListener('click', function (e) { e.stopPropagation(); });
+    inp.addEventListener('change', function () { var v = inp.value.trim(); if (!v) { inp.value = n.title; return; } n.title = v.slice(0, 200); n.plainTitle = n.techTitle = n.title; rederive(n); });
+    c.appendChild(inp);
+    var line = E('div', 'tf-line'); line.appendChild(NT.badge('执行：' + (n.assignee || '未分配'), 'brand'));
+    if (n.priority === 'focus') line.appendChild(NT.badge('重点', 'bad'));
+    if (n.breakpoint) line.appendChild(NT.badge('断点暂停', 'warn'));
+    n.matchedCapabilities.forEach(function (k) { line.appendChild(NT.badge(tf.view === 'tech' ? k.name + ' ' + k.route : k.name, 'ok')); });
+    c.appendChild(line);
+    c.appendChild(E('div', 'tf-sub', (tf.view === 'tech' ? n.techTitle : n.plainTitle) || n.title));
+    if (n.highlightReason) c.appendChild(E('div', 'tf-sub', '圈重点原因：' + n.highlightReason));
+    n.augments.filter(function (a) { return tf.mode === 'all' || a.mode === tf.mode; }).forEach(function (a) { c.appendChild(E('div', 'tf-sub', '[' + a.mode + '增添] ' + a.text)); });
+    var nl = E('div'); n.notes.forEach(function (s, i) { var t = E('span', 'tf-note', s), x = E('button', 'sm', '×', { type: 'button', 'aria-label': '删除这条注释' }); x.addEventListener('click', function (e) { e.stopPropagation(); n.notes.splice(i, 1); renderTree(); }); t.appendChild(x); nl.appendChild(t); }); c.appendChild(nl);
+    var act = E('div', 'tf-line');
+    function btn(t, fn) { var b = E('button', 'sm', t, { type: 'button' }); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); act.appendChild(b); }
+    btn(n.priority === 'focus' ? '取消重点' : '标为重点', function () { if (n.priority === 'focus') { n.priority = 'normal'; n.highlightReason = ''; } else { n.priority = 'focus'; n.highlightReason = '手动标为重点'; } renderTree(); });
+    btn(n.breakpoint ? '取消断点' : '设断点', function () { setBreakpoint(n); });
+    btn('增添子分支', function () { var k = { id: uid(), parentId: n.id, title: '新分支', plainTitle: '新分支', techTitle: '新分支', assignee: '架构统筹', matchedCapabilities: [], matchedFiles: [], priority: 'normal', highlightReason: '', breakpoint: false, breakpointNote: '', notes: [], augments: [], children: [] }; n.children.push(k); tf.sel = k.id; renderTree(); });
+    btn('单独拆出此任务', function () { isolate(n.id); });
+    if (n.parentId !== null) btn('删除分支', function () { var p = parentOf(tf.shown, n.id); if (!p) return; p.children = p.children.filter(function (x) { return x.id !== n.id; }); if (tf.sel === n.id) tf.sel = null; renderTree(); });
+    c.appendChild(act); wrap.appendChild(c); n.children.forEach(function (k) { wrap.appendChild(card(k)); }); return wrap;
+  }
+  function renderTree() {
+    var host = NT.clear($('tfTree')), has = !!tf.shown;
+    $('tfExport').disabled = $('tfSave').disabled = !has; $('tfRestore').disabled = !tf.isolated;
+    var bps = has ? bpList(tf.shown) : []; $('tfBpJump').textContent = '断点 ' + bps.length + ' 个' + (bps.length ? '（点此跳转）' : ''); $('tfBpJump').disabled = !bps.length; $('tfMerge').disabled = !(has && tf.isolated && tf.full); $('tfFromTxt').disabled = !has;
+    var sn = has && tf.sel ? find(tf.shown, tf.sel) : null; $('tfSel').textContent = sn ? '当前选中：' + sn.title : '还没有选中任务';
+    if (!has) { host.appendChild(E('div', 'nt-empty', '粘贴文本后点「生成分形任务图」。')); return; }
+    if (tf.isolated) host.appendChild(E('div', 'nt-err', '正在看单独拆出的子任务（共 ' + count(tf.shown) + ' 个节点），改完点「同步回完整分形图」写回完整图；点「恢复全图」会先自动同步再回到完整任务图。'));
+    host.appendChild(card(tf.shown));
+  }
+  function bpList(n) { var out = n.breakpoint ? [n] : []; n.children.forEach(function (c) { out = out.concat(bpList(c)); }); return out; }
+  function setTree(t) { tf.shown = t; if (!tf.isolated) tf.full = t; }
+  function setBreakpoint(n) {
+    var on = !n.breakpoint, note = on ? (window.prompt('断点说明（可留空）：', n.breakpointNote || '') || '') : '';
+    NT.post('/api/governor/taskflow/breakpoint', { tree: tf.shown, nodeId: n.id, enabled: on, note: note }).then(function (d) {
+      if (!d || !d.ok) { msg('设断点失败：' + (d && d.error || '接口无响应'), true); return; }
+      setTree(d.tree); tf.sel = n.id; msg(on ? '已设断点，当前共 ' + d.breakpointCount + ' 个' : '已取消断点，当前共 ' + d.breakpointCount + ' 个'); renderTree();
+    });
+  }
+  function jumpBreakpoint() {
+    var l = tf.shown ? bpList(tf.shown) : []; if (!l.length) return;
+    var i = l.map(function (x) { return x.id; }).indexOf(tf.sel); tf.sel = l[(i + 1) % l.length].id; renderTree();
+    var el = document.querySelector('.tf-card.sel'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+  }
+  // 局部子树 → 无损回写完整分形图，并刷新完整方案 TXT；成功后 cb(true)
+  function mergeBack(cb) {
+    if (!tf.isolated || !tf.full) { if (cb) cb(true); return; }
+    NT.post('/api/governor/taskflow/merge', { fullTree: tf.full, editedSubtree: tf.shown, view: tf.view, mode: tf.mode }).then(function (d) {
+      if (!d || !d.ok) { msg('同步回完整分形图失败：' + (d && d.error || '接口无响应') + '（局部改动还在，没有丢）', true); if (cb) cb(false); return; }
+      tf.full = d.tree; $('tfOut').value = d.planTxt || ''; $('tfOutBox').hidden = false;
+      msg('已同步回完整分形图（共 ' + d.totalNodes + ' 个节点，重点 ' + d.focusCount + '，断点 ' + d.breakpointCount + '），完整方案 TXT 已刷新'); renderTree(); if (cb) cb(true);
+    });
+  }
+  function fromTxt() {
+    var text = $('tfOut').value; if (!text.trim()) { msg('方案 TXT 是空的', true); return; }
+    NT.post('/api/governor/taskflow/parse', { text: text, mode: 'all' }).then(function (d) {
+      if (!d || !d.ok) { msg('从 TXT 同步失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }
+      setTree(d.tree); tf.sel = d.tree.id; msg('已从 TXT 同步回分形图：' + d.nodeCount + ' 个节点，重点 ' + d.focusCount + '，断点 ' + d.breakpointCount + (d.truncated ? '（文本过长，已截断）' : '')); renderTree();
+    });
+  }
+  function isolate(id) {
+    NT.post('/api/governor/taskflow/isolate', { tree: tf.shown, nodeId: id }).then(function (d) {
+      if (!d || !d.ok) { msg('拆分失败：' + (d && d.error || '接口无响应'), true); return; }
+      if (!tf.isolated) tf.full = tf.shown; tf.shown = d.tree; tf.isolated = true; tf.sel = d.tree.id; msg('已单独拆出，共 ' + d.nodeCount + ' 个节点'); renderTree();
+    });
+  }
+  function parse() {
+    var text = $('tfText').value; if (!text.trim()) { msg('先粘贴文本或上传文件', true); return; }
+    msg('生成中…');
+    NT.post('/api/governor/taskflow/parse', { text: text, mode: 'all' }).then(function (d) {
+      if (!d || !d.ok) { msg('生成失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }
+      tf.full = tf.shown = d.tree; tf.isolated = false; tf.sel = d.tree.id; tf.flowId = null;
+      msg('共 ' + d.nodeCount + ' 个节点，自动分配 ' + d.autoAssigned + ' 个，圈出重点 ' + d.focusCount + ' 个' + (d.truncated ? '（文本过长，已截断）' : '')); renderTree();
+    });
+  }
+  function exportTxt() {
+    NT.post('/api/governor/taskflow/export', { tree: tf.shown, view: tf.view, mode: tf.mode, includeProjectAnnotations: true }).then(function (d) {
+      if (!d || !d.ok) { msg('导出失败：' + (d && d.error || '接口无响应'), true); return; }
+      $('tfOut').value = d.text; $('tfOutBox').hidden = false; msg('已生成方案 TXT（' + (d.view === 'tech' ? '技术版' : '人话版') + '，关联 ' + d.capabilityCount + ' 项项目功能）');
+    });
+  }
+  function download() {
+    var url = URL.createObjectURL(new Blob([$('tfOut').value], { type: 'text/plain;charset=utf-8' })), a = E('a', null, null, { download: 'governor_plan.txt' });
+    a.href = url; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function loadSaved() {
+    NT.get('/api/governor/taskflow/list').then(function (d) {
+      var host = NT.clear($('tfSaved'));
+      if (!d || !d.ok) { host.appendChild(E('div', 'nt-err', '任务流存储读取失败：' + (d && d.error || '接口无响应') + '（文件损坏时不会被覆盖）')); return; }
+      if (!d.flows.length) { host.appendChild(E('div', 'nt-empty', '还没有已保存的任务流。')); return; }
+      d.flows.forEach(function (f) {
+        var row = E('div', 'tf-row'), ops = E('div', 'nt-row');
+        row.appendChild(E('span', null, f.name + ' · ' + f.nodeCount + ' 个节点 · ' + String(f.updatedAt || '').slice(0, 16).replace('T', ' ')));
+        var l = E('button', 'sm', '加载', { type: 'button' }), x = E('button', 'sm', '删除', { type: 'button' });
+        l.addEventListener('click', function () { NT.get('/api/governor/taskflow/list?id=' + encodeURIComponent(f.id)).then(function (r) { if (!r || !r.ok) { msg('加载失败：' + (r && r.error), true); return; } tf.full = tf.shown = r.flow.tree; tf.isolated = false; tf.sel = r.flow.tree.id; tf.flowId = r.flow.id; tf.view = r.flow.view; tf.mode = r.flow.mode; $('tfName').value = r.flow.name; paintBars(); msg('已加载「' + r.flow.name + '」'); renderTree(); }); });
+        x.addEventListener('click', function () { NT.post('/api/governor/taskflow/delete', { id: f.id }).then(function (r) { msg(r && r.ok ? '已删除' : '删除失败：' + (r && r.error), !(r && r.ok)); if (tf.flowId === f.id) tf.flowId = null; loadSaved(); }); });
+        ops.appendChild(l); ops.appendChild(x); row.appendChild(ops); host.appendChild(row);
+      });
+    });
+  }
+  function save() {
+    NT.post('/api/governor/taskflow/save', { flow: { id: tf.flowId || undefined, name: $('tfName').value, mode: tf.mode, view: tf.view, tree: tf.shown } }).then(function (d) {
+      if (!d || !d.ok) { msg('保存失败：' + (d && d.error || '接口无响应'), true); return; }
+      tf.flowId = d.id; msg(d.updated ? '已更新任务流' : '已保存任务流'); loadSaved();
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var s = Number(lsGet(KEY_SIZE)); if (SIZES.some(function (x) { return x[1] === s; })) tf.size = s;
+    try { var c = JSON.parse(lsGet(KEY_STK) || '[]'); if (Array.isArray(c)) tf.custom = c.filter(function (x) { return typeof x === 'string'; }).slice(0, 30); } catch (e) { tf.custom = []; }
+    applySize(); paintBars(); paintStickers(); renderTree(); loadSaved();
+    $('tfParse').addEventListener('click', parse); $('tfExport').addEventListener('click', exportTxt); $('tfSave').addEventListener('click', save); $('tfDownload').addEventListener('click', download);
+    $('tfRestore').addEventListener('click', function () { if (!tf.full) return; mergeBack(function (ok) { if (!ok) return; tf.shown = tf.full; tf.isolated = false; tf.sel = tf.full.id; msg('已把局部改动同步回完整分形图并恢复全图'); renderTree(); }); });
+    $('tfMerge').addEventListener('click', function () { mergeBack(); }); $('tfFromTxt').addEventListener('click', fromTxt); $('tfBpJump').addEventListener('click', jumpBreakpoint);
+    $('tfCopy').addEventListener('click', function () { NT.copy($('tfOut').value).then(function () { msg('已复制方案 TXT'); }, function () { msg('复制失败，请手动选中预览文字复制', true); }); });
+    $('tfAddSticker').addEventListener('click', function () {
+      var v = $('tfNewSticker').value.trim().slice(0, 40); if (!v) return;
+      if (DEFAULT_STICKERS.indexOf(v) < 0 && tf.custom.indexOf(v) < 0) { tf.custom.push(v); lsSet(KEY_STK, JSON.stringify(tf.custom)); paintStickers(); }
+      $('tfNewSticker').value = '';
+    });
+    $('tfFile').addEventListener('change', function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      if (f.size > 16000) { msg('文件超过 16000 字节，请拆小后再传', true); return; }
+      var r = new FileReader(); r.onload = function () { $('tfText').value = String(r.result || ''); msg('已读入「' + f.name + '」，点「生成分形任务图」'); }; r.onerror = function () { msg('读文件失败', true); }; r.readAsText(f, 'utf-8');
+    });
   });
 })();
 </script>

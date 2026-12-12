@@ -20,9 +20,11 @@
 // POST /api/go/board   { traceEvents, universe, candidateMoves } → 事件溯源重建唯一盘面（子与空 + 气 + 厚薄先后）
 // POST /api/go/step    { traceEvents, targetFiles, allowedScope, proposedAction, introspectionEnabled, eyes } → selfState(五心) + 真实 nextMove
 // POST /api/go/iterate { issueKey, priorIssueHistory, currentEyes, candidateEyeKey, newValue, pruneTarget, traceBefore, proposedAction } → 改眼不改词 + actionDiff
+// POST /api/governor/taskflow/parse|export|isolate|merge|breakpoint|save|delete · GET /api/governor/taskflow/list 读 TXT→分形任务树/方案 TXT/单独拆分支/任务流存取（save/delete 会写盘，其余只读）
 // GET  /api/collector/health|runs|tree|node · POST /api/collector/record  全节点数据收集器（本模块的 exoskeleton/governor/go/topology/correspondence/limbs 请求自动记录）
 // POST /api/replay/analyze（512KB 上限）· GET /api/replay/history  上传数据+读盘项目统一过程复盘
 // GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
+// POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -35,8 +37,10 @@ import { computeSelfState, decideNextMove, reconstructBoardFromTrace, proposeEye
 import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
+import { parseTxtToFractalTree, isolateSubtree, mergeSubtreeIntoFull, toggleBreakpoint, exportPlanTxt, listTaskflows, getTaskflow, saveTaskflow, deleteTaskflow } from './governor_taskflow_studio.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
+import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +65,7 @@ export function ttlCached(map, key, ttlMs, compute) {
 const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'] };
-const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb']];
+const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/models/', 'route']];
 const REPLAY_MAX_BYTES = 512 * 1024;
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
@@ -146,11 +150,32 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const { filesScanned, view } = viewCache.value;
       return { body: { ok: true, readOnly: true, filesScanned, totalIssues: view.totalIssues, perspectiveCounts: view.perspectiveCounts, globalTensions: view.globalTensions, globalGoodViewZone: view.globalGoodViewZone, normalReport: view.normalReport, fourSlotAudit: view.fourSlotAudit, perspectiveErrors: view.perspectiveErrors } };
     } },
+    { method: 'POST', path: '/api/models/speedtest', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
+      if (JSON.stringify(v).length > MAX_INPUT_CHARS) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+      return { body: { ...(await speedTestModels({ candidates: v.candidates, timeoutMs: Math.min(Math.max(Number(v.timeoutMs) || 5000, 500), 15000) })), readOnly: true } };
+    } },
+    { method: 'GET', path: '/api/models/active', auth: 'public', handler: () => { const r = getActiveModelChoice(dataDir); return { status: r.ok ? 200 : 500, body: { ...r, readOnly: true } }; } },
+    { method: 'POST', path: '/api/models/switch', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
+      if (JSON.stringify(v).length > MAX_INPUT_CHARS) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+      const r = await selectModelByNetwork({ candidates: v.candidates, strategy: v.strategy === 'manual' ? 'manual' : 'fastest', preferredModel: String(v.preferredModel ?? ''), dataDir, timeoutMs: Math.min(Math.max(Number(v.timeoutMs) || 5000, 500), 15000) });
+      return { status: r.ok ? 200 : (r.error === 'CORRUPT_MODEL_CHOICE_STORE' || r.error === 'MODEL_CHOICE_WRITE_FAILED') ? 500 : 400, body: { ...r, readOnly: false } };
+    } },
+    post('/api/models/param-check', (v) => { if (JSON.stringify(v).length > MAX_INPUT_CHARS * 4) throw new Error('请求体过大'); return diagnoseModelParams(v.payload ?? {}, { protocol: String(v.protocol ?? 'auto'), model: String(v.model ?? '') }); }),
     { method: 'GET', path: '/api/limbs/catalog', auth: 'public', handler: () => {
       const { limbs, sourceErrors } = collectLimbs(); const covered = [...new Set(limbs.flatMap((l) => l.classes ?? []))];
       const missingClasses = registry.classes().map((c) => c.id).filter((c) => !covered.includes(c));
       return { body: { ok: true, readOnly: true, extensible: true, allLimbsOpen: true, total: limbs.length, limbs, coveredClasses: covered, missingClasses, expansionHints: missingClasses.map((c) => `可 registerLimb 挂载 ${c} 类肢体`), registry: registry.snapshot(), sourceErrors } };
     } },
+    post('/api/governor/taskflow/parse', (v) => { const r = parseTxtToFractalTree(String(v.text ?? ''), { mode: String(v.mode ?? 'all'), rootDir: REPO_ROOT }); if (!r.ok) throw new Error(r.error); return r; }),
+    post('/api/governor/taskflow/export', (v) => { const r = exportPlanTxt(v.tree, { view: v.view === 'tech' ? 'tech' : 'plain', mode: String(v.mode ?? 'all'), includeProjectAnnotations: v.includeProjectAnnotations !== false }); if (!r.ok) throw new Error(r.error); return r; }),
+    post('/api/governor/taskflow/isolate', (v) => { const r = isolateSubtree(v.tree, v.nodeId); if (!r.ok) throw new Error(r.error); return r; }),
+    post('/api/governor/taskflow/merge', (v) => { const r = mergeSubtreeIntoFull(v.fullTree, v.editedSubtree); if (!r.ok) throw new Error(r.error); const t = exportPlanTxt(r.tree, { view: v.view === 'tech' ? 'tech' : 'plain', mode: String(v.mode ?? 'all') }); return { ...r, planTxt: t.ok ? t.text : '' }; }),
+    post('/api/governor/taskflow/breakpoint', (v) => { const r = toggleBreakpoint(v.tree, v.nodeId, { enabled: typeof v.enabled === 'boolean' ? v.enabled : undefined, note: v.note === undefined ? undefined : String(v.note) }); if (!r.ok) throw new Error(r.error); return r; }),
+    { method: 'GET', path: '/api/governor/taskflow/list', auth: 'public', handler: (ctx) => { const id = ctx?.url?.searchParams?.get('id'); const r = id ? getTaskflow(dataDir, id) : listTaskflows(dataDir); return { status: r.ok ? 200 : r.error === 'TASKFLOW_NOT_FOUND' ? 404 : 500, body: { ...r, readOnly: true } }; } },
+    post('/api/governor/taskflow/save', (v) => { const r = saveTaskflow(dataDir, v.flow ?? v); if (!r.ok) throw new Error(r.error); return { ...r, readOnly: false }; }),
+    post('/api/governor/taskflow/delete', (v) => { const r = deleteTaskflow(dataDir, v.id); if (!r.ok) throw new Error(r.error); return { ...r, readOnly: false }; }),
     { method: 'GET', path: '/api/collector/health', auth: 'public', handler: () => ({ body: { ...collector.getHealth(), readOnly: true } }) },
     { method: 'GET', path: '/api/collector/runs', auth: 'public', handler: (ctx) => ({ body: { ok: true, runs: collector.listRuns({ limit: ctx?.url?.searchParams?.get('limit') }) } }) },
     { method: 'GET', path: '/api/collector/tree', auth: 'public', handler: (ctx) => { const r = collector.getRunTree(ctx?.url?.searchParams?.get('traceId') ?? ''); return { status: r.ok ? 200 : 404, body: r }; } },

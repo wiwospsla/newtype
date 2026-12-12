@@ -5,12 +5,12 @@
   if (window.NT && window.NT.__shell) return;
   var SVGNS = 'http://www.w3.org/2000/svg';
   var NAV = [
-    ['工作台', '/workspace', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
-    ['波状态与数据检测', '/metrics', 'M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0'],
-    ['Bug 排查引擎', '/bug-engine', 'M9 9h6v8a3 3 0 0 1-6 0zM9 5l1.5 2M15 5l-1.5 2M5 11h4M15 11h4M5 17h4M15 17h4'],
-    ['统御官控制台', '/governor', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
-    ['数据上传与过程复盘', '/data-replay', 'M12 16V4M7 9l5-5 5 5M4 20h16'],
-    ['三栏透视', '/studio', 'M3 4h5v16H3zM9.5 4h5v16h-5zM16 4h5v16h-5z']
+    ['工作台', '/workspace', '工作台', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+    ['波状态与数据检测', '/metrics', '运行健不健康', 'M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0'],
+    ['Bug 排查引擎', '/bug-engine', '查问题找Bug', 'M9 9h6v8a3 3 0 0 1-6 0zM9 5l1.5 2M15 5l-1.5 2M5 11h4M15 11h4M5 17h4M15 17h4'],
+    ['统御官控制台', '/governor', '排计划统御官', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
+    ['数据上传与过程复盘', '/data-replay', '看过程与优化', 'M12 16V4M7 9l5-5 5 5M4 20h16'],
+    ['三栏透视', '/studio', '三栏透视', 'M3 4h5v16H3zM9.5 4h5v16h-5zM16 4h5v16h-5z']
   ];
   var ALIAS = { '/monitor': '/metrics', '/panel': '/warden', '/user': '/' };
 
@@ -49,6 +49,20 @@
   }
   if (!document.documentElement.hasAttribute('data-nt-owner')) applyTheme(getTheme());
   window.addEventListener('storage', function (e) { if (e.key === THEME_KEY) { applyTheme(getTheme()); paintThemeBtn(); } });
+
+  /* ---------- 三档渐进披露：nt_tier = beginner | advanced | expert，全站 8 页同步，默认 beginner ---------- */
+  var TIER_KEY = 'nt_tier', TIERS = ['beginner', 'advanced', 'expert'];
+  var TIER_CN = { beginner: '新手', advanced: '进阶', expert: '专家' };
+  function getTier() { try { var t = localStorage.getItem(TIER_KEY); return TIERS.indexOf(t) >= 0 ? t : 'beginner'; } catch (e) { return 'beginner'; } }
+  function applyTier(t) { document.documentElement.dataset.ntTier = t; }
+  function setTier(t) {
+    if (TIERS.indexOf(t) < 0) return;
+    try { localStorage.setItem(TIER_KEY, t); } catch (e) { /* 存不了只对本页生效 */ }
+    applyTier(t); if (window.NT && NT.__paintTier) NT.__paintTier();
+    window.dispatchEvent(new CustomEvent('nt-tier', { detail: t }));
+  }
+  applyTier(getTier());
+  window.addEventListener('storage', function (e) { if (e.key === TIER_KEY) { applyTier(getTier()); if (window.NT && NT.__paintTier) NT.__paintTier(); } });
 
   /* ---------- 公共请求 / 渲染助手 ---------- */
   function req(u, o) {
@@ -122,7 +136,8 @@
     get: function (u) { return req(u, { credentials: 'same-origin' }); },
     post: function (u, b) { return req(u, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }); },
     show: function (node, v) { node.textContent = pretty(v); },
-    getTheme: getTheme, setTheme: setTheme
+    getTheme: getTheme, setTheme: setTheme,
+    getTier: getTier, setTier: setTier
   };
 
   /* ---------- 节点详情抽屉：window.ntOpenNodeDrawer(nodeId) ---------- */
@@ -173,7 +188,16 @@
   window.ntCloseNodeDrawer = closeDrawer;
 
   /* ---------- 顶栏 ---------- */
-  var lamp = null;
+  var lamp = null, tierBox = null;
+  function paintTier() {
+    var t = getTier();
+    if (tierBox) {
+      tierBox.querySelector('.nt-tier-l').textContent = t === 'beginner' ? '切换到：' : '档位：';
+      [].forEach.call(tierBox.querySelectorAll('.nt-tier-b'), function (b) { var on = b.getAttribute('data-tier') === t; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.hidden = t === 'beginner' && on; });
+    }
+    [].forEach.call(document.querySelectorAll('.nt-nav [data-plain]'), function (s) { s.textContent = t === 'expert' ? s.getAttribute('data-expert') : s.getAttribute('data-plain'); });
+  }
+  window.NT.__paintTier = paintTier;
   function paintLamp(h, failed) {
     var t = lamp.querySelector('.nt-lamp-n'), s = 'bad', tip;
     if (failed || !h || typeof h !== 'object') { t.textContent = '离线'; tip = '收集器健康接口不可用'; }
@@ -184,6 +208,16 @@
       tip = '收集器覆盖 ' + cov + '/' + total + (miss.length ? '；缺：' + miss.join('、') : '；10 类节点全覆盖') + (h.writeErrors > 0 ? '；落盘错误 ' + h.writeErrors : '');
     }
     lamp.setAttribute('data-s', s); lamp.title = tip; lamp.setAttribute('aria-label', tip);
+    paintStatus(s, failed);
+  }
+  /* 新手档一句人话状态条：只说“能不能直接开始”，不露数字、端口、原始 JSON */
+  var statusEl = null;
+  function paintStatus(s, failed) {
+    if (!statusEl) return;
+    var ok = s === 'ok', pend = !failed && !s;
+    statusEl.setAttribute('data-s', pend ? '' : ok ? 'ok' : 'bad');
+    statusEl.textContent = pend ? '正在检查…' : ok ? '✅ 已就绪，可以直接开始' : '⚠️ 检测到异常，点此查看';
+    statusEl.title = ok ? '一切正常' : '点这里去看哪里出了问题';
   }
   function pollLamp() { if (document.hidden) return; NT.get('/api/collector/health').then(function (h) { paintLamp(h, !h || h.ok === undefined && !h.requiredKinds); }, function () { paintLamp(null, true); }); }
   function norm(p) { p = (p || '/').replace(/\/+$/, '') || '/'; return ALIAS[p] || p; }
@@ -195,21 +229,134 @@
     var brand = el('a', 'nt-brandmark', null, { href: '/', 'aria-label': 'NewType 首页' }); brand.appendChild(svg('M4 20V4l16 16V4')); brand.appendChild(el('b', null, 'NewType')); bar0.appendChild(brand);
     var nav = el('nav', 'nt-nav', null, { 'aria-label': '全站导航' }); var here = norm(location.pathname);
     NAV.forEach(function (n) {
-      var a = el('a', null, null, { href: n[1] }); a.appendChild(svg(n[2])); a.appendChild(el('span', null, n[0]));
+      var a = el('a', null, null, { href: n[1] }); a.appendChild(svg(n[3])); var lb = el('span', null, getTier() === 'expert' ? n[0] : n[2]); lb.setAttribute('data-expert', n[0]); lb.setAttribute('data-plain', n[2]); a.appendChild(lb);
       if (here === n[1]) a.setAttribute('aria-current', 'page'); nav.appendChild(a);
     });
+    var home = el('a', 'nt-expert-only', null, { href: '/' }); home.appendChild(svg('M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z')); home.appendChild(el('span', null, '对话首页'));
+    if (here === '/') home.setAttribute('aria-current', 'page'); nav.insertBefore(home, nav.firstChild);
     bar0.appendChild(nav); bar0.appendChild(el('div', 'nt-spacer'));
+    statusEl = el('a', 'nt-status', null, { href: '/data-replay', role: 'status' }); bar0.appendChild(statusEl);
     var right = el('div', 'nt-right');
+    tierBox = el('div', 'nt-tier', null, { role: 'group', 'aria-label': '界面档位' });
+    tierBox.appendChild(el('span', 'nt-tier-l', '档位：'));
+    TIERS.forEach(function (t) { var b = el('button', 'nt-tier-b', TIER_CN[t], { type: 'button', 'data-tier': t, 'aria-pressed': 'false' }); b.addEventListener('click', function () { setTier(t); }); tierBox.appendChild(b); });
+    right.appendChild(tierBox);
+    var hb = el('button', 'nt-iconbtn nt-help-btn', null, { type: 'button', id: 'nt-help-btn', 'aria-label': '我什么都不懂（?）：30 秒看懂这一页', 'aria-haspopup': 'dialog', title: '我什么都不懂：30 秒看懂这一页' });
+    hb.appendChild(el('b', null, '?')); hb.addEventListener('click', function () { openHelp(); }); right.appendChild(hb);
     lamp = el('a', 'nt-lamp', null, { href: '/data-replay', 'data-s': '' }); lamp.appendChild(document.createElement('i'));
     lamp.appendChild(el('span', 'nt-lamp-t', '收集器 ')); lamp.appendChild(el('span', 'nt-lamp-n', '…')); right.appendChild(lamp);
     themeBtn = el('button', 'nt-iconbtn', null, { type: 'button', 'aria-label': '切换冷灰/暖米主题' });
     themeBtn.appendChild(svg('M12 3a9 9 0 1 0 9 9c-5 1-10-4-9-9z')); themeBtn.appendChild(el('span', 'nt-lbl', '冷灰'));
     themeBtn.addEventListener('click', function () { setTheme(getTheme() === 'warm' ? 'cool' : 'warm'); }); right.appendChild(themeBtn);
-    var w = el('a', 'nt-iconbtn', null, { href: '/warden', title: '管理与 Diff（/warden）' }); w.appendChild(svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z')); w.appendChild(el('span', 'nt-lbl', 'Warden'));
+    var w = el('a', 'nt-iconbtn nt-adv-only', null, { href: '/warden', title: '管理与 Diff（/warden）' }); w.appendChild(svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z')); w.appendChild(el('span', 'nt-lbl', 'Warden'));
     if (here === '/warden') w.setAttribute('aria-current', 'page'); right.appendChild(w);
-    bar0.appendChild(right); host.appendChild(bar0); paintThemeBtn(); paintLamp(null, false); lamp.querySelector('.nt-lamp-n').textContent = '…'; lamp.removeAttribute('data-s');
+    bar0.appendChild(right); host.appendChild(bar0); paintTier(); paintThemeBtn(); paintLamp(null, false); lamp.querySelector('.nt-lamp-n').textContent = '…'; lamp.removeAttribute('data-s'); paintStatus('', false);
     pollLamp(); setInterval(pollLamp, 15000); document.addEventListener('visibilitychange', pollLamp);
   }
+  /* ---------- 30 秒帮助浮层 #nt-help：3 句大白话 + 黑话→人话对照表（不露端口号、不露原始 JSON） ---------- */
+  var HELP_PAGES = {
+    '/': ['这里是和 AI 说话的地方，直接用中文写你想做什么。', '写好后发送，右边会摊开 AI 做了什么，看不懂的词点 ? 查。', '你只需要点：输入框 → 发送。'],
+    '/workspace': ['这里是工作台：左边放你的内容，中间调选项，右边看结果。', '不懂就别动中间的选项，用默认值就行。', '你只需要点：左边填一句话 → 点运行 → 看右边结果。'],
+    '/metrics': ['这里看系统现在忙不忙、健不健康。', '绿色是正常，黄色或红色才需要留意。', '你只需要看：有没有红色提示，有就点开看原因。'],
+    '/bug-engine': ['这里帮你查项目里有没有问题。', '它会列出可疑的地方和该怎么修。', '你只需要点：开始排查 → 看最上面的一条。'],
+    '/governor': ['这里是统御官：把你的想法拆成一步步能做的任务。', '写一段想法，它会画出任务图并标出重点。', '你只需要点：粘贴你的想法 → 生成任务图。'],
+    '/data-replay': ['这里回看刚才发生了什么、哪里可以做得更好。', '它会把过程分成：发生了什么、系统做了什么、怎么优化。', '你只需要点：开始复盘 → 看最后一段的建议。'],
+    '/studio': ['这里把一次操作拆成输入、选项、结果三栏摆开看。', '左边是你给的，中间是可调的，右边是出来的。', '你只需要看：右边结果对不对，不对就改左边。'],
+    '/warden': ['这里是管理页，查看和确认改动。', '每一项改动都会列出来，等你点头。', '你只需要点：确认或拒绝。']
+  };
+  var GLOSSARY = [
+    ['泡壁流速', '系统忙不忙'], ['罗生门张力', '模块之间有没有打架'], ['0D-3D 涟漪', '改这里会波及到哪些地方'], ['收集器覆盖', '过程记录全不全'],
+    ['统御官', '帮你把想法理成任务的总管'], ['Mode（模式）', '统御官看问题的角度'], ['外骨骼自检', '做之前先检查方案靠不靠谱'], ['SHA-256', '内容有没有被改过的指纹']
+  ];
+  var helpEl = null, helpMask = null, helpLast = null;
+  function humanize(t) {
+    return String(t == null ? '' : t).replace(/罗生门张力/g, '模块之间打架').replace(/泡壁流速/g, '系统忙碌度').replace(/收集器/g, '过程记录')
+      .replace(/https?:\/\/\S+/g, '').replace(/\/api\/[\w\/\-.?=&]*/g, '').replace(/:\d{4,5}\b/g, '').replace(/\s{2,}/g, ' ').trim();
+  }
+  function closeHelp() { if (!helpEl) return; helpEl.hidden = true; helpMask.hidden = true; if (helpLast && helpLast.focus) { try { helpLast.focus(); } catch (e) { /* 已移除 */ } } }
+  function openHelp() {
+    if (!helpEl) {
+      helpMask = el('div', 'nt-mask show nt-help-mask'); helpMask.hidden = true; helpMask.addEventListener('click', closeHelp);
+      helpEl = el('section', null, null, { id: 'nt-help', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nt-help-title' }); helpEl.hidden = true;
+      document.body.appendChild(helpMask); document.body.appendChild(helpEl);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && helpEl && !helpEl.hidden) { e.stopPropagation(); closeHelp(); } }, true);
+    }
+    clear(helpEl); helpLast = document.activeElement;
+    var hd = el('div', 'nt-help-hd'); var ttl = el('b', null, '我什么都不懂：30 秒看懂这一页'); ttl.id = 'nt-help-title'; hd.appendChild(ttl);
+    var x = el('button', null, '关闭', { type: 'button', 'aria-label': '关闭帮助（Esc）' }); x.addEventListener('click', closeHelp); hd.appendChild(x); helpEl.appendChild(hd);
+    var bd = el('div', 'nt-help-bd'); var lines = HELP_PAGES[norm(location.pathname)] || HELP_PAGES['/'];
+    var ol = el('ol', 'nt-help-steps'); lines.forEach(function (l) { ol.appendChild(el('li', null, l)); }); bd.appendChild(ol);
+    bd.appendChild(el('h3', null, '黑话 → 人话对照表'));
+    var tb = el('table', 'nt-help-tbl'), th = el('tr'); th.appendChild(el('th', null, '看到这个词')); th.appendChild(el('th', null, '其实是说')); tb.appendChild(th);
+    GLOSSARY.forEach(function (g) { var r = el('tr'); r.appendChild(el('td', null, g[0])); r.appendChild(el('td', null, g[1])); tb.appendChild(r); }); bd.appendChild(tb);
+    bd.appendChild(el('p', 'nt-mute', '想看更多细节？点顶栏「切换到：进阶 / 专家」，随时可以切回新手。'));
+    helpEl.appendChild(bd); helpEl.hidden = false; helpMask.hidden = false; x.focus();
+  }
+  window.NT.openHelp = openHelp; window.NT.closeHelp = closeHelp;
+
+  /* ---------- 新手 10 秒引导卡 #nt-beginner-hub（仅 / 与 /workspace 挂载，仅 beginner 档显示，不动页面原有 DOM） ---------- */
+  function hubCard(host, title, rows, tone, linkHref, linkText) {
+    clear(host); var c = el('div', 'nt-hub-res ' + (tone || ''));
+    c.appendChild(el('b', null, title)); (rows || []).forEach(function (r) { c.appendChild(el('p', null, r)); });
+    if (linkHref) c.appendChild(el('a', 'nt-hub-link', linkText, { href: linkHref })); host.appendChild(c);
+  }
+  function hubBusy(host, msg) { clear(host); host.appendChild(el('div', 'nt-hub-res', msg)); }
+  function hubFail(host) { hubCard(host, '这一步没成功', ['可能是服务还没准备好。稍等几秒再点一次；一直不行，就点顶栏的状态条看看哪里异常。'], 'bad', '/data-replay', '去看看哪里异常'); }
+  function planOf(tree) {
+    var out = []; (function walkT(n) { if (!n) return; if (n.id !== 'n0' && n.parentId !== null && n.parentId !== undefined) out.push(n); (n.children || []).forEach(walkT); })(tree); return out;
+  }
+  function hubPlan(out, input) {
+    var text = input.value.trim(); if (!text) { hubCard(out, '先写一句话', ['比如：把登录页的按钮放大一点，并补一个测试。'], 'warn'); input.focus(); return; }
+    hubBusy(out, '正在把你的话拆成一步步…');
+    NT.post('/api/governor/taskflow/parse', { text: text, mode: 'all' }).then(function (r) {
+      if (!r || r.ok === false || !r.tree) { hubCard(out, '没看懂这句话', ['换个说法再试一次，写具体一点会更准。'], 'warn'); return; }
+      var steps = planOf(r.tree).slice(0, 8), rows = steps.map(function (n, i) { return (i + 1) + '. ' + humanize(n.plainTitle || n.title) + (n.priority === 'focus' ? '  ★重点' : ''); });
+      hubCard(out, '我这样安排（共 ' + steps.length + ' 步）', rows.length ? rows : ['这句话比较简单，直接做就行。'], 'ok', '/governor', '在统御官里看完整任务图');
+    }, function () { hubFail(out); });
+  }
+  function hubCheck(out) {
+    hubBusy(out, '正在检查项目…');
+    NT.get('/api/exoskeleton/global-view').then(function (r) {
+      if (!r || r.ok === false) { hubFail(out); return; }
+      var issues = Number(r.totalIssues) || 0, ten = (r.globalTensions || []).length;
+      if (!issues && !ten) { hubCard(out, '✅ 没发现冲突或问题', ['项目目前看起来是健康的。'], 'ok'); return; }
+      var rows = ['共发现 ' + issues + ' 处需要留意' + (ten ? '，其中 ' + ten + ' 处是模块之间有冲突' : '') + '。'];
+      (r.globalTensions || []).slice(0, 3).forEach(function (t) { var s = t && typeof t === 'object' ? (t.title || t.summary || t.name || t.description) : t; if (typeof s === 'string' && s) rows.push('· ' + humanize(s).slice(0, 90)); });
+      hubCard(out, '⚠️ 有地方需要处理', rows, 'warn', '/bug-engine', '点这里去修');
+    }, function () { hubFail(out); });
+  }
+  function hubReplay(out) {
+    hubBusy(out, '正在回看刚才发生的事…');
+    NT.post('/api/replay/analyze', { readLocalProject: true }).then(function (r) {
+      if (!r || r.ok === false || !r.whatHappened) { hubFail(out); return; }
+      var h = r.whatHappened, d = r.whatNewtypeDid || {}, w = r.whereToOptimize || {}, st = d.interceptStats || {}, recs = w.recommendations || [];
+      clear(out); var c = el('div', 'nt-hub-res ok');
+      [['① 刚才发生了什么', '一共记录了 ' + (h.totalEvents || 0) + ' 步，其中 ' + (h.errors || []).length + ' 步出了错，' + (h.retries || []).length + ' 处在原地反复重试。'],
+       ['② 系统帮你做了什么', '拦下了 ' + (st.blocked || 0) + ' 次不安全的操作，放行了 ' + (st.passed || 0) + ' 次。'],
+       ['③ 怎么优化', recs.length ? recs.slice(0, 3).map(function (x) { return '· ' + humanize(x.title) + '：' + humanize(x.why); }).join('\n') : '暂时没有需要改的地方。']].forEach(function (p) {
+        c.appendChild(el('b', null, p[0])); c.appendChild(el('p', 'nt-hub-pre', p[1])); });
+      c.appendChild(el('a', 'nt-hub-link', '看完整复盘过程', { href: '/data-replay' })); out.appendChild(c);
+    }, function () { hubFail(out); });
+  }
+  function buildHub() {
+    var here = norm(location.pathname); if (here !== '/' && here !== '/workspace') return;
+    if (document.getElementById('nt-beginner-hub')) return;
+    var hub = el('section', null, null, { id: 'nt-beginner-hub', 'aria-label': '新手 10 秒上手' });
+    hub.appendChild(el('h2', 'nt-hub-t', '告诉我你想做什么（不懂代码也能直接用）'));
+    var row = el('div', 'nt-hub-row'), inp = el('textarea', null, null, { id: 'nt-hub-input', rows: '2', 'aria-label': '用一句大白话写你想做什么', placeholder: '例如：把登录页按钮放大，并检查有没有出错' });
+    var go = el('button', 'primary', '立刻生成人话方案', { type: 'button', id: 'nt-hub-go' }); row.appendChild(inp); row.appendChild(go); hub.appendChild(row);
+    var out = el('div', 'nt-hub-out', null, { id: 'nt-hub-out', 'aria-live': 'polite' });
+    go.addEventListener('click', function () { hubPlan(out, inp); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); hubPlan(out, inp); } });
+    var cards = el('div', 'nt-hub-cards'), a1 = el('a', 'nt-hub-card', null, { href: '/governor', id: 'nt-hub-plan' });
+    a1.appendChild(el('b', null, '帮我理清任务 / 出方案')); a1.appendChild(el('span', null, '把想法拆成一步步，直接看任务图')); cards.appendChild(a1);
+    [['nt-hub-check', '帮我查项目有没有问题', '一键检查，告诉你有没有冲突', hubCheck], ['nt-hub-replay', '看看刚才发生了什么 / 怎么优化', '回看过程，给你三段人话复盘', hubReplay]].forEach(function (c) {
+      var b = el('button', 'nt-hub-card', null, { type: 'button', id: c[0] }); b.appendChild(el('b', null, c[1])); b.appendChild(el('span', null, c[2])); b.addEventListener('click', function () { c[3](out); }); cards.appendChild(b);
+    });
+    hub.appendChild(cards); hub.appendChild(out);
+    var host = document.getElementById('nt-shell'); document.body.insertBefore(hub, host ? host.nextSibling : document.body.firstChild);
+  }
+
   /* ---------- 全站常驻悬浮统御官对话框：#nt-gov-fab + #nt-gov-float（Alt+G 开合，Esc 收起，标题栏可拖拽） ---------- */
   var GMODES = ['all', 'intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
   var GFNS = [
@@ -404,11 +551,11 @@
     gAddMsg('gov', el('div', 'nt-gov-bub nt-mute', '选模式与功能，在下方输入后按 Ctrl+Enter 发送。每次请求入参与原始 JSON 都可展开复制。'));
     window.addEventListener('resize', gClamp);
     document.addEventListener('keydown', function (e) {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'g' || e.key === 'G')) { e.preventDefault(); gSetOpen(!G.open); }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'g' || e.key === 'G') && getTier() !== 'beginner') { e.preventDefault(); gSetOpen(!G.open); }
       else if (e.key === 'Escape' && G.open && !(drawer && drawer.classList.contains('show'))) gSetOpen(false);
     });
     window.addEventListener('storage', function (e) { if (e.key === 'nt_gov_mode' && GMODES.indexOf(e.newValue) >= 0) { G.mode = e.newValue; gPaint(); } });
     window.NT.gov = { open: function () { gSetOpen(true); }, close: function () { gSetOpen(false); }, setMode: function (v) { if (GMODES.indexOf(v) >= 0) { G.mode = v; gSave(); gPaint(); } } };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { build(); buildGov(); }); else { build(); buildGov(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { build(); buildHub(); buildGov(); }); else { build(); buildHub(); buildGov(); }
 })();

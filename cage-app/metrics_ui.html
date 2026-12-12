@@ -295,6 +295,27 @@
         <div class="mini"><span>首响 p50 / p95</span><b id="mTtft">—</b></div><div class="s" id="mTotal">完整回答耗时 —</div>
         <div class="mini"><span>灰度保护</span><b id="mCanary">—</b></div><div class="s" id="mSentry">错误上报 —</div></div>
     </div>
+    <section class="card" id="modelHealth" aria-label="模型测速、按网切换与参数缓存体检">
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>⚡ 模型测速 · 按网自由切模型 · 参数与缓存体检</h3>
+      <div class="s">先在下面填你有哪些模型（JSON 数组，每项含 id / model / upstream / protocol，可选 apiKey）。测速只访问各上游的 /models，不会发对话请求；apiKey 不会被保存，也不会显示在结果里。</div>
+      <textarea id="mhCands" rows="5" spellcheck="false" aria-label="候选模型列表"></textarea>
+      <div class="row hd">
+        <button type="button" id="mhSpeed" class="primary"><span>一键测速</span></button>
+        <button type="button" id="mhAuto"><span>按网速自动切到最快</span></button>
+        <input id="mhPref" placeholder="想手动切到哪个模型（填 id 或模型名）" aria-label="手动切换的模型" />
+        <button type="button" id="mhManual"><span>手动自由切换</span></button>
+        <button type="button" id="mhActiveBtn"><span>查看当前模型</span></button>
+      </div>
+      <div id="mhActive" class="banner" role="status" aria-live="polite">当前模型：读取中…</div>
+      <div id="mhSpeedOut" class="list" aria-live="polite"><div class="muted">还没测速。点「一键测速」看各模型的毫秒延迟。</div></div>
+      <h3>参数与缓存体检</h3>
+      <div class="s">粘贴要发给模型的请求体（JSON），一键检查缓存断点、温度、max_tokens、流式等常见错误，并给出修好后的版本。</div>
+      <div class="row hd"><label for="mhProto">协议</label><select id="mhProto"><option value="auto">自动识别</option><option value="openai">OpenAI 兼容</option><option value="anthropic">Anthropic</option></select></div>
+      <textarea id="mhPayload" rows="8" spellcheck="false" aria-label="待体检的请求体">{"model":"claude-sonnet-5-5","temperature":0.7,"top_p":0.9,"stream_options":{"include_usage":true},"system":"你是一个助手。","messages":[{"role":"user","content":"你好"}]}</textarea>
+      <div class="row hd"><button type="button" id="mhCheck" class="primary"><span>一键体检</span></button><button type="button" id="mhApply"><span>把修复版放回输入框</span></button></div>
+      <div id="mhIssues" class="list" aria-live="polite"><div class="muted">还没体检。</div></div>
+      <details><summary>一键修复后的请求体（JSON）</summary><pre id="mhFixed">—</pre></details>
+    </section>
     <div class="card"><div class="row" style="justify-content:space-between"><h3>原始监控文本（Prometheus，供 Grafana / 运维抓取）</h3>
       <a class="nav" href="/api/metrics?format=prometheus" target="_blank" rel="noopener">打开纯文本接口<svg class="ico" aria-hidden="true"><use href="#i-ext"/></svg></a></div><pre id="rawProm">正在拉取…</pre></div>
   </section>
@@ -721,6 +742,33 @@ const SPECS = [
       sec('肢体清单', el('table', '', null, el('thead', '', null, el('tr', '', null, ...['ID', '来源', '版本', '能力类'].map((t) => el('th', '', t)))), el('tbody', '', null, ...(r.limbs || []).filter((l) => hit(q, l.id, l.source, (l.classes || []).join(' '))).map((l) => el('tr', '', null, el('td', '', l.id), el('td', '', l.source), el('td', '', l.version || '—'), el('td', '', (l.classes || []).join('、'))))))),
       sec('来源错误', chipBox(r.sourceErrors, 'hot', '各来源均采集成功')), el('details', '', null, el('summary', '', '注册表快照 registry'), tree(r.registry))] },
 ];
+// ── 模型测速 · 按网自由切模型 · 参数与缓存体检（只经 textContent 写入页面）
+const MH = { fixed: null };
+$('mhCands').value = JSON.stringify([{ id: '本机网关', model: 'gpt-4o-mini', upstream: 'http:' + '//127.0.0.1:18900/v1', protocol: 'openai' }]);
+const mhCands = () => { let v; try { v = JSON.parse($('mhCands').value); } catch (e) { throw new Error('候选模型不是合法 JSON：' + e.message); } if (!Array.isArray(v) || !v.length) throw new Error('候选模型要是非空数组'); return v; };
+const mhRow = (r) => el('div', 'mini', null, el('span', r.ok ? 'ok' : 'bad', (r.ok ? '可用 · ' : '不可用 · ') + r.id + '（' + r.model + '）'), el('b', r.ok ? 'ok' : 'bad', r.ok ? r.ttftMs + ' ms（总 ' + r.totalMs + ' ms）' : (r.error || '失败')));
+const mhShowSpeed = (sp) => fill($('mhSpeedOut'), (sp?.results || []).map(mhRow), '没有测速结果');
+const mhShowActive = (a) => { const b = $('mhActive'); b.textContent = a ? '当前模型：' + a.model + '（' + a.id + '）· ' + (a.strategy === 'manual' ? '手动指定' : '按网速自动选') + (a.degraded ? ' · 所有上游都没通，已退回' : '') + ' · ' + a.reason : '当前还没有选定模型。'; };
+async function mhLoadActive() { try { const r = await getJson('/api/models/active'); mhShowActive(r.active); } catch (e) { $('mhActive').textContent = '读取当前模型失败：' + e.message; } }
+async function mhSpeed() { try { const r = await postJson('/api/models/speedtest', { candidates: mhCands() }); mhShowSpeed(r); } catch (e) { fill($('mhSpeedOut'), [msg('bad', '测速失败：' + e.message)], ''); } }
+async function mhSwitch(strategy) { try { const r = await postJson('/api/models/switch', { candidates: mhCands(), strategy, preferredModel: $('mhPref').value }); if (r.speed) mhShowSpeed(r.speed); mhShowActive(r.active); } catch (e) { $('mhActive').textContent = '切换失败：' + e.message; } }
+async function mhCheck() {
+  let payload; try { payload = JSON.parse($('mhPayload').value); } catch (e) { fill($('mhIssues'), [msg('bad', '请求体不是合法 JSON：' + e.message)], ''); return; }
+  try {
+    const r = await postJson('/api/models/param-check', { payload, protocol: $('mhProto').value }); MH.fixed = r.autoFixedPayload;
+    const LV = { error: ['bad', '错误'], warning: ['warn', '建议'], info: ['info', '提示'] };
+    const head = el('div', 'banner', null, icon(r.healthy ? 'check' : 'alert'), el('span', '', (r.healthy ? '没有硬错误' : '发现 ' + r.summary.errors + ' 个错误') + ' · ' + r.summary.warnings + ' 条建议 · 协议 ' + r.protocol + ' · 缓存状态 ' + r.summary.cacheStatus));
+    fill($('mhIssues'), [head, ...r.issues.map((i) => el('div', 'item', null, el('h4', LV[i.level]?.[0] || '', '【' + (LV[i.level]?.[1] || i.level) + '】' + i.title), el('div', 's', i.detail), el('div', 's', '怎么改：' + i.fix)))], '');
+    $('mhFixed').textContent = JSON.stringify(r.autoFixedPayload, null, 2);
+  } catch (e) { fill($('mhIssues'), [msg('bad', '体检失败：' + e.message)], ''); }
+}
+$('mhSpeed').addEventListener('click', () => withBtn('mhSpeed', '测速中…', '一键测速', mhSpeed));
+$('mhAuto').addEventListener('click', () => withBtn('mhAuto', '切换中…', '按网速自动切到最快', () => mhSwitch('fastest')));
+$('mhManual').addEventListener('click', () => withBtn('mhManual', '切换中…', '手动自由切换', () => mhSwitch('manual')));
+$('mhActiveBtn').addEventListener('click', mhLoadActive);
+$('mhCheck').addEventListener('click', () => withBtn('mhCheck', '体检中…', '一键体检', mhCheck));
+$('mhApply').addEventListener('click', () => { if (MH.fixed) $('mhPayload').value = JSON.stringify(MH.fixed, null, 2); });
+mhLoadActive();
 for (const s of SPECS) mountTool(s);
 initSegs();
 $('btnRefresh').addEventListener('click', () => { for (const k of LOADED) TOOL[k]?.exec(); });

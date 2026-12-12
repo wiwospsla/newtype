@@ -196,3 +196,59 @@ body.nt-page pre.nt-pre,.nt-pre{margin:0;background:var(--nt-soft);border:1px so
 .nt-gov-pre{border-radius:99px!important}
 @media (max-width:520px){#nt-gov-fab span:not(.nt-gov-mode){display:none}}
 @media (prefers-reduced-motion:reduce){#nt-gov-fab,#nt-gov-float{transition:none}}
+
+/* ---------- 三档渐进披露 nt_tier（html[data-nt-tier]）：只隐藏显示，绝不删 DOM / 测试 ID ---------- */
+.nt-status{display:none;align-items:center;height:30px;padding:0 12px;border:1px solid var(--nt-line);border-radius:99px;background:var(--nt-card);color:var(--nt-fg);text-decoration:none;font-size:13px;white-space:nowrap}
+.nt-status[data-s="ok"]{border-color:var(--nt-ok);background:var(--nt-ok-soft);color:var(--nt-ok-ink)}
+.nt-status[data-s="bad"]{border-color:var(--nt-bad);background:var(--nt-bad-soft);color:var(--nt-bad-ink);font-weight:650}
+html[data-nt-tier="beginner"] .nt-status{display:inline-flex}
+html[data-nt-tier="beginner"] .nt-nav,html[data-nt-tier="beginner"] .nt-lamp,html[data-nt-tier="beginner"] .nt-adv-only{display:none}
+html[data-nt-tier="beginner"] #nt-gov-fab,html[data-nt-tier="beginner"] #nt-gov-float{display:none!important}
+html:not([data-nt-tier="expert"]) .nt-expert-only{display:none}
+.nt-tier{display:inline-flex;align-items:center;gap:4px}
+.nt-tier-l{font-size:12px;color:var(--nt-muted);white-space:nowrap}
+.nt-tier-b{font:inherit;font-size:12px;color:var(--nt-fg);background:var(--nt-card);border:1px solid var(--nt-line);border-radius:99px;padding:3px 10px;min-height:28px;cursor:pointer}
+.nt-tier-b:hover{background:var(--nt-soft)}
+.nt-tier-b[aria-pressed="true"]{background:var(--nt-brand);border-color:var(--nt-brand);color:var(--nt-on-brand);font-weight:650}
+.nt-tier-b[hidden]{display:none}
+.nt-help-btn{width:30px;padding:0;justify-content:center;font-weight:700;border-radius:50%}
+.nt-top :focus-visible,.nt-tier-b:focus-visible,#nt-help :focus-visible,#nt-beginner-hub :focus-visible{outline:2px solid var(--nt-brand);outline-offset:2px}
+@media (max-width:900px){.nt-tier-l{display:none}.nt-status{font-size:12px;padding:0 8px}}
+
+/* ---------- 30 秒帮助浮层 #nt-help ---------- */
+.nt-help-mask{z-index:2090;background:rgba(15,23,42,.45)}
+.nt-help-mask[hidden],#nt-help[hidden]{display:none}
+#nt-help{position:fixed;z-index:2100;top:8vh;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));max-height:84vh;overflow:auto;background:var(--nt-card);color:var(--nt-fg);border:1px solid var(--nt-line);border-radius:var(--nt-r);box-shadow:0 12px 36px rgba(15,23,42,.3);font:14px/1.6 var(--nt-font);box-sizing:border-box}
+#nt-help *{box-sizing:border-box}
+.nt-help-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--nt-line);position:sticky;top:0;background:var(--nt-card)}
+.nt-help-hd b{font-size:15px}
+#nt-help button{font:inherit;font-size:12px;color:var(--nt-fg);background:var(--nt-card);border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:3px 10px;min-height:28px;cursor:pointer}
+.nt-help-bd{padding:12px 14px 14px}
+.nt-help-steps{margin:0 0 6px;padding-left:22px;font-size:15px}
+.nt-help-steps li{margin:4px 0}
+#nt-help h3{font-size:13px;margin:12px 0 6px;color:var(--nt-muted)}
+.nt-help-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.nt-help-tbl th,.nt-help-tbl td{border-bottom:1px solid var(--nt-line);padding:6px 8px;text-align:left}
+.nt-help-tbl th{background:var(--nt-soft);color:var(--nt-muted)}
+
+/* ---------- 新手 10 秒引导卡 #nt-beginner-hub（仅 beginner 档显示） ---------- */
+#nt-beginner-hub{display:none;flex:none;max-height:56vh;overflow:auto;margin:10px 14px;padding:14px 16px;background:var(--nt-card);color:var(--nt-fg);border:1px solid var(--nt-brand);border-left-width:4px;border-radius:var(--nt-r);font:14px/1.6 var(--nt-font);box-sizing:border-box}
+html[data-nt-tier="beginner"] #nt-beginner-hub{display:block}
+#nt-beginner-hub *{box-sizing:border-box}
+.nt-hub-t{margin:0 0 10px;font-size:18px;line-height:1.35}
+.nt-hub-row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+#nt-hub-input{flex:1 1 280px;min-height:56px;font:inherit;font-size:15px;color:var(--nt-fg);background:var(--nt-card);border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:8px 12px;resize:vertical}
+#nt-beginner-hub button{font:inherit;color:var(--nt-fg);background:var(--nt-card);border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);cursor:pointer}
+#nt-beginner-hub button.primary{background:var(--nt-brand);border-color:var(--nt-brand);color:var(--nt-on-brand);font-weight:650;padding:8px 18px;font-size:15px}
+.nt-hub-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.nt-hub-card{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 14px;min-height:64px;border:1px solid var(--nt-line);border-radius:var(--nt-r);background:var(--nt-card);color:var(--nt-fg);text-decoration:none;font-size:13px}
+.nt-hub-card b{font-size:15px}.nt-hub-card span{color:var(--nt-muted)}
+.nt-hub-card:hover{background:var(--nt-soft);border-color:var(--nt-brand)}
+.nt-hub-out:empty{display:none}
+.nt-hub-out{margin-top:12px}
+.nt-hub-res{padding:10px 12px;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);background:var(--nt-soft)}
+.nt-hub-res.ok{border-color:var(--nt-ok);background:var(--nt-ok-soft);color:var(--nt-ok-ink)}
+.nt-hub-res.warn{border-color:var(--nt-warn);background:var(--nt-warn-soft);color:var(--nt-warn-ink)}
+.nt-hub-res.bad{border-color:var(--nt-bad);background:var(--nt-bad-soft);color:var(--nt-bad-ink)}
+.nt-hub-res p{margin:4px 0}.nt-hub-pre{white-space:pre-wrap}
+.nt-hub-link{display:inline-block;margin-top:6px;font-weight:650;color:var(--nt-brand)}
