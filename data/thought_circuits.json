@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-b886bdaa",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s7.0:run_node_test [VSM 阻尼]",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":1200,\"rel_path\":\"tools/coder_microkernel_sources.mj）踩雷：[tools/coder_microkernel_sources.mjs lines 1-102 of 102] 1: // tools/c"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "4dfd736a8175",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "b886bdaafe00",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T04:13:40.207Z",
-    "hits": 3,
-    "lastHitAt": "2026-12-09T04:14:10.139Z"
-  },
-  {
     "id": "tc-5282cf59",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s7.0:run_node_test",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5724,5 +5695,34 @@
     "ts": "2026-12-12T08:59:07.438Z",
     "hits": 17,
     "lastHitAt": "2026-12-12T09:01:19.316Z"
+  },
+  {
+    "id": "tc-de784311",
+    "problemType": "同类问题：DeepSeek 独立测试官在 18910 实测抓出一个真实 Bug：POST /api/vroid/action 的 applyNaturalCommand（如'让角色高一点，换成蓝色外套'）执行完",
+    "triggerPattern": "deepseek|独立测试官在|18910|实测抓出一个|真实|bug",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\nDeepSeek）踩雷：✅ 已落黑板 (taboo=false): DeepSeek 独立测试官在 18910 实测抓出一个真实 Bug：POST /api/vro"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -rln \"applyNaturalCommand\" --include=*.mjs . 2>/dev/null | grep -v node_modules | head; ls tests/regression | grep",
+    "conclusionHash": "2a86930be581",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "de784311b96e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T09:07:18.777Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-12T09:08:24.548Z"
   }
 ]

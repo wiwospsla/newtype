@@ -34857,5 +34857,41 @@
     "contentHash": "e486c7cb3ad6",
     "schemaVersion": 1,
     "ts": "2026-12-12T09:00:41.141Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：53: const sha0 = rec?.payload?.vrmSha256 ?? null; return sha0 !== null && sha0 === readSha(file) ? { ok: true, snapshotId: r.snapsh",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "08fa5777e10b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:07:19.050Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 硬验收4 · applyNaturalCommand 单事务：同时改高身高并换蓝色外套；听不懂诚实拒绝；中途失败整体回滚 (355.926ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "14b9ef17a643",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:08:18.178Z"
   }
 ]
