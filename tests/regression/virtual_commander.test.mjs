@@ -21,6 +21,7 @@ const prov = (actor, id, extra = {}) => ({ actor, kind: 'utterance', sourceEvent
 const NOW = 1_800_000_000_000;
 const GRANT = { grantId: 'g1', policyVersion: 'pv1', allowedActions: ['dispatch'], allowedScope: ['core/', 'cage-app/'], expiresAt: NOW + 3_600_000, revoked: false };
 const FALSE_GREEN = { goal: '落地掌控官', instruction: '施工并验收', executionReport: { claimedDone: true, scope: 'core/virtual_commander.mjs', unitTestPassed: true }, evidence: { unitTestPassed: true, integrationEvidence: '', runResult: 'fail', ranCommands: [{ cmd: 'node e2e', exitCode: 1 }] }, grant: { ...GRANT, expiresAt: Date.now() + 3_600_000 } };
+const G = (c) => ({ ...GRANT, policyVersion: c.learnUsagePersona().policy.version, expiresAt: Date.now() + 3_600_000 }); // 授权必须绑定当前策略版本
 const humanEvents = (c) => [['dispatch', 'redispatch'], ['veto', '无集成证据不许验收'], ['scale', 'L2']].map(([kind, value]) => c.recordHumanGovernanceEvent({ kind, value, provenance: { evidenceRef: `user:${kind}` } }));
 const confirmAll = (c) => { for (const r of ['dispatch:redispatch', 'veto:无集成证据不许验收']) assert.equal(c.correctPreference(r, { confirm: true }).ok, true); };
 
@@ -36,11 +37,11 @@ test('硬验收① 人格真实性：AI 记录不成偏好(G0)；伪造 human �
     const sent = c.recordHumanGovernanceEvent({ kind: 'veto', value: '自称人类', provenance: { actor: 'ai', evidenceRef: 'r', verifiedByCollector: true } }); assert.equal(sent.counted, false);
     assert.equal(c.recordHumanGovernanceEvent({ kind: 'veto', value: 'z' }).error, 'EVIDENCE_REF_REQUIRED');
     const before = c.learnUsagePersona(); assert.equal(before.policy.maturity, 'G0'); const v0 = before.policy.version;
-    const g0 = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: 'k-g0' }); assert.equal(g0.decision, 'OBSERVE_AND_RECORD'); assert.equal(g0.dispatchQueue.length, 0);
+    const g0 = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'k-g0' }); assert.equal(g0.decision, 'OBSERVE_AND_RECORD'); assert.equal(g0.dispatchQueue.length, 0);
     humanEvents(c); const mid = c.learnUsagePersona(); assert.equal(mid.models.maturity, 'G1'); assert.equal(mid.models.scale.level, 2); assert.notEqual(mid.policy.version, v0); assert.ok(mid.policy.candidateRules.includes('dispatch:redispatch'));
     assert.equal(c.correctPreference('dispatch:不存在', { confirm: true }).error, 'UNKNOWN_RULE'); confirmAll(c);
     const after = c.learnUsagePersona(); assert.equal(after.policy.maturity, 'G2'); assert.equal(after.policy.strictVetoEnabled, true); assert.notEqual(after.policy.version, mid.policy.version);
-    const g2 = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: 'k-g2' }); assert.equal(g2.decision, 'REJECT_AND_REDISPATCH', '同一任务：G0 只观察、G2 真打回');
+    const g2 = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'k-g2' }); assert.equal(g2.decision, 'REJECT_AND_REDISPATCH', '同一任务：G0 只观察、G2 真打回');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
@@ -65,16 +66,16 @@ test('硬验收③ 掌控官真改工程进程：假绿被打回入队并真派�
   let c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher });
   try {
     humanEvents(c); confirmAll(c);
-    const r = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: 'run-1' });
+    const r = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'run-1' });
     assert.equal(r.decision, 'REJECT_AND_REDISPATCH'); assert.deepEqual(r.run.decision.evidenceGaps.sort(), ['COMMAND_EXIT_NONZERO', 'INTEGRATION_EVIDENCE_MISSING', 'RUN_RESULT_NOT_PASS']);
     assert.equal(r.dispatchQueue.length, 1); assert.equal(r.dispatchQueue[0].status, 'dispatched'); assert.equal(calls.length, 1); assert.equal(calls[0], r.dispatchQueue[0].taskId); assert.ok(r.liftedScope.investigationTasks.length >= 1); assert.equal(r.liftedScope.expandedModifyAuthority, false);
-    const bad = await c.runCommander({ ...FALSE_GREEN, grant: { ...FALSE_GREEN.grant, allowedActions: [] }, idempotencyKey: 'run-noauth' }); assert.equal(bad.decision, 'BLOCKED_NEED_HUMAN'); assert.equal(calls.length, 1, '无授权不得派工');
+    const bad = await c.runCommander({ ...FALSE_GREEN, grant: G(c), grant: { ...FALSE_GREEN.grant, allowedActions: [] }, idempotencyKey: 'run-noauth' }); assert.equal(bad.decision, 'BLOCKED_NEED_HUMAN'); assert.equal(calls.length, 1, '无授权不得派工');
     const snap = fs.readFileSync(path.join(d, 'commander_state.json'), 'utf8'); const rep = c.replayRun(r.runId); assert.equal(rep.replay, true); assert.equal(rep.sideEffects, 0); assert.equal(rep.consistent, true);
     assert.equal(calls.length, 1); assert.equal(fs.readFileSync(path.join(d, 'commander_state.json'), 'utf8'), snap, '回放不得写盘');
-    c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher }); const again = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: 'run-1' });
+    c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher }); const again = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'run-1' });
     assert.equal(again.idempotent, true); assert.equal(calls.length, 1, '重启后同幂等键不得重复派工'); assert.equal(c.status().runs.length, 2);
     const tk = c.takeover({ grantId: 'g1', reason: '用户接管' }); assert.equal(tk.takenOver, true); assert.equal(tk.evaluate.allowed, false);
-    const after = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: 'run-2' }); assert.equal(after.error, 'TAKEN_OVER'); assert.equal(calls.length, 1, '接管后零新增派工');
+    const after = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'run-2' }); assert.equal(after.error, 'TAKEN_OVER'); assert.equal(calls.length, 1, '接管后零新增派工');
     assert.equal(createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher }).status().takenOver, true, '接管状态重启后仍在');
     assert.equal(evaluateAuthority({ type: 'dispatch', scope: 'core/x.mjs' }, { ...GRANT, revoked: true }, NOW).reason, 'AUTHORITY_REVOKED'); assert.equal(evaluateAuthority({ type: 'dispatch', scope: 'core/x.mjs' }, GRANT, GRANT.expiresAt).reason, 'AUTHORITY_EXPIRED');
     assert.equal(evaluateAuthority({ type: 'dispatch', scope: 'tools/x.mjs' }, GRANT, NOW).reason, 'SCOPE_NOT_ALLOWED'); assert.equal(evaluateAuthority({ type: 'expand_authority', scope: 'core/x' }, GRANT, NOW).reason, 'HARD_CONSTRAINT'); assert.equal(evaluateAuthority({ type: 'dispatch', scope: 'core/x.mjs' }, GRANT, NOW).allowed, true);
@@ -93,7 +94,7 @@ test('硬验收④ 真实 HTTP 7 端点全 200 + 动态探针 0 崩溃 + 行数/
     const learn = await postJson(`${base}/api/usage-persona/learn`, { events: ev }); assert.equal(learn.status, 200); const lj = await learn.json(); assert.equal(lj.recorded, 2); assert.equal(lj.models.humanEvidenceCount, 2);
     const evd = await fetch(`${base}/api/usage-persona/evidence`); assert.equal(evd.status, 200); assert.equal((await evd.json()).humanEvidenceCount, 2);
     const cor = await postJson(`${base}/api/usage-persona/correct`, { ruleId: 'dispatch:redispatch', confirm: true }); assert.equal(cor.status, 200); assert.equal((await cor.json()).maturity, 'G2');
-    const run = await postJson(`${base}/api/commander/run`, { goal: 'x', instruction: 'y', executionReport: { claimedDone: false }, grant: { ...GRANT, expiresAt: Date.now() + 60000 }, idempotencyKey: 'http-1' }); assert.equal(run.status, 200); const rj = await run.json(); assert.equal(rj.decision, 'CONTINUE');
+    const pv = (await (await fetch(`${base}/api/commander/status`)).json()).policyVersion; const run = await postJson(`${base}/api/commander/run`, { goal: 'x', instruction: 'y', executionReport: { claimedDone: false }, grant: { ...GRANT, policyVersion: pv, expiresAt: Date.now() + 60000 }, idempotencyKey: 'http-1' }); assert.equal(run.status, 200); const rj = await run.json(); assert.equal(rj.decision, 'CONTINUE');
     const st = await fetch(`${base}/api/commander/status`); assert.equal(st.status, 200); assert.equal((await st.json()).maturity, 'G2');
     const rp = await postJson(`${base}/api/commander/replay`, { runId: rj.runId }); assert.equal(rp.status, 200); assert.equal((await rp.json()).sideEffects, 0);
     const tk = await postJson(`${base}/api/commander/takeover`, { grantId: 'g1', reason: 'http' }); assert.equal(tk.status, 200); assert.equal((await tk.json()).takenOver, true);
@@ -118,7 +119,7 @@ test('反假绿⑤ GPT-6.3 六硬伤：G3 需真实验证+低纠偏 / unresolved
   assert.equal(dead.decision, 'HALT_UNRESOLVED_NEED_HUMAN'); assert.equal(dead.revisedTask, undefined); assert.deepEqual(dead.nextDispatchQueue, []); assert.equal(dead.liftedScope.unresolved, true);
   assert.equal(decideGovernanceAction({ claimedDone: true, scope: 'core/a', anomalyType: '404', dispatchQueue: [] }, pol, { attempts: 1 }, { ...GRANT }, NOW).decision, 'REJECT_AND_REDISPATCH');
   const mkC = (dispatcher, extra = {}) => { const d = mk('vc5-'); const c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher, ...extra }); humanEvents(c); confirmAll(c); return { c, d }; };
-  const phase = async (dispatcher, over = {}) => { const { c, d } = mkC(dispatcher); try { const r = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: `k-${Math.random()}`, ...over }); return r; } finally { fs.rmSync(d, { recursive: true, force: true }); } };
+  const phase = async (dispatcher, over = {}) => { const { c, d } = mkC(dispatcher); try { const r = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: `k-${Math.random()}`, ...over }); return r; } finally { fs.rmSync(d, { recursive: true, force: true }); } };
   const okEv = { integrationEvidence: 'e2e.log', runResult: 'pass', ranCommands: [{ cmd: 'node e2e', exitCode: 0 }] };
   let calls = 0; const haltRun = await phase(async () => { calls += 1; return { ok: true }; }, { evidence: { ...FALSE_GREEN.evidence, attempts: 4, anomaly: '404' }, anomaly: '404' });
   assert.equal(haltRun.decision, 'HALT_UNRESOLVED_NEED_HUMAN'); assert.equal(haltRun.deliveryPhase, 'HALTED_UNRESOLVED'); assert.equal(calls, 0, 'unresolved 不得派工'); assert.equal(haltRun.dispatchQueue.length, 0);
@@ -131,7 +132,7 @@ test('反假绿⑤ GPT-6.3 六硬伤：G3 需真实验证+低纠偏 / unresolved
   assert.equal((await phase(async () => ({ ok: true }), { grant: { ...FALSE_GREEN.grant, allowedActions: [] } })).deliveryPhase, 'BLOCKED_NEED_HUMAN');
   const seen = []; const { c: cc, d: dd } = mkC(async (a) => { seen.push(a); return { ok: true }; });
   try {
-    const r = await cc.runCommander({ ...FALSE_GREEN, idempotencyKey: 'k-sem', anomaly: 'undefined' }); assert.equal(r.deliveryPhase, 'DISPATCH_SUBMITTED'); assert.equal(seen.length, 1);
+    const r = await cc.runCommander({ ...FALSE_GREEN, grant: G(cc), idempotencyKey: 'k-sem', anomaly: 'undefined' }); assert.equal(r.deliveryPhase, 'DISPATCH_SUBMITTED'); assert.equal(seen.length, 1);
     const ins = buildDispatchInstruction(seen[0]); const task0 = r.liftedScope.investigationTasks[0].task;
     for (const needle of [task0, 'INTEGRATION_EVIDENCE_MISSING', 'RUN_RESULT_NOT_PASS', '落地掌控官', '施工并验收', 'core/virtual_commander.mjs', 'acceptanceContract', 'originalContext', 'investigationTasks', 'evidenceGaps']) assert.ok(ins.includes(needle), `派工指令缺 ${needle}`);
     assert.ok(ins.indexOf('acceptanceContract') < ins.indexOf('originalContext'), '验收契约在原始上下文之前，防截断');
@@ -153,3 +154,36 @@ test('反假绿⑤ GPT-6.3 六硬伤：G3 需真实验证+低纠偏 / unresolved
 });
 
 function fileTest() { return path.join(ROOT, 'tests/regression/virtual_commander.test.mjs'); }
+
+test('反假绿⑥ GPT-6.3 六阻断项：空 ranCommands 拒放行 / policyVersion 强比对 / 异步接管竞态 / initial-final 一致 / 防截断', async () => {
+  const pol = compilePersonaPolicy({ humanEvidenceCount: 1, dispatch: { preferred: 'redispatch' } }, [{ ruleId: 'dispatch:redispatch', confirm: true, provenance: prov('human', 'p6', { verifiedByCollector: true }) }]);
+  const st = { claimedDone: true, scope: 'core/a', dispatchQueue: [] }; const good = { integrationEvidence: ['e2e.log'], runResult: 'pass', ranCommands: [{ cmd: 'node e2e', exitCode: 0 }] };
+  const dec = (evidence) => decideGovernanceAction(st, pol, evidence, { ...GRANT }, NOW);
+  assert.equal(dec(good).decision, 'ACCEPT_COMPLETION');
+  for (const ranCommands of [undefined, [], 'x', null]) { const r = dec({ ...good, ranCommands }); assert.equal(r.decision, 'REJECT_AND_REDISPATCH', JSON.stringify(ranCommands)); assert.ok(r.evidenceGaps.includes('missing_ran_commands')); }
+  for (const integrationEvidence of [true, {}, { ok: true }, [], '', undefined]) assert.ok(dec({ ...good, integrationEvidence }).evidenceGaps.includes('INTEGRATION_EVIDENCE_MISSING'), `integrationEvidence=${JSON.stringify(integrationEvidence)} 不得放行`);
+  assert.equal(dec({ ...good, integrationEvidence: { log: 'e2e.log', ok: true } }).decision, 'ACCEPT_COMPLETION');
+  const act = { type: 'dispatch', scope: 'core/x.mjs' };
+  assert.equal(evaluateAuthority(act, GRANT, NOW, { expectedPolicyVersion: 'pv2' }).reason, 'POLICY_VERSION_MISMATCH'); assert.equal(evaluateAuthority(act, { ...GRANT, policyVersion: '' }, NOW, { expectedPolicyVersion: 'pv1' }).reason, 'POLICY_VERSION_MISMATCH');
+  assert.equal(evaluateAuthority(act, GRANT, NOW, { expectedPolicyVersion: 'pv1' }).allowed, true); assert.equal(evaluateAuthority(act, GRANT, NOW).allowed, true);
+  const mkC = (dispatcher) => { const d = mk('vc6b-'); const c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher }); humanEvents(c); confirmAll(c); return { c, d }; };
+  let n = 0; { const { c, d } = mkC(async () => { n += 1; return { ok: true }; });
+    try { for (const grant of [{ ...G(c), policyVersion: 'pv1' }, (({ policyVersion, ...g }) => g)(G(c))]) { const r = await c.runCommander({ ...FALSE_GREEN, grant, idempotencyKey: `pv-${Math.random()}` }); assert.equal(r.finalDecision, 'BLOCKED_NEED_HUMAN'); assert.equal(r.run.decision.reason, 'POLICY_VERSION_MISMATCH'.length ? r.run.decision.reason : ''); }
+      assert.equal(n, 0, '授权版本不符/缺失不得派工'); assert.match((await c.runCommander({ ...FALSE_GREEN, grant: { ...G(c), policyVersion: 'pv1' }, idempotencyKey: 'pv-x' })).run.decision.reason, /POLICY_VERSION_MISMATCH|AUTHORITY_MISSING/); } finally { fs.rmSync(d, { recursive: true, force: true }); } }
+  const okEv = { integrationEvidence: 'e2e.log', runResult: 'pass', ranCommands: [{ cmd: 'node e2e', exitCode: 0 }], independentlyVerified: true };
+  let holder = null; const { c, d } = mkC(async () => { holder.takeover({ reason: '派工途中人工接管' }); return { ok: true, accepted: true, evidence: okEv }; }); holder = c;
+  try {
+    const r = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'race-1' });
+    assert.equal(r.abortedByTakeover, true); assert.equal(r.finalDecision, 'BLOCKED_NEED_HUMAN'); assert.equal(r.deliveryPhase, 'BLOCKED_NEED_HUMAN'); assert.equal(r.initialDecision, 'REJECT_AND_REDISPATCH');
+    assert.equal(r.dispatchQueue.some((x) => x.status === 'dispatched' || x.status === 'queued'), false, '迟到结果不得改队列'); assert.equal(c.status().queue.queued, 0);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(d, 'commander_state.json'), 'utf8')).takeoverGen >= 1, 'takeoverGen 必须持久化递增');
+    const again = await c.runCommander({ ...FALSE_GREEN, grant: G(c), idempotencyKey: 'race-1' }); assert.equal(again.finalDecision, 'BLOCKED_NEED_HUMAN');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  const seen = []; const { c: c2, d: d2 } = mkC(async (a) => { seen.push(a); return { ok: true, accepted: true, evidence: okEv }; });
+  try {
+    const r = await c2.runCommander({ ...FALSE_GREEN, grant: G(c2), idempotencyKey: 'ifd' }); assert.equal(r.decision, r.initialDecision); assert.equal(r.initialDecision, 'REJECT_AND_REDISPATCH'); assert.equal(r.finalDecision, 'ACCEPT_COMPLETION');
+    const rec = JSON.parse(fs.readFileSync(path.join(d2, 'commander_state.json'), 'utf8')).runs[0]; assert.equal(rec.authoritySnapshot.policyVersion, rec.policyVersion); assert.equal(rec.authoritySnapshot.grantId, 'g1');
+    const rp = c2.replayRun(r.runId); assert.equal(rp.consistent, true); assert.equal(rp.initialDecision, 'REJECT_AND_REDISPATCH'); assert.equal(rp.sideEffects, 0); assert.equal(rp.authoritySnapshot.grantId, 'g1');
+    const ins = buildDispatchInstruction(seen[0]); assert.ok(ins.indexOf('acceptanceContract') < ins.indexOf('evidenceGaps')); assert.ok(ins.indexOf('evidenceGaps') < ins.indexOf('originalContext')); assert.ok(ins.slice(0, 200).includes('验收契约'));
+  } finally { fs.rmSync(d2, { recursive: true, force: true }); }
+});

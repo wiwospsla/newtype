@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VRoid / VRM 实时预览 · NewType</title>
+<link rel="stylesheet" href="/assets/newtype_theme.css">
+<script defer src="/assets/newtype_shell.js"></script>
+<style>
+  .vr-wrap{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:14px;align-items:start}
+  @media(max-width:760px){.vr-wrap{grid-template-columns:1fr}}
+  #vrCanvas{width:100%;max-width:420px;aspect-ratio:3/4;border:1px solid var(--nt-line);border-radius:var(--nt-r);background:var(--nt-bg-soft,transparent);cursor:grab;touch-action:none}
+  #vrCanvas:active{cursor:grabbing}
+  .vr-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .vr-sha{font-family:var(--nt-mono);font-size:12px;word-break:break-all;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:4px 8px;margin:4px 0}
+  .vr-sha.chg{border-color:var(--nt-warn)}.vr-sha.same{border-color:var(--nt-ok,var(--nt-line))}
+  .vr-note{font-size:12px;color:var(--nt-muted)}
+</style>
+</head>
+<body>
+<div id="nt-shell"></div>
+<main class="nt-page" style="max-width:1000px;margin:0 auto;padding:12px">
+  <h1>VRoid / VRM 本地实时预览</h1>
+  <p class="vr-note">诚实边界：nativeVroidGuiEdit = <b>UNAVAILABLE</b>（VRoid Studio 无官方外部捏人 API，不伪造）；vrmModelPipeline = <b>VERIFIED</b>（真实 .vrm 二进制读写 + SHA-256 快照回滚）。下图是本地 Canvas 绘制的体型轮廓，不是 VRoid 原生渲染。</p>
+  <div class="vr-wrap">
+    <div>
+      <canvas id="vrCanvas" width="420" height="560" aria-label="角色骨骼与体型轮廓，可拖拽旋转、滚轮缩放"></canvas>
+      <div class="vr-note">拖拽旋转 · 滚轮缩放</div>
+    </div>
+    <div>
+      <div class="vr-row"><button class="nt-btn" id="bOpen">打开/初始化 .vrm</button><button class="nt-btn" id="bSnap">快照</button><button class="nt-btn" id="bExport">导出 .vrm</button><button class="nt-btn" id="bRestore">一键回滚</button><button class="nt-btn" id="bInspect">读回</button></div>
+      <div class="vr-row"><label for="vrHeight">heightScale [0.7, 1.4]</label><input type="number" id="vrHeight" min="0.7" max="1.4" step="0.01" value="1.18"><button class="nt-btn" id="bHeight">设置</button></div>
+      <div class="vr-row"><label><input type="checkbox" id="lyBase"> base_coat</label><label><input type="checkbox" id="lyTrim"> accent_trim</label><button class="nt-btn" id="bLayer">应用图层</button></div>
+      <h2>64 位十六进制 SHA-256 对照</h2>
+      <div class="vr-sha" id="shaSnap">快照：—</div>
+      <div class="vr-sha" id="shaBefore">操作前：—</div>
+      <div class="vr-sha" id="shaAfter">操作后：—</div>
+      <div class="vr-sha" id="shaCmp">对照：—</div>
+      <pre class="vr-sha" id="vrLog" style="white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { height: 1, base: { on: true, color: '#3a6ea5' }, trim: { on: false, color: '#d4a017' }, yaw: 0.5, zoom: 1, snapId: '', snapSha: '', lastSha: '' };
+  var cv = $('vrCanvas'), ctx = cv.getContext('2d');
+  function draw() {
+    var W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H);
+    var k = 190 * S.zoom, hs = S.height, cx = W / 2, floor = H - 40, cs = Math.cos(S.yaw), sn = Math.sin(S.yaw);
+    function P(x, y) { return [cx + x * k * 0.5 * cs, floor - y * k * hs * 1.4]; }
+    var bones = [['hips', 0.5, 'chest', 0.8], ['chest', 0.8, 'neck', 0.95], ['neck', 0.95, 'head', 1.05], ['hips', 0.5, 'lknee', 0.27], ['lknee', 0.27, 'lfoot', 0], ['hips', 0.5, 'rknee', 0.27], ['rknee', 0.27, 'rfoot', 0], ['chest', 0.8, 'lhand', 0.5], ['chest', 0.8, 'rhand', 0.5]];
+    var X = { hips: 0, chest: 0, neck: 0, head: 0, lknee: -0.12, lfoot: -0.15, rknee: 0.12, rfoot: 0.15, lhand: -0.38, rhand: 0.38 };
+    function body(n, y) { return P(X[n] * (1 + sn * 0.2), y); }
+    function layer(L, w, a, b) { if (!L.on) return; ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = L.color; var p1 = P(-w, a), p2 = P(w, b); ctx.fillRect(Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.abs(p2[0] - p1[0]), Math.abs(p2[1] - p1[1])); ctx.restore(); }
+    layer(S.base, 0.2, 0.8, 0.45); layer(S.trim, 0.21, 0.52, 0.46);
+    ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = getComputedStyle(document.body).color || '#888';
+    bones.forEach(function (b) { var a = body(b[0], b[1]), c = body(b[2], b[3]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); });
+    var h = body('head', 1.05); ctx.beginPath(); ctx.arc(h[0], h[1] - 14, 16 * S.zoom, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = '12px monospace'; ctx.fillStyle = ctx.strokeStyle; ctx.fillText('heightScale=' + S.height.toFixed(2) + ' yaw=' + S.yaw.toFixed(2), 8, 16);
+  }
+  var drag = null;
+  cv.addEventListener('pointerdown', function (e) { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) { if (drag === null) return; S.yaw += (e.clientX - drag) * 0.01; drag = e.clientX; draw(); });
+  cv.addEventListener('pointerup', function () { drag = null; });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.min(2.5, Math.max(0.4, S.zoom * (e.deltaY < 0 ? 1.08 : 0.92))); draw(); }, { passive: false });
+  function log(t) { var l = $('vrLog'); l.textContent = (t + '\n' + l.textContent).slice(0, 4000); }
+  function sync(r) {
+    var w = r && r.working; if (w) { S.height = w.parameters.heightScale; S.base = w.layers.base_coat; S.trim = w.layers.accent_trim; $('lyBase').checked = S.base.on; $('lyTrim').checked = S.trim.on; }
+    draw();
+  }
+  function send(body, label) {
+    var before = S.lastSha;
+    return fetch('/api/vroid/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) {
+      var after = r.independentSha256 || r.sha256After || ''; S.lastSha = after || S.lastSha; sync(r);
+      $('shaBefore').textContent = '操作前：' + (before || '—'); $('shaAfter').textContent = '操作后：' + (after || '—');
+      var cmp = $('shaCmp'); var same = before && after && before === after; cmp.textContent = '对照：' + (!before ? '首次读取' : same ? '字节相同（SHA-256 未变）' : 'SHA-256 已变化'); cmp.className = 'vr-sha ' + (same ? 'same' : 'chg');
+      if (r.snapshotId && body.action === 'snapshot') { S.snapId = r.snapshotId; S.snapSha = r.snapshotSha256 || ''; $('shaSnap').textContent = '快照 ' + S.snapId + '：' + S.snapSha; }
+      if (body.action === 'restore') { cmp.textContent = '回滚对照：快照 ' + (r.snapshotSha256 || '—') + ' / 回滚后 ' + (r.sha256After || '—') + (r.restoredExactly ? ' → 100% 还原' : ' → 未还原'); }
+      log(label + '：' + (r.ok ? '成功' : '失败 ' + (r.error || '')) + ' · bridge=' + r.bridgeState + ' · native=' + r.nativeVroidGuiEdit);
+    }, function (e) { log(label + '：请求失败 ' + String(e && e.message || e)); });
+  }
+  $('bOpen').onclick = function () { send({ action: 'open' }, 'open'); };
+  $('bInspect').onclick = function () { send({ action: 'inspect' }, 'inspect'); };
+  $('bSnap').onclick = function () { send({ action: 'snapshot' }, 'snapshot'); };
+  $('bExport').onclick = function () { send({ action: 'exportVRM' }, 'exportVRM'); };
+  $('bRestore').onclick = function () { if (!S.snapId) { log('restore：还没有快照'); return; } send({ action: 'restore', snapshotId: S.snapId }, 'restore'); };
+  $('bHeight').onclick = function () { send({ action: 'setParameter', name: 'heightScale', value: Number($('vrHeight').value) }, 'setParameter'); };
+  $('bLayer').onclick = function () { send({ action: 'setLayer', layer: 'base_coat', on: $('lyBase').checked }, 'setLayer base_coat').then(function () { return send({ action: 'setLayer', layer: 'accent_trim', on: $('lyTrim').checked }, 'setLayer accent_trim'); }); };
+  draw();
+})();
+</script>
+</body>
+</html>

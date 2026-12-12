@@ -87,31 +87,34 @@ export function liftInvestigationScope(anomaly = {}, evidence = {}, { budget = 4
 }
 const under = (scope, allowed) => allowed.some((s) => s && s !== '*' && (scope === s || scope.startsWith(s.endsWith('/') ? s : `${s}/`)));
 /** 授权强校验。缺失/过期/撤销/动作或范围越界/触碰系统硬约束 → 一律拒绝。 */
-export function evaluateAuthority(action, authority, nowMs) {
+export function evaluateAuthority(action, authority, nowMs, { expectedPolicyVersion } = {}) {
   const act = typeof action === 'string' ? { type: action } : obj(action); const type = str(act.type); const scope = str(act.scope); const au = obj(authority);
   const no = (reason) => ({ allowed: false, reason, formula: '人格策略建议 ∩ 当前有效授权 ∩ 系统硬约束' });
   if (!type) return no('ACTION_MISSING'); if (HARD_DENY.includes(type)) return no('HARD_CONSTRAINT');
-  if (!str(au.grantId) || !str(au.policyVersion)) return no('AUTHORITY_MISSING'); if (au.revoked === true) return no('AUTHORITY_REVOKED');
+  if (!str(au.grantId)) return no('AUTHORITY_MISSING'); const want = str(expectedPolicyVersion); if (want && str(au.policyVersion) !== want) return no('POLICY_VERSION_MISMATCH'); // 绝不补齐缺失版本
+  if (!str(au.policyVersion)) return no('AUTHORITY_MISSING'); if (au.revoked === true) return no('AUTHORITY_REVOKED');
   if (!Number.isFinite(nowMs) || !Number.isFinite(au.expiresAt)) return no('AUTHORITY_TIME_INVALID'); if (nowMs >= au.expiresAt) return no('AUTHORITY_EXPIRED');
   if (!arr(au.allowedActions).includes(type)) return no('ACTION_NOT_ALLOWED'); if (!scope || !under(scope, arr(au.allowedScope).map(str))) return no('SCOPE_NOT_ALLOWED');
   return { allowed: true, reason: 'OK', grantId: str(au.grantId) };
 }
-const gapsOf = (ev) => { const e = obj(ev); const cmds = arr(e.ranCommands).map(obj); return uniq([e.integrationEvidence ? '' : 'INTEGRATION_EVIDENCE_MISSING', e.runResult === 'pass' ? '' : 'RUN_RESULT_NOT_PASS', cmds.some((c) => c.exitCode !== 0) ? 'COMMAND_EXIT_NONZERO' : '']); };
+const real = (v) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) ? v.length > 0 : isObj(v) ? Object.values(v).some((x) => x !== true && real(x)) : typeof v === 'number' ? Number.isFinite(v) : false); // 纯 true 不算证据
+const gapsOf = (ev) => { const e = obj(ev); const noCmd = !Array.isArray(e.ranCommands) || e.ranCommands.length === 0; const cmds = arr(e.ranCommands).map(obj);
+  return uniq([real(e.integrationEvidence) ? '' : 'INTEGRATION_EVIDENCE_MISSING', e.runResult === 'pass' ? '' : 'RUN_RESULT_NOT_PASS', noCmd ? 'missing_ran_commands' : '', cmds.some((c) => c.exitCode !== 0) ? 'COMMAND_EXIT_NONZERO' : '']); };
 /** 掌控官裁决：施工方报完成但实证缺失 → 真实打回并产出新的派工队列；授权无效/触碰接管条件 → 交还人类；未确认策略(<G2)只观察。 */
-export function decideGovernanceAction(state, policy, evidence, authority, nowMs) {
+export function decideGovernanceAction(state, policy, evidence, authority, nowMs, opts = {}) {
   const st = obj(state); const pol = obj(policy); const queue = arr(st.dispatchQueue); const ev = obj(evidence);
   if (obj(st.liftedScope).unresolved === true) return { decision: 'HALT_UNRESOLVED_NEED_HUMAN', reason: '上游已判定 unresolved，强制停止', evidenceGaps: [], liftedScope: obj(st.liftedScope), nextDispatchQueue: queue };
   const hit = arr(pol.humanHandoverTriggers).map(str).filter((t) => t && JSON.stringify([st.goal, st.instruction, st.report]).includes(t));
   if (hit.length) return { decision: 'BLOCKED_NEED_HUMAN', reason: `HANDOVER_TRIGGER:${hit.join(',')}`, nextDispatchQueue: queue };
   const gaps = st.claimedDone === true ? gapsOf(ev) : [];
   if (!(MATURITY.indexOf(pol.maturity) >= 2) || !pol.redispatchEnabled) return { decision: 'OBSERVE_AND_RECORD', reason: pol.honestStatusText || '尚无经确认的策略，只观察记录', evidenceGaps: gaps, nextDispatchQueue: queue };
-  const auth = evaluateAuthority({ type: 'dispatch', scope: str(st.scope) }, authority, nowMs);
+  const auth = evaluateAuthority({ type: 'dispatch', scope: str(st.scope) }, authority, nowMs, { expectedPolicyVersion: obj(opts).expectedPolicyVersion });
   if (!auth.allowed) return { decision: 'BLOCKED_NEED_HUMAN', reason: auth.reason, nextDispatchQueue: queue };
   if (st.claimedDone !== true) return { decision: 'CONTINUE', reason: '施工方尚未声明完成', evidenceGaps: [], nextDispatchQueue: queue };
   if (!gaps.length) return { decision: 'ACCEPT_COMPLETION', reason: '集成证据齐全且运行通过', evidenceGaps: [], nextDispatchQueue: queue };
   const lifted = liftInvestigationScope({ type: st.anomalyType || (ev.unitTestPassed === true ? 'local_pass_e2e_fail' : 'report_mismatch') }, ev, { budget: 4 });
   if (lifted.unresolved === true) return { decision: 'HALT_UNRESOLVED_NEED_HUMAN', reason: `预算耗尽仍未排除异常（${lifted.scopeLevel}），停止派工交还人类`, evidenceGaps: gaps, liftedScope: lifted, nextDispatchQueue: queue };
-  const n = queue.length + 1; const acceptanceContract = { mustProve: gaps, requiredEvidence: ['integrationEvidence', 'runResult=pass', 'ranCommands.exitCode=0'], modifyScope: [str(st.scope)], scopeLevel: lifted.scopeLevel, expandedModifyAuthority: false };
+  const n = queue.length + 1; const acceptanceContract = { mustProve: gaps, requiredEvidence: ['integrationEvidence', 'runResult=pass', 'ranCommands(non-empty).exitCode=0'], modifyScope: [str(st.scope)], scopeLevel: lifted.scopeLevel, expandedModifyAuthority: false };
   const revisedTask = { taskId: `${str(st.taskId) || 'task'}#redo${n}`, goal: str(st.goal), mustProve: gaps, investigationTasks: lifted.investigationTasks, scopeLevel: lifted.scopeLevel, modifyScope: [str(st.scope)], acceptanceContract };
   return { decision: 'REJECT_AND_REDISPATCH', reason: `声明完成但实证缺失：${gaps.join('、')}`, evidenceGaps: gaps, liftedScope: lifted, revisedTask, nextDispatchQueue: [...queue, revisedTask] };
 }

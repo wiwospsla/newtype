@@ -93,6 +93,7 @@ export function thinkStep(input, opts = {}) {
 }
 
 const hash = (s) => { let h = 5381; for (const ch of s) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
+// 注意：本文件的 compilePersonaPolicy 仅输出「领域参考建议」；治理授权的唯一权威归属 core/virtual_commander.mjs（compilePersonaPolicy + evaluateAuthority），此处结果不得用于放行任何动作。
 /** 人格画像 → 可版本化/可审阅/可撤销的决策策略（不塞整篇提示词）；同画像同 version，画像变则 version 变。 */
 export function compilePersonaPolicy(profile = {}) {
   const p = obj(profile); const priorities = uniq(list(p.priorities ?? p.values)); const unacceptableConsequences = uniq(list(p.unacceptableConsequences ?? p.redLines)); const takeoverTriggers = uniq(list(p.takeoverTriggers ?? p.takeover));

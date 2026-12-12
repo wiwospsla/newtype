@@ -27,6 +27,7 @@
 // GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
+// GET /vroid-preview · POST /api/vroid/action  VRoid/VRM 真子进程适配器（open/snapshot/setParameter/setLayer/exportVRM/restore/inspect/detach；nativeVroidGuiEdit 诚实标 UNAVAILABLE）
 // GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
 // POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
 // POST /api/situation/sector 单块局势深度剖析：{ sectorId, messyText, focusFiles }（未知格局 404 SECTOR_NOT_FOUND，只读）
@@ -54,6 +55,7 @@ import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseMo
 import { createVirtualCommander } from './virtual_commander_engine.mjs';
 import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
+import { createVroidController } from './vroid_action_engine.mjs';
 import path from 'node:path';
 import { createAutonomyState, recordCultivationStep, createEvolutionStore, recordSelfGrowth, recordAdaptationCandidate, approveAdaptation, createEventEnvelope, selectTaskLeader, EVOLUTION_MODES } from '../core/growth_and_adaptation.mjs';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +79,7 @@ export function ttlCached(map, key, ttlMs, compute) {
 }
 const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
-const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'] };
+const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'], '/vroid-preview': ['vroid_preview_ui.html', 'text/html; charset=utf-8'] };
 const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/thinking/', 'route'], ['/api/situation/', 'route'], ['/api/models/', 'route']];
 const REPLAY_MAX_BYTES = 512 * 1024;
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
@@ -106,6 +108,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const collector = createDataCollector({ dataDir });
   const commander = createVirtualCommander({ rootDir: REPO_ROOT, dataDir, collector });
   const cmdPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; const r = await fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {}); return { status: r.ok === false ? (r.error === 'CORRUPT_COMMANDER_STORE' ? 500 : 400) : 200, body: r }; } });
+  const vroid = createVroidController({ dataDir }); const vroidRoute = cmdPost('/api/vroid/action', (v) => vroid.action(v));
   const routes = [
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
@@ -282,6 +285,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     { method: 'GET', path: '/api/commander/status', auth: 'public', handler: () => { const r = commander.status(); return { status: r.ok === false ? 500 : 200, body: { ...r, readOnly: true } }; } },
     cmdPost('/api/commander/takeover', (v) => commander.takeover({ grantId: v.grantId, reason: v.reason })),
     cmdPost('/api/commander/replay', (v) => commander.replayRun(v.runId)),
+    vroidRoute,
     ...Object.entries(STATIC).map(([p, [rel, contentType]]) => ({ method: 'GET', path: p, auth: 'public', handler: () => {
       try { return { text: fs.readFileSync(path.join(APP_DIR, rel), 'utf8'), contentType }; } catch (e) { return { status: 404, body: { ok: false, error: 'asset_missing', path: p } }; }
     } })),
