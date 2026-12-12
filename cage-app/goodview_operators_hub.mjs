@@ -1,13 +1,13 @@
 // cage-app/goodview_operators_hub.mjs — 好视图算子枢纽（零外部依赖）
 // 8 个算子 + 边界定位器注册成微内核知识源：谁举手谁上（机会主义），绝不强制全跑；也支持点名单个算子。
-// 汇总所有触发算子的 actionSignal 与统一可注入文本 injectPrompt，供网关/AI 热路径直接注入。
+// 汇总触发算子的 actionSignal 与统一可注入文本 injectPrompt。边界先行否决；内层 ok:false 与「无异常」噪音绝不注入。
 import { defineViewBoundary, locateInBoundary } from '../core/view_boundary.mjs';
 import { laplacianScaleLift, nonAbelianCommutator, counterfactualQuotient, spectralCycleDetect } from '../core/goodview_ops_geometry.mjs';
 import { functorialBridgeMigrate, negativeSpaceInvert, bisociateBlend, couplePossibleWorlds } from '../core/goodview_ops_algebra.mjs';
-import { createMicrokernelBoard, registerKnowledgeSource, tickOpportunisticSchedule } from '../core/microkernel_board.mjs';
+import { createMicrokernelBoard, registerKnowledgeSource } from '../core/microkernel_board.mjs';
 import { noteFault } from '../core/safe_io.mjs';
 
-/** 算子名 → { fn, key: situation 里存放入参的键, wants: 入参是否齐备, call } */
+/** 算子名 → { key: situation 里存放入参的键, urgency, run } */
 const OPS = Object.freeze({
   laplacianScaleLift: { key: 'graph', urgency: 0.5, run: (a) => laplacianScaleLift(a) },
   nonAbelianCommutator: { key: 'commutator', urgency: 0.45, run: (a) => nonAbelianCommutator(a) },
@@ -20,15 +20,33 @@ const OPS = Object.freeze({
 });
 export const GOODVIEW_OP_NAMES = Object.freeze(Object.keys(OPS));
 
+/** 「无异常/继续推进」类信号：不值得占提示词。 */
+const NOISE = {
+  spectralCycleDetect: (v) => v.oscillating === false,
+  negativeSpaceInvert: (v) => !(v.absent?.length > 0),
+  locateInBoundary: (v) => v.zone === 'CORE_INSIDE',
+  nonAbelianCommutator: (v) => v.commutes === true,
+  laplacianScaleLift: (v) => !(v.compressionRatio < 1),
+  counterfactualQuotient: (v) => !(v.redundant?.length > 0),
+  functorialBridgeMigrate: (v) => v.faithful === true,
+  bisociateBlend: (v) => !(v.ideas?.length > 0),
+  couplePossibleWorlds: (v) => v.anomaly !== true && !(v.contracted?.length > 0),
+};
+const isNoise = (id, v) => (NOISE[id] ? NOISE[id](v) : false);
+
 const plain = (o) => JSON.parse(JSON.stringify(o ?? null));
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+/** 严格时间：只接受有限数字或非空纯数字字符串；其余（boolean/array/null/空白串/NaN）一律 NaN。 */
+const parseTime = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v) ? Number(v) : NaN);
 
-export function createGoodViewOperatorsHub() {
+/** extraOps 可注入/覆盖算子 { 名: { key, urgency, run } }（测试用计数算子、业务自定义算子）。 */
+export function createGoodViewOperatorsHub({ extraOps = {} } = {}) {
+  const ops = { ...OPS }; for (const [n, o] of Object.entries(isObj(extraOps) ? extraOps : {})) if (n !== "__proto__" && n !== "locateInBoundary" && typeof o?.run === "function") ops[n] = { key: String(o.key || n), urgency: Number(o.urgency) || 0.5, run: o.run };
+  const opNames = Object.keys(ops);
   let cur = { situation: {}, opArgs: null };
   const board = createMicrokernelBoard('goodview_operators_hub');
-  const argsFor = (name) => { const o = OPS[name]; const s = cur.situation?.[o.key]; return s === undefined ? null : s; };
-  // 机会主义注册：只有 situation 带了该算子的入参才举手；没入参的算子 0 执行
-  for (const [name, o] of Object.entries(OPS)) {
+  const argsFor = (name) => { const o = ops[name]; const s = cur.situation?.[o.key]; return s === undefined ? null : s; };
+  for (const [name, o] of Object.entries(ops)) {
     registerKnowledgeSource(board, {
       id: name, circle: 'env', urgency: () => o.urgency,
       canTrigger: () => argsFor(name) !== null,
@@ -40,42 +58,56 @@ export function createGoodViewOperatorsHub() {
     canTrigger: () => isObj(cur.boundary),
     run: () => plain(locateInBoundary(defineViewBoundary(cur.boundary), cur.state ?? {}, cur.timing ?? {})),
   });
+  const runOne = (id) => {
+    const src = board.sources.find((s) => s.id === id);
+    try {
+      if (id === 'locateInBoundary' ? !cur.boundary : argsFor(id) === null) return { id, ok: false, error: id === 'locateInBoundary' ? 'MISSING_BOUNDARY' : 'MISSING_ARGS' };
+      return { id, ok: true, value: src.run(board) };
+    } catch (e) { noteFault(`goodview_hub.${id}`, e, null); return { id, ok: false, error: String(e?.message || e).slice(0, 160) }; }
+  };
 
   /**
-   * evaluateSituation({ boundary, state, situation, opName, opArgs, mode, nowMs, observedAtMs })
-   * 不给 opName = 机会主义按需唤醒（auto）；给了 opName 则点名单个算子（入参取 opArgs，缺省取 situation 对应键）；boundary 存在时总是先定位。
+   * evaluateSituation({ boundary, state, situation, opName, opArgs, nowMs, observedAtMs, maxSignals })
+   * boundary 存在时（auto/named 一致）最先定位：OUT_OF_DOMAIN/STALE_EXPIRED 硬阻断，下游算子 0 调用。
+   * 缺失/非法时间戳一律传 NaN（判过期，绝不补 nowMs 洗白旧证据）。只收 ok:true 且非噪音的信号，最多 maxSignals 条。
    */
-  function evaluateSituation({ boundary = null, state = {}, situation = {}, opName = '', opArgs = undefined, nowMs, observedAtMs } = {}) {
+  function evaluateSituation({ boundary = null, state = {}, situation = {}, opName = '', opArgs = undefined, nowMs, observedAtMs, maxSignals = 2 } = {}) {
     const name = String(opName || '');
-    if (name && !OPS[name] && name !== 'locateInBoundary') return { ok: false, error: 'UNKNOWN_OP', known: [...GOODVIEW_OP_NAMES, 'locateInBoundary'], actionSignals: [], injectPrompt: '' };
+    if (name && !ops[name] && name !== 'locateInBoundary') return { ok: false, error: 'UNKNOWN_OP', known: [...opNames, 'locateInBoundary'], actionSignals: [], injectPrompt: '' };
     const sit = isObj(situation) ? { ...situation } : {};
-    if (name && OPS[name] && opArgs !== undefined) sit[OPS[name].key] = opArgs;
-    const timing = {}; if (nowMs !== undefined) timing.nowMs = Number(nowMs); if (observedAtMs !== undefined) timing.observedAtMs = Number(observedAtMs);
-    cur = { situation: sit, boundary: isObj(boundary) ? boundary : null, state: isObj(state) ? state : {}, timing, opArgs };
+    if (name && ops[name] && opArgs !== undefined) sit[ops[name].key] = opArgs;
+    const st = isObj(state) ? state : {};
+    const timing = {}; const nowT = parseTime(nowMs); if (Number.isFinite(nowT)) timing.nowMs = nowT;
+    // 仅「未提供(undefined)」才回退 state.observedAtMs；显式传入非法值绝不洗白。未来时间戳按过期处理。
+    let obsT = parseTime(observedAtMs === undefined ? st.observedAtMs : observedAtMs);
+    if (Number.isFinite(obsT) && Number.isFinite(nowT) && obsT > nowT) obsT = NaN;
+    timing.observedAtMs = obsT;
+    cur ={ situation: sit, boundary: isObj(boundary) ? boundary : null, state: st, timing, opArgs };
+    const cap = Math.floor(Number(maxSignals)); const limit = Number.isFinite(cap) && cap >= 0 ? cap : 2;
+    const mode = name ? 'named' : 'auto';
+    const downstream = name ? (name === 'locateInBoundary' ? [] : [name]) : opNames.filter((id) => argsFor(id) !== null);
     const results = [];
-    if (name) {
-      const want = name === 'locateInBoundary' ? ['locateInBoundary'] : [name];
-      if (cur.boundary && name !== 'locateInBoundary') want.unshift('locateInBoundary'); // 带边界时始终先定位
-      for (const id of want) {
-        const src = board.sources.find((s) => s.id === id);
-        try {
-          if (id !== 'locateInBoundary' && argsFor(id) === null) { results.push({ id, ok: false, error: 'MISSING_ARGS' }); continue; }
-          if (id === 'locateInBoundary' && !cur.boundary) { results.push({ id, ok: false, error: 'MISSING_BOUNDARY' }); continue; }
-          results.push({ id, ok: true, value: src.run(board) });
-        } catch (e) { noteFault(`goodview_hub.${id}`, e, null); results.push({ id, ok: false, error: String(e?.message || e).slice(0, 160) }); }
+    if (boundary !== null && boundary !== undefined && !cur.boundary) return { ok: false, error: 'BOUNDARY_FAILED', mode, vetoedByBoundary: false, blockedOps: downstream, triggered: [], skipped: [...opNames, 'locateInBoundary'], results, actionSignals: [], injectPrompt: '' };
+    if (cur.boundary) {
+      const b = runOne('locateInBoundary'); results.push(b);
+      const inner = b.ok === true && b.value?.ok === true; const zone = inner ? b.value.zone : null;
+      if (!inner || !['OUT_OF_DOMAIN', 'STALE_EXPIRED', 'CORE_INSIDE', 'NEAR_BOUNDARY'].includes(zone)) {
+        return { ok: false, error: 'BOUNDARY_FAILED', mode, vetoedByBoundary: false, blockedOps: downstream, triggered: ['locateInBoundary'], skipped: [...opNames], results, actionSignals: [], injectPrompt: '' };
       }
-    } else {
-      const tick = tickOpportunisticSchedule(board, { maxSelect: GOODVIEW_OP_NAMES.length + 1 });
-      for (const r of tick.results) {
-        if (!r.ok) noteFault(`goodview_hub.${r.id}`, new Error(r.error), null);
-        results.push(r.ok ? { id: r.id, ok: true, value: r.value } : { id: r.id, ok: false, error: r.error });
+      if (zone === 'OUT_OF_DOMAIN' || zone === 'STALE_EXPIRED') {
+        const sig = { op: 'locateInBoundary', ...b.value.actionSignal };
+        return { ok: true, mode, vetoedByBoundary: true, zone, blockedOps: downstream, triggered: ['locateInBoundary'], skipped: [...opNames], results, actionSignals: [sig], injectPrompt: sig.injectPrompt };
       }
     }
-    const actionSignals = results.filter((r) => r.ok && r.value?.actionSignal).map((r) => ({ op: r.id, ...r.value.actionSignal }));
+    for (const id of downstream) results.push(runOne(id));
+    const urg = (id) => (id === 'locateInBoundary' ? 0.9 : ops[id]?.urgency ?? 0);
+    const actionSignals = results.filter((r) => r.ok && r.value?.ok === true && r.value?.actionSignal && !isNoise(r.id, r.value))
+      .sort((x, y) => urg(y.id) - urg(x.id)).slice(0, limit).map((r) => ({ op: r.id, ...r.value.actionSignal }));
     const injectPrompt = actionSignals.map((s) => s.injectPrompt).join('\n');
     const triggered = results.map((r) => r.id);
-    return { ok: name ? results.some((r) => r.ok) : true, mode: name ? 'named' : 'auto', triggered, skipped: [...GOODVIEW_OP_NAMES, 'locateInBoundary'].filter((id) => !triggered.includes(id)), results, actionSignals, injectPrompt };
+    const okAny = results.some((r) => r.ok && r.value?.ok === true);
+    return { ok: results.length ? okAny : !name, mode, vetoedByBoundary: false, blockedOps: [], triggered, skipped: [...opNames, 'locateInBoundary'].filter((id) => !triggered.includes(id)), results, actionSignals, injectPrompt };
   }
 
-  return { evaluateSituation, opNames: GOODVIEW_OP_NAMES };
+  return { evaluateSituation, opNames };
 }

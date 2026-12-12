@@ -35541,5 +35541,293 @@
     "contentHash": "ee03dd478153",
     "schemaVersion": 1,
     "ts": "2026-12-12T19:20:57.455Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (name && !OPS[name] && name !== 'locateInBoundary') return { ok: false, error: 'UNKNOWN_OP', known: [...GOODVIEW_OP_NAMES, 'loca",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1ddbfe992cb1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:48:12.614Z"
+  },
+  {
+    "title": "调用 bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 bash 执行步骤时",
+    "trap": "中途发生真实报错：<tool_use_error>Error: No such tool available: bash. Tool names are case-sensitive: call Bash instead.</tool_use_error>",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "60c125cd77f0",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:48:26.465Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：[cage-app] 异步写盘失败: C:\\Users\\admin\\AppData\\Local\\Temp\\gvhot-0IsGHm\\plane_events.jsonl ENOENT: no such file or directory, mkdir 'C:\\U",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6eaf93b029c4",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:50:51.962Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：379: const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, goodViewHits: 0, lastPlanAt: null, lastCommitAt: null, l",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "11196236a99e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:53:49.577Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：String: const NOT_FAIL_RE = /\\b0 fail|no errors?\\b|without errors?\\b|0 失败|无错误/i;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "811588c56995",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:56:38.158Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ ⑩ P1-6 结构化 is_error/status:error 判失败；0 failed, 1 error 判失败；纯零错判成功 (0.901ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1df0283ad6dd",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:57:31.357Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✖ ⑤ P0-1 边界抛异常/内层 ok:false/未知 zone 一律 BOUNDARY_FAILED，下游 0 调用；NEAR_BOUNDARY/CORE_INSIDE 对照放行 (1.6799ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "937c3a32628d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:57:43.111Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：90: if (boundary !== null && boundary !== undefined && !cur.boundary) return { ok: false, error: 'BOUNDARY_FAILED', mode, vetoedByB",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "85d071a65be1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:00:09.717Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ ⑤ P0-1 边界抛异常/内层 ok:false/未知 zone 一律 BOUNDARY_FAILED，下游 0 调用；NEAR_BOUNDARY/CORE_INSIDE 对照放行 (12.3819ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fb46d7977074",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:00:36.863Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (boundary !== null && boundary !== undefined && !cur.boundary) return { ok: false, error: 'BOUNDARY_FAILED', mode, vetoedByBound",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "976613640eb9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:00:51.252Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 代理【USER】gpt-6.3-astra 已通过 P0-4 与 P1-6，只剩最后 1 行异常分支阻断项（仅改 cage-app/l2_gateway_bridge.mjs 与 tests/regression/go",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "d28b97090d6d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:02:47.702Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const ev = extractGatewayTrajectory(body); let lastOk = -1; for (let i = ev.length - 1; i >= 0; i -= 1) if (ev[i].ok) { lastOk = i;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "222f32356c5c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:02:50.188Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('⑪ P0-1 hub 边界失败即终止：停滞命中也不出指令；成功边界对照照常触发', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "564eca12ce4e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:02:52.863Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：104:const failBody = (n, text = 'Error: same failure') => chat('x', Array(n).fill(text));",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "94710082d83c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:03:02.248Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✖ ⑭ P0-1 有 boundary 且 evaluateSituation 自身抛异常：BOUNDARY_FAILED 阻断，停滞命中也不出指令；无 boundary/正常 hub 对照 (1.7812ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "026e63f8b8ee",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:03:48.611Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：64: if (id === 'locateInBoundary' ? !cur.boundary : argsFor(id) === null) return { id, ok: false, error: id === 'locateInBoundary' ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f492c1535193",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T20:09:17.135Z"
   }
 ]

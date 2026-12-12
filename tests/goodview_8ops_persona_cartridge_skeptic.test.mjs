@@ -94,7 +94,7 @@ test('②b hub：机会主义按需唤醒 + 点名 + 汇总 injectPrompt', () =>
   const hub = createGoodViewOperatorsHub();
   const none = hub.evaluateSituation({ situation: {} });
   assert.deepEqual(none.triggered, []); assert.equal(none.injectPrompt, '');
-  const auto = hub.evaluateSituation({ boundary: { id: 'b', validRanges: { D: [0, 1] } }, state: { D: 0.5 }, situation: { series: [0.01, 0.99, 0.02, 1.01, 0, 0.98], negativeSpace: { universe: ['a', 'b'], present: ['a'] } } });
+  const auto = hub.evaluateSituation({ boundary: { id: 'b', validRanges: { D: [0, 1] } }, state: { D: 0.05 }, maxSignals: 3, observedAtMs: Date.now(), situation: { series: [0.01, 0.99, 0.02, 1.01, 0, 0.98], negativeSpace: { universe: ['a', 'b'], present: ['a'] } } });
   assert.deepEqual([...auto.triggered].sort(), ['locateInBoundary', 'negativeSpaceInvert', 'spectralCycleDetect']);
   assert.equal(auto.actionSignals.length, 3); assert.ok(auto.skipped.includes('bisociateBlend')); assert.ok(auto.injectPrompt.includes('spectralCycleDetect'));
   const named = hub.evaluateSituation({ opName: 'couplePossibleWorlds', opArgs: { universe: [{ id: 'a', h: 1 }], current: ['a'], evidence: { z: 1 } } });
@@ -152,7 +152,7 @@ test('⑤ 真网关全部新端点 200 + 热路径真注入 goodview_boundary_op
   const log = console.log; console.log = () => {}; const { port } = await app.start(); console.log = log;
   t.after(async () => { await app.stop(); });
   const ok = async (method, p, body) => { const r = await call(port, method, p, body); assert.equal(r.status, 200, `${method} ${p} -> ${r.status} ${r.text.slice(0, 200)}`); return JSON.parse(r.text); };
-  const ops = await ok('POST', '/api/world/goodview-ops', { boundary: { id: 'x', validRanges: { D: [0, 1] } }, state: { D: 0.4 }, situation: { series: [0.01, 0.99, 0.02, 1.01, 0, 0.98] } });
+  const ops = await ok('POST', '/api/world/goodview-ops', { boundary: { id: 'x', validRanges: { D: [0, 1] } }, state: { D: 0.05 }, observedAtMs: Date.now(), situation: { series: [0.01, 0.99, 0.02, 1.01, 0, 0.98] } });
   assert.ok(ops.actionSignals.length >= 2 && ops.injectPrompt.includes('震荡'));
   assert.equal((await ok('POST', '/api/user/persona', { utterance: '其实我喜欢跑步，说白了就是想快点' })).learned, true);
   assert.ok((await ok('GET', '/api/user/persona')).hobbies.length >= 1);

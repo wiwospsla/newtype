@@ -78,7 +78,7 @@ import { createDrainController } from './drain.mjs'; // 优雅排水
 import { createProductionGovernor } from './production_governor.mjs'; // 生产治理核：滑窗分位数 / 并发舱壁 / 灰度熔断 / traceparent + OTLP
 import { hdcEncode, hdcDistance } from '../core/unified_physics_world.mjs';
 import { stepTriadCayley } from '../core/oak_triad_subject.mjs';
-import { deriveGatewayChains, buildL2Directive, applyL2ToolMask } from './l2_gateway_bridge.mjs';
+import { deriveGatewayChains, buildL2Directive, applyL2ToolMask, evaluateGatewayGoodView, commitGatewayGoodViewInjection, resolveGatewaySessionKey } from './l2_gateway_bridge.mjs';
 import { getSharedPhysicsWorld, upsertWorldEntity, observeMembranePut } from '../core/unified_physics_world.mjs'; // 与 coder 微内核 / admin_api 共用同一个活世界实例
 
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
@@ -376,17 +376,17 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
   } };
   // ★ L2 认知层真通电：同步消费 planTurn/verifyAndCommit/runSleep，失败登记 noteFault + lastError，绝不阻断转发
   let worldFacade = null; try { worldFacade = createWorldFacade(dataDir); } catch (e) { noteFault('proxy.worldFacade.create', e, null); }
-  const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, lastPlanAt: null, lastCommitAt: null, lastSleepAt: null, lastError: null, lastDecision: null, lastCommit: null, consecutiveFailures: 0 };
+  const l2RuntimeHits = { planTurn: 0, verifyAndCommit: 0, runSleep: 0, goodViewHits: 0, lastPlanAt: null, lastCommitAt: null, lastSleepAt: null, lastError: null, lastDecision: null, lastCommit: null, consecutiveFailures: 0 };
   const l2Fail = (site, e) => { l2RuntimeHits.lastError = `${site}: ${String(e?.message || e).slice(0, 200)}`; noteFault(`proxy.l2.${site}`, e, null); };
   const l2LastUserText = (b) => { const ms = Array.isArray(b?.messages) ? b.messages : []; for (let i = ms.length - 1; i >= 0; i -= 1) { if (ms[i]?.role === 'user') { const c = ms[i].content; return (typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('') : '').slice(0, 2000); } } return ''; };
-  const l2Plan = (body, res = null) => {
+  const l2Plan = (body, res = null, req = null) => {
     if (!worldFacade) return null;
     try {
       const userText = l2LastUserText(body); const preState = Array.isArray(body?.messages) && body.messages.length ? ['has_messages'] : [];
       const plan = worldFacade.planTurn({ userText, preState, chains: deriveGatewayChains(userText, dataDir), bucket: 'gateway' });
       if (!plan || typeof plan !== 'object') { l2Fail('planTurn.empty', new Error('planTurn returned non-object')); return null; }
       const top = Array.isArray(plan.ranked) ? plan.ranked[0] : null; const action = String(top?.id ?? top?.name ?? top?.chainId ?? 'none').replace(/[^\w.:-]/g, '_').slice(0, 64);
-      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, toolMask: plan.toolMask, ts: new Date().toISOString() }; decision.directive = buildL2Directive(decision);
+      const decision = { action, bucket: String(plan.bucket ?? 'gateway'), domain: String(plan.scenario?.macro?.cynefinDomain ?? 'complicated'), rankedCount: Array.isArray(plan.ranked) ? plan.ranked.length : 0, toolMask: plan.toolMask, ts: new Date().toISOString() }; decision.directive = buildL2Directive(decision); const gv = evaluateGatewayGoodView({ goodViewHub, sessionKey: resolveGatewaySessionKey(req, body), body, dataDir, commit: false }); decision.goodView = gv; if (gv.directive) decision.directive = `${decision.directive}\n${gv.directive}`;
       l2RuntimeHits.planTurn += 1; l2RuntimeHits.lastPlanAt = decision.ts; l2RuntimeHits.lastDecision = decision;
       if (res && !res.headersSent) { try { res.setHeader('x-newtype-l2-plan', `${decision.action};bucket=${decision.bucket};ranked=${decision.rankedCount};domain=${decision.domain}`); } catch (e) { noteFault('proxy.l2.planHeader', e, null); } }
       return decision;
@@ -923,8 +923,8 @@ export function createCageApp({ upstream, dataDir, host = '127.0.0.1', port = 18
           res.end(s);
           return;
         }
-        const l2d = gen ? l2Plan(ctx.body, res) : null; if (l2d && process.env.CAGE_L2_INJECT !== '0' && ctx.cageMode !== 'shadow') { l2d.toolAdvisory = applyL2ToolMask(ctx.body, l2d.toolMask).advisory; } // 仅非 direct_forward、非 anthropic 协议、messages 在、未设 CAGE_L2_INJECT=0 时注入 system 策略；其余路径字节透传
-        if (l2d && l2d.action !== 'gw:direct_forward' && protocol !== 'anthropic' && process.env.CAGE_L2_INJECT !== '0' && Array.isArray(ctx.body.messages) && ctx.cageMode !== 'shadow') { const m0 = ctx.body.messages[0]; ctx.body.messages = m0?.role === 'system' && typeof m0.content === 'string' ? [{ ...m0, content: `${m0.content}\n\n${l2d.directive}` }, ...ctx.body.messages.slice(1)] : [{ role: 'system', content: l2d.directive }, ...ctx.body.messages]; }
+        const l2d = gen ? l2Plan(ctx.body, res, req) : null; if (l2d && process.env.CAGE_L2_INJECT !== '0' && ctx.cageMode !== 'shadow') { l2d.toolAdvisory = applyL2ToolMask(ctx.body, l2d.toolMask).advisory; } // 仅非 direct_forward、非 anthropic 协议、messages 在、未设 CAGE_L2_INJECT=0 时注入 system 策略；其余路径字节透传
+        if (l2d && (l2d.action !== 'gw:direct_forward' || l2d.goodView?.directive) && protocol !== 'anthropic' && process.env.CAGE_L2_INJECT !== '0' && Array.isArray(ctx.body.messages) && ctx.cageMode !== 'shadow') { const m0 = ctx.body.messages[0]; ctx.body.messages = m0?.role === 'system' && typeof m0.content === 'string' ? [{ ...m0, content: `${m0.content}\n\n${l2d.directive}` }, ...ctx.body.messages.slice(1)] : [{ role: 'system', content: l2d.directive }, ...ctx.body.messages]; if (l2d.goodView?.directive) { commitGatewayGoodViewInjection({ sessionKey: l2d.goodView.sessionKey, key: l2d.goodView.commitKey }); l2RuntimeHits.goodViewHits += 1; } }
         out = Buffer.from(JSON.stringify(ctx.body), 'utf8');
       } catch (e) { noteFault('proxy.onRequest', e, null); out = raw; } // Fail-Open 仅指代理自身崩溃时原样转发；状态损坏由行为锁插件切只读，不会走到这里
     }
