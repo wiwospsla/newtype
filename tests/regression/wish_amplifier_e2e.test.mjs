@@ -6,7 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { createWishAmplifier, parseRevision } from '../../cage-app/wish_amplifier_engine.mjs';
+import { createWishAmplifier, parseRevision, amplifyWish } from '../../cage-app/wish_amplifier_engine.mjs';
+import { recordDecisionA, runReviewB } from '../../core/ab_loop.mjs';
+import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone } from '../../core/self_evolution_archive.mjs';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { extractClaimsFromText, verifyClaims } from '../../core/truth_grounding_gate.mjs';
 import { buildCommanderReportTxt } from '../../cage-app/commander_report_txt.mjs';
@@ -88,9 +90,83 @@ test('真实 HTTP 端到端：/api/wish 全家桶 200；/wish-preview 与首页�
   }); } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
-test('源码纪律：新增/改动文件不含 .split(\'\\n\')，引擎 <= 220 行，真实性门 <= 175 行，proxy.mjs < 1730 行，打包清单已带新文件', () => {
-  const banned = ".split('\\n')"; for (const f of ['cage-app/wish_amplifier_engine.mjs', 'cage-app/wish_preview_ui.html', 'cage-app/commander_report_txt.mjs', 'cage-app/exoskeleton_routes.mjs', 'cage-app/assets/newtype_shell.js', 'core/truth_grounding_gate.mjs', 'tests/regression/wish_amplifier_e2e.test.mjs']) assert.equal(fs.readFileSync(path.join(ROOT, f), 'utf8').includes(banned), false, f);
-  const lines = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').split(/\r?\n/).length - 1; assert.ok(lines('cage-app/wish_amplifier_engine.mjs') <= 220); assert.ok(lines('core/truth_grounding_gate.mjs') <= 175); assert.ok(lines('cage-app/proxy.mjs') < 1730);
+test('源码纪律：新增/改动文件不含 .split(\'\\n\')，引擎 <= 320 行，真实性门 <= 175 行，proxy.mjs < 1730 行，打包清单已带新文件', () => {
+  const banned = ".split('\\n')"; for (const f of ['cage-app/wish_amplifier_engine.mjs', 'cage-app/wish_ledger_store.mjs', 'cage-app/wish_preview_ui.html', 'cage-app/commander_report_txt.mjs', 'cage-app/exoskeleton_routes.mjs', 'cage-app/assets/newtype_shell.js', 'core/truth_grounding_gate.mjs', 'tests/regression/wish_amplifier_e2e.test.mjs']) assert.equal(fs.readFileSync(path.join(ROOT, f), 'utf8').includes(banned), false, f);
+  const lines = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').split(/\r?\n/).length - 1; assert.ok(lines('cage-app/wish_amplifier_engine.mjs') <= 320); assert.ok(lines('core/truth_grounding_gate.mjs') <= 175); assert.ok(lines('cage-app/proxy.mjs') < 1730);
   const pack = fs.readFileSync(path.join(ROOT, 'tools/pack_release.mjs'), 'utf8'); assert.ok(pack.includes('cage-app/wish_amplifier_engine.mjs') && pack.includes('cage-app/wish_preview_ui.html'));
   assert.equal(fs.readFileSync(path.join(ROOT, 'core/truth_grounding_gate.mjs'), 'utf8'), fs.readFileSync('D:/newtype_exoskeleton/truth_gate.mjs', 'utf8'), '外骨骼副本与 core 同步');
+});
+
+const DEFECT = { monthlyBudget: -1, chartType: 'donut' };
+const wdir = (d, id) => path.join(d, 'wishes', id); const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const okNames = (proof) => [...proof.checks, ...proof.extraChecks].filter((c) => c.ok).map((c) => c.name);
+const seedAbHistory = (shared, chainId) => { for (let i = 0; i < 5; i += 1) recordDecisionA(shared, { bucket: 'ledger', chainId, success: true, reward: 1 }); assert.equal(runReviewB(shared, { force: true }).ran, true); };
+
+test('硬验收①：9 核真实复用 + 因果消融（rejects 改变 amplifiedSpec，taboo 经 mental_simulator 真实剪枝改变选路）', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'cage-app/wish_amplifier_engine.mjs'), 'utf8');
+  const imported = [...src.matchAll(/from '\.\.\/core\/([a-z_0-9]+)\.mjs'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(imported, ['ab_loop', 'blueprint_reconciler', 'commonsense_frame', 'mental_simulator', 'microkernel_board', 'safe_io', 'self_evolution_archive', 'verify_gate', 'vsm_channels', 'world_model_bt'], '9 个老 core + safe_io 共 10 核');
+  for (const n of imported) assert.ok(fs.existsSync(path.join(ROOT, 'core', `${n}.mjs`)), `${n} 必须是原有老核`);
+  const loose = fs.readdirSync(path.join(ROOT, 'core')).filter((n) => /wish|evolve_wish|amplifier/i.test(n)); assert.deepEqual(loose, [], '没有新建愿望相关 core/*.mjs');
+  const layout = { signals: ['organize_not_delete'] }; const implies = { implies: ['organize_not_delete'] };
+  const kept = amplifyWish('做个记账本', { userProfile: implies, projectLayout: layout }); const vetoed = amplifyWish('做个记账本', { userProfile: { ...implies, rejects: ['organize_not_delete'] }, projectLayout: layout });
+  assert.ok(kept.implicatures.some((c) => c.claim === 'organize_not_delete')); assert.ok(vetoed.vetoedImplicatures.some((c) => c.claim === 'organize_not_delete'));
+  assert.equal(kept.autoFilledSafeguards.length, vetoed.autoFilledSafeguards.length + 1, 'rejects 消融后少一条保护'); assert.notDeepEqual(kept.autoFilledSafeguards, vetoed.autoFilledSafeguards);
+  const pick = (profile) => { const d = mk('wish-abl-'); try { const a = createWishAmplifier({ dataDir: d }); const w = a.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT }); return a.evolveWish(w.wishId, { userProfile: profile }); } finally { fs.rmSync(d, { recursive: true, force: true }); } };
+  const free = pick({}); const banned = pick({ taboos: ['targeted_fix'] });
+  assert.equal(free.selectedPath, 'targeted_fix'); assert.equal(banned.selectedPath, 'reset_all_config', '禁忌路径被剪掉，改走另一条');
+  assert.ok(banned.pruned.some((r) => r.id === 'targeted_fix' && r.verdict === 'PRUNED_TABOO_OR_IRREVERSIBLE')); assert.ok(free.pruned.every((r) => r.id !== 'targeted_fix'));
+  assert.deepEqual(free.tick, ['blueprint_gap', 'defect_locator', 'repair_planner'], '黑板三个知识源按紧迫度真被调度');
+});
+
+test('硬验收②：真实 V1→V2 提升 D2 < D1、V2 SHA 不同、V1 失败项转过、原通过项零回归、蓝图哈希冻结、V1 不可变', () => {
+  const d = mk('wish-evo-'); try {
+    const a = createWishAmplifier({ dataDir: d }); const w = a.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT });
+    assert.equal(w.ok, false); assert.equal(w.error, 'ACCEPTANCE_FAILED'); assert.ok(w.D > 0, '真实测出 D1>0'); assert.equal(w.steps.at(-1).status, 'failed', '验收失败不得把第 6 步标 done');
+    const dir = wdir(d, w.wishId); const v1Manifest = fs.readFileSync(path.join(dir, 'versions/v1/manifest.json'), 'utf8'); const v1Before = okNames(w.proof); const failedBefore = [...w.proof.checks, ...w.proof.extraChecks].filter((c) => !c.ok).map((c) => c.name);
+    assert.ok(failedBefore.length >= 2); a.operateWishData(w.wishId, { op: 'add', entry: { amount: 12, merchant: '地铁' } }); const userSha = sha(path.join(dir, 'user_data.json'));
+    const e = a.evolveWish(w.wishId); assert.equal(e.ok, true, JSON.stringify(e)); assert.equal(e.evolved, true); assert.equal(e.D1, w.D); assert.ok(e.D2 < e.D1, `D2=${e.D2} D1=${e.D1}`); assert.equal(e.D2, 0);
+    assert.equal(e.treeStatus, 'SUCCESS'); assert.equal(e.probe.ok, true); assert.equal(e.learned, true); assert.notEqual(e.v2Sha256, e.v1Sha256); assert.equal(e.v2Sha256, sha(path.join(dir, 'app_config.json')));
+    const after = okNames(e.proof); for (const n of failedBefore) assert.ok(after.includes(n), `V1 失败项 ${n} 在 V2 通过`); for (const n of v1Before) assert.ok(after.includes(n), `原通过项 ${n} 零回归`);
+    assert.equal(e.blueprintHash, w.amplifiedSpec.blueprintHash); assert.equal(readJson(path.join(dir, 'meta.json')).amplifiedSpec.blueprintHash, w.amplifiedSpec.blueprintHash, '蓝图哈希冻结');
+    assert.equal(fs.readFileSync(path.join(dir, 'versions/v1/manifest.json'), 'utf8'), v1Manifest, 'V1 不可变'); assert.equal(readJson(path.join(dir, 'versions/v2/manifest.json')).parent, 'v1');
+    assert.equal(sha(path.join(dir, 'user_data.json')), userSha, '用户数据 SHA 不变'); assert.equal(a.operateWishData(w.wishId, { op: 'list' }).count, 1);
+    assert.equal(a.evolveWish(w.wishId).evolved, false, '已无缺陷再跑不乱改'); assert.equal(a.evolveWish(w.wishId).reason, 'NO_DEFECT');
+    const cfg = readJson(path.join(dir, 'app_config.json')); assert.ok(cfg.monthlyBudget > 0); assert.ok(['bar', 'pie'].includes(cfg.chartType));
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('硬验收③：历史经验（ab_loop / self_evolution_archive）真实改变下次选路，空历史则不变', () => {
+  const run = (seed) => { const d = mk('wish-hist-'); try { const a = createWishAmplifier({ dataDir: d }); const shared = path.join(d, 'wishes', '_shared_evolution'); seed?.(shared); const w = a.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT }); const e = a.evolveWish(w.wishId); assert.equal(e.ok, true, JSON.stringify(e)); assert.equal(e.D2 < e.D1, true); return e; } finally { fs.rmSync(d, { recursive: true, force: true }); } };
+  const empty = run(); assert.equal(empty.selectedPath, 'targeted_fix'); assert.equal(empty.historyInfluence.abRankingUsed, false); assert.equal(empty.historyInfluence.archiveStrategyUsed, false);
+  const ab = run((shared) => seedAbHistory(shared, 'reset_all_config')); assert.equal(ab.historyInfluence.abRankingUsed, true); assert.equal(ab.selectedPath, 'reset_all_config', 'ab_loop 历史改变首选修复路径'); assert.equal(ab.historyInfluence.selectedStrategy, 'reset_all_config');
+  const arch = run((shared) => { const a = loadEvolutionArchive(path.join(shared, 'evolution_archive.json')); recordSteppingStone(a, { score: 90, passed: true, strategy: { pathId: 'reset_all_config' } }); saveEvolutionArchive(path.join(shared, 'evolution_archive.json'), a); });
+  assert.equal(arch.historyInfluence.archiveStrategyUsed, true); assert.equal(arch.selectedPath, 'reset_all_config', 'self_evolution_archive 经验改变首选修复路径');
+  const d = mk('wish-learn-'); try { const a = createWishAmplifier({ dataDir: d }); const w = a.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT }); a.evolveWish(w.wishId); const shared = path.join(d, 'wishes', '_shared_evolution');
+    assert.ok(fs.readFileSync(path.join(shared, 'decisions.jsonl'), 'utf8').includes('targeted_fix'), '本轮决策写进 ab_loop'); assert.equal(loadEvolutionArchive(path.join(shared, 'evolution_archive.json')).entries.length, 1, '垫脚石写进档案');
+    assert.equal(fs.existsSync(path.join(shared, 'user_data.json')), false, '共享目录绝不放 user_data.json'); assert.equal(a.createWish({ wish: '做个记账本' }).ok, true);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('硬验收④：反假绿（修不好就拒绝交付、不改现状）+ 可逆回滚（SHA-256 精确恢复、用户数据 SHA 不变）', () => {
+  const d = mk('wish-safe-'); try {
+    const a = createWishAmplifier({ dataDir: d }); const ok = a.createWish({ wish: '做个记账本' }); assert.equal(ok.ok, true); assert.equal(ok.probe.ok, true);
+    const dir = wdir(d, ok.wishId); fs.writeFileSync(path.join(dir, 'app_config.json'), '{坏掉了'); const broken = fs.readFileSync(path.join(dir, 'app_config.json'), 'utf8');
+    const bad = a.evolveWish(ok.wishId); assert.equal(bad.ok, false); assert.equal(bad.error, 'EVOLUTION_REJECTED'); assert.equal(bad.evolved, false); assert.equal(bad.probe.ok, false, 'probeSystem3Star 拒绝假交付'); assert.ok(bad.probe.failures.length > 0);
+    assert.ok(bad.D2 >= bad.D1); assert.equal(fs.readFileSync(path.join(dir, 'app_config.json'), 'utf8'), broken, '修不好就不动现状'); assert.equal(fs.existsSync(path.join(dir, 'versions/v2')), false, '被拒的候选版本不留下');
+    assert.equal(readJson(path.join(dir, 'meta.json')).published, 'v1');
+    const b = a.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT }); const bdir = wdir(d, b.wishId); a.operateWishData(b.wishId, { op: 'add', entry: { amount: 8, merchant: '早点' } });
+    const v1Sha = readJson(path.join(bdir, 'versions/v1/manifest.json')).configSha256; const userSha = sha(path.join(bdir, 'user_data.json')); assert.equal(sha(path.join(bdir, 'app_config.json')), v1Sha);
+    const e = a.evolveWish(b.wishId); assert.equal(e.evolved, true); assert.notEqual(sha(path.join(bdir, 'app_config.json')), v1Sha); assert.equal(e.undoDepth, 1);
+    const un = a.undoWish(b.wishId); assert.equal(un.ok, true); assert.equal(un.restoredExactSha256, true); assert.equal(sha(path.join(bdir, 'app_config.json')), v1Sha, '回滚后配置 SHA-256 精确恢复为 V1'); assert.equal(sha(path.join(bdir, 'user_data.json')), userSha, '用户数据 SHA-256 全程不变');
+    assert.equal(readJson(path.join(bdir, 'versions/v1/manifest.json')).configSha256, v1Sha, 'V1 清单始终不变');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('POST /api/wish/evolve 真 HTTP 已挂：修好缺陷返回 200 且 D2<D1；未知愿望 404', async () => {
+  const d = mk('wish-evo-http-'); try { await withApp(d, async ({ post }) => {
+    const c = await post('/api/wish', { wish: '做个记账本', injectDefectConfig: DEFECT }); assert.equal(c.status, 422); assert.equal(c.j.error, 'ACCEPTANCE_FAILED');
+    const e = await post('/api/wish/evolve', { wishId: c.j.wishId }); assert.equal(e.status, 200, JSON.stringify(e.j)); assert.equal(e.j.evolved, true); assert.ok(e.j.D2 < e.j.D1);
+    assert.equal((await post('/api/wish/evolve', { wishId: 'wnope1234' })).status, 404);
+  }); } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

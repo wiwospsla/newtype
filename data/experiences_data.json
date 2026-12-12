@@ -35109,5 +35109,437 @@
     "contentHash": "936fd1c257dd",
     "schemaVersion": 1,
     "ts": "2026-12-12T17:31:00.199Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：67:export function evaluateAlgedonic(_o = {}) { const { redlineHit = false, oscillationUnresolved = false, auditFailed = false, con",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "646cdec85a56",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:03:42.888Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!winner || typeof winner !== 'object' || !arr(winner.steps).length) return { ok: false, error: 'NO_WINNER', tree: null };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fb8b99f57e29",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:03:47.507Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：const wishPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c4f9ed39115a",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:05:13.171Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：SyntaxError: Identifier 'sha256' has already been declared",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "14308b34ca92",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:05:35.806Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：false ACCEPTANCE_FAILED 0.08333333333333333 [ 'TEST_FAILED' ] failed",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9d647bcec234",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:06:09.473Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 硬验收②：真实 V1→V2 提升 D2 < D1、V2 SHA 不同、V1 失败项转过、原通过项零回归、蓝图哈希冻结、V1 不可变 (420.8211ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e3e4d4ec2930",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:07:08.444Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：122 test('硬验收②：真实 V1→V2 提升 D2 < D1、V2 SHA 不同、V1 失败项转过、原通过项零回归、蓝图哈希冻结、V1 不可变', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f746485b4f19",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:08:59.199Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/wish_amplifier_engine.mjs:146: const targeted = failed.map((k) => HANDLER_FOR[k]).filter(Boolean); const best = hist.focus",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "75fba0e1b6c9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:09:25.569Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：77 rec(extraChecks, 'storage_separation', 'property', '属性测试：任意金额记账要么拒绝要么精确入账', pr.ok, pr.ok ? `${pr.trials} 组输入` : `第 ${pr.failedAt",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "aa66427a461b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:24:42.017Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('硬验收②：真实 V1→V2 提升 D2 < D1、V2 SHA 不同、V1 失败项转过、原通过项零回归、蓝图哈希冻结、V1 不可变', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bf89ff73fce3",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:24:51.429Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：180: const arch = hist.arch; recordSteppingStone(arch, { score, passed: improved, rootCauses: failed, strategy: { pathId: winnerId ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bfdfccf4dfc7",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:25:42.430Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 验收②真自由计算：首选失败自动切备选并复验；全部无解诚实 ABSTAIN_NO_SOLUTION；验收预算不可被挪用 (4.0727ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9e5995135fb7",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:29:07.916Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!cap || typeof cap.id !== 'string' || !cap.id || typeof cap.run !== 'function') return { ok: false, error: 'BAD_CAPABILITY' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8854063f779c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:35:43.971Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('验收②真自由计算：首选失败自动切备选并复验；全部无解诚实 ABSTAIN_NO_SOLUTION；验收预算不可被挪用', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "53b8987e4d5e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:35:54.597Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (caps.has(cap.id)) return { ok: false, error: 'DUPLICATE_CAPABILITY' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "5a37945e38d2",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:40:30.684Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：366: catch (err) { collector.record({ ...base, status: 'bad', durMs: Date.now() - t0, error: err }); throw err; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "42874473de47",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:47:38.073Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：121: if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query', 'messyText', 'task'])) return",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7ca153180bb7",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T18:57:15.234Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：critic: { name: '独立反方', framework: 'FMEA/反证', focus: ['反例', '遗漏', '隐含假设', '防迎合滑跪'], deps: ['反例清单', '被忽略的失败模式'], pain: ['隐含假设未被点名', ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bb2954826c8d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:01:13.973Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：100:122 if (!space.goal.trim()) return { ...out, ok: false, error:",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a355c2848d7b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:05:57.442Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：68: if (!['overlay', 'collide', 'switch', 'expand'].includes(op)) return { ...out, ok: false, error: 'UNKNOWN_OP', finalStatus: 'BL",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c4ca29a49298",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:10:00.228Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!space.goal.trim()) return { ...out, ok: false, error: 'EMPTY_GOAL', reason: 'EMPTY_GOAL', finalStatus: 'BLOCKED' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ecbc1ad0dd04",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:10:18.694Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：tests/regression/compute_space_hub.test.mjs:39:test('验收③真复合隔离：撤销前提后下游结论 invalidated，独立前提不受影响，失败分支不污染主产物', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bb7c66c75d9e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:10:22.210Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：44 critic: { name: '独立反方', framework: 'FMEA/反证', focus: ['反例', '遗漏', '隐含假设', '防迎合滑跪'], deps: ['反例清单', '被忽略的失败模式'], pain: ['隐含假设未被点名",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "863d896c8664",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:14:43.612Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：27 test('验收②真自由计算：首选失败自动切备选并复验；全部无解诚实 ABSTAIN_NO_SOLUTION；验收预算不可被挪用', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ee03dd478153",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T19:20:57.455Z"
   }
 ]

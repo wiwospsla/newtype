@@ -29,7 +29,7 @@
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
 // GET /api/reports/commander/latest.txt · GET /api/reports/commander?runId=  统御官阶段汇报 TXT（text/plain；无历史时现场实时生成，绝不 404 空手；路由表只做精确匹配，指定 runId 用查询参数）
-// POST /api/wish · GET /api/wish/list · GET /api/wish?id= · POST /api/wish/revise|undo|data · GET /api/wish/proof?id= · GET /wish-preview  许愿式编程放大器（真实落盘的独立账本应用；改界面/撤销/记账/CSV 去重导入；专属汇报不串台）
+// POST /api/wish · GET /api/wish/list · GET /api/wish?id= · POST /api/wish/revise|undo|data|evolve · GET /api/wish/proof?id= · GET /wish-preview  许愿式编程放大器（真实落盘的独立账本应用；改界面/撤销/记账/CSV 去重导入；专属汇报不串台）
 // GET /vroid-preview · POST /api/vroid/action  VRoid/VRM 真子进程适配器（open/snapshot/setParameter/setLayer/exportVRM/restore/inspect/detach；nativeVroidGuiEdit 诚实标 UNAVAILABLE）
 // GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
 // POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
@@ -64,6 +64,7 @@ import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import { createVroidController } from './vroid_action_engine.mjs';
 import { createWishAmplifier } from './wish_amplifier_engine.mjs';
+import { createComputeSpaceHub } from './compute_space_hub.mjs';
 import { freezeUserSpec, evaluateCoverageMatrix } from '../core/spec_alignment_loop.mjs';
 import path from 'node:path';
 import { createAutonomyState, recordCultivationStep, createEvolutionStore, recordSelfGrowth, recordAdaptationCandidate, approveAdaptation, createEventEnvelope, selectTaskLeader, EVOLUTION_MODES } from '../core/growth_and_adaptation.mjs';
@@ -139,18 +140,22 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const commander = createVirtualCommander({ rootDir: REPO_ROOT, dataDir, collector });
   const cmdPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; const r = await fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {}); return { status: r.ok === false ? (r.error === 'CORRUPT_COMMANDER_STORE' ? 500 : 400) : 200, body: r }; } });
   const vroid = createVroidController({ dataDir }); const vroidRoute = cmdPost('/api/vroid/action', (v) => vroid.action(v));
-  const wishes = createWishAmplifier({ dataDir, collector });
+  const wishes = createWishAmplifier({ dataDir, collector }); const hub = createComputeSpaceHub({ rootDir: REPO_ROOT, dataDir });
   const wishIdOf = (ctx) => String(ctx?.url?.searchParams?.get('id') ?? '').slice(0, 40);
   const wishOut = (r) => ({ status: r.ok === false ? (r.status ?? 400) : 200, body: r });
   const wishPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; return wishOut(fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {})); } });
   const routes = [
-    wishPost('/api/wish', (v) => wishes.createWish({ wish: v.wish })),
+    wishPost('/api/wish', (v) => wishes.createWish({ wish: v.wish, userProfile: v.userProfile, projectLayout: v.projectLayout, injectDefectConfig: v.injectDefectConfig })),
+    wishPost('/api/wish/evolve', (v) => wishes.evolveWish(v.wishId, { injectDefectConfig: v.injectDefectConfig, userProfile: v.userProfile })),
     wishPost('/api/wish/revise', (v) => wishes.reviseWish(v.wishId, { instruction: v.instruction })),
     wishPost('/api/wish/undo', (v) => wishes.undoWish(v.wishId)),
     wishPost('/api/wish/data', (v) => wishes.operateWishData(v.wishId, v)),
     { method: 'GET', path: '/api/wish/list', auth: 'public', handler: () => ({ body: wishes.listWishes() }) },
     { method: 'GET', path: '/api/wish', auth: 'public', handler: (ctx) => wishOut(wishes.getWish(wishIdOf(ctx))) },
     { method: 'GET', path: '/api/wish/proof', auth: 'public', handler: (ctx) => { const id = wishIdOf(ctx); const g = wishes.getWish(id); return g.ok ? { text: wishes.buildWishReportTxt(id), contentType: 'text/plain; charset=utf-8' } : { status: g.status ?? 404, body: g }; } },
+    { method: 'GET', path: '/api/compute-space/catalog', auth: 'public', handler: () => ({ body: { ...hub.catalog(), readOnly: true } }) },
+    post('/api/compute-space/role-space', (v) => { if (JSON.stringify(v ?? {}).length > MAX_INPUT_CHARS) throw new Error('INPUT_TOO_LARGE'); if (!String(v.goal ?? '').trim()) throw new Error('缺 goal'); return hub.runRoleSpace({ goal: v.goal, op: v.op, focusPoint: v.focusPoint, roles: v.roles, evidence: v.evidence, artifact: v.artifact, budget: v.budget, teamSize: v.teamSize, deadlineDays: v.deadlineDays }); }),
+    post('/api/compute-space/run',(v) => { const task = String(v.task ?? '').trim(); if (!task) throw new Error('缺 task'); const space = hub.openWorkspace({ task, budget: { steps: 24 } }); const chain = hub.runChain(String(v.chainId ?? 'B_BUILD_VERIFY'), space); if (!chain.ok) throw new Error(chain.error); const gap = v.gap && typeof v.gap === 'object' ? { kind: String(v.gap.kind ?? '') } : null; const scratch = gap ? hub.expandScratch(gap, space, { failPrimary: v.failPrimary === true }) : null; return { spaceId: space.id, chain, scratch, calledCores: [...chain.called, ...(scratch?.called ?? [])], branchTrace: space.branches, receipts: space.receipts, budget: space.budget, committed: space.committed }; }),
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
     { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => cached('web', () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; }) },

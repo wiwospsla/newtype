@@ -8,7 +8,7 @@ import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
 import { dispatchFromAnyPoint } from '../../cage-app/web_body_dispatch.mjs';
 import { probeModuleBoundaries } from '../../tools/shishan_scanner.mjs';
-import { THINKING_CAPABILITIES, diagnoseThinkingErrors, generateStructuredInsights, thinkStep } from '../../core/human_thinking_atlas.mjs';
+import { runMetaphysicalChain, THINKING_CAPABILITIES, diagnoseThinkingErrors, generateStructuredInsights, thinkStep } from '../../core/human_thinking_atlas.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 const mk = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -81,4 +81,42 @@ test('真实 HTTP POST /api/thinking/atlas 返回 200 + 账本 + 候选；dispat
     assert.equal(typeof r.thinkingAtlas.narrowedProblem, 'boolean');
     if (r.plan?.source === 'deepseek_cage') assert.ok(sent.includes('narrowedProblem') || sent.includes('expandPlan') || sent.includes('规律') || sent.length > 0);
   } finally { delete process.env.DEEPSEEK_API_KEY; await app.stop?.(); up.close(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('P0-2 反证后真重算：有存活前提+求解器产出 revisedConclusions+recomputeDiff；无法重算必 NEEDS_RECOMPUTE 且 recomputed=false', () => {
+  const base = { thesis: 't', premises: [{ id: 'P1', claim: '预算够' }, { id: 'P2', claim: '可回滚' }], evidence: [{ evidenceRef: 'bill.log:9', supports: false, targetId: 'P1' }, { evidenceRef: 'rb.log:1', supports: true, targetId: 'P2' }] };
+  const concl = (extra) => [{ id: 'C1', claim: '按全量方案交付', dependsOn: ['P1'], ...extra }, { id: 'C2', claim: '独立结论', dependsOn: ['P2'] }];
+  const viaFn = runMetaphysicalChain({ ...base, conclusions: concl({ recomputeFn: ({ survivingPremises, falsified }) => `降级交付，仅依赖 ${survivingPremises.join(',')}，已排除 ${falsified.join(',')}` }) });
+  assert.deepEqual(viaFn.falsified, ['P1']); assert.deepEqual(viaFn.survivingPremises, ['P2']); assert.deepEqual(viaFn.survivingConclusions, ['C2']);
+  assert.equal(viaFn.recomputed, true); assert.equal(viaFn.recomputeStatus, 'RECOMPUTED'); assert.equal(viaFn.revisedConclusions.length, 1); assert.equal(viaFn.revisedConclusions[0].claim, '降级交付，仅依赖 P2，已排除 P1'); assert.deepEqual(viaFn.revisedConclusions[0].basedOn, ['P2']);
+  assert.deepEqual(viaFn.recomputeDiff, { before: [{ id: 'C1', claim: '按全量方案交付' }], after: [{ id: 'C1', claim: '降级交付，仅依赖 P2，已排除 P1' }], changed: true });
+  const viaFallback = runMetaphysicalChain({ ...base, conclusions: concl({ fallbackClaim: '分期交付' }) }); assert.equal(viaFallback.recomputed, false, '静态回退不得冒充真重算'); assert.equal(viaFallback.recomputeStatus, 'FALLBACK_APPLIED'); assert.equal(viaFallback.recomputeDiff.after[0].claim, '分期交付'); assert.equal(viaFallback.recomputeDiff.changed, true);
+  const same = runMetaphysicalChain({ ...base, conclusions: concl({ fallbackClaim: '按全量方案交付' }) }); assert.equal(same.recomputeDiff.changed, false, '重算结果与原结论相同则 changed=false');
+  for (const [name, input] of [['无求解器无兜底', { ...base, conclusions: concl({}) }], ['求解器抛错', { ...base, conclusions: concl({ recomputeFn: () => { throw new Error('x'); } }) }], ['求解器返回空', { ...base, conclusions: concl({ recomputeFn: () => '' }) }], ['无存活前提', { ...base, premises: [base.premises[0]], conclusions: concl({ fallbackClaim: '分期交付' }) }]]) {
+    const r = runMetaphysicalChain(input); assert.equal(r.recomputed, false, name); assert.equal(r.recomputeStatus, 'NEEDS_RECOMPUTE', name); assert.deepEqual(r.revisedConclusions, [], name); assert.equal(r.recomputeDiff, null, name); assert.ok(r.needsRecompute.includes('C1'), name); assert.equal(r.verdict, 'PREMISE_FALSIFIED', name);
+  }
+  const clean = runMetaphysicalChain({ thesis: 't', premises: [{ id: 'P2' }], evidence: [base.evidence[1]], conclusions: [{ id: 'C2', dependsOn: ['P2'] }] }); assert.equal(clean.recomputed, false); assert.equal(clean.recomputeStatus, 'NOT_REQUIRED'); assert.equal(clean.recomputeDiff, null);
+});
+
+test('二次复审 P0-2：recomputeStatus 三态严格分离，静态回退不冒充重算，依据只取已实证前提', () => {
+  const ev = [{ evidenceRef: 'bill.log:9', supports: false, targetId: 'P1' }, { evidenceRef: 'rb.log:1', supports: true, targetId: 'P2' }];
+  const base = { thesis: 't', premises: [{ id: 'P1', claim: '预算够' }, { id: 'P2', claim: '可回滚' }], evidence: ev };
+  const concl = (extra, id = 'C1') => [{ id, claim: '全量交付', dependsOn: ['P1'], ...extra }];
+  let calls = 0; const seen = [];
+  const real = runMetaphysicalChain({ ...base, conclusions: concl({ recomputeFn: (x) => { calls += 1; seen.push(x); return '降级交付'; } }) });
+  assert.equal(calls, 1, '求解器真被执行'); assert.equal(real.recomputed, true); assert.equal(real.recomputeStatus, 'RECOMPUTED'); assert.equal(real.revisedConclusions[0].recomputeStatus, 'RECOMPUTED'); assert.equal(real.revisedConclusions[0].recomputed, true);
+  const fb = runMetaphysicalChain({ ...base, conclusions: concl({ fallbackClaim: '分期交付' }) });
+  assert.equal(fb.recomputed, false); assert.equal(fb.recomputeStatus, 'FALLBACK_APPLIED'); assert.equal(fb.revisedConclusions[0].claim, '分期交付'); assert.equal(fb.revisedConclusions[0].recomputed, false); assert.equal(fb.revisedConclusions[0].recomputeStatus, 'FALLBACK_APPLIED'); assert.deepEqual(fb.needsRecompute, []); assert.ok(fb.actionableShift.includes('FALLBACK_APPLIED'));
+  for (const [name, fn] of [['求解器返回空', () => ''], ['求解器抛错', () => { throw new Error('x'); }]]) { const r = runMetaphysicalChain({ ...base, conclusions: concl({ recomputeFn: fn, fallbackClaim: '分期交付' }) }); assert.equal(r.recomputed, false, name); assert.equal(r.recomputeStatus, 'FALLBACK_APPLIED', `${name}：没产出就只能算回退`); }
+  const mixed = runMetaphysicalChain({ ...base, conclusions: [...concl({ recomputeFn: () => 'A' }), ...concl({ fallbackClaim: 'B' }, 'C3')] }); assert.equal(mixed.recomputeStatus, 'FALLBACK_APPLIED'); assert.equal(mixed.recomputed, false, '只要有一条是静态回退，整体不得标 recomputed');
+  const part = runMetaphysicalChain({ ...base, conclusions: [...concl({ recomputeFn: () => 'A' }), ...concl({}, 'C3')] }); assert.equal(part.recomputeStatus, 'NEEDS_RECOMPUTE'); assert.deepEqual(part.needsRecompute, ['C3']);
+  assert.equal(runMetaphysicalChain({ thesis: 't', premises: [{ id: 'P2' }], evidence: [ev[1]], conclusions: [{ id: 'C2', dependsOn: ['P2'] }] }).recomputeStatus, 'NOT_REQUIRED');
+  // 依据只取已实证支持的前提：P3 存活但无实证 → openPremises，不得进入 basedOn / 求解器入参
+  seen.length = 0; const open = runMetaphysicalChain({ thesis: 't', premises: [...base.premises, { id: 'P3', claim: '用户会买单' }], evidence: ev, conclusions: concl({ recomputeFn: (x) => { seen.push(x); return '降级交付'; } }) });
+  assert.deepEqual(open.survivingPremises, ['P2', 'P3']); assert.deepEqual(open.verifiedSurvivingPremises, ['P2']); assert.deepEqual(open.openPremises, ['P3']); assert.deepEqual(open.revisedConclusions[0].basedOn, ['P2']); assert.deepEqual(open.revisedConclusions[0].openPremises, ['P3']);
+  assert.deepEqual(seen[0].survivingPremises, ['P2']); assert.deepEqual(seen[0].verifiedSurvivingPremises, ['P2']); assert.deepEqual(seen[0].openPremises, ['P3']);
+  // 存活前提全是未证的：求解器不得被调用，回退也不得套用
+  let called = 0; const onlyOpen = runMetaphysicalChain({ thesis: 't', premises: [base.premises[0], { id: 'P3', claim: '用户会买单' }], evidence: [ev[0]], conclusions: concl({ recomputeFn: () => { called += 1; return 'X'; }, fallbackClaim: '分期交付' }) });
+  assert.equal(called, 0); assert.equal(onlyOpen.recomputeStatus, 'NEEDS_RECOMPUTE'); assert.equal(onlyOpen.recomputed, false); assert.deepEqual(onlyOpen.revisedConclusions, []); assert.deepEqual(onlyOpen.verifiedSurvivingPremises, []); assert.deepEqual(onlyOpen.openPremises, ['P3']);
+  const src = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', 'core/human_thinking_atlas.mjs'), 'utf8'); assert.equal(src, fs.readFileSync('D:\\newtype_exoskeleton\\thinking_atlas.mjs', 'utf8'), '外骨骼副本同步');
 });
