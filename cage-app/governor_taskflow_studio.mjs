@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeJsonAtomic } from '../core/safe_io.mjs';
+import { extractClaimsFromText, verifyClaims } from '../core/truth_grounding_gate.mjs';
+import { gatherContext } from './smart_context_engine.mjs';
 
 export const MODES = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export const ROLES = ['架构统筹', '代码实现', 'UI设计', '独立审查', '人工拍板'];
@@ -278,20 +280,33 @@ function buildContext(b) {
   if (hasG) parts.push(`【统御官契约约束】${jstr({ mode: gt.mode, contract: gt.contract, outputs: gt.outputs }, 900)}`);
   const ta = c.thinkingAudit; const hasT = !!ta && typeof ta === 'object';
   if (hasT) parts.push(`【思维自省盲区提示】${jstr(ta, 600)}`);
+  const sc = c.smartContext; const hasS = !!sc && Array.isArray(sc.repoMap);
+  if (hasS) parts.push(`【任务个性化 Repo Map（真实读取，方案里的文件/路由必须来自这里或明确标注为新增）】${sc.repoMap.slice(0, 10).map((r) => r.id).join('、')}${sc.gaps?.length ? '；缺口：' + sc.gaps.map((g) => g.code).join('、') : ''}`);
   const m = c.activeModel; const modelResolved = typeof m === 'string' ? m : (m?.model ?? m?.id ?? null);
-  return { text: parts.length ? `\n\n以下是系统已真实算出的上下文，方案必须遵守：\n${parts.join('\n')}` : '', applied: { hasActivitySpace: hasA, hasGovernorTranslation: hasG, hasThinkingAudit: hasT, modelResolved: modelResolved ? String(modelResolved) : null } };
+  return { text: parts.length ? `\n\n以下是系统已真实算出的上下文，方案必须遵守：\n${parts.join('\n')}` : '', applied: { hasActivitySpace: hasA, hasGovernorTranslation: hasG, hasThinkingAudit: hasT, hasSmartContext: hasS, modelResolved: modelResolved ? String(modelResolved) : null } };
 }
 function finishPlan(tree, { view, mode }) {
   const ex = exportPlanTxt(tree, { view, mode, includeProjectAnnotations: true });
   let nodeCount = 0; let focusCount = 0; let breakpointCount = 0; walkAll(tree, (n) => { nodeCount += 1; if (n.priority === 'focus') focusCount += 1; if (n.breakpoint) breakpointCount += 1; });
   return { planTxt: ex.text, nodeCount, focusCount, breakpointCount };
 }
+/** 真实性接地：用宿主真读的世界快照核对 LLM 方案里的文件/路由/依赖/外部能力声明；有问题就在 planTxt 顶部插人话警示条（绝不静默放行）。 */
+function truthGateOf(text, rootDir, contextBundle) {
+  if (!rootDir) return null;
+  try {
+    const sc = contextBundle?.smartContext?.worldSnapshot ? contextBundle.smartContext : gatherContext({ task: text, rootDir, tokenBudget: 1500 });
+    const world = { ...sc.worldSnapshot, nowMs: Date.now(), allowedExt: ['.mjs', '.json', '.html', '.css', '.md', '.txt', '.cmd', '.yaml'], toolReceipts: sc.toolReceipts };
+    const g = verifyClaims(extractClaimsFromText(text), world, {});
+    return { status: g.status, violations: g.violations, missingEvidence: g.missingEvidence, requiredProbes: g.requiredProbes, checkedCount: g.checkedCount, summary: g.summary };
+  } catch (e) { return { status: 'ABSTAIN_NEED_REAL_PROBE', violations: [], missingEvidence: [{ kind: 'gate', value: 'internal', reason: String(e?.message ?? e).slice(0, 120) }], requiredProbes: [], checkedCount: 0, summary: '真实性门自身出错，方案未经核对' }; }
+}
+const truthBanner = (g) => (g && g.status !== 'PASS' && g.status !== 'NOT_APPLICABLE' ? `【真实性警示】${g.status === 'CONTRADICTED' ? '方案里有与真实仓库/红线矛盾的内容，不要当成既定事实：' : '方案里有未经宿主回执证实的外部能力声明，需先真实探测：'}${g.summary}\n\n` : '');
 export async function generatePlanViaCage({ prompt, mode = 'all', model = 'deepseek-chat', upstream = '', apiKey = '', view = 'plain', rootDir = '', fetchImpl = globalThis.fetch, timeoutMs = 45000, contextBundle = null } = {}) {
   const ask = String(prompt ?? '').trim(); if (!ask) return { ok: false, error: 'EMPTY_PROMPT' };
   const viewOk = view === 'tech' ? 'tech' : 'plain'; const t0 = Date.now(); const ctx = buildContext(contextBundle); const contextApplied = ctx.applied;
   const pre = parseTxtToFractalTree(ask, { mode, rootDir: rootDir || undefined }); if (!pre.ok) return { ok: false, error: pre.error, contextApplied };
   const preNodes = []; walkAll(pre.tree, (n) => preNodes.push(n));
-  const fallback = (llmError) => ({ ok: true, source: 'local_fallback', contextApplied, llmError: String(llmError || 'UNKNOWN').slice(0, 300), model, mode, ms: Date.now() - t0, usage: null, rawPlan: '', tree: pre.tree, ...(() => { const f = finishPlan(pre.tree, { view: viewOk, mode }); return { ...f, text: f.planTxt }; })() });
+  const fallback = (llmError) => ({ ok: true, source: 'local_fallback', contextApplied, truthGate: rootDir ? { status: 'NOT_APPLICABLE', violations: [], missingEvidence: [], requiredProbes: [], checkedCount: 0, summary: '本地回退没有 LLM 文本，无需核对' } : null, llmError: String(llmError || 'UNKNOWN').slice(0, 300), model, mode, ms: Date.now() - t0, usage: null, rawPlan: '', tree: pre.tree, ...(() => { const f = finishPlan(pre.tree, { view: viewOk, mode }); return { ...f, text: f.planTxt }; })() });
   const key = String(apiKey || process.env.DEEPSEEK_API_KEY || readCredentialKey('DEEPSEEK_API_KEY') || '').trim();
   if (!key) return fallback('NO_API_KEY：未找到 DEEPSEEK_API_KEY（入参、环境变量、DSH_HOME/.credentials.yaml 都没有）');
   if (typeof fetchImpl !== 'function') return fallback('NO_FETCH_IMPL');
@@ -304,5 +319,6 @@ export async function generatePlanViaCage({ prompt, mode = 'all', model = 'deeps
   if (!llmText) return fallback('EMPTY_LLM_REPLY');
   const parsed = parseTxtToFractalTree(llmText, { mode, rootDir: rootDir || undefined }); if (!parsed.ok) return fallback(`LLM_TEXT_UNPARSABLE：${parsed.error}`);
   const fin = finishPlan(parsed.tree, { view: viewOk, mode });
-  return { ok: true, source: 'deepseek_cage', contextApplied, model, mode, ms: Date.now() - t0, usage, rawPlan: llmText, tree: parsed.tree, planTxt: fin.planTxt, text: fin.planTxt, nodeCount: fin.nodeCount, focusCount: fin.focusCount, breakpointCount: fin.breakpointCount };
+  const truthGate = truthGateOf(llmText, rootDir, contextBundle); const banner = truthBanner(truthGate);
+  return { ok: true, source: 'deepseek_cage', contextApplied, truthGate, model, mode, ms: Date.now() - t0, usage, rawPlan: llmText, tree: parsed.tree, planTxt: banner + fin.planTxt, text: banner + fin.planTxt, nodeCount: fin.nodeCount, focusCount: fin.focusCount, breakpointCount: fin.breakpointCount };
 }

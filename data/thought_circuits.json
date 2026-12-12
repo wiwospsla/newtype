@@ -1,58 +1,5 @@
 [
   {
-    "id": "tc-5282cf59",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s7.0:run_node_test",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":1200,\"rel_path\":\"tools/coder_microkernel_sources.mj）踩雷：[tools/coder_microkernel_sources.mjs lines 1-102 of 102] 1: // tools/c"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "5282cf59848c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T04:13:44.955Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-5695f7bf",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/components_ablation_stress.test.mjs、TEST_NOT_GREEN [4D流动仪表盘] D",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "按 lookup_experience → grep_code → grep_code 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 lookup_experience 的真实返回",
-      "查 grep_code 的真实返回",
-      "查 grep_code 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "5f666127358f",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "5695f7bf7ab9",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T04:15:13.601Z",
-    "hits": 0
-  },
-  {
     "id": "tc-ae94f0d6",
     "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/components_ablation_stress.test.mjs、TEST_NOT_GREEN",
     "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
@@ -5724,5 +5671,63 @@
     "ts": "2026-12-12T09:07:18.777Z",
     "hits": 5,
     "lastHitAt": "2026-12-12T09:08:24.548Z"
+  },
+  {
+    "id": "tc-e5d375b8",
+    "problemType": "同类问题：请直接读取 data/claude_task_truth_gate_and_smart_context.md，严格按全部 4 项要求落地：1) 新增纯核 core/truth_grounding_ga",
+    "triggerPattern": "请直接读取|data|claude_task_truth_gate_and_smart_context\\.md|严格按全部|项要求落地|新增纯核",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\data\\\\claude_task_truth_gate_and_）踩雷：1 # Claude Code 专职施工令（经 Gemini × CodeKey gpt-6.3-astra 对标 Aider/Claude"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; grep -n \"const post\\b\\|const post =\" cage-app/exoskeleton_routes.mjs | cut -c1-400; grep -n \"export funct",
+    "conclusionHash": "3e2f23700496",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e5d375b8ef5b",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T09:38:19.815Z",
+    "hits": 24,
+    "lastHitAt": "2026-12-12T09:43:42.086Z"
+  },
+  {
+    "id": "tc-6dd7967c",
+    "problemType": "同类问题：刚才 4 项已全部写完且新测试 8/8 与外骨骼 31/31 全绿，只差最后 1 处旧测试字段对齐：tests/regression/anti_fake_green_and_bridge.test.m",
+    "triggerPattern": "刚才|项已全部写完|且新测试|与外骨骼|全绿|只差最后",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n刚才 4 项已全）踩雷：✅ 已落黑板 (taboo=false): 刚才 4 项已全部写完且新测试 8/8 与外骨骼 31/31 全绿，只差最后 1 处旧测试字段对"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Edit 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "8cf916a36105",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6dd7967c361f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T09:46:10.467Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-12T09:46:48.089Z"
   }
 ]

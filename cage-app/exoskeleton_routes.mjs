@@ -34,6 +34,7 @@
 // POST /api/situation/sector 单块局势深度剖析：{ sectorId, messyText, focusFiles }（未知格局 404 SECTOR_NOT_FOUND，只读）
 // POST /api/thinking/atlas { input, maxCandidates } → thinkStep：8 项能力账本 + 思维错位/看小诊断 + 4 组规律生创候选 + verdict（只读）
 // POST /api/usage-persona/learn|correct · GET /api/usage-persona/evidence · POST /api/commander/run|takeover|replay · GET /api/commander/status  虚拟掌控官（learn/correct/run/takeover 会写 commander_state.json；replay/evidence/status 只读）
+// POST /api/context/gather 任务个性化 PageRank Repo Map + 4 级渐进精读 + 真实 SHA-256 回执（只读） · POST /api/truth/verify 方案声明真实性三态裁决 PASS/CONTRADICTED/ABSTAIN_NEED_REAL_PROBE（只读，回执只由本机真读生成）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -48,6 +49,8 @@ import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
 import { generatePlanViaCage, parseTxtToFractalTree, isolateSubtree, mergeSubtreeIntoFull, toggleBreakpoint, exportPlanTxt, listTaskflows, getTaskflow, saveTaskflow, deleteTaskflow } from './governor_taskflow_studio.mjs';
 import { getGovernorBodyStatus, dispatchFromAnyPoint } from './web_body_dispatch.mjs';
+import { gatherContext } from './smart_context_engine.mjs';
+import { extractClaimsFromText, verifyClaims } from '../core/truth_grounding_gate.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
 import { partitionMessIntoSectors, analyzeSingleSector } from './mess_to_clarity_engine.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
@@ -89,7 +92,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-    if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query', 'messyText'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+    if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query', 'messyText', 'task'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
   const arrOf = (v) => (Array.isArray(v) ? v.slice(0, 5000) : []);
@@ -188,6 +191,14 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const missingClasses = registry.classes().map((c) => c.id).filter((c) => !covered.includes(c));
       return { body: { ok: true, readOnly: true, extensible: true, allLimbsOpen: true, total: limbs.length, limbs, coveredClasses: covered, missingClasses, expansionHints: missingClasses.map((c) => `可 registerLimb 挂载 ${c} 类肢体`), registry: registry.snapshot(), sourceErrors } };
     } },
+    post('/api/context/gather', (v) => { const task = String(v.task ?? v.text ?? v.prompt ?? ''); if (!task.trim()) throw new Error('缺 task'); const { worldSnapshot, ...c } = gatherContext({ task, rootDir: REPO_ROOT, dataDir, tokenBudget: Math.min(20000, Math.max(500, Number(v.tokenBudget) || 6000)), maxRounds: Math.min(4, Math.max(1, Number(v.maxRounds) || 3)) }); return { ...c, worldSnapshot: { files: worldSnapshot.files.length, routes: worldSnapshot.routes.length, allowedDeps: worldSnapshot.allowedDeps } }; }),
+    post('/api/truth/verify', (v) => { // world 与回执只由本机真读生成，不接受调用方自带 toolReceipts（防伪造）
+      const text = String(v.text ?? v.plan ?? v.prompt ?? ''); const given = Array.isArray(v.claims) ? v.claims.slice(0, 500) : null; if (!text.trim() && !given) throw new Error('缺 text 或 claims');
+      const claims = given ?? extractClaimsFromText(text); const ctx = gatherContext({ task: text, rootDir: REPO_ROOT, dataDir, tokenBudget: 1500 });
+      const world = { ...ctx.worldSnapshot, nowMs: Date.now(), toolReceipts: ctx.toolReceipts }; const pol = v.policy && typeof v.policy === 'object' ? v.policy : {};
+      const { ok: passed, ...gate } = verifyClaims(claims, world, { zeroExternalDeps: pol.zeroExternalDeps !== false, forbidTypeScript: pol.forbidTypeScript !== false, allowDependencyProposal: pol.allowDependencyProposal === true });
+      return { passed, claims, ...gate };
+    }),
     post('/api/governor/taskflow/parse', (v) => { const r = parseTxtToFractalTree(String(v.text ?? v.rawText ?? v.prompt ?? v.content ?? ''), { mode: String(v.mode ?? 'all'), rootDir: REPO_ROOT }); if (!r.ok) throw new Error(r.error); return r; }),
     post('/api/governor/taskflow/export', (v) => { const r = exportPlanTxt(v.tree, { view: v.view === 'tech' ? 'tech' : 'plain', mode: String(v.mode ?? 'all'), includeProjectAnnotations: v.includeProjectAnnotations !== false }); if (!r.ok) throw new Error(r.error); return r; }),
     { method: 'POST', path: '/api/governor/taskflow/generate', auth: 'public', handler: async (ctx) => {

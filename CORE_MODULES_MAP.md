@@ -2,7 +2,7 @@
 
 > 自动生成，请勿手改；重新生成：`node tools/generate_core_map.mjs`。静态扫描 `core/*.mjs`，不执行任何代码。
 
-共 88 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
+共 89 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
 
 | 模块 | 行数 | 职责（首行注释） | 主要导出（≤5） | 被谁引用 | 对应测试 |
 |---|---|---|---|---|---|
@@ -76,6 +76,7 @@
 | `core/thinking_engine.mjs` | 111 | core/thinking_engine.mjs — 大包《真思维内核：反例先行闸 + 客观地面裁决 + 顺滑打断器》（零依赖 · 独立可拆卸） | `STATUS`<br>`BREAKER`<br>`createThinkingSession`<br>`verifyThinkingTrajectory` | — | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/thinking_and_3d_graph.test.mjs` |
 | `core/three_flows.mjs` | 129 | core/three_flows.mjs — 思维流 / 经验流 / 学习流 三流联动闭环核（零外部依赖 · 零相对 import · <=165 行） | `FLOWS_CONTRACT`<br>`createAttentionBank`<br>`stimulateAndSpread`<br>`decayAndEvict`<br>`chunkSlowTraceToFast` | `tools/coder_microkernel_sources.mjs` | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/three_flows_usd.test.mjs` |
 | `core/topological_cell_complex.mjs` | 165 | core/topological_cell_complex.mjs — 点/线/面拓扑胞腔复形（纯计算、不写盘、零 import）。 | `HOLONOMY_LIMIT`<br>`createCellComplex`<br>`addPoint`<br>`addLine`<br>`addFace` | `cage-app/admin_api.mjs`<br>`cage-app/view_sense_engine.mjs`<br>`tools/cli.mjs` +1 | `tests/components_ablation_stress.test.mjs`<br>`tests/topological_cell_and_trimodal.test.mjs` |
+| `core/truth_grounding_gate.mjs` | 82 | core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的"事实声明"必须对得上可信宿主给的世界快照（纯函数、零依赖、零相对 import、永不抛错） | `extractClaimsFromText`<br>`verifyClaims` | `cage-app/exoskeleton_routes.mjs`<br>`cage-app/governor_taskflow_studio.mjs` | — |
 | `core/ucb_ranker.mjs` | 92 | core/ucb_ranker.mjs — 大包 anker 槽《Contextual UCB1 排序器 + 工具示能用法卡》（零依赖 · 独立可拆卸） | `UCB_DEFAULTS`<br>`createUcbRanker`<br>`AffordanceRegistry` | — | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/four_organs.test.mjs` |
 | `core/umwelt_planner.mjs` | 173 | core/umwelt_planner.mjs — 规划层·找办法：post 逆向索引 → 逆向拼链(防环/跳过已知事实) → 缺口三分法(能力/信息归 agent 自办，只有价值权衡才交给人) | `LEVELS`<br>`GAP_ACTIONS`<br>`normalizeNode`<br>`nodesOfAtlas`<br>`extractGoalPosts` | `cage-app/admin_api.mjs`<br>`tools/coder_brief_plugins.mjs`<br>`tools/mcp_server.mjs` | `tests/umwelt_planner.test.mjs` |
 | `core/unified_physics_world.mjs` | 173 | core/unified_physics_world.mjs — 统一物理世界引擎核（纯计算，零 import，不写盘） | `MEMBRANE_NAMES`<br>`hdcEncode`<br>`hdcBind`<br>`hdcUnbind`<br>`hdcDistance` | `cage-app/admin_api.mjs`<br>`cage-app/proxy.mjs`<br>`cage-app/view_sense_engine.mjs` +2 | `tests/components_ablation_stress.test.mjs`<br>`tests/harsh_redteam_whole_system.test.mjs`<br>`tests/oak_triad_subject.test.mjs` +1 |

@@ -44,7 +44,7 @@ test('反假绿 2 · 前 3 器官真实进入发给 DeepSeek 的请求体 messag
     const r = await generatePlanViaCage({ prompt: '做一个方案', fetchImpl: okLlm(PLAN, seen), contextBundle: bundle });
     assert.equal(r.source, 'deepseek_cage'); const c0 = seen[0].messages[0].content;
     for (const m of ['ZZ_NODE_MARK', 'RIPPLE_MARK', 'CONTRACT_MARK', 'AUDIT_MARK']) assert.ok(c0.includes(m), `${m} 必须进入请求体`);
-    assert.deepEqual(r.contextApplied, { hasActivitySpace: true, hasGovernorTranslation: true, hasThinkingAudit: true, modelResolved: 'model-x' });
+    assert.deepEqual(r.contextApplied, { hasActivitySpace: true, hasGovernorTranslation: true, hasThinkingAudit: true, hasSmartContext: false, modelResolved: 'model-x' });
     const plain = []; await generatePlanViaCage({ prompt: '做一个方案', fetchImpl: okLlm(PLAN, plain) });
     assert.ok(!plain[0].messages[0].content.includes('ZZ_NODE_MARK'), '没传上下文就没有这些内容（对照）');
     // 端到端：dispatch 真把自算的 3 个器官结果喂进去
