@@ -19,8 +19,8 @@ import { createStateLedger, compileStateView } from '../core/state_compiler.mjs'
 import { createClosureLedger, addOpenLoop } from '../core/closure_ledger.mjs';
 import { createEffectBus } from '../core/effect_bus.mjs';
 import { runMetaphysicalChain } from '../core/human_thinking_atlas.mjs';
-import { ROADMAP, EFFICIENCY, DOMAIN_GRAPHS, planProject, expandNode } from './compute_space_plan.mjs';
-export { DOMAIN_GRAPHS, planProject, expandNode };
+import { ROADMAP, EFFICIENCY, DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime } from './compute_space_plan.mjs';
+export { DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime };
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export const FIXED_CHAINS = Object.freeze({
   A_UNDERSTAND: { name: '愿望理解链', steps: ['commonsense_frame', 'five_d_compass', 'belief_digest'] },
@@ -171,5 +171,5 @@ export function createComputeSpaceHub({ rootDir, dataDir, goodViewHub = null } =
     return { ok: true, state: space.state, committed: space.committed };
   };
   const catalog = () => ({ ok: true, chains: Object.entries(FIXED_CHAINS).map(([id, c]) => ({ id, name: c.name, steps: c.steps })), capabilities: [...caps.values()].map((c) => ({ id: c.id, source: c.source })), gapKinds: Object.keys(GAP_PLANS) });
-  return { FIXED_CHAINS, registerCapability, openWorkspace, runChain, expandScratch, composeSpaces, verifyAndCommit, catalog, resolveRoleSpace, evaluateRole, runRoleSpace, ...createFactSpaceApi({ rootDir, goodViewHub }) };
+  return { FIXED_CHAINS, registerCapability, openWorkspace, runChain, expandScratch, composeSpaces, verifyAndCommit, catalog, resolveRoleSpace, evaluateRole, runRoleSpace, ...createFactSpaceApi({ rootDir, goodViewHub }), ...createConvergedRuntime({ dataDir }) };
 }

@@ -1,4 +1,16 @@
 // cage-app/compute_space_plan.mjs — 计算空间宿主的领域依赖图 + 预算/团队/期限方案求解 + 有向图展开（零依赖，从 hub 拆出以守 175 行上限）
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { assertBelief, retractPremise, snapshotBeliefs, loadBeliefStore, saveBeliefStore } from '../core/belief_digest.mjs';
+import { addOpenLoop, closeLoop, saveClosureLedger, loadClosureLedger, CLOSURE_CONTRACT } from '../core/closure_ledger.mjs';
+import { createEffectBus, emitEffects, drainTelemetryEffects } from '../core/effect_bus.mjs';
+import { verifyClaims } from '../core/truth_grounding_gate.mjs';
+import { signEvidence, verifyEvidence } from '../core/verified_seal.mjs';
+import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+const dig = (v) => { try { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); } catch { return crypto.createHash('sha256').update(String(v)).digest('hex'); } };
 export const ROADMAP = [['L0', '需求地图/预算模型'], ['L1', '最小可玩垂直原型'], ['L2', '垂直切片'], ['L3', '独立完整版'], ['L4', '工业级大作']].map(([level, goal]) => ({ level, goal }));
 // ── 领域依赖图 + 方案求解：预算/团队/期限真实改变推荐阶段、砍范围与优先级；游戏与操作系统用互不同构的真有向图 ──
 const OWN = { p: 'product', a: 'architect', u: 'user', c: 'critic' };
@@ -30,4 +42,137 @@ export function expandNode(domain, focus) {
   const lateral = nodes.filter((n) => n.id !== node.id && !upstream.includes(n.id) && !downstream.includes(n.id) && n.requires.some((r) => node.requires.includes(r))).map((n) => n.id);
   const touched = nodes.filter((n) => [node.id, ...upstream, ...downstream, ...lateral].includes(n.id));
   return { found: true, node: node.id, upstream, downstream, lateral, roleImpacts: Object.fromEntries(Object.values(OWN).map((r) => [r, touched.filter((n) => n.owners.includes(r)).map((n) => n.id)])) };
+}
+
+/** 模块级共享：dbPath -> Set<ownerId>。本进程内任一实例释放失败的孤儿租约都登记于此，使实例 A 废弃后同进程新建的实例 B 也能经 path/PID/owner_id 三重校验在事务内 CAS 接管；未登记的同 PID 活锁不在其中，仍报 LOCK_BUSY。 */
+const pendingRelease = new Map();
+/** 阶段 3A 统一施工链：幂等消费 -> 验真(不可逆前置) -> 签章 -> 账本；任一环失败返回 { ok:false, failedStage, committed:false }，错误经验撤回后重载仍生效。 */
+export function createConvergedRuntime({ dataDir: baseDir, staleLockMs = 60000, lockWaitMs = 30000 } = {}) {
+  const bus = createEffectBus(); const executed = new Map(); const committed = new Map();
+  const fail = (failedStage, error) => ({ ok: false, failedStage, error: String(error?.message ?? error).slice(0, 200), committed: false });
+  const dirOf = (d) => path.resolve(d ?? baseDir ?? os.tmpdir());
+  const readTable = (store) => { if (!fs.existsSync(store)) return {}; const t = JSON.parse(fs.readFileSync(store, 'utf8')); if (t === null || typeof t !== 'object' || Array.isArray(t)) throw new Error('shape'); return t; };
+  const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  /** 全流程持锁：node:sqlite DatabaseSync(converged_effects.lock.db, WAL, busy_timeout=5000) 的 lock_lease 表。抢锁/死 PID 回收均在 BEGIN IMMEDIATE 事务内完成：INSERT OR IGNORE 成功即得锁，否则读当前租约，活 PID 绝不回收(即使超时)，死 PID 或无有效 PID 且超 staleLockMs 才用 CAS(WHERE owner_id=观测值)接管；释放永远 DELETE ... WHERE owner_id=自己，绝不误删他人新锁。 */
+  const pidAlive = (pid) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+  const isBusy = (e) => [5, 6].includes(Number(e?.errcode) & 0xff) || /database is locked|SQLITE_BUSY/i.test(String(e?.message));
+  const tryAcquire = (db, ownerId, dbPath) => {
+    db.exec('BEGIN IMMEDIATE'); let took = null;
+    try {
+      let got = db.prepare("INSERT OR IGNORE INTO lock_lease (slot, owner_id, pid, at_ms) VALUES ('main', ?, ?, ?)").run(ownerId, process.pid, Date.now()).changes === 1;
+      if (!got) {
+        const cur = db.prepare("SELECT owner_id, pid, at_ms FROM lock_lease WHERE slot='main'").get(); const hasPid = Number(cur?.pid) > 0; // 有效 pid 以存活为准；无有效 pid 才按超时
+        const orphan = !!cur && Number(cur.pid) === process.pid && !!pendingRelease.get(dbPath)?.has(cur.owner_id); // 本进程上次释放失败的残留，而非仍在临界区的活锁
+        if (!cur || orphan || (hasPid ? !pidAlive(Number(cur.pid)) : Date.now() - Number(cur.at_ms) > staleLockMs)) got = cur ? db.prepare("UPDATE lock_lease SET owner_id=?, pid=?, at_ms=? WHERE slot='main' AND owner_id=?").run(ownerId, process.pid, Date.now(), cur.owner_id).changes === 1 : false;
+        if (got && orphan) took = cur.owner_id;
+      }
+      db.exec('COMMIT'); if (took) { const s = pendingRelease.get(dbPath); s.delete(took); if (!s.size) pendingRelease.delete(dbPath); } // 提交成功后才清除登记
+      return got;
+    } catch (e) { try { db.exec('ROLLBACK'); } catch { /* 事务已结束 */ } throw e; }
+  };
+  /** 释放：仅 DELETE ... WHERE owner_id=自己；有界重试(最多 6 次重试，每次退避 25ms)，仍失败绝不静默：登记故障并记入 pendingRelease，供本进程下次抢锁在事务内原子接管。 */
+  const release = (db, ownerId, dbPath) => {
+    for (let i = 0; ; i += 1) {
+      try { db.prepare("DELETE FROM lock_lease WHERE slot='main' AND owner_id=?").run(ownerId); return; } catch (e) {
+        if (i >= 6) { noteFault('compute_space_plan.unlock', e, null); if (!pendingRelease.has(dbPath)) pendingRelease.set(dbPath, new Set()); pendingRelease.get(dbPath).add(ownerId); return; }
+        sleepMs(25);
+      }
+    }
+  };
+  const withLock = (dir, fn) => {
+    fs.mkdirSync(dir, { recursive: true }); const ownerId = crypto.randomUUID(); const dbPath = path.join(dir, 'converged_effects.lock.db'); const db = new DatabaseSync(dbPath); let held = false;
+    try {
+      db.exec('PRAGMA busy_timeout=5000'); db.exec('PRAGMA journal_mode=WAL'); db.exec('CREATE TABLE IF NOT EXISTS lock_lease (slot TEXT PRIMARY KEY, owner_id TEXT NOT NULL, pid INTEGER NOT NULL, at_ms INTEGER NOT NULL)');
+      for (const t0 = Date.now(); ; sleepMs(10)) { try { held = tryAcquire(db, ownerId, dbPath); } catch (e) { if (!isBusy(e)) throw e; } if (held) break; if (Date.now() - t0 >= lockWaitMs) throw new Error('LOCK_BUSY'); }
+      return fn();
+    } finally { if (held) release(db, ownerId, dbPath); try { db.close(); } catch { /* 已关 */ } }
+  };
+  const dispatchEffectWithVerdict = ({ effectId, action, payload, claims = [], world = {}, dataDir, executor, irreversible = false, reconciledOutput, reconciledReceipt } = {}) => {
+    if (typeof effectId !== 'string' || !effectId.trim() || typeof executor !== 'function') return fail('input', 'effectId/executor 缺失');
+    const dir = dirOf(dataDir); const memKey = `${dir}\0${effectId}`; const requestDigest = dig({ action, payload, irreversible });
+    const mismatch = (h) => typeof h?.requestDigest === 'string' && h.requestDigest !== requestDigest;
+    const conflict = () => ({ ok: false, failedStage: 'idempotency_conflict', error: 'IDEMPOTENCY_REQUEST_MISMATCH', committed: false });
+    if (committed.has(memKey)) { const hit = committed.get(memKey); return mismatch(hit) ? conflict() : { ...hit, idempotentReplay: true }; }
+    try { return withLock(dir, () => runLocked(dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt })); } catch (e) { return fail('idempotency_store', e); }
+  };
+  const runLocked = (dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt }) => {
+    const store = path.join(dir, 'converged_effects.json'); let table = {};
+    try { table = readTable(store); } catch { return fail('idempotency_store', 'CONVERGED_EFFECTS_CORRUPT'); } // 坏盘 fail-closed：不执行、不覆写
+    const save = () => writeJsonAtomic(store, table);
+    const dropEntry = () => { delete table[effectId]; if (Object.keys(table).length === 0) { try { fs.unlinkSync(store); } catch { /* 本就不存在 */ } } else save(); };
+    let output; let haveOutput = false;
+    if (Object.hasOwn(table, effectId)) {
+      const hit = table[effectId]; if (mismatch(hit)) return conflict();
+      if (hit?.status !== 'pending' && hit?.status !== 'executing') { committed.set(memKey, hit); return { ...hit, idempotentReplay: true }; }
+      if (typeof hit.outputDigest === 'string' && Object.hasOwn(hit, 'output') && dig(hit.output) === hit.outputDigest) { output = hit.output; haveOutput = true; } // 签章后崩溃：复用已持久化 output，绝不再跑 executor
+      else if (hit.status === 'executing' && hit.irreversible === true) {
+        const rc = reconciledReceipt !== undefined ? reconciledReceipt : reconciledOutput; // 裸值 reconciledOutput 一律按无效回执处理
+        if (rc === undefined) return { ok: false, failedStage: 'recovery_uncertain_irreversible', error: 'IRREVERSIBLE_EXECUTION_UNCERTAIN_NEED_RECONCILE', committed: false };
+        const okRc = rc !== null && typeof rc === 'object' && !Array.isArray(rc) && rc.verifiedByHost === true && rc.effectId === effectId && rc.requestDigest === requestDigest && typeof rc.evidenceRef === 'string' && rc.evidenceRef.trim() !== '' && rc.output !== undefined;
+        if (!okRc) return { ok: false, failedStage: 'reconcile_receipt_invalid', error: 'INVALID_RECONCILE_RECEIPT', committed: false };
+        output = rc.output; haveOutput = true; // 结构化对账回执：宿主已核验且绑定 effectId/requestDigest
+      }
+    }
+    const cached = executed.get(memKey);
+    if (!haveOutput && cached && cached.requestDigest === requestDigest) { output = cached.output; haveOutput = true; } // 缓存严格绑定 requestDigest
+    const truth0 = () => verifyClaims(claims, world);
+    let truth = null;
+    if (irreversible === true) { truth = truth0(); if (truth.status !== 'PASS') return { ...fail('truth_grounding_gate', truth.summary), truth }; } // 不可逆：先验真，executor 绝不先跑
+    if (!haveOutput) {
+      try { table[effectId] = { status: 'executing', effectId, requestDigest, irreversible: irreversible === true, startedAt: Date.now() }; save(); } catch (e) { return fail('idempotency_store', e); } // 执行前持久占位
+      try {
+        const res = executor({ effectId, action, payload });
+        if (res && typeof res.then === 'function') { try { res.then(null, () => {}); } catch { /* 忽略 */ } if (irreversible !== true) { try { dropEntry(); } catch { /* 尽力 */ } } return fail('executor', 'ASYNC_EXECUTOR_NOT_SUPPORTED'); }
+        if (res === false || (res && typeof res === 'object' && (res.ok === false || (typeof res.error === 'string' && res.error.trim())))) { try { dropEntry(); } catch { /* 尽力 */ } return fail('executor', (res && typeof res.error === 'string' && res.error.trim()) || 'EXECUTOR_RETURNED_FALSE'); }
+        output = res;
+      } catch (e) { if (irreversible !== true) { try { dropEntry(); } catch { /* 尽力 */ } } return fail('executor', e); } // 不可逆抛错：副作用未知，保留 executing 占位
+    }
+    executed.set(memKey, { requestDigest, output });
+    const outputDigest = dig(output);
+    try { table[effectId] = { status: 'pending', effectId, requestDigest, irreversible: irreversible === true, startedAt: table[effectId]?.startedAt ?? Date.now(), output, outputDigest }; save(); } catch (e) { return fail('idempotency_store', e); } // 执行回执立即落盘：之后任何崩溃都不再重跑 executor
+    const em = emitEffects(bus, `converged:${action ?? 'unknown'}`, { effects: [{ kind: 'TELEMETRY', key: effectId, value: { action, outputDigest } }] });
+    if (em.accepted !== 1) return fail('effect_bus', 'EFFECT_REJECTED');
+    const drained = drainTelemetryEffects(bus); const consumption = bus.consumed.findLast((x) => x.key === effectId);
+    if (!consumption || !Object.hasOwn(drained, effectId)) return fail('effect_bus', 'NOT_CONSUMED');
+    truth ??= truth0(); if (truth.status !== 'PASS') return { ...fail('truth_grounding_gate', truth.summary), truth };
+    let seal; let ledgerEntry;
+    try {
+      const body = JSON.stringify({ effectId, action, outputDigest, truthStatus: truth.status });
+      const rec = signEvidence(dir, { claim: body, docId: effectId, docContent: body });
+      const v = verifyEvidence(dir, rec, { actualClaim: body, actualDocContent: body });
+      if (v.status !== 'GREEN') return fail('verified_seal', v.reason);
+      seal = { record: rec, verdict: v, body };
+    } catch (e) { return fail('verified_seal', e); }
+    try {
+      const file = path.join(dir, CLOSURE_CONTRACT.file); const led = loadClosureLedger(file);
+      if (led.corrupt === true) return fail('closure_ledger', 'LEDGER_CORRUPT');
+      ledgerEntry = led.closed.find((x) => x.id === effectId); // 恢复路径：上次账本已落盘但未标 committed
+      if (!ledgerEntry) {
+        const o = addOpenLoop(led, { id: effectId, title: String(action ?? effectId), verbatimRef: effectId, weight: 'NORMAL' }); if (!o.ok) return fail('closure_ledger', o.error);
+        const c = closeLoop(led, effectId, { evidenceRef: seal.record.evidence.sig, note: outputDigest }); if (!c.ok) return fail('closure_ledger', c.error);
+        const s = saveClosureLedger(file, led); if (!s.ok) return fail('closure_ledger', s.error);
+        ledgerEntry = led.closed.find((x) => x.id === effectId);
+      }
+    } catch (e) { return fail('closure_ledger', e); }
+    const out = { ok: true, effectId, consumption, truth, seal, ledgerEntry, committed: true, status: 'committed', requestDigest };
+    try { table[effectId] = out; save(); } catch (e) { return fail('idempotency_store', e); } committed.set(memKey, out); // 持锁原子改为 committed
+    return out;
+  };
+  const beliefFile = (d) => path.join(dirOf(d), 'experience_beliefs.json');
+  const recordExperienceBelief = ({ expId, action, weight = 1, dataDir } = {}) => {
+    try { const f = beliefFile(dataDir); const s = loadBeliefStore(f); const r = assertBelief(s, { id: expId, claim: JSON.stringify({ action, weight }), scope: `exp:${expId}`, verbatimRef: `exp:${expId}`, now: Date.now() }); if (!r.ok) return r; saveBeliefStore(f, s); return { ok: true, expId }; } catch (e) { return { ok: false, error: String(e?.message ?? e) }; }
+  };
+  const retractExperienceAndReflect = ({ expId, reason = '', dataDir } = {}) => {
+    try { const f = beliefFile(dataDir); const s = loadBeliefStore(f); const r = retractPremise(s, expId, Date.now()); if (!r.ok) return r; s.beliefs[expId].retractReason = String(reason); saveBeliefStore(f, s); return { ok: true, expId, retractedIds: r.retractedIds, history: snapshotBeliefs(s).history.length }; } catch (e) { return { ok: false, error: String(e?.message ?? e) }; }
+  };
+  const chooseNextActionWithReflection = ({ task: t = '', candidates = [], dataDir } = {}) => {
+    const s = loadBeliefStore(beliefFile(dataDir)); const parse = (b) => { try { return JSON.parse(b.claim); } catch { return null; } };
+    const score = new Map(); for (const b of Object.values(s.active)) { const c = parse(b); if (c && candidates.includes(c.action)) score.set(c.action, (score.get(c.action) ?? 0) + Number(c.weight || 0)); }
+    const best = [...score.entries()].sort((a, b) => b[1] - a[1])[0];
+    const retracted = Object.values(s.beliefs).filter((b) => b.validTo !== null && b.retractReason !== undefined && candidates.includes(parse(b)?.action));
+    const action = best ? best[0] : (candidates.includes('safe_verify_first') ? 'safe_verify_first' : candidates[0] ?? null);
+    const hit = !best && retracted[0];
+    return { ok: action !== null, action, task: String(t).slice(0, 200), basis: best ? `exp_active:${best[0]}` : 'default_safe', reflectionReason: hit ? `经验 ${hit.id} 已撤回（${hit.retractReason}），不再加权 ${parse(hit).action}，改走 ${action}` : null };
+  };
+  return { dispatchEffectWithVerdict, recordExperienceBelief, retractExperienceAndReflect, chooseNextActionWithReflection };
 }

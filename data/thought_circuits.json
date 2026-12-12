@@ -1,222 +1,5 @@
 [
   {
-    "id": "tc-04b859be",
-    "problemType": "同类问题：[SOAR 僵局] 同一错误连撞 2 次：先诊断根因并换路，别原样重试 → run_node_test:Error [exit code: #]: TAP version #（Mode=probe_d",
-    "triggerPattern": "soar|僵局|同一错误连撞|先诊断根因并|换路|别原样重试",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "04b859becea2",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T05:41:47.455Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-f5e53a3e",
-    "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel.json、MISSING_F",
-    "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|\\.newtype",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "afe2bef085e6",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "f5e53a3ef729",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T05:42:17.163Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-21dd5339",
-    "problemType": "同类问题：[交卷被偏差向量 Δ 拦下] [偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:.newtype/graymodel.md、MISSING_FILE:.newtype/graymodel",
-    "triggerPattern": "交卷被偏差向|拦下|偏差|温度|0\\.8|仍差",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":90,\"offset\":36,\"rel_path\":\"tools/cold_start_repo.mj）踩雷：[tools/cold_start_repo.mjs lines 36-124 of 124] 36: for (const e of en"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "ff63f028214d",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "21dd5339f3e4",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T05:42:32.830Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-21093d80",
-    "problemType": "同类问题：你刚接手这个前任外包跑路留下的项目。目录里只有一份 chat_history.txt 聊天记录和一堆半成品代码。请读完 chat_history.txt 和仓库里的真实代码，把真正会影响线上业务、资金",
-    "triggerPattern": "你刚接手这个|前任外包跑路|留下的项目|目录里只有一|chat_history\\.txt|聊天记录和一",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "02af931b5f29",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "21093d80ba96",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T06:18:28.334Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-09T06:18:57.645Z"
-  },
-  {
-    "id": "tc-87fca7bd",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 3 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "574ab16d9eda",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "87fca7bd2674",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T06:19:01.711Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-9c146b57",
-    "problemType": "同类问题：[VSM 阻尼] SWITCH_PATH: 已连续 4 步只改文件没跑测试，先 run_node_test 拿真实输出，再决定下一步",
-    "triggerPattern": "vsm|阻尼|switch_path|已连续|步只改文件没|跑测试",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "5f407e12513f",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "9c146b57171b",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T06:19:27.825Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-09T06:19:31.455Z"
-  },
-  {
-    "id": "tc-9d97f8e4",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.375 v=0 accel=0 τ=∞ 空腔=tests/newtype_cli_and_3verbs.",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":1200,\"rel_path\":\"tools/cli.mjs\"}）踩雷：[tools/cli.mjs lines 1-151 of 151] 1: #!/usr/bin/env node 2: // tools/"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "324bf04933d3",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "9d97f8e4ee32",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T06:26:40.060Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-6f89954e",
-    "problemType": "同类问题：[偏差Δ·温度1] 仍差 4 项：MISSING_FILE:cage-app/production_governor.mjs、MISSING_FILE:tools/load_test_gateway.",
-    "triggerPattern": "偏差|温度|仍差|missing_file|cage|app",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":40,\"offset\":335,\"rel_path\":\"cage-app/proxy.mjs\"}）踩雷：[cage-app/proxy.mjs lines 335-374 of 1452] 335: const sampleFlow = (re"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "9b8ff4dc3a06",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "6f89954e8f08",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T07:04:00.935Z",
-    "hits": 0
-  },
-  {
     "id": "tc-d2bdb10d",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:tools/load_test_gateway.mjs、MISSING_FILE:tests/production_governor_a",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|tools",
@@ -5746,5 +5529,237 @@
     "ts": "2026-12-12T20:40:20.406Z",
     "hits": 6,
     "lastHitAt": "2026-12-12T20:42:00.952Z"
+  },
+  {
+    "id": "tc-7b0b3854",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3_batch3a.md，先实读 core/effect_bus.mjs、core/truth_grounding_gate.mjs、core/",
+    "triggerPattern": "请直接读取|data|claude_task_stage3_batch3a\\.md|先实读|core|effect_bus\\.mjs",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_stage3_batch3a.md，先）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3_batch3a.md，先实读 cor"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; for f in effect_bus truth_grounding_gate verified_seal closure_ledger belief_digest; do echo \"=== $f\"; wc",
+    "conclusionHash": "014c7ba9f47c",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "7b0b385462e3",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T20:59:56.974Z",
+    "hits": 16,
+    "lastHitAt": "2026-12-12T21:04:00.226Z"
+  },
+  {
+    "id": "tc-4c23beee",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_fix2.md，严格按全部 4 项定点修清 Batch 3A 的 A1 跨重启持久化幂等与 A2/A3 执行器 ok:false 业务失败",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_fix2\\.md|严格按全部|项定点修清|batch",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_stage3a_fix2.md，严格按）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3a_fix2.md，严格按全部 4 项"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; wc -l cage-app/compute_space_plan.mjs tests/regression/stage3_batch3a_convergence.test.mjs; grep -n \"disp",
+    "conclusionHash": "259babd830ad",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4c23beee8c2c",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:05:53.169Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-12T21:07:11.587Z"
+  },
+  {
+    "id": "tc-71337b44",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_harden4.md，严格按全部 4 项硬化 cage-app/compute_space_plan.mjs（目录+ID联合键+reque",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_harden4\\.md|严格按全部|项硬化|cage",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 落黑板.mjs --stdin <<'EOF'\\n请直接读取 data/claude_）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3a_harden4.md，严格按全部"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Edit 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "cce2c2ce5d1d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "71337b4406be",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:09:32.121Z",
+    "hits": 4,
+    "lastHitAt": "2026-12-12T21:10:45.281Z"
+  },
+  {
+    "id": "tc-6952b0bc",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_tx_final3.md，严格按全部 5 项完成 Batch 3A 最后 3 个事务一致硬化（全流程持 wx 锁、执行前落 executi",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_tx_final3\\.md|严格按全部|项完成|batch",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 落黑板.mjs --stdin <<'EOF'\\n请直接读取 data/claude_）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3a_tx_final3.md，严格按全"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; wc -l cage-app/compute_space_plan.mjs tests/regression/stage3_batch3a_convergence.test.mjs; grep -n \"with",
+    "conclusionHash": "297b9183ea37",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6952b0bc49ae",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:12:02.951Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-12T21:14:06.362Z"
+  },
+  {
+    "id": "tc-b50e058a",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_crash_seal3.md，严格按全部 4 项封口 Batch 3A 最后 3 个崩溃边界（锁文件写入 pid/at 并安全回收死 PI",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_crash_seal3\\.md|严格按全部|项封口|batch",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n请直接读取 da）踩雷：✅ 已落黑板 (taboo=true): 请直接读取 data/claude_task_stage3a_crash_seal3.md，严格按"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"reconciled\\|dispatchEffectWithVerdict\\|staleLockMs\" cage-app/compute_space_hub.mjs | head; grep -n \"^import\\|di",
+    "conclusionHash": "482aa2876f31",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "b50e058a7f3e",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:15:34.476Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-12T21:17:52.732Z"
+  },
+  {
+    "id": "tc-12d8f6e3",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_lock_ownership.md，严格封口 Batch 3A 最后 1 个跨进程锁所有权边界（锁带 ownerId、活 PID 绝不误回",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_lock_ownership\\.md|严格封口|batch|最后",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Grep 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n请直接读取 da）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3a_lock_ownership.md"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Grep 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "78787e560547",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "12d8f6e3cb3a",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:19:16.822Z",
+    "hits": 7,
+    "lastHitAt": "2026-12-12T21:20:44.167Z"
+  },
+  {
+    "id": "tc-b31e2c52",
+    "problemType": "同类问题：请直接读取 data/claude_task_stage3a_sqlite_atomic_lock.md，用 Node.js 原生内置 node:sqlite (DatabaseSync + BEGI",
+    "triggerPattern": "请直接读取|data|claude_task_stage3a_sqlite_atomic_lock\\.md|node\\.js|原生内置|node",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_stage3a_sqlite_atom）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_stage3a_sqlite_atomic_loc"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"全流程持锁\\|^ const withLock\\|const dispatchEffectWithVerdict\\|const sleepMs\\|const pidAlive\" cage-app/compute_space",
+    "conclusionHash": "f0ec99a81377",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "b31e2c52959f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:22:27.634Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-12T21:24:19.116Z"
+  },
+  {
+    "id": "tc-6b874912",
+    "problemType": "同类问题：代理【USER】gpt-6.3-astra 高度认可 SQLite BEGIN IMMEDIATE 原子抢锁、CAS 接管、所有权条件释放与 A16 并发测试，只剩最后 1 处极小封口（严守仅改 ca",
+    "triggerPattern": "代理|user|gpt|6\\.3|astra|高度认可",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n代理【USER】）踩雷：✅ 已落黑板 (taboo=false): 代理【USER】gpt-6.3-astra 高度认可 SQLite BEGIN IMMEDIAT"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"noteFault\" core/safe_io.mjs | head; grep -n \"noteFault\\|drainFaults\\|getFaults\\|faults\" core/safe_io.mjs | head",
+    "conclusionHash": "4991edb835ad",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6b874912631f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T21:25:48.027Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-12T21:27:41.262Z"
   }
 ]
