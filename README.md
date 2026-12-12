@@ -159,6 +159,7 @@ node tools/cli.mjs batch --in in.jsonl --out out.jsonl --concurrency 4
 | [NewType_全量思想理论与工程架构总纲_v3.txt](./NewType_全量思想理论与工程架构总纲_v3.txt) | 理论基础与工程架构总纲 |
 | [AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt](./AI_AND_CONTRIBUTOR_MAINTENANCE_GUIDE.txt) | 贡献者与编程助手的维护规则 |
 | [项目排查与修复速查手册.txt](./项目排查与修复速查手册.txt) | 出问题时的排查手册 |
+| [docs/外部软件接入与使用说明.txt](./docs/外部软件接入与使用说明.txt) | 把 Claude Code、Codex、Cursor、VRoid、Blender 等外部软件安全接入、随时解除 |
 
 ---
 

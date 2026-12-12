@@ -10,16 +10,16 @@ const httpUrl = (u) => { try { const p = new URL(String(u)).protocol; return p =
 const pub = (c) => ({ id: String(c.id ?? c.model ?? ''), model: String(c.model ?? c.id ?? ''), upstream: String(c.upstream ?? ''), protocol: c.protocol === 'anthropic' ? 'anthropic' : 'openai' }); // 绝不带出 apiKey
 
 async function probeOne(c, timeoutMs, fetchImpl) {
-  const base = pub(c); const t0 = Date.now(); const out = { ...base, ttftMs: null, totalMs: null, httpStatus: null, ok: false, error: null };
+  const base = pub(c); const t0 = Date.now(); const out = { ...base, connectHeaderMs: null, ttftMs: null, latencyKind: 'probe_header', totalMs: null, httpStatus: null, ok: false, error: null };
   if (!httpUrl(base.upstream)) return { ...out, error: '上游地址不是合法的 http/https 地址' };
   const headers = base.protocol === 'anthropic' ? { 'x-api-key': c.apiKey || '', 'anthropic-version': '2023-06-01' } : (c.apiKey ? { authorization: `Bearer ${c.apiKey}` } : {});
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetchImpl(base.upstream.replace(/\/+$/, '') + '/models', { method: 'GET', headers, signal: ctl.signal });
-    out.ttftMs = Date.now() - t0; out.httpStatus = res.status;
-    try { await res.text(); } catch (e) { noteFault('model_health.body', e, null); }
-    out.totalMs = Date.now() - t0; out.ok = res.status >= 200 && res.status < 300;
-    if (!out.ok) out.error = `上游返回 HTTP ${res.status}`;
+    out.connectHeaderMs = Date.now() - t0; out.ttftMs = out.connectHeaderMs; out.httpStatus = res.status; let bodyErr = null;
+    try { await res.text(); } catch (e) { bodyErr = e; noteFault('model_health.body', e, null); }
+    out.totalMs = Date.now() - t0; out.ok = res.status >= 200 && res.status < 300 && !bodyErr;
+    if (res.status < 200 || res.status >= 300) out.error = `上游返回 HTTP ${res.status}`; else if (bodyErr) out.error = `读取响应体失败：${String(bodyErr?.message ?? bodyErr)}`;
   } catch (e) { out.totalMs = Date.now() - t0; out.error = ctl.signal.aborted ? `超过 ${timeoutMs}ms 没有响应` : String(e?.message ?? e); } finally { clearTimeout(timer); }
   return out;
 }
@@ -28,7 +28,7 @@ async function probeOne(c, timeoutMs, fetchImpl) {
 export async function speedTestModels({ candidates = [], timeoutMs = 5000, fetchImpl = globalThis.fetch } = {}) {
   const list = (Array.isArray(candidates) ? candidates : []).filter(isObj).slice(0, MAX_CANDIDATES);
   const results = await Promise.all(list.map((c) => probeOne(c, timeoutMs, fetchImpl)));
-  results.sort((a, b) => (Number(b.ok) - Number(a.ok)) || ((a.ttftMs ?? Infinity) - (b.ttftMs ?? Infinity)));
+  results.sort((a, b) => (Number(b.ok) - Number(a.ok)) || ((a.connectHeaderMs ?? Infinity) - (b.connectHeaderMs ?? Infinity)));
   return { ok: true, testedAt: new Date().toISOString(), fastestHealthy: results.find((r) => r.ok) ?? null, results };
 }
 
@@ -55,8 +55,8 @@ export async function selectModelByNetwork({ candidates = [], strategy = 'fastes
   } else {
     if (!list.length) return { ok: false, error: 'NO_CANDIDATES' };
     speed = await speedTestModels({ candidates: list, timeoutMs, fetchImpl });
-    if (speed.fastestHealthy) { chosen = list.find((c) => c.id === speed.fastestHealthy.id && c.model === speed.fastestHealthy.model) ?? list[0]; reason = `当前网络下 ${speed.fastestHealthy.model} 首字节最快（${speed.fastestHealthy.ttftMs}ms）`; }
-    else { chosen = find() ?? list[0]; degraded = true; reason = '所有候选上游都没通，已退回你偏好的或第一项'; }
+    if (speed.fastestHealthy) { chosen = list.find((c) => c.id === speed.fastestHealthy.id && c.model === speed.fastestHealthy.model) ?? list[0]; reason = `当前网络下 ${speed.fastestHealthy.model} 探测响应头最快（${speed.fastestHealthy.connectHeaderMs}ms）`; }
+    else { return { ok: false, degraded: true, error: 'ALL_CANDIDATES_UNHEALTHY', persisted: false, speed, reason: '所有候选上游都没通，已保留原激活模型，不覆盖磁盘选择' }; }
   }
   const active = { ...pub(chosen), strategy: strategy === 'manual' ? 'manual' : 'fastest', degraded, reason, switchedAt: new Date().toISOString() };
   let persisted = false;
@@ -66,9 +66,9 @@ export async function selectModelByNetwork({ candidates = [], strategy = 'fastes
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const textLen = (sys) => (typeof sys === 'string' ? sys.length : Array.isArray(sys) ? sys.reduce((n, b) => n + (typeof b?.text === 'string' ? b.text.length : 0), 0) : 0);
-function cacheRefs(p) { // 按出现顺序收集所有带 cache_control 的块
+function cacheRefs(p, withTools = true) { // 按出现顺序收集带 cache_control 的块；withTools=false 用于修复，tools 永不被改
   const refs = []; const add = (b) => { if (isObj(b) && 'cache_control' in b) refs.push(b); };
-  if (Array.isArray(p.system)) p.system.forEach(add); if (Array.isArray(p.tools)) p.tools.forEach(add);
+  if (Array.isArray(p.system)) p.system.forEach(add); if (withTools && Array.isArray(p.tools)) p.tools.forEach(add);
   if (Array.isArray(p.messages)) for (const m of p.messages) if (Array.isArray(m?.content)) m.content.forEach(add);
   return refs;
 }
@@ -100,9 +100,9 @@ export function diagnoseModelParams(payload = {}, { protocol = 'auto', model = '
   if (src.stream_options !== undefined && src.stream !== true) { add('error', 'STREAM_OPTIONS_WITHOUT_STREAM', '带了流式选项却没开流式', 'stream_options 只能和 "stream": true 一起用，否则返回 400。', '已去掉 stream_options（要流式请把 stream 设为 true）。'); delete fix.stream_options; }
   // ① 缓存配置
   if (proto === 'anthropic') {
-    const refs = cacheRefs(src); cacheStatus = refs.length ? 'configured' : 'missing'; const fixRefs = cacheRefs(fix);
-    if (refs.length > 4) { add('error', 'ANTHROPIC_CACHE_BREAKPOINTS_EXCEEDED', '缓存断点超过 4 个', `请求里有 ${refs.length} 个 cache_control，API 硬上限是 4 个。`, '已保留最靠后的 4 个，其余去掉。'); fixRefs.slice(0, fixRefs.length - 4).forEach((b) => { delete b.cache_control; }); cacheStatus = 'invalid'; }
-    if (refs.some((b) => !isObj(b.cache_control) || b.cache_control.type !== 'ephemeral')) { add('error', 'INVALID_CACHE_CONTROL_TYPE', '缓存类型不对', 'cache_control.type 目前只支持 "ephemeral"。', '已改成 {"type":"ephemeral"}。'); fixRefs.forEach((b) => { if (isObj(b) && 'cache_control' in b) b.cache_control = { type: 'ephemeral' }; }); cacheStatus = 'invalid'; }
+    const refs = cacheRefs(src); cacheStatus = refs.length ? 'configured' : 'missing'; const fixRefs = cacheRefs(fix, false); const toolRefs = Array.isArray(src.tools) ? src.tools.filter((b) => isObj(b) && 'cache_control' in b).length : 0;
+    if (refs.length > 4) { add('error', 'ANTHROPIC_CACHE_BREAKPOINTS_EXCEEDED', '缓存断点超过 4 个', `请求里有 ${refs.length} 个 cache_control，API 硬上限是 4 个。`, `已只在 system/messages 里保留最靠后的断点，多余的去掉；tools 里的 ${toolRefs} 个断点原样保留不动，如仍超限请自行精简 tools 的 cache_control。`); fixRefs.slice(0, Math.max(0, refs.length - 4)).slice(0, fixRefs.length).forEach((b) => { delete b.cache_control; }); cacheStatus = 'invalid'; }
+    if (refs.some((b) => !isObj(b.cache_control) || b.cache_control.type !== 'ephemeral')) { add('error', 'INVALID_CACHE_CONTROL_TYPE', '缓存类型不对', 'cache_control.type 目前只支持 "ephemeral"。', '已把 system/messages 里的改成 {"type":"ephemeral"}；tools 里的不改，请自行修正。'); fixRefs.forEach((b) => { if (isObj(b) && 'cache_control' in b) b.cache_control = { type: 'ephemeral' }; }); cacheStatus = 'invalid'; }
     if (!refs.length && textLen(src.system) > 2000) {
       add('warning', 'CACHE_OPPORTUNITY_MISSED', '长系统提示没开缓存', `系统提示约 ${textLen(src.system)} 字，每次都重新计费。开启 ephemeral 缓存能明显省钱提速。`, '已在系统提示末尾加上 cache_control（ephemeral）。');
       if (typeof fix.system === 'string') fix.system = [{ type: 'text', text: fix.system, cache_control: { type: 'ephemeral' } }]; else if (Array.isArray(fix.system) && fix.system.length) fix.system[fix.system.length - 1].cache_control = { type: 'ephemeral' };

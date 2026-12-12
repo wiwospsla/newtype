@@ -1,0 +1,51 @@
+外部软件接入与使用说明（0 经验也能看懂）
+==========================================
+
+一、窗口零割裂原则
+------------------
+1. 打开你原来的软件（Claude Code、Codex、Cursor、VRoid、Blender 等），它保持自己的原生窗口。
+2. NewType 不会把你困在网页里，也不会把原软件嵌进网页分割窗口。
+3. 连接只是在旁边加一条受控的通道。断开（detach）后，原软件照常独立使用，数据和设置毫发无损。
+
+二、9 步极简接入与安全进入流程
+------------------------------
+第 1 步  打开你原来的软件，像平时一样放着不动。
+第 2 步  连接 NewType：调用 POST /api/bridge/probe，传 {"id": "软件适配器名"}。
+第 3 步  自动探测：系统依次做发现、握手、探测，报告版本、可用接口和健康度。探测不健康会停在 DEGRADED，不会让你继续。
+第 4 步  勾选启用外接能力：确认能力清单里哪些能做、哪些不可逆，再调用 POST /api/bridge/attach。
+第 5 步  在原窗口干活：日常操作仍在原软件里做，需要 NewType 帮忙执行的动作才走 POST /api/bridge/execute。
+第 6 步  改前保存可恢复快照：执行前先做快照，出错可用 POST /api/bridge/rollback 回到快照。
+第 7 步  异常自动熔断：适配器报错或超时，这座桥会自动进入 ISOLATED 状态并给出原因，只影响这一个软件，不拖垮 NewType 中枢。熔断后先解除再重连。
+第 8 步  随时解除连接：POST /api/bridge/detach，原软件不受任何影响。
+第 9 步  局限与不可逆操作据实透明：
+  - 不可逆动作（例如覆盖原文件、运行外部脚本）返回 reversible=false，系统不会假装能回滚。
+  - 一旦快照之后执行过不可逆动作，该快照拒绝回滚（NOT_REVERSIBLE），需要你人工恢复。
+  - 内置适配器没有注入原生驱动时，执行结果会标 dryRun=true，表示只记录了动作，没有改动外部软件。
+  - 相同 idempotencyKey 的重复请求只执行一次，第二次直接返回上次结果（replayed=true）。
+
+三、各类客户端接入速查表
+-----------------------
+软件                      适配器 id               接入方式                         可逆性说明
+Claude Code / Codex / Cursor / SDK   cli_mcp_client          原生 CLI / MCP 协议              file_edit 可回滚；mcp_call 不可逆
+VRoid / VRM               vrm_file_workflow       读写 .vrm 文件，不嵌入窗口       export_vrm 可回滚；overwrite_vrm 不可逆
+Blender / 通用桌面软件    desktop_plugin_bridge   在软件里装 NewType 插件          set_param 可回滚；run_script 不可逆
+
+状态说明：DISCONNECTED 未连接 / DISCOVERED 已发现 / HANDSHAKING 握手 / PROBING 探测中 / READY 就绪 / ATTACHED 已接入 /
+EXECUTING 执行中 / VERIFYING 待验证 / DEGRADED 降级（探测或验证失败）/ ISOLATED 已熔断隔离。
+
+四、/api/bridge/* 接口速查
+-------------------------
+GET  /api/bridge/list       列出全部外部软件、当前状态、能力边界、健康度
+POST /api/bridge/probe      {"id"}                               发现 + 握手 + 探测
+POST /api/bridge/attach     {"id"}                               探测通过后接入
+POST /api/bridge/execute    {"id","action","idempotencyKey"}     执行动作（幂等、带超时、异常自动熔断）
+POST /api/bridge/rollback   {"id","snapshotId"}                  回滚到快照（不可逆动作拒绝）
+POST /api/bridge/detach     {"id"}                               随时解除，原软件不受影响
+
+action 可以是字符串（动作类型），也可以是对象，例如 {"type":"set_param","irreversible":false}。
+
+五、常见问题
+------------
+Q：连接后我的软件会被改吗？  A：probe 和 attach 只探测与登记，不改你的软件。只有 execute 才会动手。
+Q：桥进入 ISOLATED 了怎么办？ A：先 detach，再重新 probe。原因在返回的 detail 里。
+Q：为什么返回 dryRun？        A：当前没有为该软件接入原生驱动，系统只记录了动作，没有真的改你的软件。

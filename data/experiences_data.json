@@ -33795,5 +33795,167 @@
     "contentHash": "23da2574f651",
     "schemaVersion": 1,
     "ts": "2026-12-12T03:00:22.313Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_gpt63_p0_anti_fake_green_and_bridge.md，严格按全部 4 项要求完成：1) 彻底消灭 web_body_dispatch.mjs、gov",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8ff23c61de6c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:13:15.936Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：{ id: 'bug-engine', name: 'Bug排查引擎', route: '/bug-engine', re: /bug|报错|崩|异常|排查|修复|故障|失败|红了/i, role: '代码实现', plain: '专门找 Bug 的检查台', ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e66859c8a60d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:13:45.265Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：89: const nodes = byTrace.get(String(traceId)) ?? []; if (!nodes.length) return { ok: false, error: 'trace_not_found', traceId: Str",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f33751d40605",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:13:50.590Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：[safe_io] 首次兜底 model_health.store: SyntaxError Unterminated string in JSON at position 8 (line 1 column 9)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "25597c1d9ba1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:14:59.922Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (tooLarge(v, ['text', 'rawText', 'prompt', 'content'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxCh",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9183dea721f9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:15:04.294Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：- **一键测速**：同时探测每个候选上游的 `GET /models`，给出首字节延迟、总耗时和失败原因，健康的排前面，再按延迟从小到大排。测速结果里不会出现",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "d6610fb4c59e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:16:20.158Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：✔ 反假绿 1 · plan 失败或抛异常时 dispatchFromAnyPoint 绝不返回 ok:true (2631.6882ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b7da93be3a2a",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:17:39.468Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!adapter || !safeId(adapter.id)) return { ok: false, error: 'INVALID_ADAPTER_ID' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "56b76eb4aed7",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:53:15.025Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 4-1 渐进自主授权：前 4 次人工保持、第 5 次晋升、高风险仍暂停、失败/接管立即降级 (2.9896ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3f8211d3f45b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T05:56:23.681Z"
   }
 ]

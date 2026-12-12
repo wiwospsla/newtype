@@ -49,7 +49,8 @@ test('selectModelByNetwork：fastest 选最快、manual 自由切、落盘读回
     assert.equal((await selectModelByNetwork({ strategy: 'manual', dataDir: d })).error, 'NO_MODEL_SELECTED');
     assert.equal((await selectModelByNetwork({ candidates: [], dataDir: d })).error, 'NO_CANDIDATES');
     const down = await selectModelByNetwork({ candidates: CANDS.slice(2), strategy: 'fastest', preferredModel: 'm-denied', fetchImpl: mockFetch });
-    assert.equal(down.degraded, true); assert.equal(down.active.model, 'm-denied'); assert.equal(down.persisted, false);
+    assert.equal(down.ok, false); assert.equal(down.degraded, true); assert.equal(down.error, 'ALL_CANDIDATES_UNHEALTHY'); assert.equal(down.persisted, false);
+    assert.equal(getActiveModelChoice(d).active.model, 'any-new-model', '全失败不得覆盖磁盘上原激活模型');
     const f = path.join(d, 'active_model_choice.json'); fs.writeFileSync(f, '{"broken');
     assert.equal(getActiveModelChoice(d).error, 'CORRUPT_MODEL_CHOICE_STORE');
     assert.equal((await selectModelByNetwork({ candidates: CANDS, dataDir: d, fetchImpl: mockFetch })).error, 'CORRUPT_MODEL_CHOICE_STORE');

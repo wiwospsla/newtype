@@ -88,6 +88,8 @@ test('场景 4 · 真实 HTTP 端到端：parse/export/body-status/dispatch/gene
     const p = await postJson(`${base}/api/governor/taskflow/parse`, { rawText: VROID }); assert.equal(p.status, 200); const pj = await p.json(); assert.equal(pj.ok, true); assert.ok(pj.tree.children.length >= 1);
     const ex = await postJson(`${base}/api/governor/taskflow/export`, { tree: pj.tree }); assert.equal(ex.status, 200); const ej = await ex.json(); assert.ok(ej.text && ej.text === ej.planTxt);
     const bs = await fetch(`${base}/api/governor/body-status`); assert.equal(bs.status, 200); const bj = await bs.json(); assert.equal(bj.ok, true); assert.equal(bj.web.coveredRatio, 1); assert.ok(bj.humanSummary.length > 20);
+    assert.ok(!bj.humanSummary.includes('undefined'), bj.humanSummary); assert.ok(bj.limbs.total >= 0);
+    for (const k of ['total', 'cli', 'mcp']) assert.ok(Number.isInteger(bj.limbs[k]) && bj.limbs[k] >= 0, `limbs.${k}=${bj.limbs[k]}`);
     const dp = await postJson(`${base}/api/web/dispatch`, { entryPoint: '/governor', instruction: VROID }); assert.equal(dp.status, 200); const dj = await dp.json(); assert.equal(dj.allLimbsOpen, true); assert.ok(dj.activatedOrgans.length >= 5); assert.ok(dj.plan.planTxt);
     const rt = await (await fetch(`${base}/api/collector/tree?traceId=${encodeURIComponent(dj.traceId)}`)).json(); assert.equal(rt.ok, true, '/data-replay 可立即展开 traceId');
     const gn = await postJson(`${base}/api/governor/taskflow/generate`, { prompt: VROID }); assert.equal(gn.status, 200); const gj = await gn.json(); assert.ok(gj.planTxt && gj.text === gj.planTxt);

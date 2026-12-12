@@ -26,6 +26,8 @@
 // POST /api/replay/analyze（512KB 上限）· GET /api/replay/history  上传数据+读盘项目统一过程复盘
 // GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
+// GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
+// GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -44,7 +46,9 @@ import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
 import fs from 'node:fs';
+import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import path from 'node:path';
+import { createAutonomyState, recordCultivationStep, createEvolutionStore, recordSelfGrowth, recordAdaptationCandidate, approveAdaptation, createEventEnvelope, selectTaskLeader, EVOLUTION_MODES } from '../core/growth_and_adaptation.mjs';
 import { fileURLToPath } from 'node:url';
 
 const CAPABILITY_CLASS = { runtime: 'execute', test: 'execute', shell: 'execute', vcs: 'recover', search: 'perceive', grep: 'perceive', http: 'connect', github: 'connect', sandbox: 'execute', archive: 'modify' };
@@ -178,11 +182,58 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const r = await generatePlanViaCage({ prompt: String(v.prompt ?? v.text ?? v.rawText ?? v.content ?? ''), mode: String(v.mode ?? 'all'), model: typeof v.model === 'string' && v.model ? v.model.slice(0, 60) : 'deepseek-chat', view: v.view === 'tech' ? 'tech' : 'plain', rootDir: REPO_ROOT }); // upstream/apiKey 只在服务端解析，不接受前端传入
       return { status: r.ok ? 200 : 400, body: { readOnly: true, ...r } };
     } },
+    ...(() => {
+      const autonomy = new Map(); const store = createEvolutionStore(); const ORGANS = ['governor', 'exoskeleton', 'go_player', 'bridge', 'engineer'];
+      const stateFor = (d) => { const k = String(d || 'default').slice(0, 80); if (!autonomy.has(k)) autonomy.set(k, createAutonomyState(k)); return autonomy.get(k); };
+      const ep = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
+        const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {};
+        if (tooLarge(v, ['domain', 'action', 'lesson', 'capability', 'strategy', 'observation', 'userPreference'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+        try { const r = fn(v); return { status: r.ok === false ? 400 : 200, body: r }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
+      } });
+      return [
+        { method: 'GET', path: '/api/evolution/state', auth: 'public', handler: () => ({ body: { ok: true, autonomy: [...autonomy.values()], [EVOLUTION_MODES.SELF_GROWTH]: { capabilities: store.growth }, [EVOLUTION_MODES.SELF_ADAPTATION]: { candidates: store.candidates, activeAdaptations: store.activeAdaptations, rejected: store.rejected }, organs: ORGANS } }) },
+        ep('/api/evolution/cultivate', (v) => { const r = recordCultivationStep(stateFor(v.domain), { action: String(v.action ?? ''), approvedByHuman: v.approvedByHuman === true, ok: v.ok !== false, highRisk: v.highRisk === true, humanTakeover: v.humanTakeover === true, lesson: String(v.lesson ?? '') }); autonomy.set(r.state.domain, r.state); return { ok: true, ...r }; }),
+        ep('/api/evolution/mode', (v) => {
+          if (v.mode === EVOLUTION_MODES.SELF_GROWTH) return recordSelfGrowth(store, v);
+          if (v.mode !== EVOLUTION_MODES.SELF_ADAPTATION) return { ok: false, error: 'INVALID_MODE', allowed: Object.values(EVOLUTION_MODES) };
+          if (v.op === 'approve' || v.op === 'reject' || v.op === 'rollback') return approveAdaptation(store, v.id ?? v.version, { approve: v.op !== 'reject', rollback: v.op === 'rollback' });
+          return recordAdaptationCandidate(store, v);
+        }),
+        ep('/api/evolution/dispatch-envelope', (v) => {
+          const off = new Set(strs(v.disabledOrgans)); const envelope = createEventEnvelope({ taskId: v.taskId, source: v.source, target: v.target, type: v.type, schema: v.schema, payload: v.payload, evidenceRefs: v.evidenceRefs, authorizationRef: v.authorizationRef });
+          const leader = selectTaskLeader({ domain: String(v.domain ?? ''), availableOrgans: ORGANS.filter((o) => !off.has(o)) });
+          return { ok: envelope.valid && leader.leader !== null, envelope, leader, disabledOrgans: [...off] };
+        }),
+      ];
+    })(),
+    ...(() => {
+      const bridge = createExternalBridgeManager({ dataDir });
+      const bp = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
+        const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value && typeof b.value === 'object' ? b.value : {};
+        if (tooLarge(v, ['id', 'idempotencyKey', 'snapshotId'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+        const r = await fn(String(v.id ?? ''), v); return { status: r.ok ? 200 : r.error === 'BRIDGE_NOT_FOUND' ? 404 : 400, body: r };
+      } });
+      const stateOf = (id) => bridge.listBridges().bridges.find((x) => x.id === id)?.state;
+      const ready = async (id) => { // 按当前状态补齐缺的步骤，已就绪/已接入的重复调用也安全
+        let st = stateOf(id); if (!st) return { ok: false, error: 'BRIDGE_NOT_FOUND', id };
+        if (st === 'DISCONNECTED') { const d = await bridge.discover(id); if (!d.ok) return d; st = 'DISCOVERED'; }
+        if (st === 'DISCOVERED') { const c = await bridge.connect(id); if (!c.ok) return c; st = 'HANDSHAKING'; }
+        return bridge.probe(id);
+      };
+      return [
+        { method: 'GET', path: '/api/bridge/list', auth: 'public', handler: () => ({ body: bridge.listBridges() }) },
+        bp('/api/bridge/probe', (id) => ready(id)),
+        bp('/api/bridge/attach', async (id) => { if (stateOf(id) === 'ATTACHED') return { ok: true, id, state: 'ATTACHED', alreadyAttached: true }; const r = await ready(id); return r.ok ? bridge.attach(id) : r; }),
+        bp('/api/bridge/execute', (id, v) => bridge.execute(id, { ...(v.action && typeof v.action === 'object' ? v.action : { type: String(v.action ?? '') }), idempotencyKey: v.idempotencyKey })),
+        bp('/api/bridge/rollback', (id, v) => bridge.rollback(id, String(v.snapshotId ?? ''))),
+        bp('/api/bridge/detach', (id) => bridge.detach(id)),
+      ];
+    })(),
     { method: 'GET', path: '/api/governor/body-status', auth: 'public', handler: () => ({ body: { ...getGovernorBodyStatus({ rootDir: REPO_ROOT, dataDir, collector, limbs: { ...collectLimbs(), allLimbsOpen: true } }) } }) },
     { method: 'POST', path: '/api/web/dispatch', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
       if (tooLarge(v, ['instruction', 'text', 'prompt', 'entryPoint'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
-      const lm = collectLimbs(); const r = await dispatchFromAnyPoint({ entryPoint: String(v.entryPoint ?? '/governor'), instruction: String(v.instruction ?? v.prompt ?? v.text ?? ''), mode: String(v.mode ?? 'all'), model: typeof v.model === 'string' && v.model ? v.model.slice(0, 60) : 'deepseek-chat', rootDir: REPO_ROOT, dataDir, collector, limbs: { ...lm, allLimbsOpen: true, total: lm.limbs.length, cli: lm.limbs.filter((l) => l.source === 'host_cli').length, mcp: lm.limbs.filter((l) => l.source === 'mcp_servers').length } });
+      const lm = collectLimbs(); const r = await dispatchFromAnyPoint({ entryPoint: String(v.entryPoint ?? '/governor'), instruction: String(v.instruction ?? v.prompt ?? v.text ?? ''), mode: String(v.mode ?? 'all'), model: typeof v.model === 'string' && v.model ? v.model.slice(0, 60) : '', rootDir: REPO_ROOT, dataDir, collector, limbs: { ...lm, allLimbsOpen: true, total: lm.limbs.length, cli: lm.limbs.filter((l) => l.source === 'host_cli').length, mcp: lm.limbs.filter((l) => l.source === 'mcp_servers').length } });
       return { status: r.ok ? 200 : 400, body: r };
     } },
     post('/api/governor/taskflow/isolate', (v) => { const r = isolateSubtree(v.tree, v.nodeId); if (!r.ok) throw new Error(r.error); return r; }),

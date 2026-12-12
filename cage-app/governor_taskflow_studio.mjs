@@ -268,28 +268,41 @@ function cagePrompt(prompt, pre) {
   const caps = [...new Map(pre.flatMap((n) => n.matchedCapabilities).map((c) => [c.id, c])).values()];
   return [`用户需求：${prompt}`, '', '请直接输出分阶段、带缩进子步骤的可落地工程方案，必须覆盖：', '1. 技术接入与数据流', '2. 核心功能拆解与实现路径', '3. 如何复用 NewType 自由外接肢体 / 状态回滚 / 自省 / 复盘', '4. 最小 MVP 先做哪 3 步', '5. 风险与验收标准', '', `本地初步匹配到的 NewType 能力：${caps.length ? caps.map((c) => `${c.name}（${c.route}）`).join('；') : '无'}`].join('\n');
 }
+const jstr = (v, n) => { try { return cut(JSON.stringify(v), n); } catch { return ''; } };
+/** 把前 3 个器官的真实产出拼成提示词上下文；返回 { text, applied }，applied 供单测证明请求体真被改变。 */
+function buildContext(b) {
+  const c = b && typeof b === 'object' ? b : {}; const parts = [];
+  const sp = c.activitySpace; const hasA = !!sp && typeof sp === 'object';
+  if (hasA) parts.push(`【活动空间】入口类型：${sp.entryKind ?? '未知'}；节点：${sp.node ?? '全局'}；影响面/走廊：${jstr({ holon: sp.holon, ripple: sp.ripple, flow: sp.flow }, 700)}`);
+  const gt = c.governorTranslation; const hasG = !!gt && typeof gt === 'object';
+  if (hasG) parts.push(`【统御官契约约束】${jstr({ mode: gt.mode, contract: gt.contract, outputs: gt.outputs }, 900)}`);
+  const ta = c.thinkingAudit; const hasT = !!ta && typeof ta === 'object';
+  if (hasT) parts.push(`【思维自省盲区提示】${jstr(ta, 600)}`);
+  const m = c.activeModel; const modelResolved = typeof m === 'string' ? m : (m?.model ?? m?.id ?? null);
+  return { text: parts.length ? `\n\n以下是系统已真实算出的上下文，方案必须遵守：\n${parts.join('\n')}` : '', applied: { hasActivitySpace: hasA, hasGovernorTranslation: hasG, hasThinkingAudit: hasT, modelResolved: modelResolved ? String(modelResolved) : null } };
+}
 function finishPlan(tree, { view, mode }) {
   const ex = exportPlanTxt(tree, { view, mode, includeProjectAnnotations: true });
   let nodeCount = 0; let focusCount = 0; let breakpointCount = 0; walkAll(tree, (n) => { nodeCount += 1; if (n.priority === 'focus') focusCount += 1; if (n.breakpoint) breakpointCount += 1; });
   return { planTxt: ex.text, nodeCount, focusCount, breakpointCount };
 }
-export async function generatePlanViaCage({ prompt, mode = 'all', model = 'deepseek-chat', upstream = '', apiKey = '', view = 'plain', rootDir = '', fetchImpl = globalThis.fetch, timeoutMs = 45000 } = {}) {
+export async function generatePlanViaCage({ prompt, mode = 'all', model = 'deepseek-chat', upstream = '', apiKey = '', view = 'plain', rootDir = '', fetchImpl = globalThis.fetch, timeoutMs = 45000, contextBundle = null } = {}) {
   const ask = String(prompt ?? '').trim(); if (!ask) return { ok: false, error: 'EMPTY_PROMPT' };
-  const viewOk = view === 'tech' ? 'tech' : 'plain'; const t0 = Date.now();
-  const pre = parseTxtToFractalTree(ask, { mode, rootDir: rootDir || undefined }); if (!pre.ok) return { ok: false, error: pre.error };
+  const viewOk = view === 'tech' ? 'tech' : 'plain'; const t0 = Date.now(); const ctx = buildContext(contextBundle); const contextApplied = ctx.applied;
+  const pre = parseTxtToFractalTree(ask, { mode, rootDir: rootDir || undefined }); if (!pre.ok) return { ok: false, error: pre.error, contextApplied };
   const preNodes = []; walkAll(pre.tree, (n) => preNodes.push(n));
-  const fallback = (llmError) => ({ ok: true, source: 'local_fallback', llmError: String(llmError || 'UNKNOWN').slice(0, 300), model, mode, ms: Date.now() - t0, usage: null, rawPlan: '', tree: pre.tree, ...(() => { const f = finishPlan(pre.tree, { view: viewOk, mode }); return { ...f, text: f.planTxt }; })() });
+  const fallback = (llmError) => ({ ok: true, source: 'local_fallback', contextApplied, llmError: String(llmError || 'UNKNOWN').slice(0, 300), model, mode, ms: Date.now() - t0, usage: null, rawPlan: '', tree: pre.tree, ...(() => { const f = finishPlan(pre.tree, { view: viewOk, mode }); return { ...f, text: f.planTxt }; })() });
   const key = String(apiKey || process.env.DEEPSEEK_API_KEY || readCredentialKey('DEEPSEEK_API_KEY') || '').trim();
   if (!key) return fallback('NO_API_KEY：未找到 DEEPSEEK_API_KEY（入参、环境变量、DSH_HOME/.credentials.yaml 都没有）');
   if (typeof fetchImpl !== 'function') return fallback('NO_FETCH_IMPL');
   let llmText = ''; let usage = null;
   try {
-    const res = await fetchImpl(resolveChatUrl(upstream), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ model, temperature: 0.3, max_tokens: 1800, messages: [{ role: 'system', content: CAGE_SYSTEM }, { role: 'user', content: cagePrompt(ask, preNodes) }] }), signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetchImpl(resolveChatUrl(upstream), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ model, temperature: 0.3, max_tokens: 1800, messages: [{ role: 'system', content: CAGE_SYSTEM + ctx.text }, { role: 'user', content: cagePrompt(ask, preNodes) }] }), signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) { const body = await res.text().catch(() => ''); return fallback(`UPSTREAM_HTTP_${res.status}：${cut(body.replace(key, '***'), 160)}`); }
     const j = await res.json(); llmText = String(j?.choices?.[0]?.message?.content ?? '').trim(); usage = j?.usage ?? null;
   } catch (e) { return fallback(`UPSTREAM_ERROR：${String(e?.message ?? e).replace(key, '***')}`); }
   if (!llmText) return fallback('EMPTY_LLM_REPLY');
   const parsed = parseTxtToFractalTree(llmText, { mode, rootDir: rootDir || undefined }); if (!parsed.ok) return fallback(`LLM_TEXT_UNPARSABLE：${parsed.error}`);
   const fin = finishPlan(parsed.tree, { view: viewOk, mode });
-  return { ok: true, source: 'deepseek_cage', model, mode, ms: Date.now() - t0, usage, rawPlan: llmText, tree: parsed.tree, planTxt: fin.planTxt, text: fin.planTxt, nodeCount: fin.nodeCount, focusCount: fin.focusCount, breakpointCount: fin.breakpointCount };
+  return { ok: true, source: 'deepseek_cage', contextApplied, model, mode, ms: Date.now() - t0, usage, rawPlan: llmText, tree: parsed.tree, planTxt: fin.planTxt, text: fin.planTxt, nodeCount: fin.nodeCount, focusCount: fin.focusCount, breakpointCount: fin.breakpointCount };
 }

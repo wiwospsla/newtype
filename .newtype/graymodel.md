@@ -1,5 +1,5 @@
 # 灰模一页纸 · newtype
-> 目标：newtype 3 动词极简门面 ｜ 模式：existing_repo ｜ 2026-12-12T03:15:13.584Z
+> 目标：newtype 3 动词极简门面 ｜ 模式：existing_repo ｜ 2026-12-12T05:59:33.174Z
 
 ## 1. 模块分布（4 个标准腔体）
 | 腔体 | LOD | 状态 | 现有文件 |
@@ -14,9 +14,9 @@
 空腔：无｜偏离（含 TODO/FIXME）：entry、core、tests
 孤儿文件（没人引用）：gates/l0_precommit.mjs、gates/l1_ci.mjs、gates/l2_release.mjs、tools/act_guard.mjs、tools/agent_portability.mjs
 
-【首诊】newtype 共 206 个文件，扫到 176 个接口、23 个没人引用的孤儿文件。
-多模态分拣：代码 363、文档/聊天 29、媒体资产 0、配置/数据 16；立体首诊结论 TRIANGULATED_CONFIRMED，隐性风险 0 条。
-已有 165 个测试文件。
+【首诊】newtype 共 208 个文件，扫到 176 个接口、23 个没人引用的孤儿文件。
+多模态分拣：代码 367、文档/聊天 30、媒体资产 0、配置/数据 16；立体首诊结论 TRIANGULATED_CONFIRMED，隐性风险 0 条。
+已有 167 个测试文件。
 没扫到 FIXME/TODO 雷区标记，但这不等于安全。
 已把 28 条核实过的事实写进世界模型，另有 0 个盲区待补（见 world_atlas.json 的觅食队列，共 0 项）。
 
