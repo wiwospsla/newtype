@@ -369,7 +369,8 @@
     { k: 'dsplan', n: 'DS一键方案', m: 'POST', ep: '/api/governor/taskflow/generate', ph: '输入一句人话需求，经笼子让 DeepSeek 一键生成深度方案并转成任务图' },
     { k: 'limbs', n: '自由肢体', m: 'GET', ep: '/api/limbs/catalog', ph: '无需输入，直接点发送拉取自由肢体目录' },
     { k: 'dsweb', n: 'DS全网方案', m: 'POST', ep: '/api/web/dispatch', ph: '输入一句人话需求：从当前页面调动全网所有器官与全部自由肢体，并经笼子让 DeepSeek 生成深度方案' },
-    { k: 'body', n: '身体汇报', m: 'GET', ep: '/api/governor/body-status', ph: '无需输入，直接点发送，用大白话汇报 NewType 整个身体此刻的状态' }
+    { k: 'body', n: '身体汇报', m: 'GET', ep: '/api/governor/body-status', ph: '无需输入，直接点发送，用大白话汇报 NewType 整个身体此刻的状态' },
+    { k: 'mess', n: '理烂摊子', m: 'POST', ep: '/api/situation/partition', ph: '把一坨乱麻（报错、日志、多条需求）粘进来；留空则只整理当前项目现状。点任意格局可展开单块局势' }
   ];
   var GEYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
   var GMODE_CN = { all: '全部模式', intent: '听懂意图', consequence: '二阶后果', epistemic: '实证核查', perspective: '多视角对撞', rectify: '复盘纠偏' };
@@ -393,6 +394,7 @@
       case 'iterate': return { issueKey: text, priorIssueHistory: [], candidateEyeKey: a.eye, newValue: a.eyeVal, pruneTarget: null, traceBefore: [], proposedAction: { tool: 'noop' } };
       case 'dsplan': return { prompt: text, mode: G.mode, view: 'plain' };
       case 'dsweb': return { entryPoint: location.pathname || '/', instruction: text, mode: G.mode };
+      case 'mess': return { messyText: text, focusFiles: [] };
       case 'selfcheck': return { proposal: text, readFiles: [], unreadFiles: [], verbalConfidence: a.conf };
       default: return null;
     }
@@ -461,9 +463,38 @@
       b.appendChild(el('a', 'nt-hub-link', '在统御官里看完整任务图', { href: '/governor' }));
     } else if (k === 'body' && d.humanSummary) {
       b.appendChild(el('div', 'nt-gov-txt', d.humanSummary)); b.appendChild(gStat([['铺点覆盖', d.web && d.web.coveredRatio], ['自由肢体', d.limbs && d.limbs.total], ['收集器记录', d.collector && d.collector.totalRecorded], ['盲点', (d.blindSpots || []).length]]));
+    } else if (k === 'mess' && d.globalPicture) {
+      gMess(d, b);
     } else if (k === 'selfcheck' && d.mirror) {
       b.appendChild(el('div', 'nt-mute', '外骨骼自检已返回，4 槽镜与置信度封顶见下方折叠块。'));
     } else b.appendChild(tree(d, { open: true }));
+  }
+  var MESS_HEALTH = { STABLE: ['稳', 'ok'], TENSE: ['紧', 'warn'], CRITICAL: ['急', 'bad'] };
+  function gMess(d, b) {
+    var gp = d.globalPicture, text = G.lastMess || '';
+    b.appendChild(el('div', 'nt-gov-txt', gp.humanSummary)); b.appendChild(gStat([['格局', gp.totalSectors], ['节点', gp.totalNodes], ['问题', gp.totalIssues], ['告急', (gp.criticalSectors || []).length]]));
+    b.appendChild(el('div', 'nt-gov-h', '推荐处理顺序（点格局看单块局势）'));
+    var detail = el('div', 'nt-mess-detail'), byId = {}; (d.sectors || []).forEach(function (s) { byId[s.id] = s; });
+    (gp.recommendedOrder || []).forEach(function (o) {
+      var s = byId[o.sectorId] || {}, h = MESS_HEALTH[s.healthStatus] || ['?', 'warn'], row = el('div', 'nt-row');
+      var btn = el('button', 'sm', o.rank + '. ' + o.name, { type: 'button' }); row.appendChild(btn); row.appendChild(badge(h[0], h[1])); row.appendChild(el('span', 'nt-mute', o.whyFirst));
+      btn.addEventListener('click', function () {
+        btn.disabled = true; clear(detail); detail.appendChild(el('div', 'nt-empty', '正在展开 ' + o.name + ' …'));
+        NT.post('/api/situation/sector', { sectorId: o.sectorId, messyText: text, focusFiles: [] }).then(function (r) { btn.disabled = false; gSector(r, detail); }, function (e) { btn.disabled = false; clear(detail); detail.appendChild(el('div', 'nt-err', '展开失败：' + String(e && e.message || e))); });
+      });
+      b.appendChild(row);
+    });
+    b.appendChild(detail);
+  }
+  function gSector(r, host) {
+    clear(host);
+    if (!r || r.ok === false) { host.appendChild(el('div', 'nt-err', '展开失败：' + pretty(r && (r.error || r)))); return; }
+    var ls = r.localSituation || {}, vm = r.vitalMove || {}, sp = r.spilloverToGlobal || {};
+    host.appendChild(el('div', 'nt-gov-h', '单块局势：' + (r.sector && r.sector.name)));
+    host.appendChild(el('div', 'nt-gov-txt', ls.rootCause || '')); host.appendChild(badge(ls.narrowedProblem ? '可能把问题看小了' : '范围没看小', ls.narrowedProblem ? 'warn' : 'ok'));
+    host.appendChild(el('div', 'nt-gov-txt', '先手急所：' + vm.target + '。' + (vm.firstStep || '')));
+    host.appendChild(gStat([['牵连格局', (sp.linkedSectors || []).length], ['未来波及', sp.futureRippleCount], ['无测试泄漏', (sp.unshieldedLeaks || []).length]])); host.appendChild(el('p', 'nt-mute', sp.isolationAdvice || ''));
+    (r.actionChecklist || []).forEach(function (a) { host.appendChild(el('div', 'nt-mono', a.step + '. ' + a.action + '  ✔ 验真：' + a.verify)); });
   }
   function gCopyBtn(text) {
     var cp = el('button', 'sm', '复制', { type: 'button' });
@@ -483,8 +514,8 @@
   }
   function gSend() {
     if (G.busy) return; var f = gFn(), text = gEls.ta.value.trim();
-    if (f.m !== 'GET' && !text) { gAddMsg('gov', el('div', 'nt-err', '「' + f.n + '」需要输入内容：' + f.ph)); return; }
-    var body = gBody(f, text);
+    if (f.m !== 'GET' && f.k !== 'mess' && !text) { gAddMsg('gov', el('div', 'nt-err', '「' + f.n + '」需要输入内容：' + f.ph)); return; }
+    var body = gBody(f, text); if (f.k === 'mess') G.lastMess = text;
     if (f.k === 'lasso' && !body.points.length) { gAddMsg('gov', el('div', 'nt-err', '连点圈面至少需要 1 个节点')); return; }
     var u = el('div', 'nt-gov-bub'), tag = el('div', 'nt-gov-meta'); tag.appendChild(badge(mcn(G.mode), 'brand')); tag.appendChild(badge(f.n)); u.appendChild(tag); u.appendChild(el('div', 'nt-gov-txt', text || '（无输入）')); gAddMsg('user', u);
     gEls.ta.value = ''; G.busy = true; gPaint(); var t0 = performance.now();

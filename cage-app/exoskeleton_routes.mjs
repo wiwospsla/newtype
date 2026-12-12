@@ -28,6 +28,8 @@
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
 // GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
+// POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
+// POST /api/situation/sector 单块局势深度剖析：{ sectorId, messyText, focusFiles }（未知格局 404 SECTOR_NOT_FOUND，只读）
 // POST /api/thinking/atlas { input, maxCandidates } → thinkStep：8 项能力账本 + 思维错位/看小诊断 + 4 组规律生创候选 + verdict（只读）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
@@ -44,6 +46,7 @@ import { forecastGovernorPossibilities } from './governor_forecast.mjs';
 import { generatePlanViaCage, parseTxtToFractalTree, isolateSubtree, mergeSubtreeIntoFull, toggleBreakpoint, exportPlanTxt, listTaskflows, getTaskflow, saveTaskflow, deleteTaskflow } from './governor_taskflow_studio.mjs';
 import { getGovernorBodyStatus, dispatchFromAnyPoint } from './web_body_dispatch.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
+import { partitionMessIntoSectors, analyzeSingleSector } from './mess_to_clarity_engine.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
@@ -73,14 +76,14 @@ export function ttlCached(map, key, ttlMs, compute) {
 const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'] };
-const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/thinking/', 'route'], ['/api/models/', 'route']];
+const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/thinking/', 'route'], ['/api/situation/', 'route'], ['/api/models/', 'route']];
 const REPLAY_MAX_BYTES = 512 * 1024;
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-    if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+    if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query', 'messyText'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
   const arrOf = (v) => (Array.isArray(v) ? v.slice(0, 5000) : []);
@@ -232,6 +235,12 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       ];
     })(),
     post('/api/thinking/atlas', (v) => { if (JSON.stringify(v ?? {}).length > MAX_INPUT_CHARS) throw new Error('INPUT_TOO_LARGE'); return thinkStep(v.input ?? {}, { maxCandidates: v.maxCandidates }); }),
+    post('/api/situation/partition', (v) => partitionMessIntoSectors({ rootDir: REPO_ROOT, dataDir, messyText: String(v.messyText ?? ''), focusFiles: arrOf(v.focusFiles) })),
+    { method: 'POST', path: '/api/situation/sector', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
+      if (tooLarge(v, ['messyText'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+      try { const r = analyzeSingleSector({ rootDir: REPO_ROOT, dataDir, sectorId: String(v.sectorId ?? ''), messyText: String(v.messyText ?? ''), focusFiles: arrOf(v.focusFiles) }); return { status: r.ok ? 200 : 404, body: r }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
+    } },
     { method: 'GET', path: '/api/governor/body-status', auth: 'public', handler: () => ({ body: { ...getGovernorBodyStatus({ rootDir: REPO_ROOT, dataDir, collector, limbs: { ...collectLimbs(), allLimbsOpen: true } }) } }) },
     { method: 'POST', path: '/api/web/dispatch', auth: 'public', handler: async (ctx) => {
       const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};

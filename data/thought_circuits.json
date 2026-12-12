@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-9589b7e7",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":40,\"offset\":1,\"rel_path\":\"core/blueprint_reconciler）踩雷：[core/blueprint_reconciler.mjs lines 1-40 of 129] 1: // core/blueprint"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "b5b9feb383ac",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "9589b7e7219c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:01:25.696Z",
-    "hits": 0
-  },
-  {
     "id": "tc-336b2cff",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5716,5 +5688,34 @@
     "ts": "2026-12-12T06:12:39.705Z",
     "hits": 11,
     "lastHitAt": "2026-12-12T06:16:15.699Z"
+  },
+  {
+    "id": "tc-f34827c0",
+    "problemType": "同类问题：请直接读取 data/claude_task_mess_to_clarity_engine.md，严格按全部 3 项要求落地：1) 新增 cage-app/mess_to_clarity_engine",
+    "triggerPattern": "请直接读取|data|claude_task_mess_to_clarity_engine\\.md|严格按全部|项要求落地|新增",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat > /tmp/usermsg.txt <<'EOF'\\n请直接读取 data/claud）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_mess_to_clarity_engine.md"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; wc -l cage-app/exoskeleton_routes.mjs cage-app/assets/newtype_shell.js tools/pack_release.mjs core/human_",
+    "conclusionHash": "b5786f6ae9ab",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "f34827c0468c",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T06:49:30.025Z",
+    "hits": 17,
+    "lastHitAt": "2026-12-12T06:54:31.813Z"
   }
 ]

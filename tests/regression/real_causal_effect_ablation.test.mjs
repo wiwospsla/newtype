@@ -174,7 +174,7 @@ test('GET /metrics · 200 HTML，exoskeleton_routes 全部 24 个 API 零遗漏�
     const { port } = await app.start(); const res = await fetch(`http://127.0.0.1:${port}/metrics`); const html = await res.text();
     assert.equal(res.status, 200); assert.match(res.headers.get('content-type') || '', /text\/html/);
     const routesSrc = fs.readFileSync(path.join(ROOT, 'cage-app', 'exoskeleton_routes.mjs'), 'utf8');
-    const apis = [...new Set([...routesSrc.matchAll(/(?:path:\s*|post\()'(\/api\/[a-z0-9/_-]+)'/g)].map((m) => m[1]))].filter((p) => !/^\/api\/(collector|replay|models|web|bridge|evolution|thinking|governor\/taskflow)\/|^\/api\/governor\/body-status$/.test(p)); // 收集器/复盘 7 个 API 有独立页面 /bug-engine /data-replay；模型测速/体检 4 个 API 在独立区块「模型测速」，不计入 24 个监控管道 API；任务流 6 个 API 属于 /governor 页，均不属于 metrics 页
+    const apis = [...new Set([...routesSrc.matchAll(/(?:path:\s*|post\()'(\/api\/[a-z0-9/_-]+)'/g)].map((m) => m[1]))].filter((p) => !/^\/api\/(collector|replay|models|web|bridge|evolution|thinking|situation|governor\/taskflow)\/|^\/api\/governor\/body-status$/.test(p)); // 收集器/复盘 7 个 API 有独立页面 /bug-engine /data-replay；模型测速/体检 4 个 API 在独立区块「模型测速」，不计入 24 个监控管道 API；任务流 6 个 API 属于 /governor 页，均不属于 metrics 页
     const missing = apis.filter((a) => !html.includes(a));
     assert.equal(apis.length, 24, `exoskeleton_routes 应有 24 个功能 API，实际 ${apis.length}`); assert.equal(missing.length, 0, `metrics_ui 漏接 API：${missing.join(', ')}`);
     for (const k of ['mHealth', 'mReqs', 'mTtft', 'mCanary', 'rawProm']) assert.ok(html.includes(k), `缺 ${k}`);

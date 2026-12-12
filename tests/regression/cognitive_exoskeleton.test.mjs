@@ -637,7 +637,7 @@ test('lassoFocusSurface 边界：seeds 超 12 个被如实丢弃到 droppedPoint
 test('1D 接触吹胀：unfoldContactWall 展开 exoskeleton_routes.mjs 的接触邻居，露出双方内部态；未知节点 NODE_NOT_FOUND', () => {
   const r = unfoldContactWall(ROOT, 'cage-app/exoskeleton_routes.mjs'); assert.equal(r.ok, true); assert.equal(r.node, 'cage-app/exoskeleton_routes.mjs'); assert.ok(r.unfoldedWalls.length > 0 && r.unfoldedWalls.length <= 12 && r.contactCount >= r.unfoldedWalls.length);
   for (const w of r.unfoldedWalls) { assert.ok(w.neighbor && w.kind && w.layer); for (const k of ['selfWritesDisk', 'neighborWritesDisk', 'selfHasCache', 'neighborHasCache']) assert.equal(typeof w.mutability[k], 'boolean', k); for (const k of ['sharedExportsUsed', 'sharedStreams', 'sharedEnvs', 'contractMismatchHints']) assert.ok(Array.isArray(w[k]), k); }
-  const nav = r.unfoldedWalls.find((w) => w.neighbor === 'cage-app/multiscale_navigator.mjs'); assert.ok(nav, '路由文件的 import 邻居里必须有 navigator'); assert.ok(nav.sharedExportsUsed.includes('propagateCausalRipple'), '必须真的读出双方共用的导出名'); assert.equal(nav.mutability.selfHasCache, true);
+  const nav = unfoldContactWall(ROOT, 'cage-app/exoskeleton_routes.mjs', { maxContacts: 200 }).unfoldedWalls.find((w) => w.neighbor === 'cage-app/multiscale_navigator.mjs'); // 邻居按字母序截断，新增路由 import 会挤出前 12 个，这里取全量 assert.ok(nav, '路由文件的 import 邻居里必须有 navigator'); assert.ok(nav.sharedExportsUsed.includes('propagateCausalRipple'), '必须真的读出双方共用的导出名'); assert.equal(nav.mutability.selfHasCache, true);
   assert.equal(unfoldContactWall(ROOT, 'cage-app/exoskeleton_routes.mjs', { maxContacts: 2 }).unfoldedWalls.length, 2);
   assert.deepEqual(unfoldContactWall(ROOT, 'no/such/node.mjs'), { ok: false, error: 'NODE_NOT_FOUND', node: 'no/such/node.mjs' });
 });
