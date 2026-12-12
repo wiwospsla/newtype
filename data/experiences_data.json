@@ -34281,5 +34281,113 @@
     "contentHash": "7f44f2cafd7a",
     "schemaVersion": 1,
     "ts": "2026-12-12T07:14:39.236Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：29 - 当施工方报“已完成”但实证/集成证据缺失或实测失败时 → **真实返回 `{ decision: 'REJECT_AND_REDISPATCH', evidenceGaps, liftedScope, revisedTask, nextDispatch",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1556539880ea",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:03.921Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：// ───────── 动态隔离探针：真 import 模块导出函数，投喂 6 类对抗载荷，区分「显式校验报错」与「未判空崩溃真 Bug」─────────",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b3916269d06a",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:15.874Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：163: cp.addEventListener('click', function () { copy(raw).then(function () { cp.textContent = '已复制'; }, function () { cp.textConten",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1cad3ffdaa01",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:22.144Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：{ k: 'mess', n: '理烂摊子', m: 'POST', ep: '/api/situation/partition', ph: '把一坨乱麻（报错、日志、多条需求）粘进来；留空则只整理当前项目现状。点任意格局可展开单块局势' }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "cd403b5c8435",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:25.499Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：523- p.then(function (r) { return r; }, function (e) { return { ok: false, error: String(e && e.message || e) }; }).then(function (",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "efde9d42d99c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:27.894Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!r || r.ok === false) { host.appendChild(el('div', 'nt-err', '展开失败：' + pretty(r && (r.error || r)))); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "88e493b0dfaa",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:39:30.925Z"
   }
 ]

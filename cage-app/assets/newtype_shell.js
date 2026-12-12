@@ -370,6 +370,7 @@
     { k: 'limbs', n: '自由肢体', m: 'GET', ep: '/api/limbs/catalog', ph: '无需输入，直接点发送拉取自由肢体目录' },
     { k: 'dsweb', n: 'DS全网方案', m: 'POST', ep: '/api/web/dispatch', ph: '输入一句人话需求：从当前页面调动全网所有器官与全部自由肢体，并经笼子让 DeepSeek 生成深度方案' },
     { k: 'body', n: '身体汇报', m: 'GET', ep: '/api/governor/body-status', ph: '无需输入，直接点发送，用大白话汇报 NewType 整个身体此刻的状态' },
+    { k: 'commander', n: '虚拟掌控官', m: 'POST', ep: '/api/commander/run', ph: '输入本次要掌控的目标原话；未确认个性化策略时（G0）只观察记录，不会代行。可随时点「一键接管」' },
     { k: 'mess', n: '理烂摊子', m: 'POST', ep: '/api/situation/partition', ph: '把一坨乱麻（报错、日志、多条需求）粘进来；留空则只整理当前项目现状。点任意格局可展开单块局势' }
   ];
   var GEYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
@@ -395,6 +396,7 @@
       case 'dsplan': return { prompt: text, mode: G.mode, view: 'plain' };
       case 'dsweb': return { entryPoint: location.pathname || '/', instruction: text, mode: G.mode };
       case 'mess': return { messyText: text, focusFiles: [] };
+      case 'commander': return { goal: text, instruction: text, executionReport: { claimedDone: false }, evidence: {}, anomaly: {} };
       case 'selfcheck': return { proposal: text, readFiles: [], unreadFiles: [], verbalConfidence: a.conf };
       default: return null;
     }
@@ -465,9 +467,24 @@
       b.appendChild(el('div', 'nt-gov-txt', d.humanSummary)); b.appendChild(gStat([['铺点覆盖', d.web && d.web.coveredRatio], ['自由肢体', d.limbs && d.limbs.total], ['收集器记录', d.collector && d.collector.totalRecorded], ['盲点', (d.blindSpots || []).length]]));
     } else if (k === 'mess' && d.globalPicture) {
       gMess(d, b);
+    } else if (k === 'commander' && d.decision) {
+      gCommander(d, b);
     } else if (k === 'selfcheck' && d.mirror) {
       b.appendChild(el('div', 'nt-mute', '外骨骼自检已返回，4 槽镜与置信度封顶见下方折叠块。'));
     } else b.appendChild(tree(d, { open: true }));
+  }
+  var CMD_CN = { OBSERVE_AND_RECORD: '只观察记录', REJECT_AND_REDISPATCH: '打回重派', BLOCKED_NEED_HUMAN: '交还给你', ACCEPT_COMPLETION: '验收通过', CONTINUE: '继续施工', TAKEN_OVER: '已被你接管' };
+  function gCommander(d, b) {
+    var dec = d.run && d.run.decision || {}, lf = d.liftedScope || {};
+    b.appendChild(el('div', 'nt-gov-txt', '成熟度 ' + (d.maturity || 'G0') + '：' + (dec.reason || '')));
+    b.appendChild(gStat([['成熟度', d.maturity], ['决定', CMD_CN[d.decision] || d.decision], ['尺度', lf.scopeLevel], ['派工队列', (d.dispatchQueue || []).length]]));
+    (lf.investigationTasks || []).forEach(function (t) { b.appendChild(el('div', 'nt-mono', t.level + '：' + t.task)); });
+    var tk = el('button', 'sm', '一键接管', { type: 'button' });
+    tk.addEventListener('click', function () {
+      tk.disabled = true;
+      NT.post('/api/commander/takeover', { reason: '用户在悬浮统御官点击一键接管' }).then(function (r) { tk.textContent = r && r.takenOver ? '已接管：授权已撤销，冻结 ' + r.frozen + ' 项' : '接管失败'; }, function (e) { tk.disabled = false; tk.textContent = '接管失败：' + (e && e.message || e); });
+    });
+    b.appendChild(tk);
   }
   var MESS_HEALTH = { STABLE: ['稳', 'ok'], TENSE: ['紧', 'warn'], CRITICAL: ['急', 'bad'] };
   function gMess(d, b) {

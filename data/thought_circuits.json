@@ -1,33 +1,5 @@
 [
   {
-    "id": "tc-e351c43d",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.375 v=0 accel=0 τ=∞ 空腔=tests/examiner_blanks_coldsta",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\":\"tools/cold_start_repo.mjs\"}）踩雷：[tools/cold_start_repo.mjs lines 1-127 of 127] 1: // tools/cold_start_"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "e351c43d58b7",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:24:28.639Z",
-    "hits": 0
-  },
-  {
     "id": "tc-2c647f7c",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test | s4.0:r",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5717,5 +5689,34 @@
     "ts": "2026-12-12T07:12:00.185Z",
     "hits": 10,
     "lastHitAt": "2026-12-12T07:16:01.915Z"
+  },
+  {
+    "id": "tc-912ef553",
+    "problemType": "同类问题：请直接读取 data/claude_task_virtual_commander_user_workflow.md，严格按 GPT-6.3 批准的两文件极简架构与全部 4 项要求落地：1) 新增纯核",
+    "triggerPattern": "请直接读取|data|claude_task_virtual_commander_user_workflow\\.md|严格按|gpt|6\\.3",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF' | node 落黑板.mjs --stdin\\n请直接读取 data/c）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_virtual_commander_user_wo"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype 2>/dev/null || cd D:/newtype; wc -l core/safe_io.mjs core/human_thinking_atlas.mjs cage-app/web_body_dispa",
+    "conclusionHash": "896cb38d56b6",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "912ef553e4c8",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T07:39:10.556Z",
+    "hits": 22,
+    "lastHitAt": "2026-12-12T07:44:43.675Z"
   }
 ]

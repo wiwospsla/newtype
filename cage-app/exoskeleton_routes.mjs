@@ -31,6 +31,7 @@
 // POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
 // POST /api/situation/sector 单块局势深度剖析：{ sectorId, messyText, focusFiles }（未知格局 404 SECTOR_NOT_FOUND，只读）
 // POST /api/thinking/atlas { input, maxCandidates } → thinkStep：8 项能力账本 + 思维错位/看小诊断 + 4 组规律生创候选 + verdict（只读）
+// POST /api/usage-persona/learn|correct · GET /api/usage-persona/evidence · POST /api/commander/run|takeover|replay · GET /api/commander/status  虚拟掌控官（learn/correct/run/takeover 会写 commander_state.json；replay/evidence/status 只读）
 // GET  /api/limbs/catalog         本机 CLI + 项目空间 + MCP 注册表 + 检索能力 聚合的开放肢体清单与覆盖缺口（只读）
 import { createExoskeletonRegistry, translateUtteranceToContract, translateSelfState, runTranslationMode, auditActionAgainstContract, composeGlobalGoodView, CONTRACT } from '../core/cognitive_exoskeleton.mjs';
 import { dispatchDownstreamCommand } from '../core/mediator_governor.mjs';
@@ -50,6 +51,7 @@ import { partitionMessIntoSectors, analyzeSingleSector } from './mess_to_clarity
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
+import { createVirtualCommander } from './virtual_commander_engine.mjs';
 import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import path from 'node:path';
@@ -102,6 +104,8 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   };
   const fiber = createTopologyFiber({ rootDir: REPO_ROOT, dataDir, registry, limbProvider: () => collectLimbs().limbs });
   const collector = createDataCollector({ dataDir });
+  const commander = createVirtualCommander({ rootDir: REPO_ROOT, dataDir, collector });
+  const cmdPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; const r = await fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {}); return { status: r.ok === false ? (r.error === 'CORRUPT_COMMANDER_STORE' ? 500 : 400) : 200, body: r }; } });
   const routes = [
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
@@ -271,6 +275,13 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       return { body: analyzeUserDataAndProject({ rootDir: REPO_ROOT, dataDir, uploadedData: v.uploadedData ?? null, uploadedText: String(v.uploadedText ?? ''), readLocalProject: v.readLocalProject === true || (v.readLocalProject === undefined && v.uploadedData == null && !v.uploadedText), collector }) };
     } },
     { method: 'GET', path: '/api/replay/history', auth: 'public', handler: (ctx) => ({ body: { ok: true, history: listReplayHistory(dataDir, { limit: ctx?.url?.searchParams?.get('limit') }) } }) },
+    cmdPost('/api/usage-persona/learn', (v) => { const rec = (Array.isArray(v.events) ? v.events.slice(0, 200) : []).map((e) => commander.recordHumanGovernanceEvent(e)); const bad = rec.filter((x) => x.ok === false); return { ...commander.learnUsagePersona(), recorded: rec.length - bad.length, rejectedEvents: bad }; }),
+    { method: 'GET', path: '/api/usage-persona/evidence', auth: 'public', handler: () => { const r = commander.evidence(); return { status: r.ok === false ? 500 : 200, body: { ...r, readOnly: true } }; } },
+    cmdPost('/api/usage-persona/correct', (v) => commander.correctPreference(v.ruleId, { confirm: v.confirm === true, reject: v.reject === true, note: v.note })),
+    cmdPost('/api/commander/run', (v) => commander.runCommander(v)),
+    { method: 'GET', path: '/api/commander/status', auth: 'public', handler: () => { const r = commander.status(); return { status: r.ok === false ? 500 : 200, body: { ...r, readOnly: true } }; } },
+    cmdPost('/api/commander/takeover', (v) => commander.takeover({ grantId: v.grantId, reason: v.reason })),
+    cmdPost('/api/commander/replay', (v) => commander.replayRun(v.runId)),
     ...Object.entries(STATIC).map(([p, [rel, contentType]]) => ({ method: 'GET', path: p, auth: 'public', handler: () => {
       try { return { text: fs.readFileSync(path.join(APP_DIR, rel), 'utf8'), contentType }; } catch (e) { return { status: 404, body: { ok: false, error: 'asset_missing', path: p } }; }
     } })),
