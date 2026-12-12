@@ -36243,5 +36243,365 @@
     "contentHash": "9d4aff637ad8",
     "schemaVersion": 1,
     "ts": "2026-12-12T21:30:02.361Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：/** 模块级共享：dbPath -> Set<ownerId>。本进程内任一实例释放失败的孤儿租约都登记于此，使实例 A 废弃后同进程新建的实例 B 也能经 path/PID/owner_id 三重校验在事务内 CAS 接管；未登记的同 PID 活锁不在其中，",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a63e9e9e193e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T21:46:26.798Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：return { ok: true, readOnly: true, web, flow, limbs: { toolsUntouched: true, registeredCount: limbInfo.registeredCount, liveAvailab",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "5567a4cddf33",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T21:46:33.682Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const CORRUPT = { ok: false, error: 'CORRUPT_COMMANDER_STORE' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7828e50071b2",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T21:53:29.102Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：12 - 确保 `virtual_commander_engine.mjs` 的 `save()` 在写入前若检测到磁盘上已有 `commander_state.json` 但已损坏（JSON 解析失败），**立即 fail-closed 拒写（绝不覆盖损坏原件",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a4e9fb114b10",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T21:58:25.110Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：virtual_commander_engine.mjs:113: try { res = obj(await dispatch({ task: clone(task), goal: inp.goal, decision: clone(decision), in",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "89ba869a111d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T21:58:28.114Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：52: /** 磁盘账本现状检查（每个受管入口与每次 save 都实时读盘）：JSON 解析失败或形状错",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "cf6182228877",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:00:09.680Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：ReferenceError: Cannot access 'bad' before initialization",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "fc991ae11e17",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:01:47.380Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=true): 请收尾 data/claude_task_stage4_final3_seal.md：刚才 virtual_commander_engine.mjs (167行) 的 payloadDigest 与 diskBad 已写",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7af039c08a02",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:03:36.121Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：46: } catch (e) { if (e?.code !== 'ENOENT') noteFault('virtual_commander.pull_disk', e, null); } };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "de1e804d09c0",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:03:38.654Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：45 assert.equal(r.ok, false); assert.equal(r.failedStage, 'sovereignty_halt'); assert.equal(r.error, 'HUMAN_EMERGENCY_STOP_ACTIVE')",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e3679783c166",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:03:42.912Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (state.takenOver) { const out = { ok: false, error: 'TAKEN_OVER', decision: 'BLOCKED_NEED_HUMAN', initialDecision: 'BLOCKED_NEED",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ba6abe555645",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:03:46.190Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：process.stdout.write(JSON.stringify({ ok: r.ok, replay: r.idempotentReplay === true, error: r.error ?? null }));`;",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "306ac5080cc8",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:03:55.200Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): S9 和 S10 都已经过了！只剩最后 1 行测试断言：tests/regression/stage4_human_sovereignty.test.mjs 第 199 行（S11）里，前面所有伪造授权全被拒收所以 c",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "cfcac476e8b0",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:15:54.938Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：5: Error: EPERM: operation not permitted, open 'C:\\Users\\admin\\AppData\\Local\\Temp\\stage4-sov-R4xPDG\\commander_state.json.lock'",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bcd85db3105d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:21:53.803Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 刚刚 S9 多进程并发抓出一个 Windows 真根因：virtual_commander_engine.mjs 第 49 行在 withLock 内部调用 writeJsonAtomic(file, state)，W",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6f246355da36",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:25:25.397Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const writeRetry = (f, s) => { for (let i = 0; ; i++) { try { return writeJsonAtomic(f, s); } catch (e) { if (i >= 4 || !['EPERM', ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "afd02aa33ae7",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:26:36.185Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：49: const writeRetry = (f, s) => { for (let i = 0; ; i++) { try { return writeJsonAtomic(f, s); } catch (e) { if (i >= 4 || !['EPER",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "453d8a70fb1b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:26:43.751Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ S13 非 SyntaxError 读取异常（EISDIR）一律 fail-closed 拒写；仅 ENOENT 视为无盘 (5.7297ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "015948a47bed",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:27:29.280Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：test('S13 非 SyntaxError 读取异常（EISDIR）一律 fail-closed 拒写；仅 ENOENT 视为无盘', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c028333ccd52",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:29:28.864Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const fail = (failedStage, error) => ({ ok: false, failedStage, error: String(error?.message ?? error).slice(0, 200), committed: fa",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "dcdf882ae9bf",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T22:32:06.648Z"
   }
 ]

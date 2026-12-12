@@ -92,6 +92,9 @@ const smartContextView = (c) => { if (!c || c.ok !== true) return c ?? null; con
 export async function dispatchFromAnyPoint({ entryPoint = '/governor', instruction = '', mode = 'all', model = '', rootDir, dataDir, collector = null, fetchImpl = globalThis.fetch, limbs = null } = {}) {
   const root = path.resolve(rootDir ?? '.'); const text = String(instruction ?? '').trim().slice(0, MAX_INSTR);
   if (!text) return { ok: false, error: 'EMPTY_INSTRUCTION' };
+  if (dataDir) { let st = null; let corruptSov = false; try { st = JSON.parse(fs.readFileSync(path.join(path.resolve(dataDir), 'commander_state.json'), 'utf8')); if (st === null || typeof st !== 'object' || Array.isArray(st)) corruptSov = true; } catch (e) { if (e?.code !== 'ENOENT') corruptSov = true; /* 仅 ENOENT=无主权账本保持原行为；损坏/不可读一律 fail-closed */ }
+    if (corruptSov) return { ok: false, state: 'HALTED_BY_CORRUPT_SOVEREIGNTY', executed: false, error: 'CORRUPT_SOVEREIGNTY_STATE', reason: '主权账本 commander_state.json 损坏，fail-closed 阻断自动派发' };
+    if (st?.takenOver === true) return { ok: false, state: 'HALTED_BY_HUMAN', executed: false, error: 'HUMAN_EMERGENCY_STOP_ACTIVE', reason: '人类已一键接管/紧急停止，停止自动派发' }; } // 实时读盘的人类紧停
   const entry = String(entryPoint ?? '/governor').trim().slice(0, 300) || '/governor'; const modeId = MODES.includes(mode) ? mode : 'all';
   const t0 = Date.now(); const traceId = `web-${t0.toString(36)}-${Math.random().toString(36).slice(2, 7)}`; const organs = []; let parentId = null;
   const step = (kind, name, fn, summarize) => { // 每个器官一步：失败只标 bad，不中断全网调度

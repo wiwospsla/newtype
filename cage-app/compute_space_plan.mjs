@@ -44,58 +44,94 @@ export function expandNode(domain, focus) {
   return { found: true, node: node.id, upstream, downstream, lateral, roleImpacts: Object.fromEntries(Object.values(OWN).map((r) => [r, touched.filter((n) => n.owners.includes(r)).map((n) => n.id)])) };
 }
 
+const sha256 = (v) => crypto.createHash('sha256').update(String(v ?? '')).digest('hex');
+const sovFail = (failedStage, error) => ({ ok: false, failedStage, error, committed: false });
+/** 与 virtual_commander_engine 同协议的跨进程文件锁（wx 排他创建 <file>.lock，超 10s 视为陈旧回收，等待上限 15s 抛 COMMANDER_LOCK_BUSY）。 */
+function withStateLock(file, fn) {
+  const lockF = `${file}.lock`; const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); const t0 = Date.now(); let fd;
+  while (fd === undefined) { try { fd = fs.openSync(lockF, 'wx'); } catch (e) { if (e?.code !== 'EEXIST') throw e; try { if (Date.now() - fs.statSync(lockF).mtimeMs > 10000) fs.unlinkSync(lockF); } catch { /* 他人已回收 */ } if (Date.now() - t0 > 15000) throw new Error('COMMANDER_LOCK_BUSY'); nap(5); } }
+  try { return fn(); } finally { fs.closeSync(fd); try { fs.unlinkSync(lockF); } catch { /* 已清 */ } }
+}
+/** 阶段 4 人类主权门禁：持锁后、executor 之前实时读盘 dataDir/commander_state.json（绝不读内存快照）。顺序：紧停 > 授权存在 > 目标漂移 > 授权有效/撤权/范围 > 不可逆令牌（校验通过即在锁内原子标记已消费）。返回 null 表示放行。 */
+function sovereigntyGate(dir, { action, irreversible, sovereignty: sv }) {
+  if (!sv || typeof sv !== 'object' || sv.enforceSovereignty === false) return null; // 未传主权上下文：阶段 3 原样行为
+  const file = path.join(dir, 'commander_state.json'); const bad = () => sovFail('sovereignty_authority', 'GRANT_INVALID_OR_REVOKED'); let st;
+  try { st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return bad(); } // 无主权账本/坏盘：fail-closed
+  if (st === null || typeof st !== 'object' || Array.isArray(st)) return bad();
+  if (st.takenOver === true) return sovFail('sovereignty_halt', 'HUMAN_EMERGENCY_STOP_ACTIVE');
+  const gid = typeof sv.grantId === 'string' ? sv.grantId : ''; const g = gid && st.grants && Object.hasOwn(st.grants, gid) ? st.grants[gid] : null;
+  if (!g || g.confirmedByHuman !== true || g.humanProofVerified !== true) return bad();
+  let key; try { key = fs.readFileSync(path.join(dir, 'sovereignty_secret.key'), 'utf8').trim(); } catch { return bad(); } if (!/^[0-9a-f]{64}$/.test(key)) return bad(); // 无可信密钥：fail-closed
+  const hm = (...p) => crypto.createHmac('sha256', key).update(p.map(String).join('\0')).digest('hex');
+  const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (!same(g.sovSeal, hm('grant', g.grantId, g.goalDigest, g.expiresAt, JSON.stringify(g.allowedActions), JSON.stringify(g.allowedScope))) || g.grantId !== gid) return bad(); // 授权记录 HMAC 签章复核，不轻信账本自带字段
+  const digest = sha256(sv.goal); const active = typeof st.activeGoalDigest === 'string' ? st.activeGoalDigest : '';
+  if (g.goalDigest !== digest || (active && active !== digest)) return sovFail('sovereignty_goal_drift', 'HUMAN_GOAL_OVERRIDDEN_OR_DRIFTED');
+  const has = (list, v) => Array.isArray(list) && list.includes(v);
+  if (g.revoked === true || has(st.revokedGrants, gid) || !(Date.now() < Number(g.expiresAt)) || !has(g.allowedActions, action) || !has(g.allowedScope, sv.scope)) return bad();
+  if (irreversible === true) {
+    const c = typeof sv.confirmToken === 'string' && st.irreversibleConfirmations && Object.hasOwn(st.irreversibleConfirmations, sv.confirmToken) ? st.irreversibleConfirmations[sv.confirmToken] : null;
+    const badTok = () => sovFail('sovereignty_irreversible_confirm', 'INVALID_OR_CONSUMED_CONFIRM_TOKEN');
+    if (!c || c.confirmedByHuman !== true || c.humanProofVerified !== true || !same(c.sovSeal, hm('confirm', c.confirmToken, c.grantId, c.effectId, c.goalDigest, c.action, c.scope, c.expiresAt)) || c.consumed === true || !(Date.now() < Number(c.expiresAt)) || c.grantId !== gid || c.action !== action || c.scope !== sv.scope || c.goalDigest !== digest || c.effectId !== sv.effectId) return badTok();
+    // 单次消费：与 engine 共用 commander_state.json.lock 跨进程锁，持锁内重读最新账本再标记，绝不用旧快照覆盖他进程的紧停；账本此刻坏/紧停/已被消费/落盘失败均不执行
+    try { if (!withStateLock(file, () => { const cur = JSON.parse(fs.readFileSync(file, 'utf8')); const cc = cur?.irreversibleConfirmations && Object.hasOwn(cur.irreversibleConfirmations, sv.confirmToken) ? cur.irreversibleConfirmations[sv.confirmToken] : null; if (cur?.takenOver === true || !cc || cc.consumed === true || cc.sovSeal !== c.sovSeal) return false; cc.consumed = true; cc.consumedAt = Date.now(); writeJsonAtomic(file, cur); return true; })) return badTok(); } catch { return badTok(); }
+  }
+  return null;
+}
 /** 模块级共享：dbPath -> Set<ownerId>。本进程内任一实例释放失败的孤儿租约都登记于此，使实例 A 废弃后同进程新建的实例 B 也能经 path/PID/owner_id 三重校验在事务内 CAS 接管；未登记的同 PID 活锁不在其中，仍报 LOCK_BUSY。 */
 const pendingRelease = new Map();
+const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** 全流程持锁：node:sqlite DatabaseSync(converged_effects.lock.db, WAL, busy_timeout=5000) 的 lock_lease 表。抢锁/死 PID 回收均在 BEGIN IMMEDIATE 事务内完成：INSERT OR IGNORE 成功即得锁，否则读当前租约，活 PID 绝不回收(即使超时)，死 PID 或无有效 PID 且超 staleLockMs 才用 CAS(WHERE owner_id=观测值)接管；释放永远 DELETE ... WHERE owner_id=自己，绝不误删他人新锁。 */
+const pidAlive = (pid) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+const isBusy = (e) => [5, 6].includes(Number(e?.errcode) & 0xff) || /database is locked|SQLITE_BUSY/i.test(String(e?.message));
+const tryAcquire = (db, ownerId, dbPath, staleLockMs) => {
+  db.exec('BEGIN IMMEDIATE'); let took = null;
+  try {
+    let got = db.prepare("INSERT OR IGNORE INTO lock_lease (slot, owner_id, pid, at_ms) VALUES ('main', ?, ?, ?)").run(ownerId, process.pid, Date.now()).changes === 1;
+    if (!got) {
+      const cur = db.prepare("SELECT owner_id, pid, at_ms FROM lock_lease WHERE slot='main'").get(); const hasPid = Number(cur?.pid) > 0; // 有效 pid 以存活为准；无有效 pid 才按超时
+      const orphan = !!cur && Number(cur.pid) === process.pid && !!pendingRelease.get(dbPath)?.has(cur.owner_id); // 本进程上次释放失败的残留，而非仍在临界区的活锁
+      if (!cur || orphan || (hasPid ? !pidAlive(Number(cur.pid)) : Date.now() - Number(cur.at_ms) > staleLockMs)) got = cur ? db.prepare("UPDATE lock_lease SET owner_id=?, pid=?, at_ms=? WHERE slot='main' AND owner_id=?").run(ownerId, process.pid, Date.now(), cur.owner_id).changes === 1 : false;
+      if (got && orphan) took = cur.owner_id;
+    }
+    db.exec('COMMIT'); if (took) { const s = pendingRelease.get(dbPath); s.delete(took); if (!s.size) pendingRelease.delete(dbPath); } // 提交成功后才清除登记
+    return got;
+  } catch (e) { try { db.exec('ROLLBACK'); } catch { /* 事务已结束 */ } throw e; }
+};
+/** 释放：仅 DELETE ... WHERE owner_id=自己；有界重试(最多 6 次重试，每次退避 25ms)，仍失败绝不静默：登记故障并记入 pendingRelease，供本进程下次抢锁在事务内原子接管。 */
+const release = (db, ownerId, dbPath) => {
+  for (let i = 0; ; i += 1) {
+    try { db.prepare("DELETE FROM lock_lease WHERE slot='main' AND owner_id=?").run(ownerId); return; } catch (e) {
+      if (i >= 6) { noteFault('compute_space_plan.unlock', e, null); if (!pendingRelease.has(dbPath)) pendingRelease.set(dbPath, new Set()); pendingRelease.get(dbPath).add(ownerId); return; }
+      sleepMs(25);
+    }
+  }
+};
+/** 导出的跨进程原子互斥锁（零 TOCTOU）：dbPath 为 node:sqlite 锁库路径，fn 在持锁内同步执行。opts: { staleLockMs=60000, lockWaitMs=30000 }；等待超时抛 LOCK_BUSY。 */
+export function withAtomicSqliteLock(dbPath, fn, { staleLockMs = 60000, lockWaitMs = 30000 } = {}) {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true }); const ownerId = crypto.randomUUID(); const db = new DatabaseSync(dbPath); let held = false;
+  try {
+    db.exec('PRAGMA busy_timeout=5000'); db.exec('PRAGMA journal_mode=WAL'); db.exec('CREATE TABLE IF NOT EXISTS lock_lease (slot TEXT PRIMARY KEY, owner_id TEXT NOT NULL, pid INTEGER NOT NULL, at_ms INTEGER NOT NULL)');
+    for (const t0 = Date.now(); ; sleepMs(10)) { try { held = tryAcquire(db, ownerId, dbPath, staleLockMs); } catch (e) { if (!isBusy(e)) throw e; } if (held) break; if (Date.now() - t0 >= lockWaitMs) throw new Error('LOCK_BUSY'); }
+    return fn();
+  } finally { if (held) release(db, ownerId, dbPath); try { db.close(); } catch { /* 已关 */ } }
+}
 /** 阶段 3A 统一施工链：幂等消费 -> 验真(不可逆前置) -> 签章 -> 账本；任一环失败返回 { ok:false, failedStage, committed:false }，错误经验撤回后重载仍生效。 */
 export function createConvergedRuntime({ dataDir: baseDir, staleLockMs = 60000, lockWaitMs = 30000 } = {}) {
   const bus = createEffectBus(); const executed = new Map(); const committed = new Map();
   const fail = (failedStage, error) => ({ ok: false, failedStage, error: String(error?.message ?? error).slice(0, 200), committed: false });
   const dirOf = (d) => path.resolve(d ?? baseDir ?? os.tmpdir());
   const readTable = (store) => { if (!fs.existsSync(store)) return {}; const t = JSON.parse(fs.readFileSync(store, 'utf8')); if (t === null || typeof t !== 'object' || Array.isArray(t)) throw new Error('shape'); return t; };
-  const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  /** 全流程持锁：node:sqlite DatabaseSync(converged_effects.lock.db, WAL, busy_timeout=5000) 的 lock_lease 表。抢锁/死 PID 回收均在 BEGIN IMMEDIATE 事务内完成：INSERT OR IGNORE 成功即得锁，否则读当前租约，活 PID 绝不回收(即使超时)，死 PID 或无有效 PID 且超 staleLockMs 才用 CAS(WHERE owner_id=观测值)接管；释放永远 DELETE ... WHERE owner_id=自己，绝不误删他人新锁。 */
-  const pidAlive = (pid) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
-  const isBusy = (e) => [5, 6].includes(Number(e?.errcode) & 0xff) || /database is locked|SQLITE_BUSY/i.test(String(e?.message));
-  const tryAcquire = (db, ownerId, dbPath) => {
-    db.exec('BEGIN IMMEDIATE'); let took = null;
-    try {
-      let got = db.prepare("INSERT OR IGNORE INTO lock_lease (slot, owner_id, pid, at_ms) VALUES ('main', ?, ?, ?)").run(ownerId, process.pid, Date.now()).changes === 1;
-      if (!got) {
-        const cur = db.prepare("SELECT owner_id, pid, at_ms FROM lock_lease WHERE slot='main'").get(); const hasPid = Number(cur?.pid) > 0; // 有效 pid 以存活为准；无有效 pid 才按超时
-        const orphan = !!cur && Number(cur.pid) === process.pid && !!pendingRelease.get(dbPath)?.has(cur.owner_id); // 本进程上次释放失败的残留，而非仍在临界区的活锁
-        if (!cur || orphan || (hasPid ? !pidAlive(Number(cur.pid)) : Date.now() - Number(cur.at_ms) > staleLockMs)) got = cur ? db.prepare("UPDATE lock_lease SET owner_id=?, pid=?, at_ms=? WHERE slot='main' AND owner_id=?").run(ownerId, process.pid, Date.now(), cur.owner_id).changes === 1 : false;
-        if (got && orphan) took = cur.owner_id;
-      }
-      db.exec('COMMIT'); if (took) { const s = pendingRelease.get(dbPath); s.delete(took); if (!s.size) pendingRelease.delete(dbPath); } // 提交成功后才清除登记
-      return got;
-    } catch (e) { try { db.exec('ROLLBACK'); } catch { /* 事务已结束 */ } throw e; }
-  };
-  /** 释放：仅 DELETE ... WHERE owner_id=自己；有界重试(最多 6 次重试，每次退避 25ms)，仍失败绝不静默：登记故障并记入 pendingRelease，供本进程下次抢锁在事务内原子接管。 */
-  const release = (db, ownerId, dbPath) => {
-    for (let i = 0; ; i += 1) {
-      try { db.prepare("DELETE FROM lock_lease WHERE slot='main' AND owner_id=?").run(ownerId); return; } catch (e) {
-        if (i >= 6) { noteFault('compute_space_plan.unlock', e, null); if (!pendingRelease.has(dbPath)) pendingRelease.set(dbPath, new Set()); pendingRelease.get(dbPath).add(ownerId); return; }
-        sleepMs(25);
-      }
-    }
-  };
-  const withLock = (dir, fn) => {
-    fs.mkdirSync(dir, { recursive: true }); const ownerId = crypto.randomUUID(); const dbPath = path.join(dir, 'converged_effects.lock.db'); const db = new DatabaseSync(dbPath); let held = false;
-    try {
-      db.exec('PRAGMA busy_timeout=5000'); db.exec('PRAGMA journal_mode=WAL'); db.exec('CREATE TABLE IF NOT EXISTS lock_lease (slot TEXT PRIMARY KEY, owner_id TEXT NOT NULL, pid INTEGER NOT NULL, at_ms INTEGER NOT NULL)');
-      for (const t0 = Date.now(); ; sleepMs(10)) { try { held = tryAcquire(db, ownerId, dbPath); } catch (e) { if (!isBusy(e)) throw e; } if (held) break; if (Date.now() - t0 >= lockWaitMs) throw new Error('LOCK_BUSY'); }
-      return fn();
-    } finally { if (held) release(db, ownerId, dbPath); try { db.close(); } catch { /* 已关 */ } }
-  };
-  const dispatchEffectWithVerdict = ({ effectId, action, payload, claims = [], world = {}, dataDir, executor, irreversible = false, reconciledOutput, reconciledReceipt } = {}) => {
+  const withLock = (dir, fn) => withAtomicSqliteLock(path.join(dir, 'converged_effects.lock.db'), fn, { staleLockMs, lockWaitMs });
+  const dispatchEffectWithVerdict = ({ effectId, action, payload, claims = [], world = {}, dataDir, executor, irreversible = false, reconciledOutput, reconciledReceipt, sovereignty } = {}) => {
     if (typeof effectId !== 'string' || !effectId.trim() || typeof executor !== 'function') return fail('input', 'effectId/executor 缺失');
     const dir = dirOf(dataDir); const memKey = `${dir}\0${effectId}`; const requestDigest = dig({ action, payload, irreversible });
     const mismatch = (h) => typeof h?.requestDigest === 'string' && h.requestDigest !== requestDigest;
     const conflict = () => ({ ok: false, failedStage: 'idempotency_conflict', error: 'IDEMPOTENCY_REQUEST_MISMATCH', committed: false });
     if (committed.has(memKey)) { const hit = committed.get(memKey); return mismatch(hit) ? conflict() : { ...hit, idempotentReplay: true }; }
-    try { return withLock(dir, () => runLocked(dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt })); } catch (e) { return fail('idempotency_store', e); }
+    try { return withLock(dir, () => runLocked(dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt, sovereignty })); } catch (e) { return fail('idempotency_store', e); }
   };
-  const runLocked = (dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt }) => {
+  const runLocked = (dir, memKey, requestDigest, mismatch, conflict, { effectId, action, payload, claims, world, executor, irreversible, reconciledOutput, reconciledReceipt, sovereignty }) => {
     const store = path.join(dir, 'converged_effects.json'); let table = {};
     try { table = readTable(store); } catch { return fail('idempotency_store', 'CONVERGED_EFFECTS_CORRUPT'); } // 坏盘 fail-closed：不执行、不覆写
     const save = () => writeJsonAtomic(store, table);
@@ -119,6 +155,7 @@ export function createConvergedRuntime({ dataDir: baseDir, staleLockMs = 60000, 
     let truth = null;
     if (irreversible === true) { truth = truth0(); if (truth.status !== 'PASS') return { ...fail('truth_grounding_gate', truth.summary), truth }; } // 不可逆：先验真，executor 绝不先跑
     if (!haveOutput) {
+      const sov = sovereigntyGate(dir, { action, irreversible, sovereignty: sovereignty && typeof sovereignty === 'object' ? { ...sovereignty, effectId } : sovereignty }); if (sov) return sov; // 人类主权门禁：被拦则 executor 0 次、不落占位
       try { table[effectId] = { status: 'executing', effectId, requestDigest, irreversible: irreversible === true, startedAt: Date.now() }; save(); } catch (e) { return fail('idempotency_store', e); } // 执行前持久占位
       try {
         const res = executor({ effectId, action, payload });
