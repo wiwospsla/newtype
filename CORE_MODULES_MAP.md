@@ -2,7 +2,7 @@
 
 > 自动生成，请勿手改；重新生成：`node tools/generate_core_map.mjs`。静态扫描 `core/*.mjs`，不执行任何代码。
 
-共 86 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
+共 87 个核心模块。「被谁引用」只统计 `cage-app/` 与 `tools/` 下的静态 import；「—」表示该处暂无引用。
 
 | 模块 | 行数 | 职责（首行注释） | 主要导出（≤5） | 被谁引用 | 对应测试 |
 |---|---|---|---|---|---|
@@ -41,6 +41,7 @@
 | `core/growth_and_adaptation.mjs` | 102 | core/growth_and_adaptation.mjs — 渐进自主授权 + 自成长/自适应双 Mode 严格分离 + 最小事件信封与动态主导（纯核，零依赖零相对 import） | `STAGES`<br>`EVOLUTION_MODES`<br>`createAutonomyState`<br>`recordCultivationStep`<br>`createEvolutionStore` | `cage-app/exoskeleton_routes.mjs` | — |
 | `core/guard.mjs` | 342 | core/guard.mjs — 零外部依赖纯 Node.js ESM | `resolveIdentity`<br>`verifyEvidence`<br>`checkEntryGate`<br>`guardOutput`<br>`applyReward` | `cage-app/universal_behavior_composer.mjs` | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/core_guard.test.mjs`<br>`tests/engineering_debt_hardening.test.mjs` |
 | `core/handoff.mjs` | 110 | core/handoff.mjs —— P3 独立交接包生成器（零外部依赖，不 import core/memory.mjs，直接按契约读 JSON） | `buildHandoff` | `cage-app/admin_api.mjs` | `tests/metamorphic_invariants.test.mjs` |
+| `core/human_thinking_atlas.mjs` | 93 | core/human_thinking_atlas.mjs — 人类 8 项基础思维能力地图 + AI 思维错位/“问题看小了”诊断器 + 规律生创有序穷举 + thinkStep 统一协议 | `THINKING_CAPABILITIES`<br>`diagnoseThinkingErrors`<br>`generateStructuredInsights`<br>`thinkStep` | `cage-app/exoskeleton_routes.mjs`<br>`cage-app/web_body_dispatch.mjs` | — |
 | `core/idle_worker.mjs` | 137 | core/idle_worker.mjs — 后台空闲自代谢（人一发令立刻让道 · 只跑 R0/R1 · 零 import · <=140 行） | `IDLE_CONTRACT`<br>`createIdleWorker`<br>`idleSelfCheck`<br>`reconcilePredictionsWithReceipts`<br>`digestReceiptsIntoObservations` | `cage-app/admin_api.mjs`<br>`cage-app/proxy.mjs` | `tests/del_and_idle_worker.test.mjs`<br>`tests/idle_worker.test.mjs`<br>`tests/l2_receipts_and_flywheel_hotpath.test.mjs` +2 |
 | `core/lean_meta_state.mjs` | 197 | core/lean_meta_state.mjs — Lean 4【元】深层齿轮（纯函数，零 import，不读盘不写盘） | `TRANSPARENCY_MODES`<br>`applyTransparency`<br>`registerCoercion`<br>`createMetaState`<br>`normalizeWHNF` | `cage-app/admin_api.mjs`<br>`tools/coder_brief_plugins.mjs`<br>`tools/forge_specialist.mjs` | `tests/lean_meta_state.test.mjs` |
 | `core/living_world_atlas.mjs` | 239 | core/living_world_atlas.mjs — 多世界模型联邦：自主运转（因果信念传播 / 重叠涌现新领域 / 盲区觅食）+ 按态读出使用世界（只读） | `SOURCE_RELIABILITY`<br>`CALICO_OVERLAP_DISCOUNT`<br>`WORLD_MODEL_TYPES`<br>`createWorldAtlas`<br>`loadWorldAtlas` | `cage-app/admin_api.mjs`<br>`cage-app/builtin_locks.mjs`<br>`cage-app/proxy.mjs` +5 | `tests/charter_v1_bug_regressions.test.mjs`<br>`tests/deepseek_4_realworld_scenarios.test.mjs`<br>`tests/examiner_round2_receipts_and_atlas_hotpath.test.mjs` +7 |

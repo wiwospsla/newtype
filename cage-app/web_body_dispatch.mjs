@@ -9,6 +9,7 @@ import { createTopologyFiber, measureBoundaryFlow } from './topology_fiber.mjs';
 import { propagateCausalRipple, computeHolonEnvelope } from './multiscale_navigator.mjs';
 import { createExoskeletonRegistry, translateUtteranceToContract, runTranslationMode } from '../core/cognitive_exoskeleton.mjs';
 import { auditOwnThinking } from '../core/go_player_loop.mjs';
+import { thinkStep } from '../core/human_thinking_atlas.mjs';
 import { generatePlanViaCage } from './governor_taskflow_studio.mjs';
 import { getActiveModelChoice } from './model_health_engine.mjs';
 
@@ -116,8 +117,9 @@ export async function dispatchFromAnyPoint({ entryPoint = '/governor', instructi
   }, (g) => ({ mode: g.mode, modes: Object.keys(g.outputs ?? {}) }));
   const traceEvents = (() => { try { return (collector?.recent?.(50) ?? []).map((e) => ({ type: String(e.kind ?? ''), tool: String(e.name ?? ''), target: e.name, ok: e.status !== 'bad' })); } catch (e) { collectorErrors.push(short(e?.message ?? e)); return []; } })();
   const thinkingAudit = step('go_player', '棋手一念自省', () => auditOwnThinking({ reasoning: text, userGoal: text, traceEvents }), (a) => ({ ok: a?.ok ?? null, keys: Object.keys(a ?? {}).slice(0, 8) }));
-  const plan = await step('exoskeleton', 'DeepSeek 经笼子生成深度方案', () => generatePlanViaCage({ prompt: text, mode: modeId, model: resolvedModel, rootDir: root, fetchImpl, contextBundle: { activitySpace, governorTranslation, thinkingAudit, activeModel: resolvedModel } }), (p) => ({ source: p?.source, nodeCount: p?.nodeCount, ok: p?.ok }));
+  const thinkingAtlas = step('thinking_atlas', '思维地图：看小诊断 + 规律生创', () => thinkStep({ goal: text, currentScope: node ? [node] : [entry], affectedTargets: node ? [node] : [], actions: [{ kind: 'plan' }] }, { maxCandidates: 8 }), (t) => ({ verdict: t.verdict, narrowedProblem: t.narrowedProblem, errors: t.diagnosis.errorCount }));
+  const plan = await step('exoskeleton', 'DeepSeek 经笼子生成深度方案', () => generatePlanViaCage({ prompt: text, mode: modeId, model: resolvedModel, rootDir: root, fetchImpl, contextBundle: { activitySpace, governorTranslation, thinkingAudit, thinkingAtlas: { narrowedProblem: thinkingAtlas.narrowedProblem, expandPlan: thinkingAtlas.expandPlan, candidates: thinkingAtlas.insights.candidates.slice(0, 8) }, activeModel: resolvedModel } }), (p) => ({ source: p?.source, nodeCount: p?.nodeCount, ok: p?.ok }));
   const bodyStatus = step('collector', '身体全知汇报', () => getGovernorBodyStatus({ rootDir: root, dataDir, collector, limbs: limbInfo }), (b) => ({ coveredRatio: b?.web?.coveredRatio }));
   const ok = plan?.ok === true && organs.every((o) => o.status !== 'bad') && bodyStatus?.ok === true;
-  return { ok, state: ok ? 'PLANNED' : 'FAILED', executed: false, entryPoint: entry, traceId, ms: Date.now() - t0, allLimbsOpen: limbInfo.allLimbsOpen, resolvedModel, modelSource, collectorErrors, activatedOrgans: organs, activitySpace, limbsSummary: { total: limbInfo.total, cli: limbInfo.cli, mcp: limbInfo.mcp, registeredCount: limbInfo.registeredCount, liveAvailableCount: limbInfo.liveAvailableCount, sourceErrors: limbInfo.sourceErrors }, governorTranslation, thinkingAudit, plan, bodyStatus };
+  return { ok, state: ok ? 'PLANNED' : 'FAILED', executed: false, entryPoint: entry, traceId, ms: Date.now() - t0, allLimbsOpen: limbInfo.allLimbsOpen, resolvedModel, modelSource, collectorErrors, activatedOrgans: organs, activitySpace, limbsSummary: { total: limbInfo.total, cli: limbInfo.cli, mcp: limbInfo.mcp, registeredCount: limbInfo.registeredCount, liveAvailableCount: limbInfo.liveAvailableCount, sourceErrors: limbInfo.sourceErrors }, governorTranslation, thinkingAudit, thinkingAtlas, plan, bodyStatus };
 }

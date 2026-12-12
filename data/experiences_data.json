@@ -33957,5 +33957,95 @@
     "contentHash": "3f8211d3f45b",
     "schemaVersion": 1,
     "ts": "2026-12-12T05:56:23.681Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：18 * `SINGLE_PATH_ASSUMED`：只给 1 条路径（`alternatives.length < 2`）且无失败/回退策略；",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "dce2f7a6bce5",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T06:10:53.038Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const safe = (fn, fallback) => { try { return fn(); } catch (e) { return { ...fallback, error: short(e?.message ?? e) }; } };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "790d3212aecb",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T06:11:00.542Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：faultInfo.status === 'read_error' ? `最近异常读取失败：${faultInfo.error}。` : faultInfo.status === 'uncollected' ? '最近异常尚未采集（没有收集器文件）。' : fa",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "6b07aec1bce3",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T06:11:05.128Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：81: if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query'])) return { status: 413, body: ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2655e8b1fa50",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T06:11:11.892Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const r = await dispatchFromAnyPoint({ entryPoint: 'cage-app/proxy.mjs', instruction: '修复重试逻辑报错，不要删任何工具', rootDir: ROOT, dataDir: d",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e98b0977a2a8",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T06:15:29.526Z"
   }
 ]
