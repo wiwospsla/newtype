@@ -85,7 +85,7 @@ test('4-4 无驱动默认桥诚实 NO_DRIVER/DEGRADED，3 维证据独立', asyn
     assert.deepEqual([p.transport, p.healthy, p.state, p.target], ['NO_DRIVER', false, 'DEGRADED', 'UNKNOWN']); assert.ok(Object.values(p.capabilities).every((x) => x === 'UNAVAILABLE'));
     assert.equal((await m.attach(id)).ok, false);
     const inj = createExternalBridgeManager({ dataDir: d, drivers: { desktop_plugin_bridge: async () => ({ done: 1 }) } }); await inj.discover(id); await inj.connect(id);
-    const q = await inj.probe(id); assert.deepEqual([q.state, q.transport, q.target], ['READY', 'CONNECTED', 'UNKNOWN'], '注入驱动才 READY，但 target 未验证仍 UNKNOWN'); assert.ok(Object.values(q.capabilities).every((x) => x === 'AVAILABLE'));
+    const q = await inj.probe(id); assert.deepEqual([q.state, q.transport, q.target], ['DEGRADED', 'CONNECTED', 'UNKNOWN'], '驱动没有 probe 证明目标在线：未知绝不当健康，不进 READY'); assert.ok(Object.values(q.capabilities).every((x) => x === 'UNAVAILABLE'));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
@@ -101,7 +101,7 @@ test('4-4 真 child_process.spawn stdio JSON-RPC：全流程 + 3 维证据全真
     assert.deepEqual(p.capabilities, { file_edit: 'AVAILABLE', mcp_call: 'AVAILABLE' });
     assert.equal((await m.attach(id)).state, 'ATTACHED'); const snap = await m.snapshot(id, { f: 'old' }); assert.equal(snap.ok, true);
     const ex = await m.execute(id, { type: 'file_edit' }); assert.equal(ex.ok, true); assert.equal(ex.result.echo, 'execute'); assert.equal(ex.reversible, true); assert.notEqual(ex.result.pid, process.pid, '真跨进程');
-    const v = await m.verify(id, ex.receiptId); assert.equal(v.verified, true); assert.equal(m.listBridges().bridges.find((b) => b.id === id).evidence.capabilities.file_edit, 'VERIFIED');
+    const v = await m.verify(id, ex.receiptId); assert.equal(v.verified, true); assert.equal(v.independent, false); assert.equal(m.listBridges().bridges.find((b) => b.id === id).evidence.capabilities.file_edit, 'AVAILABLE', '适配器自报不升级为 VERIFIED');
     assert.equal((await m.rollback(id, snap.snapshotId)).result.restored.f, 'old');
     assert.equal((await m.detach(id)).state, 'DISCONNECTED');
     // 崩溃：子进程中途退出 → 该桥 ISOLATED，主进程继续存活，其他桥不受影响

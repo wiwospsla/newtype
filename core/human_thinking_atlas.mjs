@@ -91,3 +91,31 @@ export function thinkStep(input, opts = {}) {
   const blocked = missing.length > 0 || diagnosis.errorCount > 0;
   return { ok: true, verdict: blocked ? 'BLOCKED_NEED_EXPANSION' : 'READY_WITH_EVIDENCE', missing, narrowedProblem: diagnosis.narrowedProblem, expandPlan: diagnosis.expandPlan, diagnosis, insights, capabilityLedger };
 }
+
+const hash = (s) => { let h = 5381; for (const ch of s) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
+/** 人格画像 → 可版本化/可审阅/可撤销的决策策略（不塞整篇提示词）；同画像同 version，画像变则 version 变。 */
+export function compilePersonaPolicy(profile = {}) {
+  const p = obj(profile); const priorities = uniq(list(p.priorities ?? p.values)); const unacceptableConsequences = uniq(list(p.unacceptableConsequences ?? p.redLines)); const takeoverTriggers = uniq(list(p.takeoverTriggers ?? p.takeover));
+  return { version: `persona-policy@${hash(JSON.stringify([priorities, unacceptableConsequences, takeoverTriggers]))}`, priorities, unacceptableConsequences, takeoverTriggers, revocable: true, directCommandOverridesAll: true };
+}
+const DEFAULT_HYPS = [['H1', 'render', '渲染层：数据正确但显示/样式/DOM 出错', ['dom_snapshot']], ['H2', 'data', '数据层：存储或读写结果本身已错', ['storage_readback', 'network_trace']], ['H3', 'contract', '接口契约层：前后端字段/协议不一致', ['network_trace', 'schema_diff']], ['H4', 'state', '状态污染层：上一次残留状态/缓存污染本次结果', ['storage_readback', 'dom_snapshot']]];
+const toHyp = (h, i) => { const o = typeof h === 'string' ? { claim: h } : obj(h); return { id: str(o.id) || `H${i + 1}`, layer: str(o.layer), claim: str(o.claim ?? o.name ?? o.text), probes: uniq(list(o.probes ?? o.probe)) }; };
+/** 竞争假设 → 判别 → 真观测 → 反证修订 → 决策。无 evidenceRef 的观测一律不计（自报不算证据）；反证推翻 currentDecision 依赖的假设必改 nextDecision。 */
+export function runEpistemicLoop(input) {
+  const { symptom = '', context = {}, hypotheses = [], observations = [], personaPolicy = null, currentDecision = null } = obj(input);
+  const hyps = (Array.isArray(hypotheses) && hypotheses.length ? hypotheses.map(toHyp) : DEFAULT_HYPS.map(([id, layer, claim, probes]) => ({ id, layer, claim: `${claim}（症状：${str(symptom)}）`, probes })));
+  const obs = rawList(observations).map(obj); const valid = obs.filter((o) => typeof o.supports === 'boolean' && str(o.evidenceRef) && hyps.some((h) => h.id === str(o.hypothesisId)));
+  const ignoredObservations = obs.filter((o) => !valid.includes(o)).map((o) => ({ hypothesisId: str(o.hypothesisId), reason: typeof o.supports !== 'boolean' ? 'supports 非布尔' : !str(o.evidenceRef) ? '缺 evidenceRef，自报不算证据' : '未知 hypothesisId' }));
+  const refs = (id, v) => valid.filter((o) => str(o.hypothesisId) === id && o.supports === v).map((o) => str(o.evidenceRef));
+  const rows = hyps.map((h) => { const against = refs(h.id, false); const forRefs = refs(h.id, true); return { ...h, status: against.length ? 'falsified' : forRefs.length ? 'supported' : 'open', evidenceAgainst: against, evidenceFor: forRefs }; });
+  const alive = rows.filter((r) => r.status !== 'falsified'); const falsified = rows.filter((r) => r.status === 'falsified').map((r) => r.id); const supported = rows.filter((r) => r.status === 'supported').map((r) => r.id);
+  const probes = uniq(alive.flatMap((r) => r.probes)); let discriminatingProbe = null; let best = -1;
+  for (const p of probes) { const k = alive.filter((r) => r.probes.includes(p)).length; const power = Math.min(k, alive.length - k); if (power > best) { best = power; discriminatingProbe = p; } }
+  const lead = alive.find((r) => r.status === 'supported') ?? alive[0] ?? null; const cur = typeof currentDecision === 'string' ? { action: currentDecision, dependsOn: '' } : currentDecision && typeof currentDecision === 'object' ? { ...currentDecision, dependsOn: str(currentDecision.dependsOn) } : null;
+  const overturned = cur && cur.dependsOn && falsified.includes(cur.dependsOn); const pol = personaPolicy && typeof personaPolicy === 'object' ? personaPolicy : null;
+  const text = JSON.stringify([symptom, context]); const takeover = pol ? (pol.takeoverTriggers ?? []).filter((t) => t && text.includes(t)) : [];
+  const fresh = lead ? { action: lead.status === 'supported' ? `按已被实证支持的 ${lead.id} 修复：${lead.claim}` : `先执行判别检查 ${discriminatingProbe ?? '最小复现'} 再决定（当前领先假设 ${lead.id}）`, dependsOn: lead.id } : { action: 'EXPAND_HYPOTHESES：全部假设已被反证，补充新假设后重跑', dependsOn: '' };
+  const nextDecision = overturned || !cur ? fresh : cur; const origin = overturned ? rows.find((r) => r.id === cur.dependsOn) : null;
+  return { ok: true, steps: ['diagnose', 'hypothesize', 'discriminate', 'observe', 'revise', 'decide'], symptom: str(symptom), hypotheses: rows, falsified, supported, discriminatingProbe, ignoredObservations, decisionChanged: !!overturned, nextDecision: { ...nextDecision, ...(takeover.length ? { requiresHumanTakeover: true, takeoverBy: takeover } : {}) },
+    revisionReason: overturned ? `原决策依赖的 ${cur.dependsOn} 被反证推翻（证据：${origin.evidenceAgainst.join('、')}），转向 ${fresh.dependsOn || '扩展假设'}` : '', personaPolicyVersion: pol?.version ?? null };
+}

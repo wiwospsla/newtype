@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-336b2cff",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test [VSM 阻尼",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\":\"living_world_atlas|field_to_chain_bridge|api/met）踩雷：cage-app/admin_api.mjs:56: import { createWorldAtlas, loadWorldAtlas,"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "10c5d08d94e1",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "336b2cffae8f",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:01:34.605Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-09T03:01:46.106Z"
-  },
-  {
-    "id": "tc-712045be",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s11.0:run_node_test | s13.0",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 grep_code 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 lookup_experience 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（grep_code）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "grep_code 原路（{\"pattern\":\"living_world_atlas|field_to_chain_bridge|api/met）踩雷：cage-app/admin_api.mjs:56: import { createWorldAtlas, loadWorldAtlas,"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 lookup_experience 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "a347f9d5ff96",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "712045be4e20",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:01:53.339Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-09T03:02:14.143Z"
-  },
-  {
     "id": "tc-e351c43d",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.375 v=0 accel=0 τ=∞ 空腔=tests/examiner_blanks_coldsta",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
@@ -5717,5 +5659,63 @@
     "ts": "2026-12-12T06:49:30.025Z",
     "hits": 17,
     "lastHitAt": "2026-12-12T06:54:31.813Z"
+  },
+  {
+    "id": "tc-d266329e",
+    "problemType": "同类问题：请直接读取 data/claude_task_gpt63_p01_p02_real_roundtrip.md，严格按全部 4 项要求彻底落地 GPT-6.3 裁决的 P0-1（external_bri",
+    "triggerPattern": "请直接读取|data|claude_task_gpt63_p01_p02_real_roundtrip\\.md|严格按全部|项要求彻底落|gpt",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n请直接读取 da）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_gpt63_p01_p02_real_roundt"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd D:/newtype; grep -n \"recordCultivationStep\\|effectivePreference\\|recordAdaptationCandidate\\|external_bridge\\|bridge\\.",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d266329e91cc",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T07:05:16.558Z",
+    "hits": 14,
+    "lastHitAt": "2026-12-12T07:09:56.287Z"
+  },
+  {
+    "id": "tc-3b0f3b39",
+    "problemType": "同类问题：请直接读取 data/claude_task_gpt63_p01_p02_real_roundtrip.md 的第 3、4 项：刚才第 1、2 项（external_bridge_engine.mjs",
+    "triggerPattern": "请直接读取|data|claude_task_gpt63_p01_p02_real_roundtrip\\.md|的第|刚才第|external_bridge_engine\\.mjs",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF' | node 落黑板.mjs --stdin\\n请直接读取 data/c）踩雷：✅ 已落黑板 (taboo=true): 请直接读取 data/claude_task_gpt63_p01_p02_real_roundtr"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; sed -n 1,200p cage-app/external_bridge_engine.mjs; grep -n \"stdio\\|spawn\\|Adapter\" tests/regression/growt",
+    "conclusionHash": "1f6818ee4c49",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "3b0f3b393860",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T07:12:00.185Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-12T07:16:01.915Z"
   }
 ]

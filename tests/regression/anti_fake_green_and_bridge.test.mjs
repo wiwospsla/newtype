@@ -90,7 +90,7 @@ test('反假绿 4 · diagnoseModelParams 永不碰 tools：autoFixedPayload.tool
 test('统一外部软件桥接状态机：10 原语全流程 + 幂等 + 超时/崩溃熔断 + 不可逆诚实', async () => {
   const d = mk('afg5-'); const calls = [];
   try {
-    const m = createExternalBridgeManager({ dataDir: d, defaultTimeoutMs: 200, drivers: { cli_mcp_client: async (a) => { calls.push(a.type); return { done: a.type }; } } });
+    const m = createExternalBridgeManager({ dataDir: d, defaultTimeoutMs: 200, drivers: { cli_mcp_client: Object.assign(async (a) => { calls.push(a.type); return { done: a.type }; }, { probe: async () => ({ healthy: true, target: 'CONNECTED' }) }) } });
     assert.deepEqual(m.listBridges().bridges.map((b) => b.id).sort(), ['cli_mcp_client', 'desktop_plugin_bridge', 'vrm_file_workflow']); assert.ok(BRIDGE_STATES.includes('ISOLATED'));
     const id = 'cli_mcp_client';
     assert.equal((await m.execute(id, { type: 'file_edit' })).error, 'INVALID_STATE', '未接入不得执行');
@@ -99,7 +99,7 @@ test('统一外部软件桥接状态机：10 原语全流程 + 幂等 + 超时/�
     const snap = await m.snapshot(id, { file: 'a.txt', content: 'old' }); assert.equal(snap.ok, true); assert.ok(fs.existsSync(path.join(d, 'bridge_snapshots', `${snap.snapshotId}.json`)));
     const e1 = await m.execute(id, { type: 'file_edit', idempotencyKey: 'k1' }); assert.equal(e1.ok, true); assert.equal(e1.reversible, true); assert.equal(e1.state, 'VERIFYING');
     const e2 = await m.execute(id, { type: 'file_edit', idempotencyKey: 'k1' }); assert.equal(e2.replayed, true); assert.equal(calls.length, 1, '幂等键防重放：驱动只被调用一次');
-    const v = await m.verify(id, e1.receiptId); assert.equal(v.verified, true); assert.equal(v.state, 'ATTACHED');
+    const v = await m.verify(id, e1.receiptId, async () => ({ matches: true })); assert.equal(v.verified, true); assert.equal(v.independent, true); assert.equal(v.state, 'ATTACHED');
     const rb = await m.rollback(id, snap.snapshotId); assert.equal(rb.ok, true); assert.equal(rb.reversible, true); assert.equal(rb.result.restored.content, 'old');
     const snap2 = await m.snapshot(id, { n: 2 }); const irr = await m.execute(id, { type: 'mcp_call' }); assert.equal(irr.reversible, false);
     const nrb = await m.rollback(id, snap2.snapshotId); assert.equal(nrb.ok, false); assert.equal(nrb.reversible, false); assert.equal(nrb.error, 'NOT_REVERSIBLE');
@@ -108,12 +108,12 @@ test('统一外部软件桥接状态机：10 原语全流程 + 幂等 + 超时/�
     await m.discover('vrm_file_workflow'); await m.connect('vrm_file_workflow'); const nd = await m.probe('vrm_file_workflow');
     assert.deepEqual([nd.transport, nd.healthy, nd.state], ['NO_DRIVER', false, 'DEGRADED']); assert.equal((await m.attach('vrm_file_workflow')).error, 'INVALID_STATE');
     // 崩溃 → ISOLATED，不抛出，其他桥不受影响
-    const ok = { id: 'crashy', name: 'c', discover: () => ({ found: true }), connect: () => ({}), probe: () => ({ healthy: true }), execute: () => { throw new Error('adapter-crash'); }, capabilities: [{ type: 'x', reversible: true }] };
+    const ok = { id: 'crashy', name: 'c', discover: () => ({ found: true }), connect: () => ({}), probe: () => ({ healthy: true, target: 'CONNECTED' }), attach: () => ({}), execute: () => { throw new Error('adapter-crash'); }, capabilities: [{ type: 'x', reversible: true }] };
     assert.equal(m.registerAdapter(ok).ok, true); await m.discover('crashy'); await m.connect('crashy'); await m.probe('crashy'); await m.attach('crashy');
     const bad = await m.execute('crashy', { type: 'x' }); assert.equal(bad.ok, false); assert.equal(bad.state, 'ISOLATED');
     assert.equal((await m.execute('crashy', { type: 'x' })).error, 'BRIDGE_ISOLATED'); assert.notEqual(m.listBridges().bridges.find((b) => b.id === 'vrm_file_workflow').state, 'ISOLATED', '别的桥不受影响');
     // 超时 → ISOLATED
-    m.registerAdapter({ id: 'slow', discover: () => ({ found: true }), connect: () => ({}), probe: () => ({ healthy: true }), execute: () => new Promise(() => {}) });
+    m.registerAdapter({ id: 'slow', discover: () => ({ found: true }), connect: () => ({}), probe: () => ({ healthy: true, target: 'CONNECTED' }), attach: () => ({}), execute: () => new Promise(() => {}) });
     for (const s of ['discover', 'connect', 'probe', 'attach']) await m[s]('slow');
     const to = await m.execute('slow', { type: 'x', timeoutMs: 30 }); assert.equal(to.state, 'ISOLATED'); assert.match(to.detail, /TIMEOUT/);
     assert.equal((await m.detach('slow')).state, 'DISCONNECTED'); assert.equal((await m.detach('nope')).error, 'BRIDGE_NOT_FOUND');

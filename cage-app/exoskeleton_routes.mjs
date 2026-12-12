@@ -197,7 +197,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       } });
       return [
         { method: 'GET', path: '/api/evolution/state', auth: 'public', handler: () => ({ body: { ok: true, autonomy: [...autonomy.values()], [EVOLUTION_MODES.SELF_GROWTH]: { capabilities: store.growth }, [EVOLUTION_MODES.SELF_ADAPTATION]: { candidates: store.candidates, activeAdaptations: store.activeAdaptations, rejected: store.rejected }, organs: ORGANS } }) },
-        ep('/api/evolution/cultivate', (v) => { const r = recordCultivationStep(stateFor(v.domain), { action: String(v.action ?? ''), approvedByHuman: v.approvedByHuman === true, ok: v.ok !== false, highRisk: v.highRisk === true, humanTakeover: v.humanTakeover === true, lesson: String(v.lesson ?? '') }); autonomy.set(r.state.domain, r.state); return { ok: true, ...r }; }),
+        ep('/api/evolution/cultivate', (v) => { const r = recordCultivationStep(stateFor(v.domain), { action: String(v.action ?? ''), approvedByHuman: v.approvedByHuman === true, ok: v.ok === true || (v.approvedByHuman === true && v.ok !== false), highRisk: v.highRisk === true, humanTakeover: v.humanTakeover === true, lesson: String(v.lesson ?? '') }); autonomy.set(r.state.domain, r.state); return { ok: true, ...r }; }),
         ep('/api/evolution/mode', (v) => {
           if (v.mode === EVOLUTION_MODES.SELF_GROWTH) return recordSelfGrowth(store, v);
           if (v.mode !== EVOLUTION_MODES.SELF_ADAPTATION) return { ok: false, error: 'INVALID_MODE', allowed: Object.values(EVOLUTION_MODES) };
@@ -230,6 +230,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
         bp('/api/bridge/probe', (id) => ready(id)),
         bp('/api/bridge/attach', async (id) => { if (stateOf(id) === 'ATTACHED') return { ok: true, id, state: 'ATTACHED', alreadyAttached: true }; const r = await ready(id); return r.ok ? bridge.attach(id) : r; }),
         bp('/api/bridge/execute', (id, v) => bridge.execute(id, { ...(v.action && typeof v.action === 'object' ? v.action : { type: String(v.action ?? '') }), idempotencyKey: v.idempotencyKey })),
+        bp('/api/bridge/verify', (id, v) => bridge.verify(id, String(v.receiptId ?? ''))),
         bp('/api/bridge/rollback', (id, v) => bridge.rollback(id, String(v.snapshotId ?? ''))),
         bp('/api/bridge/detach', (id) => bridge.detach(id)),
       ];

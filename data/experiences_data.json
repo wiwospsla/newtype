@@ -34137,5 +34137,149 @@
     "contentHash": "46d827b3ee68",
     "schemaVersion": 1,
     "ts": "2026-12-12T06:53:38.498Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：7 1. **消灭 `call()` 未实现方法假成功**：适配器缺少目标方法（如未实现 `attach`/`snapshot`/`rollback`/`execute`）时，**严禁返回 `{ ok: true }`**，必须显式返回 `{ ok: false",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7d2caca14f88",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:04:46.302Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (tooLarge(v, ['id', 'idempotencyKey', 'snapshotId'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChar",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f438cbebe6c9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:09:09.266Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=true): 请直接读取 data/claude_task_gpt63_p01_p02_real_roundtrip.md 的第 3、4 项：刚才第 1、2 项（external_bridge_engine.mjs 与 growth_",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2587b5424f08",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:11:47.411Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：['SINGLE_PATH_ASSUMED', '只假设一条路径', 7, '至少再给 1 条备选和失败回退', '这条路失败了怎么办？还有别的路吗？', (n) => (n.alternatives.length < 2 && !n.fallback && !",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e9d2ab72abf5",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:11:50.083Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const MESS = '线上 502 接口超时，网关一直报错。\\nUI 白屏黑底，页面打开什么都没有；\\n1. JSON 损坏丢数据 cage-app/proxy.mjs 落盘异常 2. 测试挂起不退出';",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "da926b2ff38b",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:11:54.082Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('4-1 渐进自主授权：前 4 次人工保持、第 5 次晋升、高风险仍暂停、失败/接管立即降级', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e7cb05b3a4ca",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:12:59.716Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 桥接反假绿：缺方法→METHOD_NOT_IMPLEMENTED；healthy 非显式 true 不进 READY；detach 失败不宣称未触碰 (1.5377ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ad43a1c17bcf",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:13:45.832Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：[ 'repo:_scan_failed:UNKNOWN' ] [ 'scan:ROOT_UNREADABLE: C:\\\\__nope_xyz__ (ENOENT)' ]",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7f44f2cafd7a",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T07:14:39.236Z"
   }
 ]

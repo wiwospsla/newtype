@@ -7,7 +7,8 @@ import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createExoskeletonRegistry, composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
 
-const MAX_TEXT = 16384; const DYNAMIC = new Set(['env', 'route', 'data_stream']); const HEALTH_RANK = { CRITICAL: 3, TENSE: 2, STABLE: 1 };
+const MAX_TEXT = 16384; const DYNAMIC = new Set(['env', 'route', 'data_stream']); const HEALTH_RANK = { CRITICAL: 3, TENSE: 2, UNKNOWN: 2, STABLE: 1 };
+const clamp01 = (x) => { const n = Number(x); return Number.isFinite(n) ? Math.min(1, Math.max(0, Math.round(n * 1000) / 1000)) : 0; };
 // 主题域：按顺序首个命中为准（具体域在前，宽泛的网关域在后）
 const THEMES = [
   ['data', '数据/存储类', /json|损坏|丢数据|数据|存储|落盘|数据库|sqlite|jsonl|corrupt|storage|持久/i],
@@ -39,7 +40,8 @@ function repoSource(rootDir) {
   try { buildMultiscalePyramid(rootDir); } catch (e) { out.errors.push(`pyramid:${e?.message ?? e}`); }
   return out;
 }
-const healthOf = (issueCount, hotTension, severe) => (hotTension || severe || issueCount >= 8 ? 'CRITICAL' : issueCount > 0 ? 'TENSE' : 'STABLE');
+// 扫描/视角合成失败时“0 问题”不代表稳定：只能标 UNKNOWN，绝不标 STABLE
+const healthOf = (issueCount, hotTension, severe, unknown = false) => (hotTension || severe || issueCount >= 8 ? 'CRITICAL' : issueCount > 0 ? 'TENSE' : unknown ? 'UNKNOWN' : 'STABLE');
 
 /** 烂摊子全局分格局：返回 { ok, sectors[], globalPicture }。 */
 export function partitionMessIntoSectors(opts) {
@@ -49,12 +51,13 @@ export function partitionMessIntoSectors(opts) {
   for (const x of src.issues) { const g = groups.get(dirOfNode.get(x.file) ?? dirOf(x.file)); if (g) g.issues.push(x); }
   for (const t of src.tensions) { const g = groups.get(dirOfNode.get(t.file) ?? dirOf(t.file)); if (g && t.priority >= 3) g.hot = true; }
   const degree = new Map(); for (const e of src.edges) { const a = dirOfNode.get(e.from); const b = dirOfNode.get(e.to); bump(degree, e.from); bump(degree, e.to); if (a && b && a !== b) { bump(groups.get(a).links, b); bump(groups.get(b).links, a); } }
-  const totalNodes = src.nodes.length; const sectors = [];
+  const totalNodes = src.nodes.length; const sectors = []; const scanBroken = src.errors.some((e) => e.startsWith('scan:') || e.startsWith('view:'));
+  if (root && src.errors.some((e) => e.startsWith('scan:'))) sectors.push({ id: 'repo:_scan_failed', name: '仓库扫描失败', kind: 'repo_sector', nodeCount: 0, issueCount: 0, healthStatus: 'UNKNOWN', globalWeight: 1, entryAnchor: null, sampleNodes: [], issues: [], crossSectorLinks: [], summary: `扫描失败，状态未知：${src.errors.join('；')}` });
   for (const [dir, g] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     const ranked = [...g.nodes].sort((a, b) => (b.kind === 'code') - (a.kind === 'code') || (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || a.id.localeCompare(b.id));
     const focusHit = ranked.filter((n) => focus.has(n.id)).length;
-    sectors.push({ id: `repo:${dir}`, name: `${dir}/ 目录`, kind: 'repo_sector', nodeCount: g.nodes.length, issueCount: g.issues.length, healthStatus: healthOf(g.issues.length, g.hot, false),
-      globalWeight: totalNodes ? Math.round(((g.nodes.length + 5 * g.issues.length + 10 * focusHit) / (totalNodes + 5 * src.issues.length + 1)) * 1000) / 1000 : 0,
+    sectors.push({ id: `repo:${dir}`, name: `${dir}/ 目录`, kind: 'repo_sector', nodeCount: g.nodes.length, issueCount: g.issues.length, healthStatus: healthOf(g.issues.length, g.hot, false, scanBroken),
+      globalWeight: totalNodes ? clamp01((g.nodes.length + 5 * g.issues.length + 10 * focusHit) / (totalNodes + 5 * src.issues.length + 1)) : 0,
       entryAnchor: ranked[0]?.id ?? null, sampleNodes: ranked.slice(0, 5).map((n) => n.id), issues: g.issues.slice(0, 20),
       crossSectorLinks: [...g.links].map(([t, c]) => ({ targetSectorId: `repo:${t}`, edgeCount: c })).sort((a, b) => b.edgeCount - a.edgeCount),
       summary: `${dir}/ 含 ${g.nodes.length} 个节点，${g.issues.length} 处视角问题${g.hot ? '，存在高优先级视角冲突' : ''}` });
@@ -65,11 +68,11 @@ export function partitionMessIntoSectors(opts) {
     const files = [...new Set(b.frags.flatMap((f) => (f.match(FILE_RE) ?? []).map(norm)))].filter((f) => known.has(f)); const anchor = files[0] ?? null; const links = new Map();
     for (const f of files) bump(links, `repo:${dirOfNode.get(f)}`);
     sectors.push({ id: `mess:${key}`, name: b.name, kind: 'mess_sector', nodeCount: files.length, issueCount: b.frags.length, healthStatus: healthOf(b.frags.length, false, b.frags.some((f) => SEVERE.test(f))),
-      globalWeight: Math.round((b.frags.length / Math.max(1, buckets.size + b.frags.length)) * 1000) / 1000, entryAnchor: anchor, sampleNodes: files.slice(0, 5), issues: b.frags.slice(0, 20).map((text) => ({ file: '', line: 0, text, perspective: 'user_text' })),
+      globalWeight: clamp01(b.frags.length / Math.max(1, buckets.size + b.frags.length)), entryAnchor: anchor, sampleNodes: files.slice(0, 5), issues: b.frags.slice(0, 20).map((text) => ({ file: '', line: 0, text, perspective: 'user_text' })),
       crossSectorLinks: [...links].map(([t, c]) => ({ targetSectorId: t, edgeCount: c })), summary: `${b.name}：${b.frags.length} 条问题碎片${anchor ? `，涉及 ${files.length} 个仓内文件` : ''}` });
   }
   const spill = (s) => s.crossSectorLinks.reduce((n, l) => n + l.edgeCount, 0);
-  const order = [...sectors].sort((a, b) => HEALTH_RANK[b.healthStatus] - HEALTH_RANK[a.healthStatus] || b.issueCount - a.issueCount || spill(a) - spill(b) || a.id.localeCompare(b.id));
+  const order = [...sectors].sort((a, b) => HEALTH_RANK[b.healthStatus] - HEALTH_RANK[a.healthStatus] || b.issueCount - a.issueCount || b.globalWeight - a.globalWeight || spill(a) - spill(b) || a.id.localeCompare(b.id));
   const recommendedOrder = order.map((s, i) => ({ rank: i + 1, sectorId: s.id, name: s.name, whyFirst: `${s.healthStatus}，${s.issueCount} 处问题，对外牵连 ${spill(s)} 条边${i === 0 ? '：最急，先手急所' : spill(s) <= 3 ? '：牵连小，动它不易连锁' : ''}` }));
   const critical = sectors.filter((s) => s.healthStatus === 'CRITICAL'); const totalIssues = sectors.reduce((n, s) => n + s.issueCount, 0);
   const humanSummary = sectors.length ? `这摊子共分 ${sectors.length} 块，${totalNodes} 个仓内节点、${totalIssues} 处问题，其中 ${critical.length} 块告急。先动「${order[0].name}」（${order[0].healthStatus}），${spill(order[0]) <= 3 ? '它对外牵连很少，不会引发连锁雪崩' : `它对外牵连 ${spill(order[0])} 条边，动之前先圈出波及范围`}。` : '没有读到任何仓库节点或问题文本，无从分格局。请提供 rootDir 或 messyText。';
@@ -99,9 +102,12 @@ export function analyzeSingleSector(opts) {
   ];
   if (sector.crossSectorLinks.length) actionChecklist.push({ step: 4, action: `回看牵连格局：${sector.crossSectorLinks.slice(0, 3).map((l) => l.targetSectorId).join(', ')}`, verify: `${test}（牵连格局的测试仍全绿）` });
   actionChecklist.push({ step: actionChecklist.length + 1, action: '跑门禁并把结果写进黑板', verify: 'node gates/l0_precommit.mjs 退出码为 0' });
+  // 思维诊断未放行：不出直接施工清单，前两步强制改为补证据/扩范围，原施工步骤整体后置并标记
+  const blockedByThinking = think.verdict === 'BLOCKED_NEED_EXPANSION'; let checklist = actionChecklist;
+  if (blockedByThinking) { const missing = think.missing.length ? `缺项：${think.missing.join('、')}` : `未解诊断：${think.diagnosis.diagnostics.slice(0, 3).map((d) => d.code).join('、')}`; checklist = [{ step: 1, action: `先补齐缺失证据（${missing}），贴命令输出或文件原文`, verify: '每条结论都挂得上原文', blockedByThinking: true }, { step: 2, action: `扩大检查范围：${think.expandPlan.slice(0, 3).map((e) => e.expandDirection).join('；') || '覆盖受影响的上下游'}`, verify: '诊断中的未解项数量下降', blockedByThinking: true }, ...actionChecklist.slice(2).map((a, i) => ({ ...a, step: i + 3, deferredUntilThinkingResolved: true }))]; }
   return { ok: true, readOnly: true, sector, sourceErrors: [...part.sourceErrors, ...errors],
     localSituation: { nodes: sector.sampleNodes, nodeCount: sector.nodeCount, issues: sector.issues, thinkingVerdict: think.verdict, narrowedProblem: think.narrowedProblem, diagnostics: think.diagnosis.diagnostics.slice(0, 5).map((d) => ({ code: d.code, name: d.name, nextQuestion: d.nextQuestion })), rootCause: sector.issueCount ? `「${sector.name}」累计 ${sector.issueCount} 处问题，代表：${issueTexts[0]}` : '未发现问题碎片' },
     vitalMove: { target, whyVital: ripple ? `${target} 的未来光锥 ${future.length} 个节点，是这块的汇聚点` : `${target} 是这块里最先暴露问题或连接最多的入口`, firstStep },
     spilloverToGlobal: { linkedSectors: sector.crossSectorLinks, futureRippleCount: future.length, unshieldedLeaks: leaks, cleanlyDetachable: detachable, isolationAdvice: detachable === null ? '入口不在仓内蛛网里，无法量化隔离性，先确定具体文件' : detachable && !leaks.length ? '可干净拆出，单独改动不会外溢' : `需带闭包拆出；${leaks.length ? `先补 ${leaks.length} 处无测试墙的泄漏点` : '闭包较大，分步改'}` },
-    actionChecklist };
+    blockedByThinking, actionChecklist: checklist };
 }
