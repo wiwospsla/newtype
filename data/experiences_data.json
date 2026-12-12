@@ -33561,5 +33561,239 @@
     "contentHash": "0a5fe6d27cdc",
     "schemaVersion": 1,
     "ts": "2026-12-12T02:26:53.932Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：205: try { const out = await r.handler(ctx); const bad = (out?.status ?? 200) >= 400 || out?.body?.ok === false; collector.record({",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a06b3e9590e9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:41:59.651Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：281: const fallback = (llmError) => ({ ok: true, source: 'local_fallback', llmError: String(llmError || 'UNKNOWN').slic",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "180f38c4efec",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:44:02.071Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：57: <textarea id=\"tfText\" rows=\"6\" placeholder=\"例如：&#10;1. 必须先查证接口再动手&#10; 1.1 修复 proxy.mjs 报错&#10; 1.2 补回归测试&#10;2. 页面字号要能调\"></tex",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f173b9937717",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:52:13.452Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!d || !d.ok) { msg('生成失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3c2fd76c8b55",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:52:21.996Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cp.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); copy(text).then(function () { cp.textContent =",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "5a10e604a17e",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:52:44.371Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ 契约：parse 认 text/rawText/prompt/content，export 的 text 与 planTxt 同串；generatePlanViaCage 上游失败诚实回退 (2.9896ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f685a84433b5",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:54:07.020Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 刚才 data/claude_task_p0_governor_ds_oneclick_plan.md 的后端 web_body_dispatch.mjs、generatePlanViaCage、3 个 API 和回归",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c7d58129f2bc",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:59:13.253Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!r || !r.ok || !d || !d.ok) { msg('一键生成失败：' + (r && (r.error || r.httpStatus) || '接口无响应'), true); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c21841ca6984",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:59:44.199Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!d || !d.ok) { msg('从 TXT 同步失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "cadd500e46d1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T02:59:55.019Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：<textarea id=\"tfText\" rows=\"6\" placeholder=\"例如：&#10;1. 必须先查证接口再动手&#10; 1.1 修复 proxy.mjs 报错&#10; 1.2 补回归测试&#10;2. 页面字号要能调\"></textare",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "20b918d079db",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T03:00:02.352Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!d || !d.ok) { msg('同步回完整分形图失败：' + (d && d.error || '接口无响应') + '（局部改动还在，没有丢）', true); if (cb) cb(false); return; }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "db4ce09955b2",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T03:00:07.006Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：195- if (!tree || !tree.title) return { ok: false, error: 'TREE_REQUIRED' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7f7784eb1ef6",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T03:00:15.508Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：236- const flow = s.flows.find((f) => f.id === String(id ?? '')); return flow ? { ok: true, flow } : { ok: false, error: 'TASKFLOW_",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "23da2574f651",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T03:00:22.313Z"
   }
 ]

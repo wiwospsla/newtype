@@ -46,6 +46,7 @@
     <div><h1>统御官控制台</h1><p>每个输入、参数和接口原文都摆在台面上。左栏填原话与事件轨迹，中栏拨参数，右栏看 4 个结果分区，可重放、可撤回。</p></div>
     <div class="nt-row"><span class="nt-badge" id="gvState">空闲</span></div>
   </div>
+  <section class="nt-card" id="bodyBar" aria-labelledby="bodyH"><div class="nt-row"><b id="bodyH">身体全知汇报</b><button id="bodyRefresh" type="button">一键刷新</button><span class="nt-mute" id="bodyMsg" role="status" aria-live="polite"></span></div><p id="bodySum" class="nt-mute">点「一键刷新」，用大白话看 NewType 整个身体此刻的状态。</p></section>
   <section class="nt-card tf" id="tfStudio" aria-labelledby="tfH">
     <div class="nt-col-h"><span>主视图</span><b id="tfH">方案 TXT 与分形任务图</b></div>
     <div class="tf-bar">
@@ -58,6 +59,7 @@
     <div class="nt-row" style="margin-top:8px">
       <input type="file" id="tfFile" accept=".txt,.md,text/plain,text/markdown" aria-label="上传 TXT 或 MD 文件">
       <button class="primary" id="tfParse" type="button">生成分形任务图</button>
+      <button class="primary" id="tfGenerate" type="button">DeepSeek 经笼子一键生成深度方案</button>
       <button id="tfExport" type="button" disabled>一键导出方案 TXT（含项目功能注释）</button>
       <button id="tfMerge" type="button" disabled>同步回完整分形图</button>
       <button id="tfRestore" type="button" disabled>恢复全图</button>
@@ -68,6 +70,8 @@
     <div class="nt-pills" id="tfStickers" role="group" aria-label="快捷注释"></div>
     <div class="nt-row" style="margin-top:6px"><input type="text" id="tfNewSticker" placeholder="自定义快捷注释，例如：[找老王确认]" autocomplete="off" aria-label="自定义快捷注释"><button id="tfAddSticker" type="button">加入快捷注释</button></div>
     <h3 id="tfSel">还没有选中任务</h3>
+    <details id="tfRawBox" hidden><summary>DeepSeek 完整方案（展开查看原文）</summary><pre id="tfRaw" class="tf-out" style="white-space:pre-wrap"></pre></details>
+    <details id="tfOrgansBox" hidden open><summary>本次调动的器官与活动空间</summary><pre id="tfOrgans" class="tf-out" style="white-space:pre-wrap"></pre></details>
     <div id="tfTree"><div class="nt-empty">粘贴文本后点「生成分形任务图」。</div></div>
     <div id="tfOutBox" hidden>
       <h3>方案 TXT 预览</h3>
@@ -488,56 +492,102 @@ core/cognitive_exoskeleton.mjs</textarea>
       msg('共 ' + d.nodeCount + ' 个节点，自动分配 ' + d.autoAssigned + ' 个，圈出重点 ' + d.focusCount + ' 个' + (d.truncated ? '（文本过长，已截断）' : '')); renderTree();
     });
   }
+  function generate() {
+    var text = $('tfText').value; if (!text.trim()) { msg('先在上面写一句需求', true); return; }
+    var btn = $('tfGenerate'); btn.disabled = true; msg('正在经笼子调用 DeepSeek 生成深度方案…');
+    NT.post('/api/web/dispatch', { entryPoint: '/governor', instruction: text, mode: 'all' }).then(function (r) {
+      btn.disabled = false;
+      var d = r && r.plan;
+      if (!r || !r.ok || !d || !d.ok) { msg('一键生成失败：' + (r && (r.error || r.httpStatus) || '接口无响应'), true); return; }
+      tf.full = tf.shown = d.tree; tf.isolated = false; tf.sel = d.tree.id; tf.flowId = null;
+      $('tfOut').value = d.planTxt || d.text || ''; $('tfOutBox').hidden = false;
+      $('tfRaw').textContent = d.rawPlan || '（本次没有 DeepSeek 原文：已用本地兜底生成）'; $('tfRawBox').hidden = !d.rawPlan;
+      var sp = r.activitySpace || {};
+      $('tfOrgans').textContent = '调动器官：' + (r.activatedOrgans || []).map(function (o) { return o.kind + '(' + o.status + ')'; }).join(' → ') + '\n全量自由肢体：' + (r.allLimbsOpen ? '全部开放' : '受限') + '，共 ' + (r.limbsSummary && r.limbsSummary.total) + ' 个\n活动空间入口：' + (sp.entryKind || '') + (sp.node ? ' ' + sp.node : '') + '\n回放 traceId：' + r.traceId + '（到 /data-replay 展开）';
+      $('tfOrgansBox').hidden = false;
+      msg((d.source === 'deepseek_cage' ? 'DeepSeek 经笼子生成 · 耗时 ' + d.ms + 'ms' : '本地兜底（原因：' + d.llmError + '）') + ' · 共 ' + d.nodeCount + ' 个节点，重点 ' + d.focusCount + ' 个', d.source !== 'deepseek_cage'); renderTree();
+
+    }, function () { btn.disabled = false; msg('一键生成失败：网络不通', true); });
+  }
+  function refreshBody() {
+    var b = $('bodyRefresh'); b.disabled = true; $('bodyMsg').textContent = '正在汇报…';
+    NT.get('/api/governor/body-status').then(function (r) {
+      b.disabled = false;
+      if (!r || !r.ok) { $('bodyMsg').textContent = '汇报失败：' + (r && (r.error || r.httpStatus) || '接口无响应'); return; }
+      $('bodySum').textContent = r.humanSummary || '（接口没有返回大白话汇报）'; $('bodyMsg').textContent = '已刷新';
+    }, function () { b.disabled = false; $('bodyMsg').textContent = '汇报失败：网络不通'; });
+  }
   function exportTxt() {
-    NT.post('/api/governor/taskflow/export', { tree: tf.shown, view: tf.view, mode: tf.mode, includeProjectAnnotations: true }).then(function (d) {
-      if (!d || !d.ok) { msg('导出失败：' + (d && d.error || '接口无响应'), true); return; }
-      $('tfOut').value = d.text; $('tfOutBox').hidden = false; msg('已生成方案 TXT（' + (d.view === 'tech' ? '技术版' : '人话版') + '，关联 ' + d.capabilityCount + ' 项项目功能）');
-    });
+    if (!tf.shown) return;
+    var go = function () {
+      NT.post('/api/governor/taskflow/export', { tree: tf.full || tf.shown, view: tf.view, mode: tf.mode }).then(function (d) {
+        if (!d || !d.ok) { msg('导出失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }
+        $('tfOut').value = d.text || d.planTxt || ''; $('tfOutBox').hidden = false; msg('已生成方案 TXT，可在下方预览、复制或下载');
+      });
+    };
+    if (tf.isolated) mergeBack(function (ok) { if (ok) go(); }); else go();
   }
   function download() {
-    var url = URL.createObjectURL(new Blob([$('tfOut').value], { type: 'text/plain;charset=utf-8' })), a = E('a', null, null, { download: 'governor_plan.txt' });
-    a.href = url; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    var t = $('tfOut').value; if (!t) return;
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' }));
+    a.href = u; a.download = 'governor_plan.txt'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
   }
-  function loadSaved() {
-    NT.get('/api/governor/taskflow/list').then(function (d) {
-      var host = NT.clear($('tfSaved'));
-      if (!d || !d.ok) { host.appendChild(E('div', 'nt-err', '任务流存储读取失败：' + (d && d.error || '接口无响应') + '（文件损坏时不会被覆盖）')); return; }
-      if (!d.flows.length) { host.appendChild(E('div', 'nt-empty', '还没有已保存的任务流。')); return; }
-      d.flows.forEach(function (f) {
-        var row = E('div', 'tf-row'), ops = E('div', 'nt-row');
-        row.appendChild(E('span', null, f.name + ' · ' + f.nodeCount + ' 个节点 · ' + String(f.updatedAt || '').slice(0, 16).replace('T', ' ')));
-        var l = E('button', 'sm', '加载', { type: 'button' }), x = E('button', 'sm', '删除', { type: 'button' });
-        l.addEventListener('click', function () { NT.get('/api/governor/taskflow/list?id=' + encodeURIComponent(f.id)).then(function (r) { if (!r || !r.ok) { msg('加载失败：' + (r && r.error), true); return; } tf.full = tf.shown = r.flow.tree; tf.isolated = false; tf.sel = r.flow.tree.id; tf.flowId = r.flow.id; tf.view = r.flow.view; tf.mode = r.flow.mode; $('tfName').value = r.flow.name; paintBars(); msg('已加载「' + r.flow.name + '」'); renderTree(); }); });
-        x.addEventListener('click', function () { NT.post('/api/governor/taskflow/delete', { id: f.id }).then(function (r) { msg(r && r.ok ? '已删除' : '删除失败：' + (r && r.error), !(r && r.ok)); if (tf.flowId === f.id) tf.flowId = null; loadSaved(); }); });
-        ops.appendChild(l); ops.appendChild(x); row.appendChild(ops); host.appendChild(row);
+  function paintSaved(flows) {
+    var host = NT.clear($('tfSaved'));
+    if (!flows.length) { host.appendChild(E('div', 'nt-empty', '还没有已保存的任务流。')); return; }
+    flows.forEach(function (f) {
+      var row = E('div', 'nt-row'); row.appendChild(E('span', null, f.name || f.id));
+      var lo = E('button', 'sm', '载入', { type: 'button' }), de = E('button', 'sm', '删除', { type: 'button' });
+      lo.addEventListener('click', function () {
+        NT.get('/api/governor/taskflow/list?id=' + encodeURIComponent(f.id)).then(function (d) {
+          if (!d || !d.ok || !d.flow) { msg('载入失败：' + (d && d.error || '接口无响应'), true); return; }
+          tf.full = tf.shown = d.flow.tree; tf.isolated = false; tf.sel = d.flow.tree.id; tf.flowId = d.flow.id; $('tfName').value = d.flow.name || ''; msg('已载入「' + (d.flow.name || d.flow.id) + '」'); renderTree();
+        });
+      });
+      de.addEventListener('click', function () {
+        NT.post('/api/governor/taskflow/delete', { id: f.id }).then(function (d) { if (!d || !d.ok) { msg('删除失败：' + (d && d.error || '接口无响应'), true); return; } if (tf.flowId === f.id) tf.flowId = null; loadSaved(); });
+      });
+      row.appendChild(lo); row.appendChild(de); host.appendChild(row);
+    });
+  }
+  function loadSaved() { NT.get('/api/governor/taskflow/list').then(function (d) { if (!d || !d.ok) { msg('读取已保存任务流失败：' + (d && d.error || '接口无响应'), true); return; } paintSaved(d.flows || []); }); }
+  function save() {
+    if (!tf.shown) return;
+    mergeBack(function (ok) {
+      if (!ok) return;
+      var t = tf.full || tf.shown;
+      NT.post('/api/governor/taskflow/save', { flow: { id: tf.flowId || undefined, name: $('tfName').value.trim(), tree: t, view: tf.view, mode: tf.mode } }).then(function (d) {
+        if (!d || !d.ok) { msg('保存失败：' + (d && (d.error || d.httpStatus) || '接口无响应'), true); return; }
+        tf.flowId = d.id; msg('已保存任务流'); loadSaved();
       });
     });
   }
-  function save() {
-    NT.post('/api/governor/taskflow/save', { flow: { id: tf.flowId || undefined, name: $('tfName').value, mode: tf.mode, view: tf.view, tree: tf.shown } }).then(function (d) {
-      if (!d || !d.ok) { msg('保存失败：' + (d && d.error || '接口无响应'), true); return; }
-      tf.flowId = d.id; msg(d.updated ? '已更新任务流' : '已保存任务流'); loadSaved();
-    });
+  function addSticker() {
+    var v = $('tfNewSticker').value.trim(); if (!v || DEFAULT_STICKERS.concat(tf.custom).indexOf(v) >= 0) return;
+    tf.custom.push(v.slice(0, 40)); lsSet(KEY_STK, JSON.stringify(tf.custom)); $('tfNewSticker').value = ''; paintStickers();
   }
-  document.addEventListener('DOMContentLoaded', function () {
-    var s = Number(lsGet(KEY_SIZE)); if (SIZES.some(function (x) { return x[1] === s; })) tf.size = s;
-    try { var c = JSON.parse(lsGet(KEY_STK) || '[]'); if (Array.isArray(c)) tf.custom = c.filter(function (x) { return typeof x === 'string'; }).slice(0, 30); } catch (e) { tf.custom = []; }
-    applySize(); paintBars(); paintStickers(); renderTree(); loadSaved();
-    $('tfParse').addEventListener('click', parse); $('tfExport').addEventListener('click', exportTxt); $('tfSave').addEventListener('click', save); $('tfDownload').addEventListener('click', download);
-    $('tfRestore').addEventListener('click', function () { if (!tf.full) return; mergeBack(function (ok) { if (!ok) return; tf.shown = tf.full; tf.isolated = false; tf.sel = tf.full.id; msg('已把局部改动同步回完整分形图并恢复全图'); renderTree(); }); });
-    $('tfMerge').addEventListener('click', function () { mergeBack(); }); $('tfFromTxt').addEventListener('click', fromTxt); $('tfBpJump').addEventListener('click', jumpBreakpoint);
-    $('tfCopy').addEventListener('click', function () { NT.copy($('tfOut').value).then(function () { msg('已复制方案 TXT'); }, function () { msg('复制失败，请手动选中预览文字复制', true); }); });
-    $('tfAddSticker').addEventListener('click', function () {
-      var v = $('tfNewSticker').value.trim().slice(0, 40); if (!v) return;
-      if (DEFAULT_STICKERS.indexOf(v) < 0 && tf.custom.indexOf(v) < 0) { tf.custom.push(v); lsSet(KEY_STK, JSON.stringify(tf.custom)); paintStickers(); }
-      $('tfNewSticker').value = '';
-    });
-    $('tfFile').addEventListener('change', function () {
-      var f = this.files && this.files[0]; if (!f) return;
-      if (f.size > 16000) { msg('文件超过 16000 字节，请拆小后再传', true); return; }
-      var r = new FileReader(); r.onload = function () { $('tfText').value = String(r.result || ''); msg('已读入「' + f.name + '」，点「生成分形任务图」'); }; r.onerror = function () { msg('读文件失败', true); }; r.readAsText(f, 'utf-8');
-    });
+
+  $('bodyRefresh').addEventListener('click', refreshBody);
+  $('tfParse').addEventListener('click', parse);
+  $('tfGenerate').addEventListener('click', generate);
+  $('tfExport').addEventListener('click', exportTxt);
+  $('tfMerge').addEventListener('click', function () { mergeBack(); });
+  $('tfRestore').addEventListener('click', function () { if (tf.isolated && tf.full) { tf.shown = tf.full; tf.isolated = false; tf.sel = tf.full.id; renderTree(); } });
+  $('tfBpJump').addEventListener('click', jumpBreakpoint);
+  $('tfFromTxt').addEventListener('click', fromTxt);
+  $('tfCopy').addEventListener('click', function () { NT.copy($('tfOut').value).then(function () { msg('已复制方案 TXT'); }, function () { msg('浏览器不让复制，请手动选中文本', true); }); });
+  $('tfDownload').addEventListener('click', download);
+  $('tfSave').addEventListener('click', save);
+  $('tfAddSticker').addEventListener('click', addSticker);
+  $('tfFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    if (f.size > 1048576) { msg('文件超过 1MB，请拆小后再传', true); return; }
+    var rd = new FileReader(); rd.onload = function () { $('tfText').value = String(rd.result || ''); msg('已读入「' + f.name + '」，点「生成分形任务图」'); }; rd.onerror = function () { msg('读文件失败', true); }; rd.readAsText(f);
   });
+
+  var sz = parseInt(lsGet(KEY_SIZE), 10); if (SIZES.some(function (s) { return s[1] === sz; })) tf.size = sz;
+  try { var cs = JSON.parse(lsGet(KEY_STK) || '[]'); if (Array.isArray(cs)) tf.custom = cs.filter(function (x) { return typeof x === 'string'; }).slice(0, 30); } catch (e) { tf.custom = []; }
+  applySize(); paintBars(); paintStickers(); renderTree(); loadSaved();
 })();
 </script>
 </body>

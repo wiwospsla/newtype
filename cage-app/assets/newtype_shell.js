@@ -366,7 +366,10 @@
     { k: 'step', n: '棋手手谈', m: 'POST', ep: '/api/go/step', ph: '输入本局目标原话，棋手五心会按事件流自省' },
     { k: 'iterate', n: '改眼迭代', m: 'POST', ep: '/api/go/iterate', ph: '输入本局问题标识，要调的“眼”和新阈值在高级参数里' },
     { k: 'selfcheck', n: '外骨骼自检', m: 'POST', ep: '/api/exoskeleton/self-check', ph: '输入要自检的方案原话' },
-    { k: 'limbs', n: '自由肢体', m: 'GET', ep: '/api/limbs/catalog', ph: '无需输入，直接点发送拉取自由肢体目录' }
+    { k: 'dsplan', n: 'DS一键方案', m: 'POST', ep: '/api/governor/taskflow/generate', ph: '输入一句人话需求，经笼子让 DeepSeek 一键生成深度方案并转成任务图' },
+    { k: 'limbs', n: '自由肢体', m: 'GET', ep: '/api/limbs/catalog', ph: '无需输入，直接点发送拉取自由肢体目录' },
+    { k: 'dsweb', n: 'DS全网方案', m: 'POST', ep: '/api/web/dispatch', ph: '输入一句人话需求：从当前页面调动全网所有器官与全部自由肢体，并经笼子让 DeepSeek 生成深度方案' },
+    { k: 'body', n: '身体汇报', m: 'GET', ep: '/api/governor/body-status', ph: '无需输入，直接点发送，用大白话汇报 NewType 整个身体此刻的状态' }
   ];
   var GEYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
   var GMODE_CN = { all: '全部模式', intent: '听懂意图', consequence: '二阶后果', epistemic: '实证核查', perspective: '多视角对撞', rectify: '复盘纠偏' };
@@ -388,6 +391,8 @@
       case 'lasso': return { points: glines(text), zoom: a.zoom, radius: a.radius, verifiedNodes: [] };
       case 'step': return { traceEvents: [], targetFiles: [], proposedAction: { tool: 'finish' }, introspectionEnabled: a.intro, reasoning: '', userGoal: text };
       case 'iterate': return { issueKey: text, priorIssueHistory: [], candidateEyeKey: a.eye, newValue: a.eyeVal, pruneTarget: null, traceBefore: [], proposedAction: { tool: 'noop' } };
+      case 'dsplan': return { prompt: text, mode: G.mode, view: 'plain' };
+      case 'dsweb': return { entryPoint: location.pathname || '/', instruction: text, mode: G.mode };
       case 'selfcheck': return { proposal: text, readFiles: [], unreadFiles: [], verbalConfidence: a.conf };
       default: return null;
     }
@@ -440,6 +445,22 @@
     } else if (k === 'limbs' && d.limbs) {
       b.appendChild(gStat([['肢体', d.total], ['已覆盖类', (d.coveredClasses || []).length], ['缺口类', (d.missingClasses || []).length]]));
       var cv = el('div', 'nt-row'); (d.coveredClasses || []).forEach(function (c) { cv.appendChild(badge(c, 'ok')); }); (d.missingClasses || []).forEach(function (c) { cv.appendChild(badge('缺 ' + c, 'warn')); }); b.appendChild(cv);
+    } else if (k === 'dsplan' && d.planTxt) {
+      b.appendChild(badge(d.source === 'deepseek_cage' ? 'DeepSeek 经笼子生成 · ' + d.ms + 'ms' : '本地兜底：' + (d.llmError || ''), d.source === 'deepseek_cage' ? 'ok' : 'warn'));
+      b.appendChild(gStat([['节点', d.nodeCount], ['重点', d.focusCount], ['断点', d.breakpointCount]]));
+      var pf = fold('方案 TXT（可展开）', d.planTxt); pf.querySelector('summary').appendChild(gCopyBtn(d.planTxt)); b.appendChild(pf);
+      if (d.rawPlan) b.appendChild(fold('DeepSeek 完整方案原文', d.rawPlan));
+      b.appendChild(el('a', 'nt-hub-link', '在统御官里看完整任务图', { href: '/governor' }));
+    } else if (k === 'dsweb' && d.plan) {
+      var pl = d.plan; b.appendChild(badge(pl.source === 'deepseek_cage' ? 'DeepSeek 经笼子生成 · ' + pl.ms + 'ms' : '本地兜底：' + (pl.llmError || ''), pl.source === 'deepseek_cage' ? 'ok' : 'warn'));
+      b.appendChild(gStat([['调动器官', (d.activatedOrgans || []).length], ['自由肢体', d.limbsSummary && d.limbsSummary.total], ['节点', pl.nodeCount], ['重点', pl.focusCount]]));
+      b.appendChild(el('div', 'nt-mono', '入口 ' + d.entryPoint + ' · traceId ' + d.traceId + '（到 /data-replay 展开）'));
+      b.appendChild(fold('调动的器官与活动空间', { activatedOrgans: d.activatedOrgans, activitySpace: d.activitySpace }));
+      var pt = fold('方案 TXT（可展开）', pl.planTxt); pt.querySelector('summary').appendChild(gCopyBtn(pl.planTxt)); b.appendChild(pt);
+      if (pl.rawPlan) b.appendChild(fold('DeepSeek 完整方案原文', pl.rawPlan));
+      b.appendChild(el('a', 'nt-hub-link', '在统御官里看完整任务图', { href: '/governor' }));
+    } else if (k === 'body' && d.humanSummary) {
+      b.appendChild(el('div', 'nt-gov-txt', d.humanSummary)); b.appendChild(gStat([['铺点覆盖', d.web && d.web.coveredRatio], ['自由肢体', d.limbs && d.limbs.total], ['收集器记录', d.collector && d.collector.totalRecorded], ['盲点', (d.blindSpots || []).length]]));
     } else if (k === 'selfcheck' && d.mirror) {
       b.appendChild(el('div', 'nt-mute', '外骨骼自检已返回，4 槽镜与置信度封顶见下方折叠块。'));
     } else b.appendChild(tree(d, { open: true }));

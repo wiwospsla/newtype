@@ -20,7 +20,8 @@
 // POST /api/go/board   { traceEvents, universe, candidateMoves } → 事件溯源重建唯一盘面（子与空 + 气 + 厚薄先后）
 // POST /api/go/step    { traceEvents, targetFiles, allowedScope, proposedAction, introspectionEnabled, eyes } → selfState(五心) + 真实 nextMove
 // POST /api/go/iterate { issueKey, priorIssueHistory, currentEyes, candidateEyeKey, newValue, pruneTarget, traceBefore, proposedAction } → 改眼不改词 + actionDiff
-// POST /api/governor/taskflow/parse|export|isolate|merge|breakpoint|save|delete · GET /api/governor/taskflow/list 读 TXT→分形任务树/方案 TXT/单独拆分支/任务流存取（save/delete 会写盘，其余只读）
+// POST /api/governor/taskflow/parse|generate|export|isolate|merge|breakpoint|save|delete · GET /api/governor/taskflow/list 读 TXT→分形任务树/方案 TXT/单独拆分支/任务流存取（save/delete 会写盘，其余只读）
+// GET  /api/governor/body-status 统御官身体全知汇报（立体网铺点/肢体/收集器/模型/异常，只读） · POST /api/web/dispatch 任意点输入指令=调动全网全肢体+DeepSeek 经笼子方案（只记账不改仓）
 // GET  /api/collector/health|runs|tree|node · POST /api/collector/record  全节点数据收集器（本模块的 exoskeleton/governor/go/topology/correspondence/limbs 请求自动记录）
 // POST /api/replay/analyze（512KB 上限）· GET /api/replay/history  上传数据+读盘项目统一过程复盘
 // GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
@@ -37,7 +38,8 @@ import { computeSelfState, decideNextMove, reconstructBoardFromTrace, proposeEye
 import { alignMultiDimCorrespondence } from './multidim_correspondence.mjs';
 import { detectMotionTrends } from './spiderweb_host.mjs';
 import { forecastGovernorPossibilities } from './governor_forecast.mjs';
-import { parseTxtToFractalTree, isolateSubtree, mergeSubtreeIntoFull, toggleBreakpoint, exportPlanTxt, listTaskflows, getTaskflow, saveTaskflow, deleteTaskflow } from './governor_taskflow_studio.mjs';
+import { generatePlanViaCage, parseTxtToFractalTree, isolateSubtree, mergeSubtreeIntoFull, toggleBreakpoint, exportPlanTxt, listTaskflows, getTaskflow, saveTaskflow, deleteTaskflow } from './governor_taskflow_studio.mjs';
+import { getGovernorBodyStatus, dispatchFromAnyPoint } from './web_body_dispatch.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
@@ -72,7 +74,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
   const post = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => {
     const b = await readJsonBody(ctx.req); if (!b.ok) return b.res;
-    if (tooLarge(b.value, ['text', 'utterance', 'proposal', 'query'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+    if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
   const arrOf = (v) => (Array.isArray(v) ? v.slice(0, 5000) : []);
@@ -168,8 +170,21 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
       const missingClasses = registry.classes().map((c) => c.id).filter((c) => !covered.includes(c));
       return { body: { ok: true, readOnly: true, extensible: true, allLimbsOpen: true, total: limbs.length, limbs, coveredClasses: covered, missingClasses, expansionHints: missingClasses.map((c) => `可 registerLimb 挂载 ${c} 类肢体`), registry: registry.snapshot(), sourceErrors } };
     } },
-    post('/api/governor/taskflow/parse', (v) => { const r = parseTxtToFractalTree(String(v.text ?? ''), { mode: String(v.mode ?? 'all'), rootDir: REPO_ROOT }); if (!r.ok) throw new Error(r.error); return r; }),
+    post('/api/governor/taskflow/parse', (v) => { const r = parseTxtToFractalTree(String(v.text ?? v.rawText ?? v.prompt ?? v.content ?? ''), { mode: String(v.mode ?? 'all'), rootDir: REPO_ROOT }); if (!r.ok) throw new Error(r.error); return r; }),
     post('/api/governor/taskflow/export', (v) => { const r = exportPlanTxt(v.tree, { view: v.view === 'tech' ? 'tech' : 'plain', mode: String(v.mode ?? 'all'), includeProjectAnnotations: v.includeProjectAnnotations !== false }); if (!r.ok) throw new Error(r.error); return r; }),
+    { method: 'POST', path: '/api/governor/taskflow/generate', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
+      if (tooLarge(v, ['text', 'rawText', 'prompt', 'content'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+      const r = await generatePlanViaCage({ prompt: String(v.prompt ?? v.text ?? v.rawText ?? v.content ?? ''), mode: String(v.mode ?? 'all'), model: typeof v.model === 'string' && v.model ? v.model.slice(0, 60) : 'deepseek-chat', view: v.view === 'tech' ? 'tech' : 'plain', rootDir: REPO_ROOT }); // upstream/apiKey 只在服务端解析，不接受前端传入
+      return { status: r.ok ? 200 : 400, body: { readOnly: true, ...r } };
+    } },
+    { method: 'GET', path: '/api/governor/body-status', auth: 'public', handler: () => ({ body: { ...getGovernorBodyStatus({ rootDir: REPO_ROOT, dataDir, collector, limbs: { ...collectLimbs(), allLimbsOpen: true } }) } }) },
+    { method: 'POST', path: '/api/web/dispatch', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value || {};
+      if (tooLarge(v, ['instruction', 'text', 'prompt', 'entryPoint'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
+      const lm = collectLimbs(); const r = await dispatchFromAnyPoint({ entryPoint: String(v.entryPoint ?? '/governor'), instruction: String(v.instruction ?? v.prompt ?? v.text ?? ''), mode: String(v.mode ?? 'all'), model: typeof v.model === 'string' && v.model ? v.model.slice(0, 60) : 'deepseek-chat', rootDir: REPO_ROOT, dataDir, collector, limbs: { ...lm, allLimbsOpen: true, total: lm.limbs.length, cli: lm.limbs.filter((l) => l.source === 'host_cli').length, mcp: lm.limbs.filter((l) => l.source === 'mcp_servers').length } });
+      return { status: r.ok ? 200 : 400, body: r };
+    } },
     post('/api/governor/taskflow/isolate', (v) => { const r = isolateSubtree(v.tree, v.nodeId); if (!r.ok) throw new Error(r.error); return r; }),
     post('/api/governor/taskflow/merge', (v) => { const r = mergeSubtreeIntoFull(v.fullTree, v.editedSubtree); if (!r.ok) throw new Error(r.error); const t = exportPlanTxt(r.tree, { view: v.view === 'tech' ? 'tech' : 'plain', mode: String(v.mode ?? 'all') }); return { ...r, planTxt: t.ok ? t.text : '' }; }),
     post('/api/governor/taskflow/breakpoint', (v) => { const r = toggleBreakpoint(v.tree, v.nodeId, { enabled: typeof v.enabled === 'boolean' ? v.enabled : undefined, note: v.note === undefined ? undefined : String(v.note) }); if (!r.ok) throw new Error(r.error); return r; }),

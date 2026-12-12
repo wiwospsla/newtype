@@ -16,8 +16,14 @@ const CAPS = [
   { id: 'multidim', name: '多维语义×形状对照', route: 'POST /api/correspondence/align', re: /对照|语义|形状|相似|对应|分桶/i, role: '架构统筹', plain: '按意思和形状找相近的东西', verify: 'node --test tests/regression/collector_and_replay_engines.test.mjs' },
   { id: 'ripple', name: '0D-3D因果涟漪', route: 'POST /api/topology/ripple', re: /影响|牵连|波及|依赖|改动|因果|后果|冻结|接口/i, role: '架构统筹', plain: '看改一处会波及哪些地方', verify: 'node gates/l1_ci.mjs' },
   { id: 'ui', name: '统御官控制台页面', route: '/governor', re: /页面|界面|按钮|字号|前端|样式|ui|展示|布局/i, role: 'UI设计', plain: '网页上看得见的部分', verify: 'node --test tests/regression/governor_taskflow_studio.test.mjs' },
+  // ---- NewType 通用外接底座映射：跨领域需求（VRoid/VRM/绘图/自动化等）也能落到底座能力上，排在具体接口规则之后，角色平局时优先具体规则 ----
+  { id: 'nt-limbs-mcp', name: '自由外接肢体与 MCP 总线', route: '/api/limbs/catalog + tools/mcp_server.mjs', re: /外接|接入|插件|控制|vroid|vrm|工具|驱动|mcp|接口|\bapi\b/i, role: '架构统筹', plain: '把外部软件和工具接进来一起用', verify: 'node --test tests/regression/governor_taskflow_studio.test.mjs' },
+  { id: 'nt-dag-saga', name: '统御官分Mode翻译 + DAG/Saga 任务流编排', route: '/api/governor/translate + cage-app/agent_plane.mjs', re: /生成|图层|贴图|服装|画|模型|\bai\b|自动|流程|步骤|分步|编排/i, role: '架构统筹', plain: '把大目标拆成有先后的步骤并盯着执行', verify: 'node --test tests/regression/cognitive_exoskeleton.test.mjs' },
+  { id: 'nt-workbench', name: '三栏透明工作台', route: '/studio + /governor', re: /预览|微调|\bui\b|界面|交互|面板|调整/i, role: 'UI设计', plain: '能看见每一步、能手动改的工作台页面', verify: 'node --test tests/regression/governor_taskflow_studio.test.mjs' },
+  { id: 'nt-rollback-probe', name: '状态快照回滚 + 动态探针 Bug 引擎 + 全节点数据收集器', route: '/bug-engine + /data-replay', re: /回滚|撤回|快照|恢复|安全|校验|测试|导出/i, role: '独立审查', plain: '做错能退回去，并有探针和记录帮你查问题', verify: 'node --test tests/regression/collector_and_replay_engines.test.mjs' },
 ];
-const FOCUS_RE = /必须|核心|安全|冻结|报错|不许|不准|禁止|先|红线|阻塞|严禁|务必/;
+const BASE_CAP_IDS = ['nt-limbs-mcp', 'nt-dag-saga', 'nt-workbench', 'nt-rollback-probe'];
+const FOCUS_RE =/必须|核心|安全|冻结|报错|不许|不准|禁止|先|红线|阻塞|严禁|务必/;
 const CONFIRM_RE = /删除|发布|上线|付款|不可逆|覆盖|拍板|决定/;
 const MODE_CHECKS = {
   intent: (t) => `意图核对：「${t}」到底要达成什么结果？用一句话复述并让用户确认`,
@@ -54,7 +60,7 @@ function decorate(node, rootDir) {
   const hit = FOCUS_RE.exec(t); node.priority = hit ? 'focus' : /可选|以后|顺便|有空/.test(t) ? 'low' : 'normal';
   node.highlightReason = hit ? `含红线/核心词「${hit[0]}」，先查证再动手` : '';
   node.plainTitle = caps.length ? `${t}（可借「${caps.map((c) => c.plain).join('、')}」来做，交给${node.assignee}）` : `${t}（交给${node.assignee}）`;
-  node.techTitle = `${t} ｜ ${caps.length ? caps.map((c) => `${c.name} ${c.route}`).join(' + ') : '无匹配接口'}${node.matchedFiles.length ? ` ｜ 文件 ${node.matchedFiles.join(',')}` : ''} ｜ 验证 ${caps[0]?.verify ?? 'node gates/l1_ci.mjs'}`;
+  node.techTitle = `${t} ｜ ${(caps.length ? caps : [capById('nt-dag-saga')]).map((c) => `${c.name} ${c.route}`).join(' + ')}${node.matchedFiles.length ? ` ｜ 文件 ${node.matchedFiles.join(',')}` : ''} ｜ 验证 ${caps[0]?.verify ?? 'node gates/l1_ci.mjs'}`;
 }
 /** 给节点补 Mode 增添版：focus 节点补检查项；mode=all 补全部 5 个 Mode。返回新树，不改入参。 */
 export function augmentForMode(tree, mode = 'all') {
@@ -96,6 +102,7 @@ function applyMarks(n, e, isPlan) {
 }
 /** 读 TXT 解析成分形任务分支树；超长/过深/过多节点如实截断并在 truncated 里报告。 */
 export function parseTxtToFractalTree(rawText, { mode = 'all', rootDir } = {}) {
+  if (rawText && typeof rawText === 'object') rawText = rawText.text ?? rawText.rawText ?? rawText.prompt ?? rawText.content; // 入参契约兼容：对象形态取 text/rawText/prompt/content
   const text = String(rawText ?? '').replace(/\r\n?/g, '\n');
   if (!text.trim()) return { ok: false, error: 'EMPTY_TEXT' };
   const rows = text.split(/\r?\n/); const first = rows.find((l) => l.trim()) ?? ''; const isPlan = PLAN_HEAD.test(first.trim()); const anchorRe = isPlan ? PLAN_ANCHOR : GEN_ANCHOR;
@@ -139,6 +146,7 @@ export function parseTxtToFractalTree(rawText, { mode = 'all', rootDir } = {}) {
   }
   const all = []; const collect = (n) => { all.push(n); n.children.forEach(collect); }; collect(root);
   all.forEach((n) => decorate(n, rootDir));
+  { const seen = new Map(); all.forEach((n) => n.matchedCapabilities.forEach((c) => seen.set(c.id, c))); if (all.length > 1) root.matchedCapabilities = [...seen.values()]; } // 根节点聚合全树能力去重总表
   if (root.children.length === 0) { root.priority = 'normal'; }
   all.forEach((n) => { const e = meta.get(n); if (e) applyMarks(n, e, isPlan); });
   const tree = augmentForMode(root, mode);
@@ -200,10 +208,11 @@ export function exportPlanTxt(tree, { view = 'plain', mode = 'all', includeProje
   walk(tree, 0);
   if (includeProjectAnnotations) {
     lines.push('', '【项目功能注释】');
-    if (!used.size) lines.push('（本方案没有自动匹配到项目功能）');
+    if (!used.size) BASE_CAP_IDS.forEach((id) => used.set(id, capById(id))); // 一个都没命中时兜底列出 NewType 通用底座，绝不给空清单
     for (const c of used.values()) lines.push(`- ${c.name}（${tech ? c.route : c.plain}）  验证：${c.verify}`);
   }
-  return { ok: true, view: tech ? 'tech' : 'plain', mode, text: lines.join('\n') + '\n', capabilityCount: used.size };
+  const text = lines.join('\n') + '\n';
+  return { ok: true, view: tech ? 'tech' : 'plain', mode, text, planTxt: text, capabilityCount: used.size };
 }
 // ---------- 任务流持久化：损坏文件拒绝覆盖 ----------
 const storeFile = (dataDir) => path.join(String(dataDir), STORE);
@@ -239,4 +248,48 @@ export function deleteTaskflow(dataDir, id) {
   const s = loadStore(dataDir); if (!s.ok) return s;
   const next = s.flows.filter((f) => f.id !== String(id ?? '')); if (next.length === s.flows.length) return { ok: false, error: 'TASKFLOW_NOT_FOUND' };
   writeJsonAtomic(storeFile(dataDir), { flows: next }); return { ok: true, deleted: String(id) };
+}
+// ---------- DeepSeek 经笼子一键生成：服务端解析密钥与上游（密钥绝不回给前端），失败诚实回退本地 ----------
+function readCredentialKey(name) {
+  try {
+    const home = process.env.DSH_HOME || path.join(process.env.USERPROFILE || process.env.HOME || '', '.dsh');
+    const raw = fs.readFileSync(path.join(home, '.credentials.yaml'), 'utf8');
+    const m = new RegExp(`^\\s*${name}\\s*:\\s*["']?([^"'\\r\\n#]+?)["']?\\s*(?:#.*)?$`, 'm').exec(raw);
+    return m ? m[1].trim() : '';
+  } catch { return ''; }
+}
+export function resolveChatUrl(upstream) {
+  const u = String(upstream || process.env.GOVERNOR_LLM_UPSTREAM || 'https://api.deepseek.com/v1/chat/completions').trim().replace(/\/+$/, '');
+  if (/\/chat\/completions$/.test(u)) return u;
+  return /\/v1$/.test(u) ? `${u}/chat/completions` : `${u}/v1/chat/completions`;
+}
+const CAGE_SYSTEM = '你是 NewType 笼子里的方案官。只输出可落地的工程方案正文，用「1. / 1.1 」或缩进列表分阶段，每步一句话，不要寒暄，不要 Markdown 表格。';
+function cagePrompt(prompt, pre) {
+  const caps = [...new Map(pre.flatMap((n) => n.matchedCapabilities).map((c) => [c.id, c])).values()];
+  return [`用户需求：${prompt}`, '', '请直接输出分阶段、带缩进子步骤的可落地工程方案，必须覆盖：', '1. 技术接入与数据流', '2. 核心功能拆解与实现路径', '3. 如何复用 NewType 自由外接肢体 / 状态回滚 / 自省 / 复盘', '4. 最小 MVP 先做哪 3 步', '5. 风险与验收标准', '', `本地初步匹配到的 NewType 能力：${caps.length ? caps.map((c) => `${c.name}（${c.route}）`).join('；') : '无'}`].join('\n');
+}
+function finishPlan(tree, { view, mode }) {
+  const ex = exportPlanTxt(tree, { view, mode, includeProjectAnnotations: true });
+  let nodeCount = 0; let focusCount = 0; let breakpointCount = 0; walkAll(tree, (n) => { nodeCount += 1; if (n.priority === 'focus') focusCount += 1; if (n.breakpoint) breakpointCount += 1; });
+  return { planTxt: ex.text, nodeCount, focusCount, breakpointCount };
+}
+export async function generatePlanViaCage({ prompt, mode = 'all', model = 'deepseek-chat', upstream = '', apiKey = '', view = 'plain', rootDir = '', fetchImpl = globalThis.fetch, timeoutMs = 45000 } = {}) {
+  const ask = String(prompt ?? '').trim(); if (!ask) return { ok: false, error: 'EMPTY_PROMPT' };
+  const viewOk = view === 'tech' ? 'tech' : 'plain'; const t0 = Date.now();
+  const pre = parseTxtToFractalTree(ask, { mode, rootDir: rootDir || undefined }); if (!pre.ok) return { ok: false, error: pre.error };
+  const preNodes = []; walkAll(pre.tree, (n) => preNodes.push(n));
+  const fallback = (llmError) => ({ ok: true, source: 'local_fallback', llmError: String(llmError || 'UNKNOWN').slice(0, 300), model, mode, ms: Date.now() - t0, usage: null, rawPlan: '', tree: pre.tree, ...(() => { const f = finishPlan(pre.tree, { view: viewOk, mode }); return { ...f, text: f.planTxt }; })() });
+  const key = String(apiKey || process.env.DEEPSEEK_API_KEY || readCredentialKey('DEEPSEEK_API_KEY') || '').trim();
+  if (!key) return fallback('NO_API_KEY：未找到 DEEPSEEK_API_KEY（入参、环境变量、DSH_HOME/.credentials.yaml 都没有）');
+  if (typeof fetchImpl !== 'function') return fallback('NO_FETCH_IMPL');
+  let llmText = ''; let usage = null;
+  try {
+    const res = await fetchImpl(resolveChatUrl(upstream), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ model, temperature: 0.3, max_tokens: 1800, messages: [{ role: 'system', content: CAGE_SYSTEM }, { role: 'user', content: cagePrompt(ask, preNodes) }] }), signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) { const body = await res.text().catch(() => ''); return fallback(`UPSTREAM_HTTP_${res.status}：${cut(body.replace(key, '***'), 160)}`); }
+    const j = await res.json(); llmText = String(j?.choices?.[0]?.message?.content ?? '').trim(); usage = j?.usage ?? null;
+  } catch (e) { return fallback(`UPSTREAM_ERROR：${String(e?.message ?? e).replace(key, '***')}`); }
+  if (!llmText) return fallback('EMPTY_LLM_REPLY');
+  const parsed = parseTxtToFractalTree(llmText, { mode, rootDir: rootDir || undefined }); if (!parsed.ok) return fallback(`LLM_TEXT_UNPARSABLE：${parsed.error}`);
+  const fin = finishPlan(parsed.tree, { view: viewOk, mode });
+  return { ok: true, source: 'deepseek_cage', model, mode, ms: Date.now() - t0, usage, rawPlan: llmText, tree: parsed.tree, planTxt: fin.planTxt, text: fin.planTxt, nodeCount: fin.nodeCount, focusCount: fin.focusCount, breakpointCount: fin.breakpointCount };
 }

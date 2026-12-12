@@ -1,0 +1,105 @@
+// cage-app/web_body_dispatch.mjs — 统御官身体全知汇报 + 任意点全网全肢体调度（零外部依赖，只读：不删肢体、不改工具）
+// getGovernorBodyStatus：立体网铺点 + 全量自由肢体 + 收集器 10 类节点 + 活跃模型 + 最近异常 → 人话总览
+// dispatchFromAnyPoint：任意入口（页面或仓内代码节点）输入指令 → 活动空间 + Mode 译码 + 棋手自省 + DeepSeek 经笼子方案 + 全程记账
+import fs from 'node:fs';
+import path from 'node:path';
+import { detectHostTools } from '../tools/detect_host_tools.mjs';
+import { loadMcpServers } from './mcp_bridge.mjs';
+import { createTopologyFiber, measureBoundaryFlow } from './topology_fiber.mjs';
+import { propagateCausalRipple, computeHolonEnvelope } from './multiscale_navigator.mjs';
+import { createExoskeletonRegistry, translateUtteranceToContract, runTranslationMode } from '../core/cognitive_exoskeleton.mjs';
+import { auditOwnThinking } from '../core/go_player_loop.mjs';
+import { generatePlanViaCage } from './governor_taskflow_studio.mjs';
+import { getActiveModelChoice } from './model_health_engine.mjs';
+
+const MODES = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
+const MAX_INSTR = 16384; const TAIL_BYTES = 64 * 1024;
+const short = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const safe = (fn, fallback) => { try { return fn(); } catch (e) { return { ...fallback, error: short(e?.message ?? e) }; } };
+
+/** 本机 CLI + MCP 注册表 + 内置检索肢体：全部开放，不过滤。 */
+function gatherLimbs(rootDir, dataDir) {
+  const limbs = []; const sourceErrors = [];
+  try { for (const t of detectHostTools().tools ?? []) if (t?.available !== false) limbs.push({ id: `cli:${t.id}`, name: t.id, source: 'host_cli' }); } catch (e) { sourceErrors.push(`host_cli:${short(e?.message ?? e)}`); }
+  try { for (const s of loadMcpServers(dataDir)) limbs.push({ id: `mcp:${s.id}`, name: s.id, source: 'mcp_servers' }); } catch (e) { sourceErrors.push(`mcp:${short(e?.message ?? e)}`); }
+  limbs.push({ id: 'retrieval:cockpit_search', name: 'cockpit_search', source: 'retrieval', classes: ['perceive', 'reflect'] });
+  return { allLimbsOpen: true, total: limbs.length, cli: limbs.filter((l) => l.source === 'host_cli').length, mcp: limbs.filter((l) => l.source === 'mcp_servers').length, limbs, sourceErrors };
+}
+
+/** 读 collector_events.jsonl 尾部（有界），汇总最近 bad/warn 事件。 */
+function recentFaults(dataDir, limit = 5) {
+  if (!dataDir) return [];
+  const file = path.join(dataDir, 'collector_events.jsonl'); let fd;
+  try {
+    fd = fs.openSync(file, 'r'); const size = fs.fstatSync(fd).size; const len = Math.min(size, TAIL_BYTES); const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean); if (size > len) lines.shift(); // 首行可能被截断
+    const out = [];
+    for (const l of lines) { try { const r = JSON.parse(l); if (r.status === 'bad' || r.status === 'warn') out.push({ ts: r.ts, kind: r.kind, name: short(r.name, 80), status: r.status, error: short(r.error, 160) }); } catch { /* 坏行跳过 */ }
+    }
+    return out.slice(-limit);
+  } catch { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* ignore */ } }
+}
+
+/** 统御官身体全知汇报：每个器官一段真实运行态；任一器官失败只标 error，不影响其他器官。 */
+export function getGovernorBodyStatus({ rootDir, dataDir, collector = null, limbs = null } = {}) {
+  const root = path.resolve(rootDir ?? '.');
+  const limbInfo = limbs && Array.isArray(limbs.limbs) ? limbs : gatherLimbs(root, dataDir);
+  const fiber = createTopologyFiber({ rootDir: root, dataDir, limbProvider: () => limbInfo.limbs });
+  const web = safe(() => { const w = fiber.plantSentinelWeb(root); return { coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, totalNodes: w.totalNodes, edgeCount: w.edgeCount }; }, { coveredRatio: null, trueIslands: [] });
+  const flow = safe(() => { const f = measureBoundaryFlow(root, { dataDir }); return { inBubble: f.inBubble ?? null, boundary: f.boundary ?? null, summary: short(f.summary ?? f.humanSummary ?? '') }; }, {});
+  const health = safe(() => collector?.getHealth?.() ?? null, null);
+  const model = safe(() => getActiveModelChoice(dataDir), { ok: false, active: null });
+  const faults = recentFaults(dataDir);
+  const blind = [];
+  if (web.coveredRatio !== 1) blind.push(`立体网铺点只覆盖 ${web.coveredRatio == null ? '未知' : Math.round(web.coveredRatio * 1000) / 10 + '%'}`);
+  if (web.trueIslands?.length) blind.push(`${web.trueIslands.length} 个真孤岛节点`);
+  if (health?.missingKinds?.length) blind.push(`收集器还没见过：${health.missingKinds.join('、')}`);
+  if (limbInfo.sourceErrors?.length) blind.push(`肢体来源异常 ${limbInfo.sourceErrors.length} 处`);
+  const humanSummary = [
+    `立体网铺点覆盖 ${web.coveredRatio == null ? '未知' : Math.round(web.coveredRatio * 1000) / 10 + '%'}（共 ${web.totalNodes ?? '?'} 个节点，真孤岛 ${web.trueIslands?.length ?? 0} 个）。`,
+    `自由肢体全部开放，共 ${limbInfo.total} 个（本机命令行 ${limbInfo.cli}、MCP ${limbInfo.mcp}）。`,
+    health ? `数据收集器已记 ${health.totalRecorded} 条，10 类节点已覆盖 ${health.coveredKinds?.length ?? 0} 类。` : '当前没有接数据收集器。',
+    `当前模型：${model.active?.model ?? model.active?.id ?? '未手动切换（走默认）'}。`,
+    faults.length ? `最近有 ${faults.length} 条异常，最新一条：${faults[faults.length - 1].name} ${faults[faults.length - 1].error}。` : '最近没有记录到异常。',
+    blind.length ? `盲点：${blind.join('；')}。` : '没有发现盲点。',
+  ].join('');
+  return { ok: true, readOnly: true, web, flow, limbs: { allLimbsOpen: true, total: limbInfo.total, cli: limbInfo.cli, mcp: limbInfo.mcp, sourceErrors: limbInfo.sourceErrors }, collector: health, model, recentFaults: faults, blindSpots: blind, humanSummary };
+}
+
+const isRepoNode = (root, p) => { const s = String(p ?? '').trim(); if (!s || s.startsWith('/') || /^[a-z]+:/i.test(s)) return false; const abs = path.resolve(root, s); const rel = path.relative(root, abs); return !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(abs) && fs.statSync(abs).isFile(); };
+const guessNode = (root, text) => { for (const m of String(text).matchAll(/[\w./-]+\.(?:mjs|js)\b/g)) if (isRepoNode(root, m[0])) return m[0].replace(/^\.\//, ''); return null; };
+
+/** 任意点输入指令 = 调动全网：活动空间 + Mode 译码 + 棋手自省 + DeepSeek 经笼子方案 + 全程记账。 */
+export async function dispatchFromAnyPoint({ entryPoint = '/governor', instruction = '', mode = 'all', model = 'deepseek-chat', rootDir, dataDir, collector = null, fetchImpl = globalThis.fetch, limbs = null } = {}) {
+  const root = path.resolve(rootDir ?? '.'); const text = String(instruction ?? '').trim().slice(0, MAX_INSTR);
+  if (!text) return { ok: false, error: 'EMPTY_INSTRUCTION' };
+  const entry = String(entryPoint ?? '/governor').trim().slice(0, 300) || '/governor'; const modeId = MODES.includes(mode) ? mode : 'all';
+  const t0 = Date.now(); const traceId = `web-${t0.toString(36)}-${Math.random().toString(36).slice(2, 7)}`; const organs = []; let parentId = null;
+  const step = (kind, name, fn, summarize) => { // 每个器官一步：失败只标 bad，不中断全网调度
+    const s = Date.now(); let out; let err = null;
+    try { out = fn(); } catch (e) { err = e; out = { error: short(e?.message ?? e) }; }
+    const finish = (o) => { const status = err ? 'bad' : 'ok'; const rec = collector?.record?.({ traceId, parentId, kind, name, status, durMs: Date.now() - s, source: 'web_body_dispatch', input: { entryPoint: entry, instruction: short(text, 300) }, output: summarize ? summarize(o) : null, error: err }); if (rec?.nodeId) parentId = rec.nodeId; organs.push({ kind, name, status, durMs: Date.now() - s }); return o; };
+    return out && typeof out.then === 'function' ? out.then(finish, (e) => { err = e; return finish({ error: short(e?.message ?? e) }); }) : finish(out);
+  };
+  const limbInfo = limbs && Array.isArray(limbs.limbs) ? limbs : gatherLimbs(root, dataDir);
+  step('ingress', `入口 ${entry}`, () => ({ entry }), () => ({ entry, chars: text.length }));
+  const node = isRepoNode(root, entry) ? entry.replace(/^\.\//, '') : guessNode(root, text);
+  const activitySpace = step('tool_limb', '全量自由肢体 + 因果活动空间', () => ({
+    allLimbsOpen: true, entryKind: isRepoNode(root, entry) ? 'repo_node' : node ? 'located_by_instruction' : 'page_or_global', node,
+    holon: node ? safe(() => computeHolonEnvelope(root, node, { horizon: 3 }), { ok: false }) : null,
+    ripple: node ? safe(() => propagateCausalRipple(root, node, { maxHops: 3 }), { ok: false }) : null,
+    flow: node ? null : safe(() => { const f = measureBoundaryFlow(root, { dataDir }); return { summary: short(f.summary ?? f.humanSummary ?? '') || '全局包络' }; }, {}),
+  }), (a) => ({ node: a.node, entryKind: a.entryKind, limbs: limbInfo.total }));
+  const registry = createExoskeletonRegistry();
+  const governorTranslation = step('governor', '统御官分 Mode 译码', () => {
+    const contract = translateUtteranceToContract({ utterance: text, userTaboos: [], availableLimbs: limbInfo.limbs, registry });
+    const input = { text, userTaboos: [], availableLimbs: limbInfo.limbs };
+    const modes = modeId === 'all' ? MODES : [modeId];
+    return { mode: modeId, contract, outputs: Object.fromEntries(modes.map((m) => [m, runTranslationMode(m, input, registry).output])) };
+  }, (g) => ({ mode: g.mode, modes: Object.keys(g.outputs ?? {}) }));
+  const thinkingAudit = step('go_player', '棋手一念自省', () => auditOwnThinking({ reasoning: text, userGoal: text }), (a) => ({ ok: a?.ok ?? null, keys: Object.keys(a ?? {}).slice(0, 8) }));
+  const plan = await step('exoskeleton', 'DeepSeek 经笼子生成深度方案', () => generatePlanViaCage({ prompt: text, mode: modeId, model, rootDir: root, fetchImpl }), (p) => ({ source: p?.source, nodeCount: p?.nodeCount, ok: p?.ok }));
+  const bodyStatus = step('collector', '身体全知汇报', () => getGovernorBodyStatus({ rootDir: root, dataDir, collector, limbs: limbInfo }), (b) => ({ coveredRatio: b?.web?.coveredRatio }));
+  return { ok: plan?.ok !== false, entryPoint: entry, traceId, ms: Date.now() - t0, allLimbsOpen: true, activatedOrgans: organs, activitySpace, limbsSummary: { total: limbInfo.total, cli: limbInfo.cli, mcp: limbInfo.mcp, sourceErrors: limbInfo.sourceErrors }, governorTranslation, thinkingAudit, plan, bodyStatus };
+}
