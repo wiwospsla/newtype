@@ -30,11 +30,11 @@
     <div><h1>统御官控制台</h1><p>每个输入、参数和接口原文都摆在台面上。左栏填原话与事件轨迹，中栏拨参数，右栏看 4 个结果分区，可重放、可撤回。</p></div>
     <div class="nt-row"><span class="nt-badge" id="gvState">空闲</span></div>
   </div>
-  <div class="gv-modes" role="group" aria-label="统御官分 Mode"><b>MODE</b><div class="nt-pills" id="gvModes"></div><span class="nt-mute" id="gvModeHint" style="font-size:12px"></span></div>
+  <div class="gv-modes" role="group" aria-label="统御官分模式"><b>统御模式</b><div class="nt-pills" id="gvModes"></div><span class="nt-mute" id="gvModeHint" style="font-size:12px"></span></div>
 
   <div class="nt-tri">
     <section class="nt-col" data-role="input" aria-labelledby="gvInH">
-      <div class="nt-col-h"><span>INPUT</span><b id="gvInH">原话、红线与事件轨迹</b></div>
+      <div class="nt-col-h"><span>输入内容</span><b id="gvInH">原话、红线与事件轨迹</b></div>
       <label class="nt-f" for="gvText">用户原话指令</label>
       <textarea id="gvText" rows="3" placeholder="例如：修复 proxy.mjs 的重试逻辑，不要删任何工具，改完必须跑测试">修复 cage-app/proxy.mjs 的重试逻辑，不要删任何工具，改完必须跑测试</textarea>
       <label class="nt-f" for="gvTaboos">红线禁忌（每行一条）</label>
@@ -45,7 +45,7 @@
       <textarea id="gvUnread" rows="2" placeholder="core/mediator_governor.mjs"></textarea>
       <label class="nt-f" for="gvAction">棋手拟议动作（JSON）</label>
       <textarea id="gvAction" rows="2" spellcheck="false">{"tool":"finish"}</textarea>
-      <label class="nt-f" for="gvTrace">事件轨迹 traceEvents（JSON 数组）</label>
+      <label class="nt-f" for="gvTrace">事件轨迹（JSON 数组）</label>
       <textarea id="gvTrace" rows="5" spellcheck="false">[{"type":"edit","target":"cage-app/proxy.mjs"},{"type":"edit","target":"cage-app/proxy.mjs"}]</textarea>
       <label class="nt-f" for="gvReason">拟议推理（可空，填了才做 4 层思维自省）</label>
       <textarea id="gvReason" rows="2" placeholder="例如：应该没问题，直接新建一个脚本"></textarea>
@@ -55,26 +55,26 @@ core/cognitive_exoskeleton.mjs</textarea>
     </section>
 
     <section class="nt-col" data-role="params" aria-labelledby="gvPrH">
-      <div class="nt-col-h"><span>PARAMS</span><b id="gvPrH">开关、档位与改眼</b></div>
+      <div class="nt-col-h"><span>参数设置</span><b id="gvPrH">开关、档位与改眼</b></div>
       <label class="nt-switch"><input type="checkbox" id="gvIntro" checked> 棋手五心自省（关 = 原样放行对照组）</label>
       <label class="nt-switch"><input type="checkbox" id="gvSep" checked> 正常输出与四段论镜分栏</label>
-      <label class="nt-f" for="gvConf">verbalConfidence（口头置信度）<span class="nt-val" id="gvConfV">0.85</span></label>
+      <label class="nt-f" for="gvConf">口头自信度（0~1）<span class="nt-val" id="gvConfV">0.85</span></label>
       <input type="number" id="gvConf" min="0" max="1" step="0.05" value="0.85"><div class="nt-pills" data-for="gvConf" data-presets="0.5,0.85,1" role="group" aria-label="置信度预设"></div>
       <label class="nt-f">连点圈面缩放档位</label>
       <div class="nt-pills" id="gvZoom" role="group" aria-label="缩放档位"></div>
-      <label class="nt-f" for="gvRadius">圈面半径 radius<span class="nt-val" id="gvRadiusV">1</span></label>
+      <label class="nt-f" for="gvRadius">圈面半径（几圈）<span class="nt-val" id="gvRadiusV">1</span></label>
       <input type="number" id="gvRadius" min="1" max="3" step="1" value="1"><div class="nt-pills" data-for="gvRadius" data-presets="1,2,3" role="group" aria-label="半径预设"></div>
-      <label class="nt-f" for="gvWin">预测窗口 windowMs（分钟）<span class="nt-val" id="gvWinV">60</span></label>
+      <label class="nt-f" for="gvWin">预测时间窗（分钟）<span class="nt-val" id="gvWinV">60</span></label>
       <input type="number" id="gvWin" min="5" max="1440" step="5" value="60"><div class="nt-pills" data-for="gvWin" data-presets="15,60,240,1440" role="group" aria-label="窗口预设"></div>
       <h3>改眼单参数调整器（一局只改一个眼）</h3>
-      <label class="nt-f" for="gvIssue">issueKey（本局问题标识）</label>
-      <input type="text" id="gvIssue" placeholder="例如 proxy-retry-loop" autocomplete="off">
-      <label class="nt-f" for="gvEye">选眼键</label>
+      <label class="nt-f" for="gvIssue">本局问题标识</label>
+      <input type="text" id="gvIssue" placeholder="例如：代理重试死循环" autocomplete="off">
+      <label class="nt-f" for="gvEye">要调的那个“眼”</label>
       <select id="gvEye"></select>
       <label class="nt-f" for="gvEyeVal">新阈值（整数 ≥ 1，且不同于当前值）</label>
       <input type="number" id="gvEyeVal" min="1" step="1" value="1">
-      <label class="nt-f" for="gvPrune">弃子 pruneTarget（可空）</label>
-      <input type="text" id="gvPrune" placeholder="要放弃的旧规则或路径" autocomplete="off">
+      <label class="nt-f" for="gvPrune">要放弃的旧规则或路径（可空）</label>
+      <input type="text" id="gvPrune" placeholder="例如：旧的重试规则" autocomplete="off">
       <label class="nt-switch"><input type="checkbox" id="gvRepeat"> 该 issue 之前已出现过（复发则禁止加规则）</label>
       <div class="nt-row" style="margin-top:10px">
         <button class="primary" id="gvRun" type="button">运行 4 个分区</button>
@@ -83,10 +83,10 @@ core/cognitive_exoskeleton.mjs</textarea>
     </section>
 
     <section class="nt-col" data-role="output" aria-labelledby="gvOutH">
-      <div class="nt-col-h"><span>OUTPUT</span><b id="gvOutH">4 个结果分区</b></div>
+      <div class="nt-col-h"><span>运行结果</span><b id="gvOutH">4 个结果分区</b></div>
       <div class="nt-tabs" id="gvTabs" role="tablist" aria-label="结果分区"></div>
       <div id="gvMeta" class="gv-meta"></div>
-      <div id="gvBody" role="tabpanel" aria-live="polite"><div class="nt-empty">选好 Mode 后点「运行 4 个分区」。</div></div>
+      <div id="gvBody" role="tabpanel" aria-live="polite"><div class="nt-empty">选好模式后点「运行 4 个分区」。</div></div>
       <div class="nt-row" style="margin-top:10px">
         <button id="gvReplay" type="button" disabled>重放上一次</button>
         <button id="gvUndo" type="button" disabled>撤回到上一组输入</button>
@@ -101,10 +101,14 @@ core/cognitive_exoskeleton.mjs</textarea>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var MODES = [['all', 'all · 全部 5 Mode', '一次跑完 5 个 Mode，按 Mode 名分键返回'], ['intent', 'intent', '意图：原话翻成可核对的合同'], ['consequence', 'consequence', '后果：改动会波及什么'], ['epistemic', 'epistemic', '认知：哪些是读过的、哪些是猜的'], ['perspective', 'perspective', '视角：换一个立场再看一遍'], ['rectify', 'rectify', '纠偏：偏离原话处怎么拉回']];
-  var EYES = ['hasteEditsWithoutRun', 'fearRepeatReads', 'stubbornRepeatErrors', 'glideConsecutiveAgrees', 'greedScopeMultiplier'];
-  var HEARTS = [['haste', '急'], ['fear', '怕'], ['stubborn', '拗'], ['glide', '滑'], ['greed', '贪']];
-  var SECTIONS = [['tr', '① 统御官 Mode 翻译'], ['fc', '② 预测与连点圈面'], ['go', '③ 棋手五心盘面与改眼'], ['ex', '④ 外骨骼与自由肢体']];
+  var MODES = [['all', '全部模式', '一次跑完 5 个模式，按模式名分开返回'], ['intent', '听懂意图', '意图：原话翻成可核对的合同'], ['consequence', '二阶后果', '后果：改动会波及什么'], ['epistemic', '实证核查', '认知：哪些是读过的、哪些是猜的'], ['perspective', '多视角对撞', '视角：换一个立场再看一遍'], ['rectify', '复盘纠偏', '纠偏：偏离原话处怎么拉回']];
+  var EYES = [['hasteEditsWithoutRun', '急：改了不跑测试'], ['fearRepeatReads', '怕：反复重读'], ['stubbornRepeatErrors', '轴：重复同一个错'], ['glideConsecutiveAgrees', '滑：连续顺着说'], ['greedScopeMultiplier', '贪：范围越扩越大']];
+  var ZOOMS = [['local', '局部放大'], ['focus', '聚焦周边'], ['global', '全局拉远']];
+  var THINK = { CLEAR: '清晰可放行', PAUSE_AND_VERIFY: '先停下核实', REFRAME_BEFORE_ACTING: '动手前先换思路' };
+  function zoomCn(z) { return (ZOOMS.filter(function (x) { return x[0] === z; })[0] || [0, z])[1]; }
+  function modeCn(m) { return (MODES.filter(function (x) { return x[0] === m; })[0] || [0, m])[1]; }
+  var HEARTS = [['haste', '急'], ['fear', '怕'], ['stubborn', '轴'], ['glide', '滑'], ['greed', '贪']];
+  var SECTIONS = [['tr', '① 统御官模式翻译'], ['fc', '② 预测与连点圈面'], ['go', '③ 棋手五心盘面与改眼'], ['ex', '④ 外骨骼与自由肢体']];
   var FIELDS = ['gvText', 'gvTaboos', 'gvRead', 'gvUnread', 'gvAction', 'gvTrace', 'gvReason', 'gvPoints', 'gvIntro', 'gvSep', 'gvConf', 'gvRadius', 'gvWin', 'gvIssue', 'gvEye', 'gvEyeVal', 'gvPrune', 'gvRepeat'];
   var st = { mode: 'all', zoom: 'focus', sec: 'tr', res: {}, hist: [], last: null };
 
@@ -172,14 +176,14 @@ core/cognitive_exoskeleton.mjs</textarea>
   function rTranslate(d, b) {
     if (!d || !('normalOutput' in d)) return;
     var split = E('div', 'gv-split'), l = E('div'), r = E('div', 'mirror');
-    l.appendChild(E('h3', null, '正常输出（mode = ' + d.mode + '）')); l.appendChild(NT.tree(d.normalOutput, { open: true }));
+    l.appendChild(E('h3', null, '正常输出（模式：' + modeCn(d.mode) + '）')); l.appendChild(NT.tree(d.normalOutput, { open: true }));
     r.appendChild(E('h3', null, '四段论反向翻译镜'));
-    if (d.fourSlotMirror) r.appendChild(NT.tree(d.fourSlotMirror, { open: true })); else r.appendChild(E('div', 'nt-empty', '已关闭分栏：镜内容并入左侧 normalOutput.fourSlot'));
+    if (d.fourSlotMirror) r.appendChild(NT.tree(d.fourSlotMirror, { open: true })); else r.appendChild(E('div', 'nt-empty', '已关闭分栏：镜内容并入左侧正常输出里的四段论'));
     split.appendChild(l); split.appendChild(r); b.appendChild(split);
     var g = d.governorCommitments; if (!g) return;
     b.appendChild(E('h3', null, '统御官承诺账本'));
     b.appendChild(stat([['子任务', (g.subTasks || []).length], ['承诺条数', (g.commitmentIds || []).length], ['附带禁忌', (g.attachedTaboos || []).length]]));
-    var row = E('div', 'nt-row'); row.style.marginTop = '6px'; row.appendChild(NT.badge(g.needConfirm ? '需要用户确认' : '无需确认', g.needConfirm ? 'warn' : 'ok')); row.appendChild(E('span', 'nt-mono', 'ledgerId ' + (g.ledgerId || '—'))); b.appendChild(row);
+    var row = E('div', 'nt-row'); row.style.marginTop = '6px'; row.appendChild(NT.badge(g.needConfirm ? '需要用户确认' : '无需确认', g.needConfirm ? 'warn' : 'ok')); row.appendChild(E('span', 'nt-mono', '账本编号 ' + (g.ledgerId || '—'))); b.appendChild(row);
     if (g.confirmQuestion) b.appendChild(E('div', 'nt-err', '待确认：' + g.confirmQuestion));
     b.appendChild(NT.fold('承诺账本原文', g));
   }
@@ -191,7 +195,7 @@ core/cognitive_exoskeleton.mjs</textarea>
     b.appendChild(E('h3', null, '可能性分支（概率 · 风险）'));
     d.possibilities.forEach(function (p) { var row = NT.barRow(p.title || lbl(p), p.probability, riskOf(p), pct(p.probability)); b.appendChild(row); if (p.triggerCondition) b.appendChild(E('div', 'nt-mute', '触发：' + p.triggerCondition)); if (p.recommendedAction) b.appendChild(E('div', 'nt-mute', '建议：' + p.recommendedAction)); });
     var pr = d.predictions || {};
-    if ((pr.nextLikelyHotspots || []).length) { b.appendChild(E('h3', null, '下一步热点（dominantTrend：' + (pr.dominantTrend || '—') + '）')); pr.nextLikelyHotspots.forEach(function (h) { b.appendChild(NT.barRow(lbl(h), h.probability, 'warn', pct(h.probability))); }); }
+    if ((pr.nextLikelyHotspots || []).length) { b.appendChild(E('h3', null, '下一步热点（主要趋势：' + (pr.dominantTrend || '—') + '）')); pr.nextLikelyHotspots.forEach(function (h) { b.appendChild(NT.barRow(lbl(h), h.probability, 'warn', pct(h.probability))); }); }
     if (pr.nextLikelyFailureModes) b.appendChild(NT.fold('可能的故障模式', pr.nextLikelyFailureModes));
     b.appendChild(E('h3', null, '5 层混合搜 Bug 蓝图'));
     (d.bugHuntBlueprint || []).forEach(function (L) { var body = E('div'); body.appendChild(E('p', null, L.action)); body.appendChild(L.focus && L.focus.length ? list(L.focus) : E('div', 'nt-mute', '本层没有预选焦点')); b.appendChild(NT.fold(L.name, body, { badges: [NT.badge((L.focus || []).length + ' 焦点', (L.focus || []).length ? 'brand' : '')] })); });
@@ -199,7 +203,7 @@ core/cognitive_exoskeleton.mjs</textarea>
   function rLasso(d, b) {
     if (!d || !d.lassoNodes) return;
     var red = {}; (d.redFlags || []).forEach(function (x) { red[lbl(x)] = 1; });
-    b.appendChild(E('h3', null, '连点圈面（zoom=' + d.zoom + '，radius=' + d.radius + '）'));
+    b.appendChild(E('h3', null, '连点圈面（' + zoomCn(d.zoom) + '，半径 ' + d.radius + '）'));
     b.appendChild(stat([['圈内节点', d.lassoNodes.length], ['连接桥', (d.connectingBridges || []).length], ['标红', (d.redFlags || []).length], ['暂停卡点', (d.pauseCheckpoints || []).length]]));
     if (d.summary) b.appendChild(E('p', 'nt-mute', d.summary));
     (d.pauseCheckpoints || []).forEach(function (c) { b.appendChild(E('div', 'nt-err', '暂停卡点：' + NT.pretty(c))); });
@@ -217,13 +221,13 @@ core/cognitive_exoskeleton.mjs</textarea>
   function rStep(d, b) {
     var s = d && d.selfState; if (!s) return;
     b.appendChild(E('h3', null, '五心灯（只信事件流，不信自述）'));
-    var hs = E('div', 'gv-hearts'); HEARTS.forEach(function (h) { var on = s.hearts && s.hearts[h[0]]; hs.appendChild(NT.badge(h[1] + ' ' + h[0] + (on ? ' 亮' : ' 灭'), on ? 'bad' : 'ok')); }); b.appendChild(hs);
+    var hs = E('div', 'gv-hearts'); HEARTS.forEach(function (h) { var on = s.hearts && s.hearts[h[0]]; hs.appendChild(NT.badge(h[1] + (on ? ' 亮' : ' 灭'), on ? 'bad' : 'ok')); }); b.appendChild(hs);
     b.appendChild(stat([['事件数', s.eventCount], ['已读', (s.readFiles || []).length], ['未读目标', (s.unreadTargets || []).length], ['未测编辑', (s.untestedEdits || []).length]]));
     (s.heartAlerts || []).forEach(function (a) { b.appendChild(NT.fold(a.heart + '：' + a.detail, a, { status: 'bad', badges: [NT.badge('证据序号 ' + (a.evidence || []).join(','), 'brand')] })); });
     var m = d.nextMove; if (m) { b.appendChild(E('h3', null, '下一步动作（开自省才会真改）')); var row = E('div', 'nt-row'); row.appendChild(NT.badge(m.altered ? '已改道' : '原样放行', m.altered ? 'warn' : 'ok')); b.appendChild(row); b.appendChild(moveBox(m, m.actionType)); }
     var ta = d.thinkingAudit; if (ta) {
       b.appendChild(E('h3', null, '4 层思维见证者自省'));
-      var v = E('div', 'nt-row'); v.appendChild(NT.badge(ta.thinkingVerdict, ta.thinkingVerdict === 'CLEAR' ? 'ok' : ta.thinkingVerdict === 'PAUSE_AND_VERIFY' ? 'warn' : 'bad')); v.appendChild(E('span', 'nt-mute', '盲区 ' + ta.blindSpotCount + ' 层')); b.appendChild(v);
+      var v = E('div', 'nt-row'); v.appendChild(NT.badge(THINK[ta.thinkingVerdict] || ta.thinkingVerdict, ta.thinkingVerdict === 'CLEAR' ? 'ok' : ta.thinkingVerdict === 'PAUSE_AND_VERIFY' ? 'warn' : 'bad')); v.appendChild(E('span', 'nt-mute', '盲区 ' + ta.blindSpotCount + ' 层')); b.appendChild(v);
       var L = ta.layers || {}; [['隐含前提', L.hiddenPremises], ['框架惯性', L.frameworkInertia], ['红线背离', L.goalAlignment]].forEach(function (p) { b.appendChild(E('div', 'nt-mute', p[0] + '：' + ((p[1] || []).length ? '' : '无'))); if ((p[1] || []).length) b.appendChild(list(p[1], 'nt-bad')); });
       b.appendChild(E('div', L.stuckFriction && L.stuckFriction.stuckDetected ? 'nt-bad' : 'nt-mute', '卡顿别扭感：' + (L.stuckFriction && L.stuckFriction.detail || '无')));
       if (ta.suggestedReframe) b.appendChild(E('div', 'nt-err', '建议重构：' + ta.suggestedReframe));
@@ -233,14 +237,14 @@ core/cognitive_exoskeleton.mjs</textarea>
     var bd = d && d.board; if (!bd) return;
     b.appendChild(E('h3', null, '事件溯源盘面：已落子 / 空点 / 候选着法'));
     b.appendChild(stat([['已落子', (bd.executed || []).length], ['空点', (bd.unexplored || []).length], ['候选', (bd.moves || []).length], ['事件数', bd.eventCount]]));
-    if ((bd.executed || []).length) b.appendChild(table(['落子', '次数', '末次结果', '错误签名'], bd.executed.map(function (s) { return [s.id, s.count, s.lastOk ? 'ok' : 'FAIL', s.lastErrorSig]; })));
+    if ((bd.executed || []).length) b.appendChild(table(['落子', '次数', '末次结果', '错误签名'], bd.executed.map(function (s) { return [s.id, s.count, s.lastOk ? '成功' : '失败', s.lastErrorSig]; })));
     if ((bd.unexplored || []).length) { b.appendChild(E('div', 'nt-mute', '空点（还没碰过）：')); b.appendChild(list(bd.unexplored)); }
-    if ((bd.moves || []).length) b.appendChild(table(['着法', '气', '封锁原因', '姿态'], bd.moves.map(function (m) { return [m.tool + ' ' + (m.target || ''), m.liberties && m.liberties.available ? '有气 cost=' + m.liberties.cost : '无气', m.liberties && m.liberties.blockedReason, m.posture && m.posture.initiative]; })));
+    if ((bd.moves || []).length) b.appendChild(table(['着法', '气', '封锁原因', '姿态'], bd.moves.map(function (m) { return [m.tool + ' ' + (m.target || ''), m.liberties && m.liberties.available ? '有气 代价=' + m.liberties.cost : '无气', m.liberties && m.liberties.blockedReason, m.posture && m.posture.initiative]; })));
   }
   function rIterate(d, b) {
     if (!d || !d.actionDiff) return;
     b.appendChild(E('h3', null, '改眼不改词：一局只改一个眼'));
-    var row = E('div', 'nt-row'); row.appendChild(NT.badge(d.effective ? '动作真的变了' : '动作没变（无效改眼）', d.effective ? 'ok' : 'bad')); row.appendChild(NT.badge(d.repeat ? '复发 issue' : '首次 issue', d.repeat ? 'warn' : 'ok'));
+    var row = E('div', 'nt-row'); row.appendChild(NT.badge(d.effective ? '动作真的变了' : '动作没变（无效改眼）', d.effective ? 'ok' : 'bad')); row.appendChild(NT.badge(d.repeat ? '问题复发' : '首次出现', d.repeat ? 'warn' : 'ok'));
     if (d.mutated) row.appendChild(E('span', 'nt-mono', d.mutated.key + ': ' + d.mutated.from + ' → ' + d.mutated.to)); b.appendChild(row);
     var df = E('div', 'gv-diff'); df.appendChild(moveBox(d.actionDiff.beforeMove, '改眼前')); df.appendChild(moveBox(d.actionDiff.afterMove, '改眼后')); b.appendChild(df);
     if ((d.pruned || []).length) b.appendChild(E('div', 'nt-mute', '弃子：' + d.pruned.join('、')));
@@ -252,8 +256,8 @@ core/cognitive_exoskeleton.mjs</textarea>
     var cv = E('div', 'nt-row'); cv.style.margin = '6px 0'; (d.coveredClasses || []).forEach(function (c) { cv.appendChild(NT.badge(c, 'ok')); }); (d.missingClasses || []).forEach(function (c) { cv.appendChild(NT.badge('缺 ' + c, 'warn')); }); b.appendChild(cv);
     if ((d.expansionHints || []).length) b.appendChild(list(d.expansionHints));
     (d.sourceErrors || []).forEach(function (e) { b.appendChild(E('div', 'nt-err', e)); });
-    var by = {}; d.limbs.forEach(function (l) { (by[l.source || 'unknown'] = by[l.source || 'unknown'] || []).push(l); });
-    Object.keys(by).forEach(function (k) { b.appendChild(NT.fold(k + '（' + by[k].length + '）', table(['id', '名称', '类别'], by[k].map(function (l) { return [l.id, l.name, (l.classes || []).join('、')]; })), { open: by[k].length <= 8 })); });
+    var by = {}; d.limbs.forEach(function (l) { (by[l.source || '未知'] = by[l.source || '未知'] || []).push(l); });
+    Object.keys(by).forEach(function (k) { b.appendChild(NT.fold(k + '（' + by[k].length + '）', table(['编号', '名称', '类别'], by[k].map(function (l) { return [l.id, l.name, (l.classes || []).join('、')]; })), { open: by[k].length <= 8 })); });
   }
   var RENDER = { translate: rTranslate, forecast: rForecast, lasso: rLasso, step: rStep, board: rBoard, iterate: rIterate, limbs: rLimbs, 'self-check': function (d, b) { if (d && d.mirror) { b.appendChild(E('h3', null, '4 槽反向翻译镜 + 置信度封顶')); b.appendChild(NT.tree(d.mirror, { open: true })); } } };
   function renderTabs() {
@@ -270,7 +274,7 @@ core/cognitive_exoskeleton.mjs</textarea>
     rs.forEach(function (r) {
       var d = r.data || {}, failed = isBad(d), card = E('div', 'nt-card');
       var meta = E('div', 'gv-meta'); meta.appendChild(NT.badge(failed ? '失败' : '成功', failed ? 'bad' : 'ok')); meta.appendChild(E('span', 'nt-mono', r.method + ' ' + r.ep)); meta.appendChild(E('span', null, r.ms + ' ms'));
-      var sha = E('span', 'nt-sha', 'SHA-256 …'); meta.appendChild(sha); NT.sha256(NT.pretty(d)).then(function (h) { sha.textContent = 'SHA-256 ' + h.slice(0, 16) + '…'; sha.title = h; });
+      var sha = E('span', 'nt-sha', '校验码 …'); meta.appendChild(sha); NT.sha256(NT.pretty(d)).then(function (h) { sha.textContent = '校验码 ' + h.slice(0, 16) + '…'; sha.title = h; });
       card.appendChild(meta);
       if (r.input) card.appendChild(NT.fold('本次请求入参（原文）', r.input));
       if (failed) card.appendChild(E('div', 'nt-err', '接口报错：' + NT.pretty(d.error || d)));
@@ -292,11 +296,11 @@ core/cognitive_exoskeleton.mjs</textarea>
   }
   function paintZoom() {
     var host = NT.clear($('gvZoom'));
-    ['local', 'focus', 'global'].forEach(function (z) { var b = E('button', null, z, { type: 'button', 'aria-pressed': z === st.zoom ? 'true' : 'false' }); b.addEventListener('click', function () { st.zoom = z; paintZoom(); }); host.appendChild(b); });
+    ZOOMS.forEach(function (z) { var b = E('button', null, z[1], { type: 'button', 'aria-pressed': z[0] === st.zoom ? 'true' : 'false' }); b.addEventListener('click', function () { st.zoom = z[0]; paintZoom(); }); host.appendChild(b); });
   }
 
   document.addEventListener('DOMContentLoaded', function () { // defer 的 shell.js 先于此事件执行，NT 已就绪
-    EYES.forEach(function (k) { $('gvEye').appendChild(E('option', null, k, { value: k })); });
+    EYES.forEach(function (k) { $('gvEye').appendChild(E('option', null, k[1], { value: k[0] })); });
     ['gvConf', 'gvRadius', 'gvWin'].forEach(function (id) { $(id).addEventListener('input', syncLabels); });
     [].forEach.call(document.querySelectorAll('.nt-pills[data-presets]'), function (host) { // 预设档位按钮，替代原滑栏
       var inp = $(host.getAttribute('data-for'));
