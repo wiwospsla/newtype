@@ -353,7 +353,18 @@
     [['nt-hub-check', '帮我查项目有没有问题', '一键检查，告诉你有没有冲突', hubCheck], ['nt-hub-replay', '看看刚才发生了什么 / 怎么优化', '回看过程，给你三段人话复盘', hubReplay]].forEach(function (c) {
       var b = el('button', 'nt-hub-card', null, { type: 'button', id: c[0] }); b.appendChild(el('b', null, c[1])); b.appendChild(el('span', null, c[2])); b.addEventListener('click', function () { c[3](out); }); cards.appendChild(b);
     });
-    hub.appendChild(cards); hub.appendChild(out);
+    var a4 = el('a', 'nt-hub-card', null, { href: '/vroid-preview', id: 'nt-hub-vroid' });
+    a4.appendChild(el('b', null, 'AI 角色工坊')); a4.appendChild(el('span', null, '一句话捏角色，改坏了一键撤销')); a4.appendChild(el('span', 'primary', '[开始制作角色]')); cards.appendChild(a4);
+    hub.appendChild(cards);
+    var rep = el('div', 'nt-hub-row', null, { id: 'nt-hub-report' });
+    var rv = el('button', null, '查看最新统御官汇报', { type: 'button', id: 'nt-hub-report-view' }), rd = el('a', 'nt-hub-link', '下载汇报 TXT', { href: '/api/reports/commander/latest.txt', id: 'nt-hub-report-dl', download: 'commander_latest.txt' });
+    rv.addEventListener('click', function () {
+      hubBusy(out, '正在取最新汇报…');
+      fetch('/api/reports/commander/latest.txt', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+        hubCard(out, '最新统御官汇报', t.split(/\r?\n/).filter(function (l) { return l.trim(); }).slice(0, 40), 'ok', '/api/reports/commander/latest.txt', '打开完整 TXT');
+      }, function () { hubFail(out); });
+    });
+    rep.appendChild(rv); rep.appendChild(rd); hub.appendChild(rep); hub.appendChild(out);
     var host = document.getElementById('nt-shell'); document.body.insertBefore(hub, host ? host.nextSibling : document.body.firstChild);
   }
 

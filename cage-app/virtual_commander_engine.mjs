@@ -6,6 +6,7 @@ import { deriveGovernanceModels, compilePersonaPolicy, liftInvestigationScope, e
 import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import { runEpistemicLoop } from '../core/human_thinking_atlas.mjs';
 import { dispatchFromAnyPoint } from './web_body_dispatch.mjs';
+import { buildCommanderReportTxt } from './commander_report_txt.mjs';
 
 const CORRUPT = { ok: false, error: 'CORRUPT_COMMANDER_STORE' };
 const MAX_RUNS = 200; const MAX_EVENTS = 5000; const MAX_QUEUE = 100;
@@ -72,7 +73,13 @@ export function createVirtualCommander({ rootDir, dataDir, collector = null, dis
     if (isObj(res.evidence)) return fin === 'ACCEPT_COMPLETION' ? verified({ ...ev, ...res.evidence, delivered: res.delivered === true }) : 'EXECUTED';
     return res.accepted === true ? 'EXECUTOR_ACCEPTED' : 'DISPATCH_SUBMITTED';
   };
-  async function runCommander(p = {}) {
+  /** 每次运行结算后原子落盘汇报：reports/commander_<runId>.txt 与 commander_latest.txt（tmp+rename）；落盘失败只记故障，不影响裁决返回。 */
+  const writeTxtAtomic = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; try { fs.writeFileSync(tmp, text, 'utf8'); fs.renameSync(tmp, file); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch (e2) { noteFault('commander_report.cleanup', e2, null); } throw e; } };
+  const reportDir = path.join(path.resolve(dataDir ?? '.'), 'reports'); const safeId = (id) => String(id ?? '').replace(/[^\w.-]/g, '');
+  const persistReport = (res, extra = {}) => { try { const txt = buildCommanderReportTxt({ run: res, blocker: /BLOCKED|HALTED/.test(String(res.deliveryPhase ?? '')) ? String(res.reason ?? res.finalDecision ?? '被卡住') : '', ...extra }); writeTxtAtomic(path.join(reportDir, `commander_${safeId(res.runId)}.txt`), txt); writeTxtAtomic(path.join(reportDir, 'commander_latest.txt'), txt); return true; } catch (e) { noteFault('commander_report.persist', e, null); return false; } };
+  const readReport = (runId) => { const f = runId ? path.join(reportDir, `commander_${safeId(runId)}.txt`) : path.join(reportDir, 'commander_latest.txt'); try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+  async function runCommander(p = {}) { const res = await runCommanderCore(p); if (res?.ok && res.runId && !res.idempotent) res.reportPersisted = persistReport(res, { nextStep: str(obj(p).nextStep) }); return res; }
+  async function runCommanderCore(p = {}) {
     if (corrupt) return CORRUPT; const key = str(obj(p).idempotencyKey);
     if (key) { const hit = state.runs.find((r) => r.key === key); if (hit) return { ok: true, idempotent: true, runId: hit.runId, decision: hit.decision.decision, initialDecision: hit.decision.decision, finalDecision: finalOf(hit), deliveryPhase: hit.deliveryPhase ?? null, run: clone(hit) }; }
     if (state.takenOver) { const out = { ok: false, error: 'TAKEN_OVER', decision: 'BLOCKED_NEED_HUMAN', initialDecision: 'BLOCKED_NEED_HUMAN', finalDecision: 'BLOCKED_NEED_HUMAN', deliveryPhase: 'BLOCKED_NEED_HUMAN', reason: '已被人类接管，零新增自动副作用' }; note('run', out); return out; }
@@ -114,5 +121,5 @@ export function createVirtualCommander({ rootDir, dataDir, collector = null, dis
     return { ok: true, replay: true, sideEffects: 0, comparable: true, reason: 'SAME_POLICY_VERSION', run: clone(r), recomputedDecision: again.decision, consistent: again.decision === r.decision.decision, initialDecision: r.decision.decision, finalDecision: finalOf(r), authoritySnapshot: clone(au) };
   }
   const status = () => (corrupt ? CORRUPT : { ok: true, ...(({ policy }) => ({ maturity: policy.maturity, policyVersion: policy.version, honestStatusText: policy.honestStatusText }))(view()), takenOver: state.takenOver, takeover: clone(state.takeover), collectorErrors: clone(collectorErrors), queue: { total: state.dispatchQueue.length, queued: state.dispatchQueue.filter((x) => x.status === 'queued').length, frozen: state.dispatchQueue.filter((x) => x.status === 'frozen').length }, runs: state.runs.map((r) => ({ runId: r.runId, decision: r.decision.decision, at: r.at })).slice(-20) });
-  return { recordHumanGovernanceEvent, learnUsagePersona, evidence, correctPreference, runCommander, takeover, replayRun, status, isCorrupt: () => corrupt };
+  return { recordHumanGovernanceEvent, learnUsagePersona, evidence, correctPreference, runCommander, takeover, replayRun, status, readReport, persistReport, isCorrupt: () => corrupt };
 }

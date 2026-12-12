@@ -27,6 +27,7 @@
 // GET  /assets/newtype_theme.css · /assets/newtype_shell.js · /bug-engine · /governor · /data-replay  共享静态资产与 3 个页面（白名单，不进 proxy.mjs）
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
+// GET /api/reports/commander/latest.txt · GET /api/reports/commander?runId=  统御官阶段汇报 TXT（text/plain；无历史时现场实时生成，绝不 404 空手；路由表只做精确匹配，指定 runId 用查询参数）
 // GET /vroid-preview · POST /api/vroid/action  VRoid/VRM 真子进程适配器（open/snapshot/setParameter/setLayer/exportVRM/restore/inspect/detach；nativeVroidGuiEdit 诚实标 UNAVAILABLE）
 // GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
 // POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
@@ -53,6 +54,7 @@ import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
 import { createVirtualCommander } from './virtual_commander_engine.mjs';
+import { buildCommanderReportTxt } from './commander_report_txt.mjs';
 import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import { createVroidController } from './vroid_action_engine.mjs';
@@ -286,6 +288,8 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     cmdPost('/api/commander/takeover', (v) => commander.takeover({ grantId: v.grantId, reason: v.reason })),
     cmdPost('/api/commander/replay', (v) => commander.replayRun(v.runId)),
     vroidRoute,
+    { method: 'GET', path: '/api/reports/commander/latest.txt', auth: 'public', handler: () => { const hit = commander.readReport(''); const st = commander.status(); const text = hit ?? buildCommanderReportTxt({ bodyStatus: st, vroidStatus: vroid.peek(), collectorHealth: collector.getHealth() }); return { text, contentType: 'text/plain; charset=utf-8' }; } },
+    { method: 'GET', path: '/api/reports/commander', auth: 'public', handler: (ctx) => { const id = String(ctx?.url?.searchParams?.get('runId') ?? '').slice(0, 80); if (!id) return { status: 400, body: { ok: false, error: 'RUN_ID_REQUIRED' } }; const hit = commander.readReport(id); return hit === null ? { status: 404, body: { ok: false, error: 'REPORT_NOT_FOUND', runId: id } } : { text: hit, contentType: 'text/plain; charset=utf-8' }; } },
     ...Object.entries(STATIC).map(([p, [rel, contentType]]) => ({ method: 'GET', path: p, auth: 'public', handler: () => {
       try { return { text: fs.readFileSync(path.join(APP_DIR, rel), 'utf8'), contentType }; } catch (e) { return { status: 404, body: { ok: false, error: 'asset_missing', path: p } }; }
     } })),

@@ -34605,5 +34605,257 @@
     "contentHash": "0238c9ecede7",
     "schemaVersion": 1,
     "ts": "2026-12-12T08:26:49.084Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：log(label + '：' + (r.ok ? '成功' : '失败 ' + (r.error || '')) + ' · bridge=' + r.bridgeState + ' · native=' + r.nativeVroidGuiEdit);",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7b905c4bbca1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:52:04.897Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：290: try { return { text: fs.readFileSync(path.join(APP_DIR, rel), 'utf8'), contentType }; } catch (e) { return { status: 404, body",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b31e4235bd99",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:52:08.818Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：374- { k: 'mess', n: '理烂摊子', m: 'POST', ep: '/api/situation/partition', ph: '把一坨乱麻（报错、日志、多条需求）粘进来；留空则只整理当前项目现状。点任意格局可展开单块局势' }",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "3d3821c04748",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:52:48.025Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：97: const r = byNode.get(String(nodeId)); if (!r) return { ok: false, error: 'node_not_found', nodeId: String(nodeId ?? '') };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "8ffe6b3684c9",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:55:23.108Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✖ 硬验收4 · applyNaturalCommand 单事务：同时改高身高并换蓝色外套；听不懂诚实拒绝；中途失败整体回滚 (339.9132ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "60902b5bf7b5",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:57:39.304Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 刚才 5 项全部写完了，只剩 1 处小匹配导致 vroid_bridge_mvp.test.mjs:175 失败：vroid_preview_ui.html 第 72 行写了 r.vrmModelPipeline !=",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "606c4be17b85",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:59:01.737Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('硬验收4 · applyNaturalCommand 单事务：同时改高身高并换蓝色外套；听不懂诚实拒绝；中途失败整体回滚', async () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a0a4335f5445",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T08:59:50.116Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：/** 写操作统一入口：先自动快照并把 snapshotId 持久化进撤销栈，再执行；失败则弹出该条（没改动就不占撤销位）。 */",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4a1482e02851",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:06.091Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/external_bridge_engine.mjs:135: if (b.state === 'EXECUTING' || b.state === 'VERIFYING') return { ok: false, error: 'BRIDGE",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "b1e219ae6b1d",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:10.960Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：DBG {\"ok\":false,\"action\":\"applyNaturalCommand\",\"error\":\"TRANSACTION_ROLLED_BACK\",\"failedStep\":\"exportVRM\",\"stepError\":\"ADAPTER_FAIL",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "de88526e5088",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:18.060Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：async function snapOnce() { const r = await m.snapshot(ID, {}); if (!r.ok) return { ok: false, error: 'AUTO_SNAPSHOT_FAILED', detai",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a4137bbb9399",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:25.715Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/vroid_action_engine.mjs:53: const sha0 = rec?.payload?.vrmSha256 ?? null; return sha0 !== null && sha0 === readSha(file) ?",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f68fa0255048",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:30.674Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：return { ok: v.verified === true, error: v.verified ? undefined : 'INDEPENDENT_VERIFY_FAILED', receiptId: r.receiptId, verified: v.",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ec3d85d50cdc",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:33.360Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (['HANDSHAKING', 'READY', 'DEGRADED'].includes(st)) { const r = await m.probe(ID); if (!r.ok || !r.healthy) return { ok: false, ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e486c7cb3ad6",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T09:00:41.141Z"
   }
 ]

@@ -3,47 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VRoid / VRM 实时预览 · NewType</title>
+<title>我的角色 · NewType AI 角色工坊</title>
 <link rel="stylesheet" href="/assets/newtype_theme.css">
 <script defer src="/assets/newtype_shell.js"></script>
 <style>
-  .vr-wrap{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:14px;align-items:start}
-  @media(max-width:760px){.vr-wrap{grid-template-columns:1fr}}
-  #vrCanvas{width:100%;max-width:420px;aspect-ratio:3/4;border:1px solid var(--nt-line);border-radius:var(--nt-r);background:var(--nt-bg-soft,transparent);cursor:grab;touch-action:none}
+  .vr-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .vr-top h1{margin:0;font-size:22px}
+  #vrStatus{font-size:13px;padding:6px 10px;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);margin:8px 0}
+  #vrStatus.ok{border-color:var(--nt-ok,var(--nt-line))}#vrStatus.bad{border-color:var(--nt-warn)}
+  #vrCanvas{display:block;width:100%;max-width:420px;margin:8px auto;aspect-ratio:3/4;border:1px solid var(--nt-line);border-radius:var(--nt-r);background:var(--nt-bg-soft,transparent);cursor:grab;touch-action:none}
   #vrCanvas:active{cursor:grabbing}
-  .vr-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
-  .vr-sha{font-family:var(--nt-mono);font-size:12px;word-break:break-all;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);padding:4px 8px;margin:4px 0}
-  .vr-sha.chg{border-color:var(--nt-warn)}.vr-sha.same{border-color:var(--nt-ok,var(--nt-line))}
+  .vr-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+  #vrSay{flex:1 1 280px;min-width:0;padding:10px;font-size:16px}
   .vr-note{font-size:12px;color:var(--nt-muted)}
+  .vr-steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:0;list-style:none}
+  .vr-steps li{flex:1 1 90px;font-size:12px;padding:6px;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);text-align:center}
+  .vr-steps li.run{border-color:var(--nt-accent,var(--nt-line));font-weight:600}.vr-steps li.done{border-color:var(--nt-ok,var(--nt-line))}.vr-steps li.fail{border-color:var(--nt-warn);font-weight:600}
+  #vrMsg{margin:6px 0;font-size:15px}
+  .vr-mono{font-family:var(--nt-mono);font-size:12px;word-break:break-all;white-space:pre-wrap;margin:4px 0}
 </style>
 </head>
 <body>
 <div id="nt-shell"></div>
-<main class="nt-page" style="max-width:1000px;margin:0 auto;padding:12px">
-  <h1>VRoid / VRM 本地实时预览</h1>
-  <p class="vr-note">诚实边界：nativeVroidGuiEdit = <b>UNAVAILABLE</b>（VRoid Studio 无官方外部捏人 API，不伪造）；vrmModelPipeline = <b>VERIFIED</b>（真实 .vrm 二进制读写 + SHA-256 快照回滚）。下图是本地 Canvas 绘制的体型轮廓，不是 VRoid 原生渲染。</p>
-  <div class="vr-wrap">
-    <div>
-      <canvas id="vrCanvas" width="420" height="560" aria-label="角色骨骼与体型轮廓，可拖拽旋转、滚轮缩放"></canvas>
-      <div class="vr-note">拖拽旋转 · 滚轮缩放</div>
-    </div>
-    <div>
-      <div class="vr-row"><button class="nt-btn" id="bOpen">打开/初始化 .vrm</button><button class="nt-btn" id="bSnap">快照</button><button class="nt-btn" id="bExport">导出 .vrm</button><button class="nt-btn" id="bRestore">一键回滚</button><button class="nt-btn" id="bInspect">读回</button></div>
-      <div class="vr-row"><label for="vrHeight">heightScale [0.7, 1.4]</label><input type="number" id="vrHeight" min="0.7" max="1.4" step="0.01" value="1.18"><button class="nt-btn" id="bHeight">设置</button></div>
-      <div class="vr-row"><label><input type="checkbox" id="lyBase"> base_coat</label><label><input type="checkbox" id="lyTrim"> accent_trim</label><button class="nt-btn" id="bLayer">应用图层</button></div>
-      <h2>64 位十六进制 SHA-256 对照</h2>
-      <div class="vr-sha" id="shaSnap">快照：—</div>
-      <div class="vr-sha" id="shaBefore">操作前：—</div>
-      <div class="vr-sha" id="shaAfter">操作后：—</div>
-      <div class="vr-sha" id="shaCmp">对照：—</div>
-      <pre class="vr-sha" id="vrLog" style="white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
-    </div>
-  </div>
+<main class="nt-page" style="max-width:720px;margin:0 auto;padding:12px">
+  <div class="vr-top"><h1>我的角色</h1><button class="nt-btn" id="bUndo" type="button">↶ 撤销上一步</button></div>
+  <div id="vrStatus" aria-live="polite">正在检查角色工坊…</div>
+  <canvas id="vrCanvas" width="420" height="560" aria-label="角色预览，可拖拽旋转、滚轮缩放"></canvas>
+  <div class="vr-note" id="vrModel">拖拽旋转 · 滚轮缩放</div>
+  <div class="vr-row"><input type="text" id="vrSay" maxlength="120" aria-label="说说你想要什么样的角色" placeholder="说说你想要什么样的角色，例如：让角色高一点，换成蓝色外套"><button class="nt-btn primary" id="bGo" type="button">开始修改</button></div>
+  <div class="vr-row" id="vrPresets"></div>
+  <ol class="vr-steps" id="vrSteps" aria-label="修改进度"></ol>
+  <div id="vrMsg" aria-live="polite"></div>
+  <details><summary>查看技术详情</summary>
+    <p class="vr-note">原生 VRoid Studio 界面捏人：UNAVAILABLE（没有官方外部接口，不会假装能做）。当前只处理标准 .vrm 文件。</p>
+    <div class="vr-mono" id="dBridge">桥接状态：—</div><div class="vr-mono" id="dSha">64 位 SHA-256：—</div><div class="vr-mono" id="dRaw">原始返回：—</div>
+  </details>
 </main>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var S = { height: 1, base: { on: true, color: '#3a6ea5' }, trim: { on: false, color: '#d4a017' }, yaw: 0.5, zoom: 1, snapId: '', snapSha: '', lastSha: '' };
+  var STEPS = ['自动备份', '理解要求', '修改角色', '校验文件', '完成'];
+  var S = { height: 1, base: { on: true, color: '#3a6ea5' }, trim: { on: false, color: '#d4a017' }, yaw: 0.5, zoom: 1, busy: false };
   var cv = $('vrCanvas'), ctx = cv.getContext('2d');
   function draw() {
     var W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H);
@@ -57,36 +57,53 @@
     ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = getComputedStyle(document.body).color || '#888';
     bones.forEach(function (b) { var a = body(b[0], b[1]), c = body(b[2], b[3]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); });
     var h = body('head', 1.05); ctx.beginPath(); ctx.arc(h[0], h[1] - 14, 16 * S.zoom, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = '12px monospace'; ctx.fillStyle = ctx.strokeStyle; ctx.fillText('heightScale=' + S.height.toFixed(2) + ' yaw=' + S.yaw.toFixed(2), 8, 16);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = ctx.strokeStyle; ctx.fillText('身高 ×' + S.height.toFixed(2), 8, 16);
   }
   var drag = null;
   cv.addEventListener('pointerdown', function (e) { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', function (e) { if (drag === null) return; S.yaw += (e.clientX - drag) * 0.01; drag = e.clientX; draw(); });
   cv.addEventListener('pointerup', function () { drag = null; });
   cv.addEventListener('wheel', function (e) { e.preventDefault(); S.zoom = Math.min(2.5, Math.max(0.4, S.zoom * (e.deltaY < 0 ? 1.08 : 0.92))); draw(); }, { passive: false });
-  function log(t) { var l = $('vrLog'); l.textContent = (t + '\n' + l.textContent).slice(0, 4000); }
+
+  var stepEls = STEPS.map(function (t, i) { var li = document.createElement('li'); li.textContent = '第 ' + (i + 1) + '/5 步 ' + t; $('vrSteps').appendChild(li); return li; });
+  function paint(states) { stepEls.forEach(function (li, i) { li.className = states[i] || ''; }); }
+  function msg(t, bad) { var m = $('vrMsg'); m.textContent = t; m.style.color = bad ? 'var(--nt-warn)' : ''; }
+  function status(r) {
+    var el = $('vrStatus'); var ready = r && (r.vrmModelPipeline === 'READY' || r.ok === true) && r.bridgeState;
+    el.className = ready ? 'ok' : 'bad'; el.textContent = ready ? '标准 VRM 文件工作流就绪 · VRoid Studio 桌面界面自动化暂不可用' : '角色工坊暂时没准备好：' + ((r && r.error) || '服务没有回应') + '（VRoid Studio 桌面界面自动化暂不可用）';
+  }
   function sync(r) {
-    var w = r && r.working; if (w) { S.height = w.parameters.heightScale; S.base = w.layers.base_coat; S.trim = w.layers.accent_trim; $('lyBase').checked = S.base.on; $('lyTrim').checked = S.trim.on; }
-    draw();
+    var w = r && r.working; if (w && w.parameters && w.layers) { S.height = w.parameters.heightScale; S.base = w.layers.base_coat; S.trim = w.layers.accent_trim; }
+    var mdl = r && r.adapterState && r.adapterState.model, line = '拖拽旋转 · 滚轮缩放';
+    if (mdl) line = (mdl.isFixturePlaceholder ? '当前是测试占位模型（不是真实 VRoid 导出角色）' : '真实模型：' + mdl.nodes + ' 个节点 · ' + mdl.meshes + ' 个网格 · ' + mdl.materials + ' 个材质 · ' + mdl.images + ' 张贴图') + ' · ' + line;
+    $('vrModel').textContent = line; draw();
+    $('dBridge').textContent = '桥接状态：' + (r && r.bridgeState || '—') + ' · 原生界面捏人：' + (r && r.nativeVroidGuiEdit || 'UNAVAILABLE');
+    $('dSha').textContent = '64 位 SHA-256：' + (r && (r.independentSha256 || r.sha256After) || '—'); $('dRaw').textContent = '原始返回：' + JSON.stringify(r || {}).slice(0, 1800);
   }
-  function send(body, label) {
-    var before = S.lastSha;
-    return fetch('/api/vroid/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (r) {
-      var after = r.independentSha256 || r.sha256After || ''; S.lastSha = after || S.lastSha; sync(r);
-      $('shaBefore').textContent = '操作前：' + (before || '—'); $('shaAfter').textContent = '操作后：' + (after || '—');
-      var cmp = $('shaCmp'); var same = before && after && before === after; cmp.textContent = '对照：' + (!before ? '首次读取' : same ? '字节相同（SHA-256 未变）' : 'SHA-256 已变化'); cmp.className = 'vr-sha ' + (same ? 'same' : 'chg');
-      if (r.snapshotId && body.action === 'snapshot') { S.snapId = r.snapshotId; S.snapSha = r.snapshotSha256 || ''; $('shaSnap').textContent = '快照 ' + S.snapId + '：' + S.snapSha; }
-      if (body.action === 'restore') { cmp.textContent = '回滚对照：快照 ' + (r.snapshotSha256 || '—') + ' / 回滚后 ' + (r.sha256After || '—') + (r.restoredExactly ? ' → 100% 还原' : ' → 未还原'); }
-      log(label + '：' + (r.ok ? '成功' : '失败 ' + (r.error || '')) + ' · bridge=' + r.bridgeState + ' · native=' + r.nativeVroidGuiEdit);
-    }, function (e) { log(label + '：请求失败 ' + String(e && e.message || e)); });
+  function post(body) { return fetch('/api/vroid/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  var FRIENDLY = { UNRECOGNIZED_COMMAND: '这句话我还听不懂。', CONFLICTING_INSTRUCTION: '这句话里又要高又要矮，请只说一个。', TRANSACTION_ROLLED_BACK: '中途出错，已自动恢复到修改前的样子。', NOTHING_TO_UNDO: '还没有可以撤销的步骤。', UNDO_HISTORY_CORRUPT: '撤销记录损坏了，为安全起见已停止修改。' };
+  function failMsg(r) { var t = FRIENDLY[r.error] || ('没成功：' + (r.error || '未知原因')); if (r.supported) t += ' 目前支持：' + r.supported.join('；') + '。'; return t; }
+  function evidenceStates(r) { // 每一步是否完成，只看响应里的真实证据
+    var s1 = !!r.autoSnapshotId || r.error === 'TRANSACTION_ROLLED_BACK', s2 = Array.isArray(r.steps) && r.steps.length > 0 || r.error === 'TRANSACTION_ROLLED_BACK', s3 = r.ok === true, s4 = r.ok === true && !!r.independentSha256 && r.independentSha256 === r.sha256After, s5 = s3 && s4;
+    var ev = [s1, s2, s3, s4, s5], out = [], failed = false; ev.forEach(function (d, i) { if (failed) { out.push(''); } else if (d) { out.push('done'); } else { out.push('fail'); failed = true; } });
+    if (r.error === 'UNRECOGNIZED_COMMAND' || r.error === 'CONFLICTING_INSTRUCTION') { out = ['', 'fail', '', '', '']; } else if (r.error === 'TRANSACTION_ROLLED_BACK') { out = ['done', 'done', 'fail', '', '']; }
+    return out;
   }
-  $('bOpen').onclick = function () { send({ action: 'open' }, 'open'); };
-  $('bInspect').onclick = function () { send({ action: 'inspect' }, 'inspect'); };
-  $('bSnap').onclick = function () { send({ action: 'snapshot' }, 'snapshot'); };
-  $('bExport').onclick = function () { send({ action: 'exportVRM' }, 'exportVRM'); };
-  $('bRestore').onclick = function () { if (!S.snapId) { log('restore：还没有快照'); return; } send({ action: 'restore', snapshotId: S.snapId }, 'restore'); };
-  $('bHeight').onclick = function () { send({ action: 'setParameter', name: 'heightScale', value: Number($('vrHeight').value) }, 'setParameter'); };
-  $('bLayer').onclick = function () { send({ action: 'setLayer', layer: 'base_coat', on: $('lyBase').checked }, 'setLayer base_coat').then(function () { return send({ action: 'setLayer', layer: 'accent_trim', on: $('lyTrim').checked }, 'setLayer accent_trim'); }); };
+  function go(text) {
+    if (S.busy) return; text = String(text || '').trim(); if (!text) { msg('先说一句话，比如：让角色高一点。', true); return; }
+    S.busy = true; paint(['run']); msg('正在处理…');
+    post({ action: 'applyNaturalCommand', text: text }).then(function (r) {
+      sync(r); var st = evidenceStates(r); paint(st); msg(r.ok ? '改好了。不满意可以点右上角「↶ 撤销上一步」。' : failMsg(r), !r.ok);
+    }, function () { paint(['fail']); msg('没连上服务，请稍后再试。', true); }).then(function () { S.busy = false; });
+  }
+  $('bGo').onclick = function () { go($('vrSay').value); };
+  $('vrSay').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go($('vrSay').value); } });
+  ['高一点', '矮一点', '蓝色外套', '红色点缀', '导出角色'].forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'nt-btn'; b.textContent = t; b.onclick = function () { $('vrSay').value = t; go(t); }; $('vrPresets').appendChild(b); });
+  $('bUndo').onclick = function () {
+    if (S.busy) return; S.busy = true; paint(['run']); msg('正在撤销…');
+    post({ action: 'undo' }).then(function (r) { sync(r); paint(r.ok ? ['done', '', '', 'done', 'done'] : ['fail']); msg(r.ok ? '已撤销上一步，文件已核对还原。' : failMsg(r), !r.ok); }, function () { paint(['fail']); msg('没连上服务，请稍后再试。', true); }).then(function () { S.busy = false; });
+  };
+  post({ action: 'inspect' }).then(function (r) { status(r); sync(r); }, function () { status(null); });
   draw();
 })();
 </script>

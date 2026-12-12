@@ -1,62 +1,5 @@
 [
   {
-    "id": "tc-c7cf7cc5",
-    "problemType": "同类问题：[偏差Δ·温度0.6] 仍差 2 项：MISSING_FILE:tests/oak_triad_subject.test.mjs、TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具",
-    "triggerPattern": "偏差|温度|0\\.6|仍差|missing_file|tests",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":70,\"offset\":25,\"rel_path\":\"tools/coder_microkernel_）踩雷：[tools/coder_microkernel_sources.mjs lines 25-90 of 90] 25: /** 统一包装：r"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "113196c72268",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c7cf7cc5ec86",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:31:41.879Z",
-    "hits": 2,
-    "lastHitAt": "2026-12-09T03:32:45.789Z"
-  },
-  {
-    "id": "tc-d3d7b672",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.417 v=0 accel=0 τ=∞ 空腔=tests/oak_triad_subject.test.",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 grep_code 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"limit\":1200,\"rel_path\":\"tools/coder_microkernel_sources.mj）踩雷：[tools/coder_microkernel_sources.mjs lines 1-102 of 102] 1: // tools/c"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 grep_code 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "41a0d2f75ee9",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "d3d7b672971b",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T04:12:11.292Z",
-    "hits": 0
-  },
-  {
     "id": "tc-b886bdaa",
     "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s7.0:run_node_test [VSM 阻尼]",
     "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
@@ -5723,5 +5666,63 @@
     "ts": "2026-12-12T08:26:13.046Z",
     "hits": 2,
     "lastHitAt": "2026-12-12T08:26:52.107Z"
+  },
+  {
+    "id": "tc-36a146ac",
+    "problemType": "同类问题：请直接读取 data/claude_task_gpt63_top5_vroid_and_report_txt.md，严格按全部 5 项要求彻底落地：1) P0-1 修清 /api/vroid/acti",
+    "triggerPattern": "请直接读取|data|claude_task_gpt63_top5_vroid_and_report_txt\\.md|严格按全部|项要求彻底落|修清",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_gpt63_top5_vroid_an）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_gpt63_top5_vroid_and_repo"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cat cage-app/vroid_preview_ui.html; echo ====; sed -n 95,135p cage-app/exoskeleton_routes.mjs; grep -n \"cmdPost\\|const j",
+    "conclusionHash": "47d5ba9ce16e",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "36a146ac7cee",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T08:52:04.556Z",
+    "hits": 24,
+    "lastHitAt": "2026-12-12T08:57:35.739Z"
+  },
+  {
+    "id": "tc-11021313",
+    "problemType": "同类问题：刚才 5 项全部写完了，只剩 1 处小匹配导致 vroid_bridge_mvp.test.mjs:175 失败：vroid_preview_ui.html 第 72 行写了 r.vrmModelPi",
+    "triggerPattern": "刚才|项全部写完了|只剩|处小匹配导致|vroid_bridge_mvp\\.test\\.mjs|175",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 落黑板.mjs --stdin <<'EOF'\\n刚才 5 项全部写完了，只剩 1 处）踩雷：✅ 已落黑板 (taboo=false): 刚才 5 项全部写完了，只剩 1 处小匹配导致 vroid_bridge_mvp.test.mj"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "sed -n 72p cage-app/vroid_preview_ui.html; grep -n \"VERIFIED\" cage-app/vroid_preview_ui.html",
+    "conclusionHash": "e8ade22ea7d1",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1102131367f4",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T08:59:07.438Z",
+    "hits": 17,
+    "lastHitAt": "2026-12-12T09:01:19.316Z"
   }
 ]
