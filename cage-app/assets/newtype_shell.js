@@ -314,6 +314,15 @@
       hubCard(out, '我这样安排（共 ' + steps.length + ' 步）', rows.length ? rows : ['这句话比较简单，直接做就行。'], 'ok', '/governor', '在统御官里看完整任务图');
     }, function () { hubFail(out); });
   }
+  function hubWish(out, input) {
+    var text = input.value.trim(); if (!text) { hubCard(out, '先许个愿', ['比如：帮我做一个记账的程序，能看每月花了多少。'], 'warn'); input.focus(); return; }
+    hubBusy(out, '正在把愿望做成真正能用的程序（自动补漏、落盘、验收）…');
+    NT.post('/api/wish', { wish: text }).then(function (r) {
+      if (!r || r.ok === false || !r.wishId) { hubCard(out, '这个愿望没做成', ['原因：' + ((r && r.error) || '服务没响应') + '。换个说法再试一次。'], 'warn'); return; }
+      var rows = [r.humanSummary || ''].concat((r.amplifiedSpec.autoFilledSafeguards || []).slice(0, 8).map(function (x) { return '✓ 我替你补上：' + x; }));
+      hubCard(out, (r.proof && r.proof.passed ? '✅ 已做好，隔离验收全部通过' : '⚠️ 已做好，但有验收项没通过'), rows, r.proof && r.proof.passed ? 'ok' : 'warn', r.previewUrl || ('/wish-preview?id=' + encodeURIComponent(r.wishId)), '立刻打开试用我的程序');
+    }, function () { hubFail(out); });
+  }
   function hubCheck(out) {
     hubBusy(out, '正在检查项目…');
     NT.get('/api/exoskeleton/global-view').then(function (r) {
@@ -343,11 +352,12 @@
     if (document.getElementById('nt-beginner-hub')) return;
     var hub = el('section', null, null, { id: 'nt-beginner-hub', 'aria-label': '新手 10 秒上手' });
     hub.appendChild(el('h2', 'nt-hub-t', '告诉我你想做什么（不懂代码也能直接用）'));
-    var row = el('div', 'nt-hub-row'), inp = el('textarea', null, null, { id: 'nt-hub-input', rows: '2', 'aria-label': '用一句大白话写你想做什么', placeholder: '例如：把登录页按钮放大，并检查有没有出错' });
-    var go = el('button', 'primary', '立刻生成人话方案', { type: 'button', id: 'nt-hub-go' }); row.appendChild(inp); row.appendChild(go); hub.appendChild(row);
+    var row = el('div', 'nt-hub-row'), inp = el('textarea', null, null, { id: 'nt-hub-input', rows: '2', 'aria-label': '用一句大白话写你想做什么', placeholder: '例如：帮我做一个记账的程序（也可以写：把登录页按钮放大，再点「只要人话方案」）' });
+    var go = el('button', 'primary', '✨ 一键许愿并做成可用程序', { type: 'button', id: 'nt-hub-go' }), planBtn = el('button', null, '只要人话方案', { type: 'button', id: 'nt-hub-plan-btn' }); row.appendChild(inp); row.appendChild(go); row.appendChild(planBtn); hub.appendChild(row);
     var out = el('div', 'nt-hub-out', null, { id: 'nt-hub-out', 'aria-live': 'polite' });
-    go.addEventListener('click', function () { hubPlan(out, inp); });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); hubPlan(out, inp); } });
+    go.addEventListener('click', function () { hubWish(out, inp); });
+    planBtn.addEventListener('click', function () { hubPlan(out, inp); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); hubWish(out, inp); } });
     var cards = el('div', 'nt-hub-cards'), a1 = el('a', 'nt-hub-card', null, { href: '/governor', id: 'nt-hub-plan' });
     a1.appendChild(el('b', null, '帮我理清任务 / 出方案')); a1.appendChild(el('span', null, '把想法拆成一步步，直接看任务图')); cards.appendChild(a1);
     [['nt-hub-check', '帮我查项目有没有问题', '一键检查，告诉你有没有冲突', hubCheck], ['nt-hub-replay', '看看刚才发生了什么 / 怎么优化', '回看过程，给你三段人话复盘', hubReplay]].forEach(function (c) {

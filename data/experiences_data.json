@@ -34983,5 +34983,131 @@
     "contentHash": "b96f37cd1bea",
     "schemaVersion": 1,
     "ts": "2026-12-12T09:45:26.956Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：29 - 解析纯人话指令（如“字大一点 / 字小一点 / 换成饼图 / 换成柱状图 / 超支变红 / 超支变橙 / 暖色主题 / 亮色主题 / 预算改成 5000 / 标题改成 XX”）；无法识别的指令诚实返 `{ ok: false, error: 'UNRE",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9e004781e747",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:13:39.620Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：cage-app/exoskeleton_routes.mjs-303- { method: 'GET', path: '/api/reports/commander', auth: 'public', handler: (ctx) => { const id ",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "40bbff50174f",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:13:59.730Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：95: try { res = obj(await dispatch({ task: clone(task), goal: inp.goal, decision: clone(decision), input: clone(inp) })); if (state",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "f5aa8b015bab",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:14:04.429Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✅ 已落黑板 (taboo=false): 刚才 4 项全部写完了，只剩 1 处小正则：cage-app/wish_preview_ui.html 里画纯原生 SVG 用到了字面 http://www.w3.org/2000/svg，触发了 tests/regr",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "7c4854d860f1",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:20:49.026Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：75- AssertionError [ERR_ASSERTION]: /wish-preview",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "09b5ca3c38b3",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:21:59.553Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!sector) return { ok: false, error: 'SECTOR_NOT_FOUND', availableSectors: part.sectors.map((s) => ({ id: s.id, name: s.name, he",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c6c03beaca6c",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:28:50.644Z"
+  },
+  {
+    "title": "调用 Write 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Write 执行步骤时",
+    "trap": "中途发生真实报错：ℹ fail 6",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Write"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "936fd1c257dd",
+    "schemaVersion": 1,
+    "ts": "2026-12-12T17:31:00.199Z"
   }
 ]

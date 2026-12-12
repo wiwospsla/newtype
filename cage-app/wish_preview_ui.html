@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的账本 · NewType 许愿工坊</title>
+<link rel="stylesheet" href="/assets/newtype_theme.css">
+<script defer src="/assets/newtype_shell.js"></script>
+<style>
+  .wp-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .wp-top h1{margin:0;font-size:1.5em}
+  .wp-badges{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .wp-badge{padding:6px 10px;border:1px solid var(--nt-line);border-radius:var(--nt-r-sm);font-size:.9em}
+  .wp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+  .wp-card{border:1px solid var(--nt-line);border-radius:var(--nt-r);padding:12px}
+  .wp-card h2{margin:0 0 8px;font-size:1.1em}
+  .wp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .wp-row input,.wp-row select,.wp-row textarea{flex:1 1 120px;min-width:0;padding:8px;font-size:1em}
+  .wp-row textarea{flex-basis:100%;min-height:64px}
+  table.wp-tbl{width:100%;border-collapse:collapse;font-size:.9em}
+  .wp-tbl th,.wp-tbl td{border-bottom:1px solid var(--nt-line);padding:4px 6px;text-align:left}
+  .wp-tbl td.num{text-align:right}
+  #wChart{display:block;width:100%;height:auto;max-height:260px}
+  #wMsg{margin:8px 0;min-height:1.4em}
+  #wSayBar{position:sticky;bottom:0;background:var(--nt-bg,#fff);border-top:1px solid var(--nt-line);padding:8px 0;margin-top:14px}
+  .wp-warm{background:#fff4e5}
+  .wp-note{font-size:.8em;color:var(--nt-muted)}
+</style>
+</head>
+<body>
+<div id="nt-shell"></div>
+<main class="nt-page" id="wMain" style="max-width:980px;margin:0 auto;padding:12px">
+  <div class="wp-top"><h1 id="wTitle">我的账本</h1><div class="wp-row"><button class="nt-btn" id="bUndo" type="button">↶ 撤销上次界面修改</button><button class="nt-btn" id="bProof" type="button">查看本任务专属汇报</button></div></div>
+  <div class="wp-badges" aria-live="polite"><span class="wp-badge" id="wBudget">月预算：—</span><span class="wp-badge" id="wSpent">本月已花：—</span><span class="wp-badge" id="wOver">状态：—</span></div>
+  <div id="wMsg" aria-live="polite">正在打开你的账本…</div>
+  <div class="wp-grid">
+    <section class="wp-card" aria-label="记账">
+      <h2>记一笔账</h2>
+      <div class="wp-row"><input type="number" step="0.01" id="fAmount" aria-label="金额" placeholder="金额（元）"><input type="text" id="fMerchant" maxlength="60" aria-label="商户或备注" placeholder="商户 / 备注"></div>
+      <div class="wp-row"><select id="fCat" aria-label="分类"><option value="">自动分类</option><option>餐饮</option><option>交通</option><option>购物</option><option>居住</option><option>其他</option></select><select id="fType" aria-label="类型"><option value="expense">支出</option><option value="refund">退款（抵扣支出）</option></select><button class="nt-btn primary" id="bAdd" type="button">记一笔</button></div>
+      <h2>导入微信 / 支付宝账单</h2>
+      <div class="wp-row"><textarea id="fCsv" aria-label="粘贴 CSV" placeholder="每行：日期,商户,金额,类型（例如 2026-12-01,美团外卖,32.5,支出），第一行写“日期,商户,金额,类型”也行"></textarea><button class="nt-btn" id="bImport" type="button">粘贴后一键导入</button></div>
+      <div class="wp-note">重复导入同一份账单会自动跳过重复的行。</div>
+    </section>
+    <section class="wp-card" aria-label="统计">
+      <h2>本月花在哪了</h2>
+      <svg id="wChart" viewBox="0 0 320 200" role="img" aria-label="分类统计图"></svg>
+      <div id="wCats"></div>
+    </section>
+  </div>
+  <section class="wp-card" style="margin-top:14px" aria-label="账目明细"><h2>账目明细</h2><table class="wp-tbl"><thead><tr><th>日期</th><th>商户</th><th>分类</th><th class="num">金额</th><th></th></tr></thead><tbody id="wRows"></tbody></table><div class="wp-note" id="wEmpty"></div></section>
+  <pre id="wProofBox" class="wp-note" style="white-space:pre-wrap"></pre>
+  <div id="wSayBar"><div class="wp-row"><label for="wSay">✨ 一句话改这个程序</label><input type="text" id="wSay" maxlength="120" placeholder="例如：字大一点、换成饼图、预算改成 5000"><button class="nt-btn primary" id="bSay" type="button">改一下</button></div><div class="wp-row" id="wPresets"></div></div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ID = new URLSearchParams(location.search).get('id') || '';
+  var COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#64748b', '#db2777'];
+  var SVGNS = 'http:' + '//www.w3.org/2000/svg';
+  var PRESETS = ['字大一点', '字小一点', '换成饼图', '换成柱状图', '超支变红', '暖色主题'];
+  var cfg = null, busy = false;
+  function say(t, bad) { var m = $('wMsg'); m.textContent = t; m.style.color = bad ? 'var(--nt-warn,#b91c1c)' : ''; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function svg(tag, attrs, text) { var e = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text !== undefined) e.textContent = text; return e; }
+  function html(tag, text, attrs) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
+  function api(method, url, body) {
+    var opt = { method: method, credentials: 'same-origin', headers: {} };
+    if (body) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(url, opt).then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, error: 'BAD_RESPONSE' }; }); });
+  }
+  var yuan = function (n) { return (Math.round(Number(n) * 100) / 100).toFixed(2); };
+  function applyConfig(c) {
+    cfg = c; $('wTitle').textContent = c.title; document.title = c.title + ' · NewType 许愿工坊';
+    $('wMain').style.fontSize = c.fontSize + 'px'; $('wMain').className = 'nt-page' + (c.theme === 'warm' ? ' wp-warm' : '');
+  }
+  function drawChart(byCat) {
+    var g = $('wChart'); clear(g); var keys = Object.keys(byCat).filter(function (k) { return byCat[k] > 0; });
+    if (!keys.length) { g.appendChild(svg('text', { x: 160, y: 100, 'text-anchor': 'middle', fill: 'currentColor' }, '本月还没有支出')); return; }
+    var total = keys.reduce(function (s, k) { return s + byCat[k]; }, 0), max = Math.max.apply(null, keys.map(function (k) { return byCat[k]; }));
+    if (cfg && cfg.chartType === 'pie') {
+      var cx = 100, cy = 100, r = 80, a0 = -Math.PI / 2;
+      keys.forEach(function (k, i) {
+        var frac = byCat[k] / total, a1 = a0 + frac * Math.PI * 2, col = COLORS[i % COLORS.length];
+        if (frac >= 0.9999) g.appendChild(svg('circle', { cx: cx, cy: cy, r: r, fill: col }));
+        else g.appendChild(svg('path', { d: 'M' + cx + ' ' + cy + ' L' + (cx + r * Math.cos(a0)) + ' ' + (cy + r * Math.sin(a0)) + ' A' + r + ' ' + r + ' 0 ' + (frac > 0.5 ? 1 : 0) + ' 1 ' + (cx + r * Math.cos(a1)) + ' ' + (cy + r * Math.sin(a1)) + ' Z', fill: col }));
+        a0 = a1; g.appendChild(svg('rect', { x: 205, y: 20 + i * 22, width: 12, height: 12, fill: col })); g.appendChild(svg('text', { x: 222, y: 31 + i * 22, fill: 'currentColor', 'font-size': 12 }, k + ' ' + Math.round(frac * 100) + '%'));
+      });
+    } else {
+      var bw = Math.min(46, 280 / keys.length - 8);
+      keys.forEach(function (k, i) {
+        var h = Math.max(2, (byCat[k] / max) * 140), x = 20 + i * (bw + 8), col = COLORS[i % COLORS.length];
+        g.appendChild(svg('rect', { x: x, y: 165 - h, width: bw, height: h, fill: col })); g.appendChild(svg('text', { x: x + bw / 2, y: 160 - h, 'text-anchor': 'middle', fill: 'currentColor', 'font-size': 10 }, yuan(byCat[k])));
+        g.appendChild(svg('text', { x: x + bw / 2, y: 183, 'text-anchor': 'middle', fill: 'currentColor', 'font-size': 11 }, k));
+      });
+    }
+  }
+  function drawList(d) {
+    $('wBudget').textContent = '月预算：' + yuan(d.budget) + ' 元'; $('wSpent').textContent = '本月已花：' + yuan(d.monthTotal) + ' 元';
+    var over = $('wOver'); over.textContent = d.overBudget ? '⚠ 已超支 ' + yuan(d.monthTotal - d.budget) + ' 元' : '✅ 没超支'; over.style.color = d.overBudget ? cfg.overBudgetColor : ''; over.style.borderColor = d.overBudget ? cfg.overBudgetColor : ''; over.style.fontWeight = d.overBudget ? '700' : '400';
+    var body = $('wRows'); clear(body);
+    d.entries.slice().reverse().slice(0, 200).forEach(function (e) {
+      var tr = html('tr'), del = html('button', '删', { type: 'button', 'aria-label': '删除这笔' });
+      tr.appendChild(html('td', e.date)); tr.appendChild(html('td', e.merchant)); tr.appendChild(html('td', e.category + (e.type === 'refund' ? '（退款）' : ''))); tr.appendChild(html('td', yuan(e.amount), { 'class': 'num' }));
+      del.addEventListener('click', function () { act({ op: 'delete', entryId: e.id }, '已删除'); }); var td = html('td'); td.appendChild(del); tr.appendChild(td); body.appendChild(tr);
+    });
+    $('wEmpty').textContent = d.entries.length ? '共 ' + d.count + ' 笔，累计 ' + yuan(d.allTimeTotal) + ' 元' : '还没有账目，先记一笔或导入账单吧。';
+    drawChart(d.byCategory); var cats = $('wCats'); clear(cats);
+    Object.keys(d.byCategory).forEach(function (k) { cats.appendChild(html('div', k + '：' + yuan(d.byCategory[k]) + ' 元', { 'class': 'wp-note' })); });
+  }
+  function refresh() {
+    if (!ID) { say('没有指定要打开哪个程序。请回首页点「✨ 一键许愿并做成可用程序」。', true); return Promise.resolve(); }
+    return api('GET', '/api/wish?id=' + encodeURIComponent(ID)).then(function (w) {
+      if (!w.ok) { say('找不到这个程序（' + (w.error || '未知错误') + '）。', true); return; }
+      applyConfig(w.config); return api('POST', '/api/wish/data', { wishId: ID, op: 'list' }).then(function (d) { if (d.ok) { drawList(d); say('已打开。可撤销的界面修改：' + w.undoDepth + ' 步。'); } else say('读取账本失败：' + d.error, true); });
+    });
+  }
+  function act(body, okText) {
+    if (busy) return; busy = true; body.wishId = ID;
+    api('POST', '/api/wish/data', body).then(function (r) { busy = false; if (!r.ok) { say({ INVALID_AMOUNT: '金额不对，请输入大于 0 的数字。', CORRUPT_USER_DATA: '账本文件损坏，为保护数据已拒绝写入。' }[r.error] || '没成功：' + r.error, true); return; } var msg = r.imported !== undefined ? '导入 ' + r.imported + ' 笔，跳过 ' + r.skippedDuplicates + ' 笔重复' + (r.invalid ? '，' + r.invalid + ' 行看不懂' : '') + '。' : okText; return refresh().then(function () { say(msg); }); }, function () { busy = false; say('网络不通，稍后再试。', true); });
+  }
+  function change(p, okText) {
+    if (busy) return; busy = true;
+    p.then(function (r) {
+      busy = false;
+      if (!r.ok) { say(r.error === 'UNRECOGNIZED_REVISION' ? '这句话我还听不懂。可以试试：' + (r.supported || []).join('、') : r.error === 'NOTHING_TO_UNDO' ? '没有可撤销的界面修改了。' : '没成功：' + r.error, true); return; }
+      return refresh().then(function () { say(okText(r) + '账本数据一笔没动。'); });
+    }, function () { busy = false; say('网络不通，稍后再试。', true); });
+  }
+  function revise(text) {
+    var t = String(text || '').trim(); if (!t) { say('先写一句话，比如：字大一点。', true); return; }
+    change(api('POST', '/api/wish/revise', { wishId: ID, instruction: t }), function (r) { return '已修改：' + r.changes.join('，') + '（可撤销 ' + r.undoDepth + ' 步）。'; });
+  }
+  $('bAdd').addEventListener('click', function () {
+    var amount = $('fAmount').value.trim(); if (!amount) { say('请先填金额。', true); return; }
+    act({ op: 'add', entry: { amount: amount, merchant: $('fMerchant').value, category: $('fCat').value, type: $('fType').value } }, '已记一笔');
+    $('fAmount').value = ''; $('fMerchant').value = '';
+  });
+  $('bImport').addEventListener('click', function () { var t = $('fCsv').value; if (!t.trim()) { say('请先把账单内容粘贴到上面的框里。', true); return; } act({ op: 'import_csv', csvText: t }, ''); });
+  $('bSay').addEventListener('click', function () { revise($('wSay').value); $('wSay').value = ''; });
+  $('wSay').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); revise($('wSay').value); $('wSay').value = ''; } });
+  $('bUndo').addEventListener('click', function () { change(api('POST', '/api/wish/undo', { wishId: ID }), function () { return '已撤销上一次界面修改。'; }); });
+  $('bProof').addEventListener('click', function () {
+    fetch('/api/wish/proof?id=' + encodeURIComponent(ID), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { $('wProofBox').textContent = t; say('下面是本任务专属汇报。'); }, function () { say('汇报取不到，稍后再试。', true); });
+  });
+  PRESETS.forEach(function (t) { var b = html('button', t, { type: 'button', 'class': 'nt-btn' }); b.addEventListener('click', function () { revise(t); }); $('wPresets').appendChild(b); });
+  refresh();
+})();
+</script>
+</body>
+</html>

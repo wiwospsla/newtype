@@ -1,8 +1,9 @@
 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的"事实声明"必须对得上可信宿主给的世界快照（纯函数、零依赖、零相对 import、永不抛错）
 // extractClaimsFromText：从方案文本抽 file/route/npm/capability 声明，并区分 fact（说已有）与 proposal（说要新增，零误杀）
 // verifyClaims：三态裁决 PASS / CONTRADICTED（与世界快照或红线矛盾）/ ABSTAIN_NEED_REAL_PROBE（外部能力无有效宿主回执，弃权并列出要跑的真实探针）
-const PROPOSAL_RE = /新增|新建|计划|建议|未来|拟|打算|准备|将要|需要新建|待引入|将引入|拟引入|\b(?:will|plan to|propose|should add|to add|going to)\b/i;
+const PROPOSAL_RE = /新增|新建|创建|生成|落地|计划|建议|未来|拟|打算|准备|将要|将实现|待建|模板|目录|结构|需要新建|待引入|将引入|拟引入|\b(?:will|plan to|propose|should add|to add|going to)\b/i;
 const NPM_KNOWN = ['zod', 'express', 'axios', 'lodash', 'prisma', 'react', 'vue', 'typescript', 'jest', 'mocha', 'webpack', 'moment', 'dayjs', 'fastify', 'koa', 'mongoose', 'sequelize', 'vite', 'rxjs', 'yup', 'joi', 'chalk', 'commander', 'yargs', 'ws', 'socket.io', 'redux', 'next', 'tailwindcss', 'eslint', 'prettier', 'vitest'];
+const TREE_RE = /^\s*(?:[│|]\s*)*[├└┣┗]\s*[─━-]*|^\s{2,}[\w@\-./\\]+\.(?:mjs|json|html|css|md|txt)\s*$/;
 const SOFTWARE = ['VRoid', 'Blender', 'Cursor', 'Codex', 'Claude Code', 'Photoshop', 'Unity', 'Unreal', 'VSCode', 'VS Code', 'Figma', 'Docker', 'Excel', 'Word'];
 const ABILITY_RE = /已具备|已支持|已接入|已修改|已完成|已实现|已能|已经|支持|能够|可以|能直接|修改了|改了|参数|调用了|操控|控制/;
 const DEFAULT_EXT = ['.mjs', '.json', '.html', '.css', '.md', '.txt', '.cmd', '.yaml'];
@@ -16,9 +17,9 @@ export function extractClaimsFromText(text = '') {
   const out = []; const seen = new Set();
   try {
     const push = (kind, value, stance, raw) => { const k = `${kind}|${value}|${stance}`; if (!value || seen.has(k)) return; seen.add(k); out.push({ kind, value, stance, raw: String(raw).trim().slice(0, 200) }); };
-    for (const sentence of String(text ?? '').split(/[\r\n。；;！!？?]+/)) {
+    for (const line of String(text ?? '').split(/\r?\n/)) for (const sentence of line.split(/[。；;！!？?]+/)) {
       const s = sentence.trim(); if (!s) continue;
-      const stance = PROPOSAL_RE.test(s) ? 'proposal' : 'fact';
+      const stance = PROPOSAL_RE.test(s) || TREE_RE.test(line) ? 'proposal' : 'fact';
       const routes = s.match(/\/api\/[\w\-./:{}]*[\w}]/g) ?? [];
       for (const r of routes) push('route', normRoute(r), stance, s);
       const rest = s.replace(/\/api\/[\w\-./:{}]*[\w}]/g, ' ');

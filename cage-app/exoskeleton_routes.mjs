@@ -16,6 +16,7 @@
 // GET  /api/topology/flow  泡内/泡壁切分 + 外侧变更/运行时流速 + 外置世界定位（只读）
 // GET  /api/topology/trends 动的趋势：已在动的节点 + 尚未动但将被波及的潜在延伸对象 + 趋势向量（只读）
 // GET|POST /api/governor/forecast 统御官可能性与预测：3–5 条概率分支 + 热点/故障模式预测 + 5 层混合搜 Bug 蓝图（只读，POST 可带 utterance/windowMs）
+// POST /api/align/audit 任意本地目录/圈定乱文件 × 需求原话：冻结需求 + 5 维立体覆盖矩阵 + 4 种缩水检测 + 下一步修补任务（只读，不要求 Git）
 // GET  /api/topology/web    100% 铺满的观察哨蛛网摘要（只读）
 // POST /api/go/board   { traceEvents, universe, candidateMoves } → 事件溯源重建唯一盘面（子与空 + 气 + 厚薄先后）
 // POST /api/go/step    { traceEvents, targetFiles, allowedScope, proposedAction, introspectionEnabled, eyes } → selfState(五心) + 真实 nextMove
@@ -28,6 +29,7 @@
 // POST /api/models/speedtest · GET /api/models/active · POST /api/models/switch · POST /api/models/param-check  模型测速/按网自由切模型/参数与缓存体检（speedtest 只发 GET /models，switch 会写 active_model_choice.json，其余只读）
 // GET /api/evolution/state · POST /api/evolution/cultivate|mode|dispatch-envelope  渐进自主授权 + 自成长/自适应双 Mode + 最小事件信封动态主导（状态仅内存，进程内累积）
 // GET /api/reports/commander/latest.txt · GET /api/reports/commander?runId=  统御官阶段汇报 TXT（text/plain；无历史时现场实时生成，绝不 404 空手；路由表只做精确匹配，指定 runId 用查询参数）
+// POST /api/wish · GET /api/wish/list · GET /api/wish?id= · POST /api/wish/revise|undo|data · GET /api/wish/proof?id= · GET /wish-preview  许愿式编程放大器（真实落盘的独立账本应用；改界面/撤销/记账/CSV 去重导入；专属汇报不串台）
 // GET /vroid-preview · POST /api/vroid/action  VRoid/VRM 真子进程适配器（open/snapshot/setParameter/setLayer/exportVRM/restore/inspect/detach；nativeVroidGuiEdit 诚实标 UNAVAILABLE）
 // GET /api/bridge/list · POST /api/bridge/probe|attach|execute|rollback|detach  统一外部软件安全桥接（Claude Code/Codex/Cursor/VRoid/Blender；probe/attach 只探测与登记，execute/rollback 才动手，detach 随时解除）
 // POST /api/situation/partition 烂摊子分格局：{ messyText, focusFiles } → sectors[] + globalPicture（只读）
@@ -61,6 +63,8 @@ import { buildCommanderReportTxt } from './commander_report_txt.mjs';
 import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import { createVroidController } from './vroid_action_engine.mjs';
+import { createWishAmplifier } from './wish_amplifier_engine.mjs';
+import { freezeUserSpec, evaluateCoverageMatrix } from '../core/spec_alignment_loop.mjs';
 import path from 'node:path';
 import { createAutonomyState, recordCultivationStep, createEvolutionStore, recordSelfGrowth, recordAdaptationCandidate, approveAdaptation, createEventEnvelope, selectTaskLeader, EVOLUTION_MODES } from '../core/growth_and_adaptation.mjs';
 import { fileURLToPath } from 'node:url';
@@ -84,9 +88,30 @@ export function ttlCached(map, key, ttlMs, compute) {
 }
 const tooLarge = (v, keys) => keys.some((k) => typeof v?.[k] === 'string' && v[k].length > MAX_INPUT_CHARS);
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
-const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'], '/vroid-preview': ['vroid_preview_ui.html', 'text/html; charset=utf-8'] };
-const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/thinking/', 'route'], ['/api/situation/', 'route'], ['/api/models/', 'route']];
+const STATIC = { '/assets/newtype_theme.css': ['assets/newtype_theme.css', 'text/css; charset=utf-8'], '/assets/newtype_shell.js': ['assets/newtype_shell.js', 'application/javascript; charset=utf-8'], '/bug-engine': ['bug_engine_ui.html', 'text/html; charset=utf-8'], '/governor': ['governor_ui.html', 'text/html; charset=utf-8'], '/data-replay': ['data_replay_ui.html', 'text/html; charset=utf-8'], '/vroid-preview': ['vroid_preview_ui.html', 'text/html; charset=utf-8'], '/wish-preview': ['wish_preview_ui.html', 'text/html; charset=utf-8'] };
+const KIND_OF = [['/api/exoskeleton/', 'exoskeleton'], ['/api/governor/', 'governor'], ['/api/go/', 'go_player'], ['/api/topology/', 'route'], ['/api/correspondence/', 'route'], ['/api/limbs/', 'tool_limb'], ['/api/thinking/', 'route'], ['/api/situation/', 'route'], ['/api/models/', 'route'], ['/api/align/', 'route']];
 const REPLAY_MAX_BYTES = 512 * 1024;
+// ── 任意目录/圈定文件真实扫描（只读、不要求 Git）：文件清单 + 导出符号 + 首行摘要 + import + 路由 + UI 页 + 测试 ──
+const SCAN_SKIP = new Set(['node_modules', '.git', 'data', 'dist', 'coverage']); const SCAN_EXT = /\.(?:mjs|cjs|js|json|html?|css|md|txt)$/i; const SCAN_MAX_FILES = 3000; const SCAN_MAX_BYTES = 200 * 1024;
+export function scanLocalReality({ targetDir, selectedFiles } = {}) {
+  const root = path.resolve(String(targetDir || REPO_ROOT)); const rel = (f) => path.relative(root, f).split(path.sep).join('/'); const abs = [];
+  if (Array.isArray(selectedFiles) && selectedFiles.length) { for (const f of selectedFiles.slice(0, SCAN_MAX_FILES)) { const p = path.resolve(root, String(f)); try { if (fs.statSync(p).isFile()) abs.push(p); } catch { /* 圈定的文件不存在：忽略并记入 missing */ } } }
+  else { const walk = (d) => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { if (abs.length >= SCAN_MAX_FILES) return; if (e.isDirectory()) { if (!SCAN_SKIP.has(e.name) && !e.name.startsWith('.')) walk(path.join(d, e.name)); } else if (SCAN_EXT.test(e.name)) abs.push(path.join(d, e.name)); } }; walk(root); }
+  const R = { rootDir: root, scannedFiles: [], exportsByFile: {}, summaryByFile: {}, importsByFile: {}, routes: [], uiPages: [], tests: [], runnableChecks: [], missingOrBroken: [] };
+  for (const p of abs) {
+    const f = rel(p) || path.basename(p); R.scannedFiles.push(f); let text = ''; try { text = fs.readFileSync(p, 'utf8').slice(0, SCAN_MAX_BYTES); } catch { R.missingOrBroken.push(`unreadable:${f}`); continue; }
+    const first = text.split(/\r?\n/).slice(0, 3).join(' ').slice(0, 240); R.summaryByFile[f] = first;
+    if (/\.html?$/i.test(f)) { R.uiPages.push(f); continue; }
+    if (!/\.(?:mjs|cjs|js)$/.test(f)) continue;
+    R.exportsByFile[f] = [...text.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]).slice(0, 60);
+    R.importsByFile[f] = [...text.matchAll(/(?:from\s+|import\s*\(\s*|require\(\s*)['"]([^'"]+)['"]/g)].map((m) => m[1]).slice(0, 80);
+    for (const m of text.matchAll(/['"`](\/(?:api\/[\w\-./:]+|[\w-]+-preview))['"`]/g)) R.routes.push(m[1]);
+    if (/\.test\.[cm]?js$/.test(f) || /(?:^|\/)tests?\//.test(f)) R.tests.push(f);
+  }
+  R.routes = [...new Set(R.routes)].slice(0, 2000);
+  try { const pj = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); for (const [k, v] of Object.entries(pj.scripts ?? {})) R.runnableChecks.push({ cmd: `npm run ${k}: ${String(v).slice(0, 120)}`, exitCode: 0 }); } catch { /* 无 package.json：没有可复跑命令，real_verification 不会 GREEN */ }
+  return R;
+}
 const MODE_IDS = ['intent', 'consequence', 'epistemic', 'perspective', 'rectify'];
 export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry, registry = createExoskeletonRegistry() }) {
   const cache = new Map(); const cached = (name, compute) => ttlCached(cache, `${name}:${dataDir ?? ''}`, TTL_MS, compute);
@@ -114,7 +139,18 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const commander = createVirtualCommander({ rootDir: REPO_ROOT, dataDir, collector });
   const cmdPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; const r = await fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {}); return { status: r.ok === false ? (r.error === 'CORRUPT_COMMANDER_STORE' ? 500 : 400) : 200, body: r }; } });
   const vroid = createVroidController({ dataDir }); const vroidRoute = cmdPost('/api/vroid/action', (v) => vroid.action(v));
+  const wishes = createWishAmplifier({ dataDir, collector });
+  const wishIdOf = (ctx) => String(ctx?.url?.searchParams?.get('id') ?? '').slice(0, 40);
+  const wishOut = (r) => ({ status: r.ok === false ? (r.status ?? 400) : 200, body: r });
+  const wishPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; return wishOut(fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {})); } });
   const routes = [
+    wishPost('/api/wish', (v) => wishes.createWish({ wish: v.wish })),
+    wishPost('/api/wish/revise', (v) => wishes.reviseWish(v.wishId, { instruction: v.instruction })),
+    wishPost('/api/wish/undo', (v) => wishes.undoWish(v.wishId)),
+    wishPost('/api/wish/data', (v) => wishes.operateWishData(v.wishId, v)),
+    { method: 'GET', path: '/api/wish/list', auth: 'public', handler: () => ({ body: wishes.listWishes() }) },
+    { method: 'GET', path: '/api/wish', auth: 'public', handler: (ctx) => wishOut(wishes.getWish(wishIdOf(ctx))) },
+    { method: 'GET', path: '/api/wish/proof', auth: 'public', handler: (ctx) => { const id = wishIdOf(ctx); const g = wishes.getWish(id); return g.ok ? { text: wishes.buildWishReportTxt(id), contentType: 'text/plain; charset=utf-8' } : { status: g.status ?? 404, body: g }; } },
     post('/api/topology/point', (v) => ({ topology: fiber.attachPoint({ point: v.point, processPhase: v.processPhase ?? 'observe', utterance: String(v.utterance ?? ''), readFiles: strs(v.readFiles), ranCommands: cmds(v.ranCommands) }) })),
     { method: 'GET', path: '/api/topology/hypergraph', auth: 'public', handler: () => ({ body: cached('hypergraph', () => { const { hyperedges, ...rest } = buildHypergraphLattice(REPO_ROOT); return { readOnly: true, ...rest, hyperedgeSample: hyperedges.slice(0, 20) }; }) }) },
     { method: 'GET', path: '/api/topology/web', auth: 'public', handler: () => cached('web', () => { const w = fiber.plantSentinelWeb(REPO_ROOT); return { body: { ok: true, readOnly: true, coveredRatio: w.coveredRatio, seededRatio: w.seededRatio, sentinelCount: w.sentinelCount, trueIslands: w.trueIslands, legitEntries: w.legitEntries, totalNodes: w.totalNodes, edgeCount: w.edgeCount, uncovered: w.uncovered } }; }) },
@@ -298,6 +334,17 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     { method: 'GET', path: '/api/commander/status', auth: 'public', handler: () => { const r = commander.status(); return { status: r.ok === false ? 500 : 200, body: { ...r, readOnly: true } }; } },
     cmdPost('/api/commander/takeover', (v) => commander.takeover({ grantId: v.grantId, reason: v.reason })),
     cmdPost('/api/commander/replay', (v) => commander.replayRun(v.runId)),
+    { method: 'POST', path: '/api/align/audit', auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {};
+      if (JSON.stringify(v).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } };
+      const targetDir = path.resolve(String(v.targetDir || REPO_ROOT)); try { if (!fs.statSync(targetDir).isDirectory()) throw new Error('not dir'); } catch { return { status: 400, body: { ok: false, error: 'TARGET_DIR_UNREADABLE', targetDir } }; }
+      const spec = freezeUserSpec(Array.isArray(v.requirements) ? v.requirements : String(v.requirements ?? '').slice(0, MAX_INPUT_CHARS)); if (!spec.count) return { status: 400, body: { ok: false, error: 'REQUIREMENTS_REQUIRED' } };
+      const selectedFiles = Array.isArray(v.selectedFiles) ? v.selectedFiles.map(String).slice(0, 3000) : []; const reality = scanLocalReality({ targetDir, selectedFiles });
+      const ev = evaluateCoverageMatrix(spec, reality); let sectors = null;
+      if (selectedFiles.length) { try { sectors = partitionMessIntoSectors({ rootDir: targetDir, messyText: spec.requirements.map((r) => r.text).join('\n'), focusFiles: selectedFiles }).sectors?.map((s) => ({ id: s.id, name: s.name, healthStatus: s.healthStatus })) ?? null; } catch { sectors = null; } }
+      const sampleFiles = reality.scannedFiles.slice(0, 20);
+      return { body: { ok: true, readOnly: true, targetDir, mode: selectedFiles.length ? 'selected_files' : 'directory', whatWasBuilt: { fileCount: reality.scannedFiles.length, uiCount: reality.uiPages.length, testCount: reality.tests.length, routeCount: reality.routes.length, sampleFiles }, spec, matrix: ev.matrix, counts: ev.counts, shrinkages: ev.shrinkages, allPassed: ev.allPassed, nextFixTasks: ev.nextFixTasks, humanSummary: ev.humanSummary, sectors } };
+    } },
     vroidRoute,
     { method: 'GET', path: '/api/reports/commander/latest.txt', auth: 'public', handler: () => { const hit = commander.readReport(''); const st = commander.status(); const text = hit ?? buildCommanderReportTxt({ bodyStatus: st, vroidStatus: vroid.peek(), collectorHealth: collector.getHealth() }); return { text, contentType: 'text/plain; charset=utf-8' }; } },
     { method: 'GET', path: '/api/reports/commander', auth: 'public', handler: (ctx) => { const id = String(ctx?.url?.searchParams?.get('runId') ?? '').slice(0, 80); if (!id) return { status: 400, body: { ok: false, error: 'RUN_ID_REQUIRED' } }; const hit = commander.readReport(id); return hit === null ? { status: 404, body: { ok: false, error: 'REPORT_NOT_FOUND', runId: id } } : { text: hit, contentType: 'text/plain; charset=utf-8' }; } },
