@@ -59,9 +59,11 @@ export function compilePersonaPolicy(models, confirmations = []) {
   const confirmedRules = uniq(cs.filter((c) => c.confirm === true && !rejected.has(str(c.ruleId))).map((c) => str(c.ruleId)).filter((r) => all.includes(r)));
   const candidateRules = all.filter((r) => !confirmedRules.includes(r) && !rejected.has(r)); const has = (p) => confirmedRules.some((r) => r.startsWith(p));
   const evidence = Number.isFinite(m.humanEvidenceCount) ? m.humanEvidenceCount : 0;
-  const maturity = confirmedRules.length >= 3 && evidence >= 10 ? 'G3' : confirmedRules.length >= 1 ? 'G2' : evidence > 0 ? 'G1' : 'G0';
+  const realVerifiedRuns = Number.isFinite(m.realVerifiedRuns) ? m.realVerifiedRuns : 0; const humanCorrectionRate = Number.isFinite(m.humanCorrectionRate) ? m.humanCorrectionRate : 1; // 未知纠偏率按最差 1 处理
+  const g3 = confirmedRules.length >= 3 && evidence >= 10 && realVerifiedRuns >= 3 && humanCorrectionRate <= 0.2; // 刷事件/刷规则数量不能晋升，必须有真实验证过的历史任务且低纠偏
+  const maturity = g3 ? 'G3' : confirmedRules.length >= 1 ? 'G2' : evidence > 0 ? 'G1' : 'G0';
   const strictVetoEnabled = has('veto:'); const body = { maturity, confirmedRules, candidateRules };
-  return { version: `persona-policy@${hash(JSON.stringify(body))}`, ...body, strictVetoEnabled, redispatchEnabled: strictVetoEnabled || confirmedRules.includes('dispatch:redispatch'),
+  return { version: `persona-policy@${hash(JSON.stringify(body))}`, ...body, realVerifiedRuns, humanCorrectionRate, strictVetoEnabled, redispatchEnabled: strictVetoEnabled || confirmedRules.includes('dispatch:redispatch'),
     autoLiftOnMicroAnomaly: has('scale:'), canSelfExpandAuthority: false, roleDivision: { human: ['goal', 'veto', 'takeover'], commander: ['audit', 'redispatch', 'lift_scope'], builder: ['implement', 'report'] },
     humanHandoverTriggers: uniq(['takeover', ...confirmedRules.filter((r) => r.startsWith('sovereignty:')).map((r) => r.slice(12))]),
     honestStatusText: maturity === 'G0' ? '尚未形成经用户确认的个性化治理策略（G0）：只做基础治理规则、观察与记录。' : maturity === 'G1' ? `已有 ${evidence} 条可验证人类事件（G1）：只归纳候选偏好并提建议，未经你确认不代行。` : `${maturity}：仅在你确认的 ${confirmedRules.length} 条规则与有效授权内代行，不会自行扩权。` };
@@ -98,6 +100,7 @@ const gapsOf = (ev) => { const e = obj(ev); const cmds = arr(e.ranCommands).map(
 /** 掌控官裁决：施工方报完成但实证缺失 → 真实打回并产出新的派工队列；授权无效/触碰接管条件 → 交还人类；未确认策略(<G2)只观察。 */
 export function decideGovernanceAction(state, policy, evidence, authority, nowMs) {
   const st = obj(state); const pol = obj(policy); const queue = arr(st.dispatchQueue); const ev = obj(evidence);
+  if (obj(st.liftedScope).unresolved === true) return { decision: 'HALT_UNRESOLVED_NEED_HUMAN', reason: '上游已判定 unresolved，强制停止', evidenceGaps: [], liftedScope: obj(st.liftedScope), nextDispatchQueue: queue };
   const hit = arr(pol.humanHandoverTriggers).map(str).filter((t) => t && JSON.stringify([st.goal, st.instruction, st.report]).includes(t));
   if (hit.length) return { decision: 'BLOCKED_NEED_HUMAN', reason: `HANDOVER_TRIGGER:${hit.join(',')}`, nextDispatchQueue: queue };
   const gaps = st.claimedDone === true ? gapsOf(ev) : [];
@@ -107,7 +110,9 @@ export function decideGovernanceAction(state, policy, evidence, authority, nowMs
   if (st.claimedDone !== true) return { decision: 'CONTINUE', reason: '施工方尚未声明完成', evidenceGaps: [], nextDispatchQueue: queue };
   if (!gaps.length) return { decision: 'ACCEPT_COMPLETION', reason: '集成证据齐全且运行通过', evidenceGaps: [], nextDispatchQueue: queue };
   const lifted = liftInvestigationScope({ type: st.anomalyType || (ev.unitTestPassed === true ? 'local_pass_e2e_fail' : 'report_mismatch') }, ev, { budget: 4 });
-  const n = queue.length + 1; const revisedTask = { taskId: `${str(st.taskId) || 'task'}#redo${n}`, goal: str(st.goal), mustProve: gaps, investigationTasks: lifted.investigationTasks, scopeLevel: lifted.scopeLevel, modifyScope: [str(st.scope)] };
+  if (lifted.unresolved === true) return { decision: 'HALT_UNRESOLVED_NEED_HUMAN', reason: `预算耗尽仍未排除异常（${lifted.scopeLevel}），停止派工交还人类`, evidenceGaps: gaps, liftedScope: lifted, nextDispatchQueue: queue };
+  const n = queue.length + 1; const acceptanceContract = { mustProve: gaps, requiredEvidence: ['integrationEvidence', 'runResult=pass', 'ranCommands.exitCode=0'], modifyScope: [str(st.scope)], scopeLevel: lifted.scopeLevel, expandedModifyAuthority: false };
+  const revisedTask = { taskId: `${str(st.taskId) || 'task'}#redo${n}`, goal: str(st.goal), mustProve: gaps, investigationTasks: lifted.investigationTasks, scopeLevel: lifted.scopeLevel, modifyScope: [str(st.scope)], acceptanceContract };
   return { decision: 'REJECT_AND_REDISPATCH', reason: `声明完成但实证缺失：${gaps.join('、')}`, evidenceGaps: gaps, liftedScope: lifted, revisedTask, nextDispatchQueue: [...queue, revisedTask] };
 }
 export { MATURITY, MODELS, LEVELS };

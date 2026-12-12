@@ -473,7 +473,7 @@
       b.appendChild(el('div', 'nt-mute', '外骨骼自检已返回，4 槽镜与置信度封顶见下方折叠块。'));
     } else b.appendChild(tree(d, { open: true }));
   }
-  var CMD_CN = { OBSERVE_AND_RECORD: '只观察记录', REJECT_AND_REDISPATCH: '打回重派', BLOCKED_NEED_HUMAN: '交还给你', ACCEPT_COMPLETION: '验收通过', CONTINUE: '继续施工', TAKEN_OVER: '已被你接管' };
+  var CMD_CN = { OBSERVE_AND_RECORD: '只观察记录', REJECT_AND_REDISPATCH: '打回重派', BLOCKED_NEED_HUMAN: '交还给你', HALT_UNRESOLVED_NEED_HUMAN: '未解决·强制停止交还你', ACCEPT_COMPLETION: '验收通过', CONTINUE: '继续施工', TAKEN_OVER: '已被你接管' };
   function gCommander(d, b) {
     var dec = d.run && d.run.decision || {}, lf = d.liftedScope || {};
     b.appendChild(el('div', 'nt-gov-txt', '成熟度 ' + (d.maturity || 'G0') + '：' + (dec.reason || '')));

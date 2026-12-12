@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { deriveGovernanceModels, compilePersonaPolicy, liftInvestigationScope, evaluateAuthority, decideGovernanceAction, MODELS } from '../core/virtual_commander.mjs';
-import { writeJsonAtomic } from '../core/safe_io.mjs';
+import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import { runEpistemicLoop } from '../core/human_thinking_atlas.mjs';
 import { dispatchFromAnyPoint } from './web_body_dispatch.mjs';
 
@@ -14,15 +14,24 @@ const obj = (v) => (isObj(v) ? v : {});
 const str = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 300) : '');
 const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
 const fresh = () => ({ version: 1, seq: 0, events: [], confirmations: [], revokedGrants: [], takenOver: false, takeover: null, dispatchQueue: [], runs: [] });
+/** 默认派工指令：调查任务 / 证据缺口 / 验收契约放前面（防截断），原始上下文放最后，一项都不丢。 */
+export function buildDispatchInstruction({ task = {}, goal = '', decision = {}, input = {} } = {}) {
+  const t = obj(task); const d = obj(decision); const i = obj(input); const lifted = obj(d.liftedScope);
+  const pack = { taskId: t.taskId, investigationTasks: lifted.investigationTasks ?? t.investigationTasks ?? [], evidenceGaps: d.evidenceGaps ?? t.mustProve ?? [],
+    acceptanceContract: t.acceptanceContract ?? { mustProve: t.mustProve ?? [], modifyScope: t.modifyScope ?? [], expandedModifyAuthority: false }, originalContext: { goal: String(goal ?? ''), instruction: i.instruction ?? '', scope: i.scope ?? '', anomaly: i.anomaly ?? {}, report: i.report ?? {} } };
+  return `${String(goal ?? '')}\n【打回重做·完整派工包】${JSON.stringify(pack)}`;
+}
 const shapeOk = (s) => isObj(s) && ['events', 'confirmations', 'revokedGrants', 'dispatchQueue', 'runs'].every((k) => Array.isArray(s[k])) && Number.isFinite(s.seq);
 
 export function createVirtualCommander({ rootDir, dataDir, collector = null, dispatcher = null, now = Date.now } = {}) {
   const file = path.join(path.resolve(dataDir ?? '.'), 'commander_state.json'); let corrupt = false; let state = fresh();
-  if (fs.existsSync(file)) { try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); if (shapeOk(s)) state = s; else corrupt = true; } catch { corrupt = true; } }
-  const save = () => writeJsonAtomic(file, state);
-  const note = (name, out) => { try { collector?.record?.({ kind: 'commander', name, source: 'virtual_commander_engine', status: out?.ok === false ? 'bad' : 'ok', output: { decision: out?.decision ?? null } }); } catch { /* 记账失败不影响裁决 */ } };
-  const dispatch = dispatcher ?? (async ({ task, goal }) => dispatchFromAnyPoint({ entryPoint: '/commander', instruction: `${str(goal)}\n【打回重做】${JSON.stringify(task.mustProve)}`, rootDir, dataDir, collector }));
-  const view = () => { const models = deriveGovernanceModels(state.events); const policy = compilePersonaPolicy(models, state.confirmations); return { models, policy }; };
+  if (fs.existsSync(file)) { try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); if (shapeOk(s)) state = s; else corrupt = true; } catch (e) { noteFault('virtual_commander.load', e, null); corrupt = true; } }
+  const save = () => writeJsonAtomic(file, state); const collectorErrors = [];
+  const note = (name, out) => { try { collector?.record?.({ kind: 'commander', name, source: 'virtual_commander_engine', status: out?.ok === false ? 'bad' : 'ok', output: { decision: out?.decision ?? null } }); } catch (e) { noteFault('virtual_commander.collector', e, null); collectorErrors.push({ name, message: str(e?.message ?? e) }); if (collectorErrors.length > 50) collectorErrors.shift(); } };
+  const dispatch = dispatcher ?? (async (args) => dispatchFromAnyPoint({ entryPoint: '/commander', instruction: buildDispatchInstruction(args), rootDir, dataDir, collector }));
+  const stats = () => { const corr = state.confirmations.filter((c) => c.reject === true).length + (state.takenOver ? 1 : 0); // 只有带独立验证标记的真实历史 run 才算「真实验证」
+    return { realVerifiedRuns: state.runs.filter((r) => ['INDEPENDENTLY_VERIFIED', 'DELIVERED'].includes(r.deliveryPhase)).length, humanCorrectionRate: state.runs.length ? corr / state.runs.length : 1 }; };
+  const view = () => { const models = deriveGovernanceModels(state.events); const policy = compilePersonaPolicy({ ...models, ...stats() }, state.confirmations); return { models, policy }; };
   const signed = (extra) => ({ actor: 'human', kind: 'user_utterance', verifiedByCollector: true, ...extra });
 
   /** 可信服务端入口：只有这里会给人类事件签 verifiedByCollector。调用方自带的 provenance 一律不信；声明 actor 为 ai/agent 的只记为 AI 观察。 */
@@ -52,26 +61,36 @@ export function createVirtualCommander({ rootDir, dataDir, collector = null, dis
   const authorityOf = (g, policy) => ({ ...g, policyVersion: g.policyVersion || policy.version, revoked: g.revoked === true || state.revokedGrants.includes(str(g.grantId)) });
   const judge = (inp, policy, queue, t) => decideGovernanceAction({ ...inp, taskId: inp.taskId, dispatchQueue: queue }, policy, inp.evidence, authorityOf(inp.grant, policy), t);
 
+  /** 6 阶段交付状态：只报告真实到达的最高阶段，不把「派出去了」说成「做完了」。无交付生命周期的裁决（观察/继续）为 null。 */
+  const phaseOf = (run, res, ev) => {
+    const fin = (run.redecision ?? run.decision).decision; const first = run.decision.decision; const verified = (e) => (obj(e).independentlyVerified === true ? (obj(e).delivered === true ? 'DELIVERED' : 'INDEPENDENTLY_VERIFIED') : 'EXECUTED');
+    if (fin === 'HALT_UNRESOLVED_NEED_HUMAN') return 'HALTED_UNRESOLVED'; if (fin === 'BLOCKED_NEED_HUMAN') return 'BLOCKED_NEED_HUMAN';
+    if (first === 'ACCEPT_COMPLETION') return verified(ev);
+    if (first !== 'REJECT_AND_REDISPATCH') return null;
+    const d0 = run.dispatched[0]; if (!d0 || d0.status !== 'dispatched' || !d0.ok) return 'TASK_GENERATED';
+    if (isObj(res.evidence)) return fin === 'ACCEPT_COMPLETION' ? verified({ ...ev, ...res.evidence, delivered: res.delivered === true }) : 'EXECUTED';
+    return res.accepted === true ? 'EXECUTOR_ACCEPTED' : 'DISPATCH_SUBMITTED';
+  };
   async function runCommander(p = {}) {
     if (corrupt) return CORRUPT; const key = str(obj(p).idempotencyKey);
-    if (key) { const hit = state.runs.find((r) => r.key === key); if (hit) return { ok: true, idempotent: true, runId: hit.runId, decision: hit.decision.decision, run: clone(hit) }; }
-    if (state.takenOver) { const out = { ok: false, error: 'TAKEN_OVER', decision: 'BLOCKED_NEED_HUMAN', reason: '已被人类接管，零新增自动副作用' }; note('run', out); return out; }
+    if (key) { const hit = state.runs.find((r) => r.key === key); if (hit) return { ok: true, idempotent: true, runId: hit.runId, decision: hit.decision.decision, deliveryPhase: hit.deliveryPhase ?? null, run: clone(hit) }; }
+    if (state.takenOver) { const out = { ok: false, error: 'TAKEN_OVER', decision: 'BLOCKED_NEED_HUMAN', deliveryPhase: 'BLOCKED_NEED_HUMAN', reason: '已被人类接管，零新增自动副作用' }; note('run', out); return out; }
     const { models, policy } = view(); const inp = { ...runInput(p), taskId: `task-${state.seq + 1}` }; const t = now();
     const lifted = liftInvestigationScope(inp.anomaly.type ? inp.anomaly : inp.anomalyType, inp.evidence, { budget: 4 });
     const epistemic = runEpistemicLoop({ symptom: inp.goal, context: { instruction: inp.instruction }, observations: Array.isArray(inp.evidence.observations) ? inp.evidence.observations : [], personaPolicy: { takeoverTriggers: policy.humanHandoverTriggers, version: policy.version } });
-    const decision = judge(inp, policy, state.dispatchQueue, t); state.seq += 1;
-    const run = { runId: `run-${state.seq}`, key, at: t, input: inp, policyVersion: policy.version, maturity: policy.maturity, lifted, epistemic: { discriminatingProbe: epistemic.discriminatingProbe, nextDecision: epistemic.nextDecision }, decision, dispatched: [], redecision: null };
+    const queueSnapshot = clone(state.dispatchQueue); const decision = judge(inp, policy, state.dispatchQueue, t); state.seq += 1; let res = {};
+    const run = { runId: `run-${state.seq}`, key, at: t, input: inp, policyVersion: policy.version, policySnapshot: clone(policy), queueSnapshot, deliveryPhase: null, maturity: policy.maturity, lifted, epistemic: { discriminatingProbe: epistemic.discriminatingProbe, nextDecision: epistemic.nextDecision }, decision, dispatched: [], redecision: null };
     if (decision.decision === 'REJECT_AND_REDISPATCH') state.dispatchQueue = decision.nextDispatchQueue.map((x) => ({ status: 'queued', ...x }));
     state.runs.push(run); if (state.runs.length > MAX_RUNS) state.runs.shift(); save();
     if (decision.decision === 'REJECT_AND_REDISPATCH' && !state.takenOver) {
-      const task = state.dispatchQueue.find((x) => x.taskId === decision.revisedTask.taskId); let res = null;
-      try { res = obj(await dispatch({ task: clone(task), goal: inp.goal, decision })); task.status = 'dispatched'; } catch (e) { task.status = 'dispatch_failed'; res = { ok: false, error: str(e?.message ?? e) }; }
+      const task = state.dispatchQueue.find((x) => x.taskId === decision.revisedTask.taskId); run.deliveryPhase = 'TASK_GENERATED';
+      try { res = obj(await dispatch({ task: clone(task), goal: inp.goal, decision: clone(decision), input: clone(inp) })); task.status = 'dispatched'; } catch (e) { task.status = 'dispatch_failed'; res = { ok: false, error: str(e?.message ?? e) }; }
       run.dispatched.push({ taskId: task.taskId, status: task.status, ok: res.ok !== false });
       if (isObj(res.evidence)) { const next = { ...inp, claimedDone: res.claimedDone !== false, evidence: { ...inp.evidence, ...res.evidence } }; run.redecision = judge(next, policy, state.dispatchQueue, now()); if (run.redecision.decision === 'REJECT_AND_REDISPATCH') state.dispatchQueue = run.redecision.nextDispatchQueue; }
-      save();
     }
+    run.deliveryPhase = phaseOf(run, res, inp.evidence); save();
     note('run', { ok: true, decision: run.decision.decision });
-    return { ok: true, idempotent: false, runId: run.runId, decision: decision.decision, maturity: policy.maturity, liftedScope: lifted, models, run: clone(run), dispatchQueue: clone(state.dispatchQueue) };
+    return { ok: true, idempotent: false, runId: run.runId, decision: decision.decision, deliveryPhase: run.deliveryPhase, maturity: policy.maturity, liftedScope: lifted, models, run: clone(run), dispatchQueue: clone(state.dispatchQueue) };
   }
   /** 一键接管：立刻撤销授权、冻结全部未执行派工、此后零新增自动副作用。 */
   function takeover({ grantId = '', reason = '' } = {}) {
@@ -84,9 +103,11 @@ export function createVirtualCommander({ rootDir, dataDir, collector = null, dis
   /** 纯只读回放：只用存下的输入重新计算裁决，绝不派工、不写盘。 */
   function replayRun(runId) {
     if (corrupt) return CORRUPT; const r = state.runs.find((x) => x.runId === str(runId)); if (!r) return { ok: false, error: 'RUN_NOT_FOUND' };
-    const { policy } = view(); const again = judge(clone(r.input), policy, [], r.at);
-    return { ok: true, replay: true, sideEffects: 0, run: clone(r), recomputedDecision: again.decision, consistent: again.decision === r.decision.decision || policy.version !== r.policyVersion };
+    const { policy } = view();
+    if (policy.version !== r.policyVersion) return { ok: true, replay: true, sideEffects: 0, comparable: false, consistent: false, reason: 'POLICY_VERSION_CHANGED', historicalPolicyVersion: r.policyVersion ?? null, currentPolicyVersion: policy.version, recomputedDecision: null, run: clone(r) };
+    const g = obj(r.input?.grant); const again = decideGovernanceAction({ ...clone(r.input), dispatchQueue: clone(r.queueSnapshot ?? []) }, r.policySnapshot ?? policy, r.input?.evidence, { ...g, policyVersion: g.policyVersion || r.policyVersion, revoked: g.revoked === true }, r.at);
+    return { ok: true, replay: true, sideEffects: 0, comparable: true, reason: 'SAME_POLICY_VERSION', run: clone(r), recomputedDecision: again.decision, consistent: again.decision === r.decision.decision };
   }
-  const status = () => (corrupt ? CORRUPT : { ok: true, ...(({ policy }) => ({ maturity: policy.maturity, policyVersion: policy.version, honestStatusText: policy.honestStatusText }))(view()), takenOver: state.takenOver, takeover: clone(state.takeover), queue: { total: state.dispatchQueue.length, queued: state.dispatchQueue.filter((x) => x.status === 'queued').length, frozen: state.dispatchQueue.filter((x) => x.status === 'frozen').length }, runs: state.runs.map((r) => ({ runId: r.runId, decision: r.decision.decision, at: r.at })).slice(-20) });
+  const status = () => (corrupt ? CORRUPT : { ok: true, ...(({ policy }) => ({ maturity: policy.maturity, policyVersion: policy.version, honestStatusText: policy.honestStatusText }))(view()), takenOver: state.takenOver, takeover: clone(state.takeover), collectorErrors: clone(collectorErrors), queue: { total: state.dispatchQueue.length, queued: state.dispatchQueue.filter((x) => x.status === 'queued').length, frozen: state.dispatchQueue.filter((x) => x.status === 'frozen').length }, runs: state.runs.map((r) => ({ runId: r.runId, decision: r.decision.decision, at: r.at })).slice(-20) });
   return { recordHumanGovernanceEvent, learnUsagePersona, evidence, correctPreference, runCommander, takeover, replayRun, status, isCorrupt: () => corrupt };
 }

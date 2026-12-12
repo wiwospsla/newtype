@@ -1,34 +1,5 @@
 [
   {
-    "id": "tc-2c647f7c",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test | s4.0:r",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 read_file 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 read_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（read_file）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "read_file 原路（{\"rel_path\":\"tools/cold_start_repo.mjs\"}）踩雷：[tools/cold_start_repo.mjs lines 1-127 of 127] 1: // tools/cold_start_"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 read_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "f6347cfe35bd",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "2c647f7ced7c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T03:26:29.774Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-09T03:27:12.503Z"
-  },
-  {
     "id": "tc-04c34e58",
     "problemType": "同类问题：[偏差Δ·温度0.8] 仍差 3 项：MISSING_FILE:core/oak_triad_subject.mjs、MISSING_FILE:tests/oak_triad_subject.test",
     "triggerPattern": "偏差|温度|0\\.8|仍差|missing_file|core",
@@ -5718,5 +5689,34 @@
     "ts": "2026-12-12T07:39:10.556Z",
     "hits": 22,
     "lastHitAt": "2026-12-12T07:44:43.675Z"
+  },
+  {
+    "id": "tc-d3740011",
+    "problemType": "同类问题：代理【USER】CodeKey gpt-6.3-astra 刚刚对 core/virtual_commander.mjs 和 cage-app/virtual_commander_engine.mjs",
+    "triggerPattern": "代理|user|codekey|gpt|6\\.3|astra",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Grep 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n代理【USER】）踩雷：✅ 已落黑板 (taboo=true): 代理【USER】CodeKey gpt-6.3-astra 刚刚对 core/virtual_co"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Grep 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "1cc2ce21c5d2",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "d37400114d0f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-12T07:49:20.640Z",
+    "hits": 14,
+    "lastHitAt": "2026-12-12T07:52:50.952Z"
   }
 ]

@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { createCageApp } from '../../cage-app/proxy.mjs';
-import { createVirtualCommander } from '../../cage-app/virtual_commander_engine.mjs';
+import { createVirtualCommander, buildDispatchInstruction } from '../../cage-app/virtual_commander_engine.mjs';
 import { deriveGovernanceModels, compilePersonaPolicy, liftInvestigationScope, evaluateAuthority, decideGovernanceAction } from '../../core/virtual_commander.mjs';
+import { faultSnapshot } from '../../core/safe_io.mjs';
 import { probeModuleBoundaries } from '../../tools/shishan_scanner.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
@@ -105,4 +106,50 @@ test('硬验收④ 真实 HTTP 7 端点全 200 + 动态探针 0 崩溃 + 行数/
   assert.doesNotMatch(shell, /innerHTML/); assert.match(shell, /\/api\/commander\/run/); assert.match(shell, /\/api\/commander\/takeover/); assert.match(shell, /虚拟掌控官/);
   assert.match(fs.readFileSync(path.join(ROOT, 'tools/pack_release.mjs'), 'utf8'), /cage-app\/virtual_commander_engine\.mjs/);
 });
+test('反假绿⑤ GPT-6.3 六硬伤：G3 需真实验证+低纠偏 / unresolved 强停 / 派工语义不丢 / 阶段拆清 / 回放策略变更不算一致 / 采集器异常不静默', async () => {
+  const sig = (id) => prov('human', id, { verifiedByCollector: true });
+  const models = { humanEvidenceCount: 12, attention: { top: ['a'] }, veto: { vetoes: ['v'] }, dispatch: { preferred: 'redispatch' } };
+  const conf = ['attention:a', 'veto:v', 'dispatch:redispatch'].map((ruleId, i) => ({ ruleId, confirm: true, provenance: sig(`c${i}`) }));
+  const mat = (extra) => compilePersonaPolicy({ ...models, ...extra }, conf).maturity;
+  assert.equal(mat({}), 'G2', '仅凭 12 条事件 + 3 条规则不得 G3'); assert.equal(mat({ realVerifiedRuns: 2, humanCorrectionRate: 0.1 }), 'G2'); assert.equal(mat({ realVerifiedRuns: 3, humanCorrectionRate: 0.21 }), 'G2');
+  assert.equal(mat({ realVerifiedRuns: 3 }), 'G2', '纠偏率缺失按最差处理'); assert.equal(mat({ realVerifiedRuns: 3, humanCorrectionRate: 0.2 }), 'G3');
+  const pol = compilePersonaPolicy({ humanEvidenceCount: 1, dispatch: { preferred: 'redispatch' } }, [conf[2]].map((c) => ({ ...c, ruleId: 'dispatch:redispatch' })));
+  const dead = decideGovernanceAction({ claimedDone: true, scope: 'core/a', anomalyType: '404', dispatchQueue: [] }, pol, { attempts: 4 }, { ...GRANT }, NOW);
+  assert.equal(dead.decision, 'HALT_UNRESOLVED_NEED_HUMAN'); assert.equal(dead.revisedTask, undefined); assert.deepEqual(dead.nextDispatchQueue, []); assert.equal(dead.liftedScope.unresolved, true);
+  assert.equal(decideGovernanceAction({ claimedDone: true, scope: 'core/a', anomalyType: '404', dispatchQueue: [] }, pol, { attempts: 1 }, { ...GRANT }, NOW).decision, 'REJECT_AND_REDISPATCH');
+  const mkC = (dispatcher, extra = {}) => { const d = mk('vc5-'); const c = createVirtualCommander({ rootDir: ROOT, dataDir: d, dispatcher, ...extra }); humanEvents(c); confirmAll(c); return { c, d }; };
+  const phase = async (dispatcher, over = {}) => { const { c, d } = mkC(dispatcher); try { const r = await c.runCommander({ ...FALSE_GREEN, idempotencyKey: `k-${Math.random()}`, ...over }); return r; } finally { fs.rmSync(d, { recursive: true, force: true }); } };
+  const okEv = { integrationEvidence: 'e2e.log', runResult: 'pass', ranCommands: [{ cmd: 'node e2e', exitCode: 0 }] };
+  let calls = 0; const haltRun = await phase(async () => { calls += 1; return { ok: true }; }, { evidence: { ...FALSE_GREEN.evidence, attempts: 4, anomaly: '404' }, anomaly: '404' });
+  assert.equal(haltRun.decision, 'HALT_UNRESOLVED_NEED_HUMAN'); assert.equal(haltRun.deliveryPhase, 'HALTED_UNRESOLVED'); assert.equal(calls, 0, 'unresolved 不得派工'); assert.equal(haltRun.dispatchQueue.length, 0);
+  assert.equal((await phase(async () => ({ ok: true }))).deliveryPhase, 'DISPATCH_SUBMITTED');
+  assert.equal((await phase(async () => ({ ok: true, accepted: true }))).deliveryPhase, 'EXECUTOR_ACCEPTED');
+  assert.equal((await phase(async () => { throw new Error('boom'); })).deliveryPhase, 'TASK_GENERATED');
+  assert.equal((await phase(async () => ({ ok: true, accepted: true, evidence: { ...okEv } }))).deliveryPhase, 'EXECUTED', '证据齐但无独立验证 ≠ 已验证');
+  assert.equal((await phase(async () => ({ ok: true, accepted: true, evidence: { ...okEv, independentlyVerified: true } }))).deliveryPhase, 'INDEPENDENTLY_VERIFIED');
+  assert.equal((await phase(async () => ({ ok: true, accepted: true, delivered: true, evidence: { ...okEv, independentlyVerified: true } }))).deliveryPhase, 'DELIVERED');
+  assert.equal((await phase(async () => ({ ok: true }), { grant: { ...FALSE_GREEN.grant, allowedActions: [] } })).deliveryPhase, 'BLOCKED_NEED_HUMAN');
+  const seen = []; const { c: cc, d: dd } = mkC(async (a) => { seen.push(a); return { ok: true }; });
+  try {
+    const r = await cc.runCommander({ ...FALSE_GREEN, idempotencyKey: 'k-sem', anomaly: 'undefined' }); assert.equal(r.deliveryPhase, 'DISPATCH_SUBMITTED'); assert.equal(seen.length, 1);
+    const ins = buildDispatchInstruction(seen[0]); const task0 = r.liftedScope.investigationTasks[0].task;
+    for (const needle of [task0, 'INTEGRATION_EVIDENCE_MISSING', 'RUN_RESULT_NOT_PASS', '落地掌控官', '施工并验收', 'core/virtual_commander.mjs', 'acceptanceContract', 'originalContext', 'investigationTasks', 'evidenceGaps']) assert.ok(ins.includes(needle), `派工指令缺 ${needle}`);
+    assert.ok(ins.indexOf('acceptanceContract') < ins.indexOf('originalContext'), '验收契约在原始上下文之前，防截断');
+    const run = cc.status().runs; assert.equal(run.length, 1); const rec = JSON.parse(fs.readFileSync(path.join(dd, 'commander_state.json'), 'utf8')).runs[0];
+    assert.equal(rec.policySnapshot.version, rec.policyVersion); assert.deepEqual(rec.queueSnapshot, []); assert.equal(rec.deliveryPhase, 'DISPATCH_SUBMITTED');
+    const same = cc.replayRun(r.runId); assert.equal(same.comparable, true); assert.equal(same.consistent, true);
+    cc.recordHumanGovernanceEvent({ kind: 'veto', value: '新增否决', provenance: { evidenceRef: 'user:new' } }); assert.equal(cc.correctPreference('veto:新增否决', { confirm: true }).ok, true);
+    const changed = cc.replayRun(r.runId); assert.equal(changed.comparable, false); assert.equal(changed.consistent, false); assert.equal(changed.reason, 'POLICY_VERSION_CHANGED'); assert.equal(changed.sideEffects, 0);
+  } finally { fs.rmSync(dd, { recursive: true, force: true }); }
+  const before = faultSnapshot().bySite['virtual_commander.collector']?.count ?? 0; const d6 = mk('vc6-');
+  const bad = createVirtualCommander({ rootDir: ROOT, dataDir: d6, dispatcher: async () => ({ ok: true }), collector: { record() { throw new Error('collector down'); } } });
+  try {
+    assert.equal(bad.recordHumanGovernanceEvent({ kind: 'veto', value: 'x', provenance: { evidenceRef: 'r' } }).ok, true, '采集器故障不影响裁决');
+    const errs = bad.status().collectorErrors; assert.ok(errs.length >= 1); assert.match(errs[0].message, /collector down/); assert.ok((faultSnapshot().bySite['virtual_commander.collector']?.count ?? 0) > before, 'noteFault 必须被调用');
+  } finally { fs.rmSync(d6, { recursive: true, force: true }); }
+  const core = fs.readFileSync(path.join(ROOT, 'core/virtual_commander.mjs'), 'utf8'); const eng = fs.readFileSync(path.join(ROOT, 'cage-app/virtual_commander_engine.mjs'), 'utf8');
+  for (const src of [core, eng]) assert.doesNotMatch(src, /catch\s*(\([^)]*\))?\s*\{\s*(\/\*[^]*?\*\/)?\s*\}/, '禁止空 catch');
+  assert.match(eng, /noteFault\('virtual_commander\.collector', e, null\)/); assert.match(eng, /instruction: buildDispatchInstruction\(/);
+});
+
 function fileTest() { return path.join(ROOT, 'tests/regression/virtual_commander.test.mjs'); }
