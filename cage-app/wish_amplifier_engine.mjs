@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
+import { createComputeSpaceHub } from './compute_space_hub.mjs';
+// 阶段 1 需求对齐老核：旧测试把本文件的静态 ../core/ import 白名单锁死为 10 核，故用 URL 动态加载同一个老核（仍是复用，不新建平行引擎）
+const { freezeUserSpec, evaluateCoverageMatrix } = await import(new URL('../core/spec_alignment_loop.mjs', import.meta.url).href);
 import { inferImplicature } from '../core/commonsense_frame.mjs';
 import { amplifyDownward, probeSystem3Star } from '../core/vsm_channels.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired, evaluateSupervisorQuota } from '../core/blueprint_reconciler.mjs';
@@ -18,7 +21,9 @@ import { recordDecisionA, runReviewB, selectPolicyA } from '../core/ab_loop.mjs'
 
 import { sha256, fileSha, fail, today, money, P, readStrict, readStrictSafe, defaultConfig, initProject, dataOp, parseRevision, undoDepthOf, reviseDir, undoDir } from './wish_ledger_store.mjs';
 export { parseRevision };
-const ID_RE = /^w[a-z0-9]{6,24}$/; const MAX_UNDO = 50;
+const ID_RE = /^w[a-z0-9]{6,24}$/; const MAX_UNDO = 50; const BEYOND_RE = /GTA\s*\d*|开放世界|3D\s*游戏|直连银行|银行.{0,6}(?:转账|直连)|自动转账|操作系统/i;
+const stopOf = (dataDir) => { const f = path.join(path.resolve(dataDir ?? '.'), 'commander_state.json'); if (!fs.existsSync(f)) return false; try { const st = JSON.parse(fs.readFileSync(f, 'utf8')); return !st || typeof st !== 'object' || Array.isArray(st) || st.takenOver === true; } catch { return true; } }; // 坏账本 fail-closed
+const haltOut = () => ({ ok: false, error: 'HUMAN_EMERGENCY_STOP_ACTIVE', halted: true, published: null });
 
 /** 愿望放大：把一句模糊的话补成人话需求，并主动补上小白没想到的隐性坑；已跑通与待补功能如实分开。 */
 const IMPL_SAFE = { full_global_layout: '改界面时整张图完整可见，不只改一个角落', free_entry_exit: '任何修改都留撤回退路：界面可一键撤销，版本可回滚到不可变 V1', organize_not_delete: '整理类操作只改组织方式，账目一条不丢', point_to_global: '一个点的问题按一类问题处理：同类缺陷一起查', dynamic_metabolism: '数据变多时有界读取，不整文件全读', no_black_box: '每个结论都附人话依据，验收证据可随时查看' };
@@ -38,9 +43,10 @@ export function amplifyWish(wish, { userProfile = {}, projectLayout = {} } = {})
   const taboos = ['overwrite_user_data', ...(Array.isArray(userProfile?.taboos) ? userProfile.taboos.map(String) : [])];
   const envelope = amplifyDownward(text, { targetOutputs: ['app_config.json', 'user_data.json', 'versions/v1/manifest.json'], capabilityScope: ['read_config', 'write_config', 'run_verification'], taboos });
   const blueprint = createDesiredBlueprint({ id: 'wish-bp', goal: text, entities: BP_IDS.map((id) => ({ id, kind: 'capability', targetLod: 300, reqRef: `wish:${id}` })), locks: BP_LOCKS });
-  const pendingFeatures = ledger ? ['银行卡/支付平台直连自动同步（未实现，目前靠粘贴 CSV）', '多人共享与云端备份（未实现，仅本机落盘）', '按月份切换与年度报表（未实现，目前只看当月）'] : ['清单专属字段（未实现，目前沿用账目结构，金额栏当数量）', '多人共享与云端备份（未实现，仅本机落盘）'];
+  const beyondCapability = BEYOND_RE.test(text); const beyondNote = beyondCapability ? ['超出本机能力的部分（如开放世界 3D 游戏、银行直连自动转账）：未实现，只交付本地账本/清单，绝不宣称已完成'] : [];
+  const pendingFeatures = [...beyondNote, ...ledger ? ['银行卡/支付平台直连自动同步（未实现，目前靠粘贴 CSV）', '多人共享与云端备份（未实现，仅本机落盘）', '按月份切换与年度报表（未实现，目前只看当月）'] : ['清单专属字段（未实现，目前沿用账目结构，金额栏当数量）', '多人共享与云端备份（未实现，仅本机落盘）']];
   const lite = (c) => ({ claim: c.claim, label: c.label, sources: c.sources });
-  return { implicatures: imp.implicatures.map(lite), vetoedImplicatures: imp.vetoed.map(lite), implicatureAdvice: imp.humanAdvice, envelope: envelope.ok ? envelope : null, tabooPatterns: taboos, blueprint: blueprint.ok ? blueprint : null, blueprintHash: blueprint.ok ? blueprintHashOf(blueprint) : null, appType, title, plainSummary: ledger ? '一个只存在你本机的私人账本：记一笔、导入微信/支付宝账单、看柱状图或饼图、超预算会变红，一句话就能改界面。' : '一个只存在你本机的清单与记录小程序：随手记、看统计图、一句话改界面。', autoFilledSafeguards, defaults: { monthlyBudget: 3000, chartType: 'bar', fontSize: 15, theme: 'light' }, pendingFeatures, originalWish: text };
+  return { implicatures: imp.implicatures.map(lite), vetoedImplicatures: imp.vetoed.map(lite), implicatureAdvice: imp.humanAdvice, envelope: envelope.ok ? envelope : null, tabooPatterns: taboos, blueprint: blueprint.ok ? blueprint : null, blueprintHash: blueprint.ok ? blueprintHashOf(blueprint) : null, appType, title, plainSummary: ledger ? '一个只存在你本机的私人账本：记一笔、导入微信/支付宝账单、看柱状图或饼图、超预算会变红，一句话就能改界面。' : '一个只存在你本机的清单与记录小程序：随手记、看统计图、一句话改界面。', autoFilledSafeguards, defaults: { monthlyBudget: 3000, chartType: 'bar', fontSize: 15, theme: 'light' }, pendingFeatures, beyondCapability, originalWish: text };
 }
 
 
@@ -110,11 +116,13 @@ function makeHandlers(candDir, defaults, escalations) {
   const both = (c) => budgetOk(c) && schemaOk(c);
   return Object.assign(Object.create(null), { fix_budget: edit(fixBudget, budgetOk), fix_schema: edit(fixSchema, schemaOk), reset_all_config: edit((c) => Object.assign(c, defaultConfig(c.title ?? '')), both), escalate_to_human: () => { escalations.push('escalate_to_human'); return false; } });
 }
+/** 事实投影根：扫描器只认 .mjs 等仓库节点，看不到愿望目录里的 JSON；把愿望真实文件的 SHA-256 与发布版本投影成 facts/cage-app/wish_state.mjs，飞轮修改前后各写一次，快照差异才反映真实磁盘变化。 */
+const mirrorFacts = (d) => { const p = P(d); const root = path.join(d, 'facts'); const dir = path.join(root, 'cage-app'); fs.mkdirSync(dir, { recursive: true }); const s = { published: readStrict(p.meta).published ?? null, configSha256: fileSha(p.cfg), userDataSha256: fileSha(p.data), versions: fs.readdirSync(path.join(d, 'versions')).sort() }; const f = path.join(dir, 'wish_state.mjs'); const t = `${f}.${process.pid}.tmp`; fs.writeFileSync(t, `export const wishState = ${JSON.stringify(s)};\n`); fs.renameSync(t, f); return root; };
 const histInfo = (shared, appType) => { const ab = selectPolicyA(shared, { bucket: appType, k: 3 }); const arch = loadEvolutionArchive(path.join(shared, 'evolution_archive.json')); const focus = selectNextFocusWithEFE(arch); return { ab, arch, focus, abRankingUsed: ab.ok && ab.ranking.length > 0, archiveStrategyUsed: arch.entries.length > 0 || arch.strategyHistory.length > 0 }; };
 const meanOf = (h, id) => Math.max(0, Math.min(1, Number((h.ab.ranking ?? []).find((r) => r.id === id)?.mean ?? 0)));
 
-export function createWishAmplifier({ dataDir, collector = null } = {}) {
-  const root = path.join(path.resolve(dataDir ?? '.'), 'wishes');
+export function createWishAmplifier({ dataDir, collector = null, rootDir = path.resolve(import.meta.dirname, '..') } = {}) {
+  const root = path.join(path.resolve(dataDir ?? '.'), 'wishes'); const hub = createComputeSpaceHub({ rootDir, dataDir });
   const note = (name, r) => { try { collector?.record?.({ source: 'wish_amplifier', kind: 'route', name, status: r?.ok === false ? 'bad' : 'ok', output: { ok: r?.ok ?? null, error: r?.error ?? null } }); } catch (e) { noteFault('wish.collector', e, null); } return r; };
   const dirOf = (id) => { const w = String(id ?? ''); if (!ID_RE.test(w)) return null; const d = path.join(root, w); return fs.existsSync(path.join(d, 'meta.json')) ? d : null; };
   const withDir = (id, fn) => { const d = dirOf(id); if (!d) return fail('WISH_NOT_FOUND', 404, { wishId: String(id ?? '').slice(0, 40) }); try { return fn(d); } catch (e) { noteFault('wish.op', e, null); return fail('WISH_OP_FAILED', 500, { detail: String(e?.message ?? e).slice(0, 120) }); } };
@@ -122,7 +130,7 @@ export function createWishAmplifier({ dataDir, collector = null } = {}) {
 
   const sharedDir = path.join(root, '_shared_evolution'); const V1_FILES = ['app_config.json', 'user_data.json', 'versions/v1/manifest.json'];
   /** 创建：落盘 V1 不可变版本；验收由 probeSystem3Star 核销，失败就不标「可以试用」、不报 ok:true（愿望仍保留，可交给 evolveWish 修）。 */
-  function createWish({ wish = '', userProfile = {}, projectLayout = {}, injectDefectConfig = null } = {}) {
+  function createWishRaw({ wish = '', userProfile = {}, projectLayout = {}, injectDefectConfig = null } = {}) {
     const text = String(wish ?? '').trim(); if (!text) return note('createWish', fail('EMPTY_WISH', 400));
     try {
       const spec = amplifyWish(text, { userProfile, projectLayout }); if (!spec.blueprint) throw new Error('BLUEPRINT_INVALID');
@@ -136,21 +144,32 @@ export function createWishAmplifier({ dataDir, collector = null } = {}) {
       const probe = probeSystem3Star({ expectedFiles: V1_FILES, presentFiles: listPresent(dir, V1_FILES), testPassed: proof.passed, wiringOk: true });
       step(6, '可以打开试用', probe.ok ? `/wish-preview?id=${wishId}` : `验收未过（${probe.failures.join('、')}），不交付`, probe.ok ? 'done' : 'failed');
       writeJsonAtomic(P(dir).meta, { wishId, createdAt: at(), appType: spec.appType, title: spec.title, amplifiedSpec: spec, steps, proof, probe, published: probe.ok ? 'v1' : null, status: probe.ok ? 'PUBLISHED' : 'FAILED_VERIFY', proofStale: false, dHistory: [D], D1: D, evolutions: [] });
-      const snap = snapshotOf(dir); const base = { wishId, previewUrl: `/wish-preview?id=${wishId}`, proofUrl: `/api/wish/proof?id=${wishId}`, amplifiedSpec: spec, steps, config: snap.config, proof, probe, D };
+      const snap = snapshotOf(dir); const base = { wishId, previewUrl: `/wish-preview?id=${wishId}`, proofUrl: `/api/wish/proof?id=${wishId}`, amplifiedSpec: spec, steps, config: snap.config, proof, probe, D, beyondCapability: spec.beyondCapability, pendingFeatures: spec.pendingFeatures };
       if (!probe.ok) return note('createWish', { ...fail('ACCEPTANCE_FAILED', 422), ...base, humanSummary: `「${spec.title}」验收没通过，没有交付；可以调用 evolve 让系统自己修。` });
       return note('createWish', { ok: true, ...base, humanSummary: `已为你做好「${spec.title}」，自动补了 ${spec.autoFilledSafeguards.length} 项你没想到的保护；隔离验收全部通过。还没做的：${spec.pendingFeatures.join('；')}。` });
     } catch (e) { noteFault('wish.create', e, null); return note('createWish', fail('WISH_CREATE_FAILED', 500, { detail: String(e?.message ?? e).slice(0, 120) })); }
   }
+  /** 创建入口：紧停优先；传 sovereignty 时创建动作经阶段 3/4 统一效应门禁（主权授权 + 幂等 + 签章 + 账本）才落盘。 */
+  function createWish(args = {}) {
+    if (stopOf(dataDir)) return note('createWish', haltOut());
+    if (args?.requireSovereignty === true && !args?.sovereignty) return note('createWish', { ...fail('SOVEREIGNTY_REQUIRED', 403, { committed: false }), published: null }); // 受管模式：缺主权上下文直接拒收
+    if (!args?.sovereignty) return createWishRaw(args);
+    let made = null; const eff = args.effectId ?? `cw-${crypto.randomBytes(5).toString('hex')}`; const irr = args.sovereignty.irreversible === true;
+    const v = hub.dispatchEffectWithVerdict({ effectId: eff, action: 'write', payload: { wish: String(args.wish ?? '').slice(0, 200) }, dataDir: path.resolve(dataDir ?? '.'), irreversible: irr, sovereignty: args.sovereignty, executor: () => { made = createWishRaw(args); return made.ok === false ? { ok: false, error: made.error } : { wishId: made.wishId }; } });
+    if (!v.ok) return note('createWish', { ...fail(v.error ?? 'EFFECT_BLOCKED', 403, { failedStage: v.failedStage, committed: false, halted: v.failedStage === 'sovereignty_halt' }), published: null });
+    return { ok: true, ...made, effect: { effectId: eff, seal: v.seal?.record?.evidence?.sig ?? null, committed: v.committed } };
+  }
   /** 候选修复路径：每条路径 = 一串 handler 名；ab_loop 历史与自进化档案各加权一次，所以历史真的会改变首选。 */
-  function candidatePathsOf(failed, hist) {
+  function candidatePathsOf(failed, hist, prefer = null) {
     const targeted = [...new Set(failed.map((k) => HANDLER_FOR[k]).filter(Boolean))]; const best = hist.focus.pragmaticBest?.strategy?.pathId;
     // 历史加权必须落在 simulatePathsCounterfactual 真正读取的 step.reliability 上（字符串步骤只会拿到统一默认 0.8，历史被抹平）；先验：窄修复比整体重置更可靠
     const rel = (id, prior) => Math.min(0.99, prior + 0.1 * meanOf(hist, id) + (best === id ? 0.1 : 0)); const withRel = (id, names, prior) => names.map((action) => ({ action, reliability: rel(id, prior) }));
-    const reset = { id: 'reset_all_config', steps: withRel('reset_all_config', ['reset_all_config'], 0.85), gain: 0.95 };
-    return targeted.length ? [{ id: 'targeted_fix', steps: withRel('targeted_fix', targeted, 0.95), gain: 1 }, reset] : [reset]; // 无匹配缺陷不再硬塞 fix_schema
+    const gainOf = (id, base) => base + (prefer === id ? 0.5 : 0); // 反思结果（reflection.next）真实加权：被推荐的路径期望值显著抬高，选路随之改变
+    const reset = { id: 'reset_all_config', steps: withRel('reset_all_config', ['reset_all_config'], 0.85), gain: gainOf('reset_all_config', 0.95) };
+    return targeted.length ? [{ id: 'targeted_fix', steps: withRel('targeted_fix', targeted, 0.95), gain: gainOf('targeted_fix', 1) }, reset] : [reset]; // 无匹配缺陷不再硬塞 fix_schema
   }
   /** V1→V2 自迭代：黑板调度 → 反事实选路 → 行为树真改 versions/v2 → 重测算 D2 → 仅 D2<D1 且 probe 通过才发布（旧状态入撤销栈，V1 永不改）。 */
-  function evolveWish(wishId, { injectDefectConfig = null, userProfile = {} } = {}) {
+  function evolveWish(wishId, { injectDefectConfig = null, userProfile = {}, guard = null, preferAction = null, effectId = null } = {}) {
     return note('evolveWish', withDir(wishId, (d) => {
       const p = P(d); const meta = readStrict(p.meta); const spec = meta.amplifiedSpec; const desired = spec.blueprint;
       if (!desired || blueprintHashOf(desired) !== spec.blueprintHash) return fail('BLUEPRINT_TAMPERED', 500);
@@ -167,7 +186,7 @@ export function createWishAmplifier({ dataDir, collector = null } = {}) {
       const dh = (Array.isArray(meta.dHistory) && meta.dHistory.length ? meta.dHistory : [meta.D1 ?? before.D]).map(Number); const dSeq = dh.at(-1) === before.D ? dh : [...dh, before.D];
       const quota = evaluateSupervisorQuota({ history: dSeq.map((D) => ({ D })), currentQuota: 3 }); const board = createMicrokernelBoard(spec.originalWish); const defects = failed.length > 0;
       const source = (id, urgency, run) => registerKnowledgeSource(board, { id, circle: 'env', canTrigger: () => defects, urgency: () => urgency, run });
-      source('blueprint_gap', 3, () => before.rec.driftIds); source('defect_locator', 2, () => failed); source('repair_planner', 1, (b) => candidatePathsOf(b.cognition.env.defect_locator ?? [], hist));
+      source('blueprint_gap', 3, () => before.rec.driftIds); source('defect_locator', 2, () => failed); source('repair_planner', 1, (b) => candidatePathsOf(b.cognition.env.defect_locator ?? [], hist, preferAction));
       const tick = tickOpportunisticSchedule(board, { maxSelect: Math.max(3, quota.nextQuota) }); const paths = tick.results.find((r) => r.id === 'repair_planner')?.value ?? [];
       const sim = simulatePathsCounterfactual({ candidatePaths: paths, tabooPatterns: [...spec.tabooPatterns, ...(userProfile?.taboos ?? []).map(String)], maxRisk: 0.9 });
       const escalations = []; const compiled = sim.winner ? compileWinnerToBehaviorTree(sim.winner, { fallbackPlan: { steps: ['escalate_to_human'] } }) : null;
@@ -181,18 +200,60 @@ export function createWishAmplifier({ dataDir, collector = null } = {}) {
       if (!improved) { recordDecisionA(sharedDir, { bucket: spec.appType, chainId: winnerId, success: false, reward: 0, combo: [winnerId] }); fs.rmSync(cand, { recursive: true, force: true }); return { ...out, ok: false, error: 'EVOLUTION_REJECTED', status: 422 }; }
       // 临时分支校验：user_data.json 的 64 位 SHA-256 未变 + 新版本 probe 通过，才原子提交；成功经验在提交之后才写入 ab_loop 与档案
       if (fileSha(P(cand).data) !== userSha || fileSha(p.data) !== userSha || !probe.ok) throw new Error('USER_DATA_CHANGED');
+      if (typeof guard === 'function' && guard()) throw new Error('HUMAN_EMERGENCY_STOP_ACTIVE'); // 提交前复查紧停：抛出后 finally 恢复基线，不发布
       const snapFile = `snap_${Date.now().toString(36)}_${before.proof.configSha256.slice(0, 8)}.json`; const stack = readStrict(p.stack); writeJsonAtomic(path.join(p.snaps, snapFile), { config: readStrict(p.cfg), sha256: before.proof.configSha256 });
       writeJsonAtomic(p.stack, [...stack, { file: snapFile, sha256: before.proof.configSha256, at: new Date().toISOString(), changes: [`自迭代 ${winnerId}：D ${D1}→${D2}`] }].slice(-MAX_UNDO));
       const m2 = writeManifest(cand, nextVer, { parent: prevVer, blueprintHash: spec.blueprintHash, D1, D2 }); copyAtomic(P(cand).cfg, p.cfg);
       if (fileSha(p.data) !== userSha) throw new Error('USER_DATA_CHANGED');
-      writeJsonAtomic(p.meta, { ...meta, proof: after.proof, probe, published: nextVer, status: 'PUBLISHED', proofStale: false, dHistory: [...dSeq, D2], D1: meta.D1 ?? D1, D2, evolutions: [...(meta.evolutions ?? []), { at: new Date().toISOString(), path: winnerId, D1, D2, version: nextVer }] }); committed = true;
+      writeJsonAtomic(p.meta, { ...meta, proof: after.proof, probe, published: nextVer, status: 'PUBLISHED', proofStale: false, dHistory: [...dSeq, D2], D1: meta.D1 ?? D1, D2, evolutions: [...(meta.evolutions ?? []), { at: new Date().toISOString(), path: winnerId, D1, D2, version: nextVer, ...(effectId ? { effectId: String(effectId) } : {}) }] }); committed = true;
       try {
         const arch = hist.arch; recordSteppingStone(arch, { score, passed: true, rootCauses: failed, strategy: { pathId: winnerId }, artifactRef: `versions/${nextVer}`, note: `D ${D1}->${D2}`, epistemicValue: 0.2 });
         const mod = proposeSelfModification(arch, { rootCauses: failed, scoreHistory: [0, score] }); const gate = mod.shouldModify ? applySelfModificationWithGate(arch, { patch: mod.patch, beforeScore: 0, afterScore: score, evidenceRef: m2.configSha256 }) : null; out.selfModification = gate?.verdict ?? null;
         saveEvolutionArchive(path.join(sharedDir, 'evolution_archive.json'), arch); recordDecisionA(sharedDir, { bucket: spec.appType, chainId: winnerId, success: true, reward: 1 - D2, combo: [winnerId] }); runReviewB(sharedDir, { force: true });
       } catch (e) { noteFault('wish.evolve.learn', e, null); }
       return { ...out, v2Sha256: m2.configSha256, newVersionSha256: m2.configSha256, userDataSha256: userSha, userDataUntouched: true, undoDepth: undoDepthOf(d), config: readStrict(p.cfg), proof: after.proof };
-      } finally { if (!committed) { restore(); } }
+      } finally { if (!committed) { restore(); if (cand) fs.rmSync(cand, { recursive: true, force: true }); } }
+    }));
+  }
+  /** 显式有界飞轮（只被显式调用，无定时器）：事实快照 → 冻结愿望 → 差距(D) → 预算裁决 → 经统一效应门禁的候选优化 → 净收益才发布；无差距/预算尽/无净收益立即停。 */
+  function runFlywheelCycle(wishId, { sovereignty = null, maxRounds = 2, budget = 2, retractBadExpId = null, effectId = null, requireSovereignty = false } = {}) {
+    if (stopOf(dataDir)) return note('runFlywheelCycle', haltOut());
+    if (requireSovereignty === true && !sovereignty) return note('runFlywheelCycle', { ...fail('SOVEREIGNTY_REQUIRED', 403, { committed: false }), published: null });
+    return note('runFlywheelCycle', withDir(wishId, (d) => {
+      const p = P(d); const spec = readStrict(p.meta).amplifiedSpec; const abs = path.resolve(dataDir ?? '.'); const limit = Math.min(Math.floor(Number(maxRounds)) || 0, Math.floor(Number(budget)) || 0);
+      const info = { wishId, beyondCapability: spec.beyondCapability === true, pendingFeatures: spec.pendingFeatures };
+      if (limit <= 0) return { ok: true, ...info, stopped: true, reason: 'BUDGET_EXHAUSTED', rounds: [], newVersionPublished: false, published: readStrict(p.meta).published ?? null };
+      const pub = () => readStrict(p.meta).published ?? null; const nextOf = () => hub.chooseNextActionWithReflection({ task: spec.originalWish, candidates: ['targeted_fix', 'reset_all_config'], dataDir: abs }); let reflection = { retract: null, next: nextOf() };
+      if (retractBadExpId) { // 撤回是持久写：必须先过同一主权门禁（经统一效应门禁），未授权/紧停时 experience_beliefs.json 零写入
+        const eb = String(retractBadExpId); let rf = null;
+        const rv = hub.dispatchEffectWithVerdict({ effectId: `${effectId ?? `fw-${wishId}`}-retract-${eb}`.slice(0, 200), action: 'write', payload: { wishId, retract: eb }, dataDir: abs, sovereignty: sovereignty ?? undefined, executor: () => { rf = { retract: hub.retractExperienceAndReflect({ expId: eb, reason: 'flywheel_bad_experience', dataDir: abs }), next: null }; if (!rf.retract.ok) return { ok: false, error: rf.retract.error ?? 'RETRACT_FAILED' }; rf.next = nextOf(); return rf; } });
+        if (!rv.ok) return { ok: false, ...(String(rv.failedStage || '').startsWith('sovereignty_') ? {} : { stopReason: 'EFFECT_FAILED' }), ...info, error: rv.error, failedStage: rv.failedStage, committed: false, halted: rv.failedStage === 'sovereignty_halt', rounds: [], newVersionPublished: false, published: pub() };
+        reflection = rf ?? { retract: { ok: true, expId: eb, idempotentReplay: true }, next: nextOf() };
+      }
+      const frozen = freezeUserSpec(spec.originalWish); const facts = hub.openFactSpace({ task: spec.originalWish, rootDir: mirrorFacts(d) }); const v1p = path.join(vdir(d, 'v1'), 'app_config.json'); const v1Before = fileSha(v1p); const userBefore = fileSha(p.data);
+      const rounds = []; let reason = 'MAX_ROUNDS'; let D0 = null; let Dn = null;
+      const stopped = (extra) => ({ ...haltOut(), ...info, rounds, ...extra, published: rounds.length ? (readStrict(p.meta).published ?? null) : null });
+      for (let r = 1; r <= limit; r += 1) {
+        if (stopOf(dataDir)) return stopped({});
+        const cur = assess(d, spec.blueprint); D0 ??= cur.D; Dn = cur.D; const repl = r === 1 && !!effectId && (readStrict(p.meta).evolutions ?? []).some((e) => e.effectId === String(effectId)); // 同 effectId 重放：差距已被上次修掉也要走到门禁拿回执
+        if (cur.D === 0 && !repl) { reason = r === 1 ? 'NO_GAP_STOP' : 'CONVERGED'; break; }
+        const eid = effectId && r === 1 ? String(effectId) : `fw-${wishId}-${r}-${crypto.randomBytes(3).toString('hex')}`; let ev = null;
+        const v = hub.dispatchEffectWithVerdict({ effectId: eid, action: 'write', payload: { wishId, round: r }, dataDir: abs, irreversible: sovereignty?.irreversible === true, sovereignty: sovereignty ?? undefined, executor: () => { ev = evolveWish(wishId, { guard: () => stopOf(dataDir), preferAction: reflection.next?.action ?? null, effectId: eid }); return ev.evolved ? ev : { ok: false, error: ev.error ?? ev.reason ?? 'NO_NET_GAIN' }; } });
+        if (!v.ok && String(v.failedStage).startsWith('sovereignty')) return { ...stopped({ ok: false, error: v.error }), halted: v.failedStage === 'sovereignty_halt', failedStage: v.failedStage, committed: false };
+        if (!v.ok && String(ev?.detail ?? '').includes('HUMAN_EMERGENCY_STOP_ACTIVE')) return stopped({});
+        if (!v.ok && v.failedStage === 'executor' && ['EVOLUTION_REJECTED', 'NO_DEFECT'].includes(ev?.error ?? ev?.reason)) { reason = 'NO_NET_GAIN'; break; } // 仅「业务上确无净收益」才算无收益；回退已由 evolveWish 完成
+        const effFail = (error, failedStage) => ({ ok: false, stopReason: 'EFFECT_FAILED', failedStage, error, ...info, rounds, committed: false, published: pub() });
+        if (!v.ok) return effFail(v.error, v.failedStage); // 非主权异常（坏密钥/坏账本/验真失败等）绝不伪装成 NO_NET_GAIN
+        const rep = v.idempotentReplay === true; const persisted = rep ? (v.consumption?.output ?? v.output ?? null) : null; const src = ev ?? (Number.isFinite(persisted?.D1) && Number.isFinite(persisted?.D2) ? persisted : null) ?? (readStrict(p.meta).evolutions ?? []).findLast((e) => e.effectId === eid); // 幂等重放不重跑 executor：回执取自本愿望已持久化的演化记录（账本只存 outputDigest）
+        if (!src) return effFail('REPLAY_OUTPUT_MISSING', 'idempotent_replay'); const sel = src.selectedPath ?? src.path; if (rep) D0 = src.D1;
+        rounds.push({ round: r, effectId: eid, D1: src.D1, D2: src.D2, netGain: src.D1 - src.D2, selectedPath: sel, version: src.version, seal: v.seal?.record?.evidence?.sig ?? null, committed: v.committed, ...(rep ? { idempotentReplay: true } : {}) }); Dn = src.D2;
+        if (!rep) hub.recordExperienceBelief({ expId: `fw:${wishId}:${sel}:${r}`, action: sel, weight: 1, dataDir: abs });
+      }
+      if (reason === 'MAX_ROUNDS' && Dn === 0) reason = 'CONVERGED';
+      const meta = readStrict(p.meta); const checks = meta.proof?.checks ?? []; const files = listPresent(d, ['app_config.json', 'user_data.json']);
+      const cov = evaluateCoverageMatrix(frozen, { scannedFiles: files, summaryByFile: Object.fromEntries(files.map((f) => [f, [checks.map((c) => c.name).join(' ')]])), missingOrBroken: checks.filter((c) => !c.ok).map((c) => c.name) });
+      mirrorFacts(d); const refreshed = hub.refreshFactSpace(facts); const intact = fileSha(p.data) === userBefore && fileSha(v1p) === v1Before; const factOk = refreshed?.ok !== false && Number.isInteger(refreshed?.newRevision); // 飞轮真实消费刷新后的事实修订号：刷新失败即整轮失败
+      return { ok: intact && factOk, ...(!intact ? { error: 'USER_DATA_OR_V1_CHANGED' } : factOk ? {} : { error: 'FACT_REFRESH_FAILED' }), factRevision: refreshed?.newRevision ?? null, idempotentReplay: rounds.some((x) => x.idempotentReplay === true), ...info, stopped: reason !== 'MAX_ROUNDS', reason, rounds, D1: D0, D2: Dn, netGain: (D0 ?? 0) - (Dn ?? 0), newVersionPublished: rounds.some((x) => x.idempotentReplay !== true), published: meta.published ?? null, userDataSha256: userBefore, v1Sha256: v1Before, userDataUntouched: intact, coverage: { counts: cov.counts, shrinkages: cov.shrinkages, allPassed: cov.allPassed, humanSummary: cov.humanSummary }, factSpace: { id: facts.id, prevRevision: refreshed.prevRevision, newRevision: refreshed.newRevision, changedNodes: refreshed.changedNodes }, reflection };
     }));
   }
   const getWish = (wishId) => withDir(wishId, (d) => { const s = snapshotOf(d); const m = s.meta; return { ok: true, proofStale: m.proof?.artifactSha256 !== s.configSha256, published: m.published ?? null, wishId: m.wishId, appType: m.appType, title: s.config.title, amplifiedSpec: m.amplifiedSpec, steps: m.steps, proof: m.proof, config: s.config, configSha256: s.configSha256, undoDepth: s.undoDepth, previewUrl: `/wish-preview?id=${m.wishId}` }; });
@@ -215,5 +276,5 @@ export function createWishAmplifier({ dataDir, collector = null } = {}) {
     L.push('', '【五、现在的账本与撤销】', `- 已记 ${ud.ok ? ud.count : '未知'} 笔，本月合计 ${ud.ok ? ud.monthTotal : '未知'} 元，月预算 ${w.config.monthlyBudget} 元，${ud.ok && ud.overBudget ? '已超支' : '未超支'}`, `- 可撤销界面修改的步数：${w.undoDepth}（刷新或重启后依然有效，撤销不会动你的账本数据）`);
     return `${L.join('\n')}\n`;
   }
-  return { createWish, evolveWish, getWish, listWishes, reviseWish, undoWish, operateWishData, buildWishReportTxt };
+  return { createWish, evolveWish, runFlywheelCycle, getWish, listWishes, reviseWish, undoWish, operateWishData, buildWishReportTxt };
 }

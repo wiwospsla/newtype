@@ -140,13 +140,14 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
   const commander = createVirtualCommander({ rootDir: REPO_ROOT, dataDir, collector });
   const cmdPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; const r = await fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {}); return { status: r.ok === false ? (r.error === 'CORRUPT_COMMANDER_STORE' ? 500 : 400) : 200, body: r }; } });
   const vroid = createVroidController({ dataDir }); const vroidRoute = cmdPost('/api/vroid/action', (v) => vroid.action(v));
-  const wishes = createWishAmplifier({ dataDir, collector }); const hub = createComputeSpaceHub({ rootDir: REPO_ROOT, dataDir });
+  const wishes = createWishAmplifier({ dataDir, collector, rootDir: REPO_ROOT }); const hub = createComputeSpaceHub({ rootDir: REPO_ROOT, dataDir });
   const wishIdOf = (ctx) => String(ctx?.url?.searchParams?.get('id') ?? '').slice(0, 40);
   const wishOut = (r) => ({ status: r.ok === false ? (r.status ?? 400) : 200, body: r });
   const wishPost = (p, fn) => ({ method: 'POST', path: p, auth: 'public', handler: async (ctx) => { const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; if (JSON.stringify(b.value ?? {}).length > REPLAY_MAX_BYTES) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE' } }; return wishOut(fn(b.value && typeof b.value === 'object' && !Array.isArray(b.value) ? b.value : {})); } });
   const routes = [
-    wishPost('/api/wish', (v) => wishes.createWish({ wish: v.wish, userProfile: v.userProfile, projectLayout: v.projectLayout, injectDefectConfig: v.injectDefectConfig })),
+    wishPost('/api/wish', (v) => wishes.createWish({ wish: v.wish, userProfile: v.userProfile, projectLayout: v.projectLayout, injectDefectConfig: v.injectDefectConfig, sovereignty: v.sovereignty, effectId: v.effectId })),
     wishPost('/api/wish/evolve', (v) => wishes.evolveWish(v.wishId, { injectDefectConfig: v.injectDefectConfig, userProfile: v.userProfile })),
+    wishPost('/api/wish/flywheel', (v) => wishes.runFlywheelCycle(v.wishId, { sovereignty: v.sovereignty, maxRounds: v.maxRounds, budget: v.budget, retractBadExpId: v.retractBadExpId, effectId: v.effectId })),
     wishPost('/api/wish/revise', (v) => wishes.reviseWish(v.wishId, { instruction: v.instruction })),
     wishPost('/api/wish/undo', (v) => wishes.undoWish(v.wishId)),
     wishPost('/api/wish/data', (v) => wishes.operateWishData(v.wishId, v)),
