@@ -11,7 +11,7 @@ import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { inferImplicature } from '../core/commonsense_frame.mjs';
-import { represent, distinguish, createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
+import { represent, distinguish, relate, registerAction, deduce, createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
 import { createWorldModel, executeShapeExtension } from '../core/world_model_bt.mjs';
 import { negativeSpaceInvert } from '../core/goodview_ops_algebra.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
@@ -260,6 +260,13 @@ export function runShapeExtensionLoop(args = {}) {
     shape = feedbackResult.nextShape;
   }
   return view({ ok: true, stopReason, converged: stopReason === 'PREDICTION_MATCHED' });
+}
+/** 生产入口：构造形状闭环标准输入（两条可推演规则的主体思维 + 对应世界模型），供审计器经本入口驱动而不直调 core。 */
+export function runStandardShapeExtensionLoop(overrides = {}) {
+  const M = createLogicalMind(); for (const id of ['A', 'B', 'C', 'D']) represent(M, { id, predicate: id, isBaseEvidence: id === 'A' || id === 'C' });
+  relate(M, { id: 'r1', from: 'A', to: 'B' }); relate(M, { id: 'r2', from: 'C', to: 'D' }); registerAction(M, { id: 'r1', utility: 2, cost: 0 }); registerAction(M, { id: 'r2', utility: 1, cost: 0 }); deduce(M);
+  const wm = createWorldModel({ A: true, C: true }).defineRule('r1', { pre: { A: true }, effect: { B: true } }).defineRule('r2', { pre: { C: true }, effect: { D: true } });
+  return runShapeExtensionLoop({ mind: M, worldModel: wm, ...overrides });
 }
 
 // ── Batch 5D：5 级神经行为秩序 × 3D 意图双嘴(H=B-P) × 合法行为六要素 I∧G∧P∧C∧V∧T ──

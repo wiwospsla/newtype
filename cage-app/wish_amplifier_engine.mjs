@@ -19,8 +19,10 @@ import { runPropertyCheck, runMetamorphicCheck } from '../core/verify_gate.mjs';
 import { loadEvolutionArchive, saveEvolutionArchive, recordSteppingStone, selectNextFocusWithEFE, proposeSelfModification, applySelfModificationWithGate } from '../core/self_evolution_archive.mjs';
 import { recordDecisionA, runReviewB, selectPolicyA } from '../core/ab_loop.mjs';
 
-import { sha256, fileSha, fail, today, money, P, readStrict, readStrictSafe, defaultConfig, initProject, dataOp, parseRevision, undoDepthOf, reviseDir, undoDir } from './wish_ledger_store.mjs';
+import { sha256, fileSha, fail, today, money, P, readStrict, readStrictSafe, defaultConfig, initProject, dataOp, routeTemplate, emptyData, parseRevision, undoDepthOf, reviseDir, undoDir } from './wish_ledger_store.mjs';
 export { parseRevision };
+/** 统一业务数据操作接口：按愿望编号在 <dataDir>/wishes/<wishId>/ 上执行增删改查/流转/检索（记账、看板、笔记三模板共用，落盘均为原子写）。 */
+export function operateWishApp(wishId, op, { dataDir = '.' } = {}) { const w = String(wishId ?? ''); if (!ID_RE.test(w)) return fail('WISH_NOT_FOUND', 404); const d = path.join(path.resolve(dataDir), 'wishes', w); return fs.existsSync(path.join(d, 'meta.json')) ? dataOp(d, op ?? {}) : fail('WISH_NOT_FOUND', 404); }
 const ID_RE = /^w[a-z0-9]{6,24}$/; const MAX_UNDO = 50; const BEYOND_RE = /GTA\s*\d*|开放世界|3D\s*游戏|直连银行|银行.{0,6}(?:转账|直连)|自动转账|操作系统/i;
 const stopOf = (dataDir) => { const f = path.join(path.resolve(dataDir ?? '.'), 'commander_state.json'); if (!fs.existsSync(f)) return false; try { const st = JSON.parse(fs.readFileSync(f, 'utf8')); return !st || typeof st !== 'object' || Array.isArray(st) || st.takenOver === true; } catch { return true; } }; // 坏账本 fail-closed
 const haltOut = () => ({ ok: false, error: 'HUMAN_EMERGENCY_STOP_ACTIVE', halted: true, published: null });
@@ -33,8 +35,8 @@ const blueprintHashOf = (bp) => sha256(JSON.stringify({ entities: bp.entities, l
 /** 愿望放大：把一句模糊的话补成人话需求，并主动补上小白没想到的隐性坑；话外之意经 commonsense_frame 两路独立证据确认（用户否决的绝不照做）；冻结理想蓝图与交付承诺信封。 */
 export function amplifyWish(wish, { userProfile = {}, projectLayout = {} } = {}) {
   const text = String(wish ?? '').trim().slice(0, 500);
-  const ledger = /账|花钱|支出|预算|收支|开销|理财|消费/.test(text); const appType = ledger ? 'ledger' : 'tracker';
-  const title = ledger ? '我的私人智能账本' : '我的清单与记录';
+  const routed = routeTemplate(text); const appType = routed ?? (/账|花钱|支出|预算|收支|开销|理财|消费/.test(text) ? 'ledger' : 'tracker'); const ledger = appType === 'ledger';
+  const title = { ledger: '我的私人智能账本', kanban: '我的任务看板', notes: '我的笔记知识库' }[appType] ?? '我的清单与记录';
   const common = ['代码版本与用户数据严格物理分离：改界面只动 app_config.json，绝不碰 user_data.json', '每次改界面前自动做 64 位 SHA-256 备份，刷新或重启后仍可一键撤销', '所有数据原子落盘，重启不丢'];
   const ledgerOnly = ['微信/支付宝账单重复导入自动去重（按每行 SHA-256 指纹）', '退款自动抵扣支出（负数金额或「退款」类型）', '按商户自动分类并记住你的手动分类', '默认月预算 3000 元，可随时改，超支红色提醒'];
   const imp = inferImplicature({ utterance: text, userProfile, projectLayout });
@@ -57,20 +59,22 @@ const pickDefect = (o) => Object.fromEntries(Object.entries(o && typeof o === 'o
 const copyAtomic = (src, dst) => { const tmp = `${dst}.${process.pid}.tmp`; fs.copyFileSync(src, tmp); fs.renameSync(tmp, dst); };
 const vdir = (dir, v) => path.join(dir, 'versions', v);
 /** 沙箱 = 复制真实版本的 app_config.json + 全新空账本；绝不拿用户真实账目做验收。 */
-function sandbox(realDir) { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-verify-')); const p = P(tmp); fs.mkdirSync(p.snaps, { recursive: true }); fs.copyFileSync(P(realDir).cfg, p.cfg); writeJsonAtomic(p.data, { entries: [], categoryRules: {}, importedHashes: [] }); writeJsonAtomic(p.stack, []); return tmp; }
+function sandbox(realDir, tpl = 'ledger') { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-verify-')); const p = P(tmp); fs.mkdirSync(p.snaps, { recursive: true }); writeJsonAtomic(p.cfg, { ...readStrict(P(realDir).cfg), template: tpl }); writeJsonAtomic(p.data, emptyData(tpl)); writeJsonAtomic(p.stack, []); return tmp; }
 const SUBS = { storage_separation: ['files_separated', 'property'], ledger_crud: ['crud'], csv_dedup: ['dedup', 'metamorphic'], budget_alert: ['overbudget_calc', 'budget_valid'], config_undo: ['undo_restore', 'schema_valid'] };
 
 /** 自动隔离验收：复制 realDir 里真实的 app_config.json 到临时沙箱，真跑 4 项业务回归 + 属性测试 + 变形测试 + 配置合法性；每个蓝图实体按实测给出显式 lod（全过300/部分150/全败0）。 */
 function verifyProject(realDir) {
   const checks = []; const extraChecks = []; const boxes = []; const sub = Object.fromEntries(Object.entries(SUBS).map(([e, names]) => [e, Object.fromEntries(names.map((n) => [n, false]))]));
   const rec = (arr, entity, key, name, ok, detail) => { arr.push({ name, ok: ok === true, detail: String(detail).slice(0, 200) }); if (entity) sub[entity][key] = ok === true; };
-  const box = () => { const t = sandbox(realDir); boxes.push(t); return t; };
+  const box = (tpl) => { const t = sandbox(realDir, tpl); boxes.push(t); return t; };
   const day = today();
   try {
     const cfgReal = readStrictSafe(P(realDir).cfg);
     rec(extraChecks, 'storage_separation', 'files_separated', '配置与账本物理分离', !!cfgReal && cfgReal.entries === undefined && cfgReal.importedHashes === undefined && fs.existsSync(P(realDir).data), '配置文件无用户数据字段且 user_data.json 独立存在');
     rec(extraChecks, 'budget_alert', 'budget_valid', '真实配置预算有效', budgetOk(cfgReal), `monthlyBudget=${cfgReal?.monthlyBudget}`);
     rec(extraChecks, 'config_undo', 'schema_valid', '真实配置字段合法', schemaOk(cfgReal), `chartType=${cfgReal?.chartType} fontSize=${cfgReal?.fontSize}`);
+    const tpl = cfgReal?.template ?? 'ledger'; if (tpl !== 'ledger') { const t = box(tpl); const op = tpl === 'kanban' ? [{ op: 'createCard', title: '验收卡' }, 'cardId', 'card'] : [{ op: 'createNote', title: '验收笔记', body: '验收关键词' }, 'noteId', 'note']; const c = dataOp(t, op[0]); const id = c[op[2]]?.id; const m = tpl === 'kanban' ? dataOp(t, { op: 'moveCard', cardId: id, to: 'done' }) : dataOp(t, { op: 'tagNote', noteId: id, tag: '验收' }); const l = dataOp(t, tpl === 'kanban' ? { op: 'list' } : { op: 'searchNotes', query: '验收关键词' });
+      rec(extraChecks, null, 'tpl', `${tpl} 模板业务读写与持久化一致`, c.ok && m.ok && (tpl === 'kanban' ? l.columns?.done === 1 : l.count === 1), `读回 ${l.count}`); }
     const tmp = box(); const added = dataOp(tmp, { op: 'add', entry: { amount: 25.5, merchant: '验收咖啡', date: day } }); const listed = dataOp(tmp, { op: 'list' });
     rec(checks, 'ledger_crud', 'crud', '记账写入与读回一致', added.ok && listed.entries.length === 1 && listed.entries[0].amount === 25.5 && listed.entries[0].category === '餐饮', `读回 ${listed.entries?.length} 笔`);
     const csv = `日期,商户,金额,类型\n${day},验收地铁,3,支出\n${day},验收地铁,3,支出`; const i1 = dataOp(tmp, { op: 'import_csv', csvText: csv }); const i2 = dataOp(tmp, { op: 'import_csv', csvText: csv });
@@ -121,6 +125,21 @@ const mirrorFacts = (d) => { const p = P(d); const root = path.join(d, 'facts');
 const histInfo = (shared, appType) => { const ab = selectPolicyA(shared, { bucket: appType, k: 3 }); const arch = loadEvolutionArchive(path.join(shared, 'evolution_archive.json')); const focus = selectNextFocusWithEFE(arch); return { ab, arch, focus, abRankingUsed: ab.ok && ab.ranking.length > 0, archiveStrategyUsed: arch.entries.length > 0 || arch.strategyHistory.length > 0 }; };
 const meanOf = (h, id) => Math.max(0, Math.min(1, Number((h.ab.ranking ?? []).find((r) => r.id === id)?.mean ?? 0)));
 
+/** 撤销前先验备份快照：非空、合法 JSON、含 config，且其落盘字节的 SHA-256 与栈顶记录的预期值严格一致；任一不满足返回 CORRUPT_BACKUP_SNAPSHOT，不碰当前配置。 */
+function verifyUndoSnapshot(d) {
+  const bad = (detail) => fail('CORRUPT_BACKUP_SNAPSHOT', 500, { detail });
+  const p = P(d); let tmp = null;
+  try {
+    const stack = readStrict(p.stack); if (!Array.isArray(stack) || !stack.length) return null; // 无可撤销：交给 undoDir 返回 NOTHING_TO_UNDO
+    const top = stack[stack.length - 1]; const f = path.join(p.snaps, String(top.file).replace(/[^\w.-]/g, ''));
+    if (!fs.existsSync(f)) return null; // 快照缺失：沿用 undoDir 的 SNAPSHOT_MISSING
+    const raw = fs.readFileSync(f, 'utf8'); if (!raw.trim()) return bad('EMPTY_SNAPSHOT');
+    const snap = JSON.parse(raw); if (!snap || typeof snap.config !== 'object' || snap.config === null) return bad('NO_CONFIG_IN_SNAPSHOT');
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'undo-verify-')); const probe = path.join(tmp, 'c.json'); writeJsonAtomic(probe, snap.config);
+    const actual = fileSha(probe); if (actual !== top.sha256 || (snap.sha256 !== undefined && snap.sha256 !== top.sha256)) return bad(`SHA_MISMATCH expected=${String(top.sha256).slice(0, 12)} actual=${actual.slice(0, 12)}`);
+    return null;
+  } catch (e) { return bad(String(e?.message ?? e).slice(0, 120)); } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
+}
 export function createWishAmplifier({ dataDir, collector = null, rootDir = path.resolve(import.meta.dirname, '..') } = {}) {
   const root = path.join(path.resolve(dataDir ?? '.'), 'wishes'); const hub = createComputeSpaceHub({ rootDir, dataDir });
   const note = (name, r) => { try { collector?.record?.({ source: 'wish_amplifier', kind: 'route', name, status: r?.ok === false ? 'bad' : 'ok', output: { ok: r?.ok ?? null, error: r?.error ?? null } }); } catch (e) { noteFault('wish.collector', e, null); } return r; };
@@ -263,7 +282,7 @@ export function createWishAmplifier({ dataDir, collector = null, rootDir = path.
     return { ok: true, wishes };
   }
   const reviseWish = (wishId, { instruction = '' } = {}) => note('reviseWish', withDir(wishId, (d) => { const r = reviseDir(d, instruction); if (!r.ok) return r; const m = readStrict(P(d).meta); const stale = m.proof?.artifactSha256 !== r.configSha256After; writeJsonAtomic(P(d).meta, { ...m, proofStale: stale }); return { ...r, wishId, proofStale: stale }; }));
-  const undoWish = (wishId) => note('undoWish', withDir(wishId, (d) => { const r = undoDir(d); if (!r.ok) return r; const m = readStrict(P(d).meta); const stale = m.proof?.artifactSha256 !== r.configSha256After; writeJsonAtomic(P(d).meta, { ...m, proofStale: stale }); return { ...r, wishId, proofStale: stale }; }));
+  const undoWish = (wishId) => note('undoWish', withDir(wishId, (d) => { const bad = verifyUndoSnapshot(d); if (bad) return bad; const r = undoDir(d); if (!r.ok) return r; const m = readStrict(P(d).meta); const stale = m.proof?.artifactSha256 !== r.configSha256After; writeJsonAtomic(P(d).meta, { ...m, proofStale: stale }); return { ...r, wishId, proofStale: stale }; }));
   const operateWishData = (wishId, args = {}) => note(`data:${String(args?.op ?? 'list')}`, withDir(wishId, (d) => { const r = dataOp(d, args ?? {}); return r.ok ? { ...r, wishId } : r; }));
   /** 本愿望专属汇报：只读本愿望自己的文件，不引用任何其他任务。 */
   function buildWishReportTxt(wishId) {

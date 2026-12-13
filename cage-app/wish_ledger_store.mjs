@@ -13,15 +13,41 @@ export const fail = (error, status = 400, extra = {}) => ({ ok: false, error, st
 export const today = () => new Date().toISOString().slice(0, 10);
 export const money = (n) => Math.round(n * 100) / 100;
 
-export const defaultConfig = (title) => ({ title, fontSize: 15, chartType: 'bar', overBudgetColor: '#dc2626', theme: 'light', monthlyBudget: 3000, version: 1 });
+export const defaultConfig = (title, template = 'ledger') => ({ title, template, fontSize: 15, chartType: 'bar', overBudgetColor: '#dc2626', theme: 'light', monthlyBudget: 3000, version: 1 });
 export const P = (dir) => ({ cfg: path.join(dir, 'app_config.json'), data: path.join(dir, 'user_data.json'), meta: path.join(dir, 'meta.json'), snaps: path.join(dir, 'snapshots'), stack: path.join(dir, 'snapshots', 'undo_stack.json') });
 /** 严格读取：缺文件或坏 JSON 都抛错（不给空兜底），写入口因此不会把损坏账本覆盖成空结构。 */
 export const readStrict = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { const err = new Error(`CORRUPT_OR_MISSING:${path.basename(f)}`); err.code = 'CORRUPT'; throw err; } };
 const classify = (merchant, rules) => { const m = String(merchant); if (rules[m]) return rules[m]; for (const [name, re] of CATEGORIES) if (re.test(m)) return name; return '其他'; };
 
+/** 自然语言 → 模板：看板/笔记优先，其余沿用记账默认（调用方决定是否落到 ledger）。 */
+export const routeTemplate = (text) => { const t = String(text ?? ''); if (/看板|待办|任务管理|kanban|todo/i.test(t)) return 'kanban'; if (/笔记|知识库|备忘|notes|wiki/i.test(t)) return 'notes'; if (/记账|账本|开销|收支|预算/.test(t)) return 'ledger'; return null; };
+export const emptyData = (tpl) => (tpl === 'kanban' ? { cards: [] } : tpl === 'notes' ? { notes: [] } : { entries: [], categoryRules: {}, importedHashes: [] });
+const COLS = ['todo', 'doing', 'done']; const MAX_ITEMS = 5000; const txt = (v, n) => String(v ?? '').trim().slice(0, n);
+const newId = (k) => `${k}${crypto.randomBytes(5).toString('hex')}`;
+const kanbanView = (ud) => ({ cards: ud.cards, count: ud.cards.length, columns: Object.fromEntries(COLS.map((c) => [c, ud.cards.filter((x) => x.column === c).length])) });
+/** 任务看板：createCard / editCard / moveCard(todo→doing→done) / list；坏数据结构拒绝写入。 */
+function kanbanOp(ud, a, save) {
+  const op = String(a.op ?? 'list'); const find = () => ud.cards.find((c) => c.id === String(a.cardId ?? ''));
+  if (op === 'list') return { ok: true, ...kanbanView(ud) };
+  if (op === 'createCard') { const title = txt(a.title, 80); if (!title) return fail('EMPTY_TITLE'); if (ud.cards.length >= MAX_ITEMS) return fail('TOO_MANY_CARDS'); const card = { id: newId('k'), title, note: txt(a.note, 500), column: 'todo', createdAt: new Date().toISOString() }; ud.cards.push(card); save(); return { ok: true, card, ...kanbanView(ud) }; }
+  if (op === 'editCard') { const c = find(); if (!c) return fail('CARD_NOT_FOUND', 404); if (a.title !== undefined) { const t = txt(a.title, 80); if (!t) return fail('EMPTY_TITLE'); c.title = t; } if (a.note !== undefined) c.note = txt(a.note, 500); save(); return { ok: true, card: c, ...kanbanView(ud) }; }
+  if (op === 'moveCard') { const c = find(); if (!c) return fail('CARD_NOT_FOUND', 404); const to = String(a.to ?? ''); if (!COLS.includes(to)) return fail('INVALID_COLUMN', 400, { supported: COLS }); c.column = to; if (to === 'done') c.doneAt = new Date().toISOString(); else delete c.doneAt; save(); return { ok: true, card: c, ...kanbanView(ud) }; }
+  return fail('UNKNOWN_OP', 400, { supported: ['list', 'createCard', 'editCard', 'moveCard'] });
+}
+/** 个人笔记知识库：createNote / editNote / tagNote / searchNotes(全文，标题+正文+标签) / list。 */
+function notesOp(ud, a, save) {
+  const op = String(a.op ?? 'list'); const find = () => ud.notes.find((n) => n.id === String(a.noteId ?? '')); const view = () => ({ notes: ud.notes, count: ud.notes.length });
+  if (op === 'list') return { ok: true, ...view() };
+  if (op === 'createNote') { const title = txt(a.title, 80); if (!title) return fail('EMPTY_TITLE'); if (ud.notes.length >= MAX_ITEMS) return fail('TOO_MANY_NOTES'); const now = new Date().toISOString(); const note = { id: newId('n'), title, body: txt(a.body, 20000), tags: [], createdAt: now, updatedAt: now }; ud.notes.push(note); save(); return { ok: true, note, ...view() }; }
+  if (op === 'editNote') { const n = find(); if (!n) return fail('NOTE_NOT_FOUND', 404); if (a.title !== undefined) { const t = txt(a.title, 80); if (!t) return fail('EMPTY_TITLE'); n.title = t; } if (a.body !== undefined) n.body = txt(a.body, 20000); n.updatedAt = new Date().toISOString(); save(); return { ok: true, note: n, ...view() }; }
+  if (op === 'tagNote') { const n = find(); if (!n) return fail('NOTE_NOT_FOUND', 404); const tags = (Array.isArray(a.tags) ? a.tags : [a.tag]).map((t) => txt(t, 20)).filter(Boolean); if (!tags.length) return fail('EMPTY_TAG'); n.tags = [...new Set([...n.tags, ...tags])].slice(0, 30); n.updatedAt = new Date().toISOString(); save(); return { ok: true, note: n, ...view() }; }
+  if (op === 'searchNotes') { const q = txt(a.query, 80).toLowerCase(); if (!q) return fail('EMPTY_QUERY'); const hits = ud.notes.filter((n) => [n.title, n.body, ...n.tags].join('\u0000').toLowerCase().includes(q)); return { ok: true, query: q, hits, count: hits.length }; }
+  return fail('UNKNOWN_OP', 400, { supported: ['list', 'createNote', 'editNote', 'tagNote', 'searchNotes'] });
+}
+
 export function initProject(dir, spec) {
   const p = P(dir); fs.mkdirSync(p.snaps, { recursive: true });
-  writeJsonAtomic(p.cfg, defaultConfig(spec.title)); writeJsonAtomic(p.data, { entries: [], categoryRules: {}, importedHashes: [] }); writeJsonAtomic(p.stack, []);
+  const tpl = ['kanban', 'notes'].includes(spec.appType) ? spec.appType : 'ledger'; writeJsonAtomic(p.cfg, defaultConfig(spec.title, tpl)); writeJsonAtomic(p.data, emptyData(tpl)); writeJsonAtomic(p.stack, []);
 }
 
 function makeEntry(src, rules) {
@@ -41,6 +67,9 @@ function summarize(ud, cfg) {
 export function dataOp(dir, a = {}) {
   const p = P(dir); let ud; let cfg;
   try { ud = readStrict(p.data); cfg = readStrict(p.cfg); } catch (e) { return fail('CORRUPT_USER_DATA', 500, { detail: e.message }); }
+  const tpl = cfg.template ?? 'ledger'; const save0 = () => writeJsonAtomic(p.data, ud);
+  if (tpl === 'kanban') return Array.isArray(ud.cards) ? kanbanOp(ud, a, save0) : fail('CORRUPT_USER_DATA', 500);
+  if (tpl === 'notes') return Array.isArray(ud.notes) ? notesOp(ud, a, save0) : fail('CORRUPT_USER_DATA', 500);
   if (!Array.isArray(ud.entries) || !Array.isArray(ud.importedHashes) || typeof ud.categoryRules !== 'object' || !ud.categoryRules) return fail('CORRUPT_USER_DATA', 500);
   const save = () => writeJsonAtomic(p.data, ud); const op = String(a.op ?? 'list');
   if (op === 'list') return { ok: true, ...summarize(ud, cfg) };
