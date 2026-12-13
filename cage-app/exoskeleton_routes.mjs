@@ -54,7 +54,7 @@ import { getGovernorBodyStatus, dispatchFromAnyPoint } from './web_body_dispatch
 import { gatherContext } from './smart_context_engine.mjs';
 import { extractClaimsFromText, verifyClaims } from '../core/truth_grounding_gate.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
-import { compileNaturalIntent, anchorLocalToPurpose, createLongHorizonIntentChain, evaluateLongHorizonStep } from './compute_space_plan.mjs';
+import { compileNaturalIntent, anchorLocalToPurpose, createLongHorizonIntentChain, evaluateLongHorizonStep, evaluateLiveProgressSegment } from './compute_space_plan.mjs';
 import { partitionMessIntoSectors, analyzeSingleSector } from './mess_to_clarity_engine.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
@@ -148,9 +148,16 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
         if (v.op === 'create') { if (!nonEmpty(v.rootGoal)) return bad('ROOT_GOAL_REQUIRED'); fs.mkdirSync(dd, { recursive: true }); return { body: createLongHorizonIntentChain({ dataDir: dd, rootGoal: v.rootGoal, constraints: strs(v.constraints), acceptance: strs(v.acceptance), requiredPoints: strs(v.requiredPoints) }) }; }
         if (v.op === 'step') {
           if (!Number.isInteger(v.stepIndex) || !nonEmpty(v.actionSummary)) return bad('STEP_INDEX_AND_ACTION_SUMMARY_REQUIRED');
-          return { body: await evaluateLongHorizonStep({ dataDir: dd, stepIndex: v.stepIndex, actionSummary: v.actionSummary, touchedPoints: strs(v.touchedPoints), constraintsSatisfied: strs(v.constraintsSatisfied), resolvedGaps: strs(v.resolvedGaps), evidenceByGap: v.evidenceByGap && typeof v.evidenceByGap === 'object' ? v.evidenceByGap : {}, modelId: nonEmpty(v.modelId) ? v.modelId : 'default', tabooPatterns: arrOf(v.tabooPatterns) }) };
+          return { body: await evaluateLongHorizonStep({ dataDir: dd, stepIndex: v.stepIndex, actionSummary: v.actionSummary, touchedPoints: strs(v.touchedPoints), constraintsSatisfied: strs(v.constraintsSatisfied), resolvedGaps: strs(v.resolvedGaps), evidenceByGap: v.evidenceByGap && typeof v.evidenceByGap === 'object' ? v.evidenceByGap : {}, modelId: nonEmpty(v.modelId) ? v.modelId : 'default', tabooPatterns: arrOf(v.tabooPatterns), liveSegment: v.liveSegment && typeof v.liveSegment === 'object' ? v.liveSegment : null }) };
         }
         return bad('OP_MUST_BE_CREATE_OR_STEP');
+      }),
+      ip('progress', (v) => {
+        if (!nonEmpty(v.segmentId)) return bad('SEGMENT_ID_REQUIRED');
+        if (!Array.isArray(v.obligations) || v.obligations.some((o) => !o || typeof o !== 'object' || !nonEmpty(String(o.id ?? '')))) return bad('OBLIGATIONS_REQUIRED');
+        const rootDir = v.rootDir == null ? null : inside(REPO_ROOT, v.rootDir); if (v.rootDir != null && !rootDir) return bad('ROOT_DIR_OUTSIDE_REPO');
+        const { _factSpace, ...body } = evaluateLiveProgressSegment({ segmentId: v.segmentId, rootIntentId: v.rootIntentId ?? null, rootGoal: String(v.rootGoal ?? ''), rootDir, targetNodeId: nonEmpty(v.targetNodeId) ? v.targetNodeId : null, obligations: v.obligations, evidenceById: v.evidenceById && typeof v.evidenceById === 'object' ? v.evidenceById : {}, logs: arrOf(v.logs), candidateAction: v.candidateAction && typeof v.candidateAction === 'object' ? v.candidateAction : {}, downstreamConsumers: arrOf(v.downstreamConsumers), assumptions: arrOf(v.assumptions), claimedDoneIds: Array.isArray(v.claimedDoneIds) ? v.claimedDoneIds : null, humanConfirmed: false, tabooPatterns: arrOf(v.tabooPatterns) });
+        return { body };
       }),
     ];
   };

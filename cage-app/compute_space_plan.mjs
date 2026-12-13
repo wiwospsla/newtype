@@ -18,6 +18,8 @@ import { createDesiredBlueprint, reconcileActualToDesired } from '../core/bluepr
 import { amplifyDownward } from '../core/vsm_channels.mjs';
 import { simulatePathsCounterfactual } from '../core/mental_simulator.mjs';
 import { locateOnFiveD } from '../core/five_d_compass.mjs';
+import { createBloomGate } from '../core/negative_space.mjs';
+import { createFactSpaceApi } from './smart_context_engine.mjs';
 const dig = (v) => { try { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); } catch { return crypto.createHash('sha256').update(String(v)).digest('hex'); } };
 export const ROADMAP = [['L0', '需求地图/预算模型'], ['L1', '最小可玩垂直原型'], ['L2', '垂直切片'], ['L3', '独立完整版'], ['L4', '工业级大作']].map(([level, goal]) => ({ level, goal }));
 // ── 领域依赖图 + 方案求解：预算/团队/期限真实改变推荐阶段、砍范围与优先级；游戏与操作系统用互不同构的真有向图 ──
@@ -704,7 +706,7 @@ const lhHuman = (u, dataDir, root) => {
     return typeof p.hmac === 'string' && p.hmac.length === want.length && crypto.timingSafeEqual(Buffer.from(p.hmac), Buffer.from(want));
   } catch { return false; }
 };
-export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummary, touchedPoints = [], constraintsSatisfied = [], resolvedGaps = [], evidenceByGap = {}, modelId = 'default', nowMs = Date.now(), executor = null, userEvolution = null, skipReanchor = false, declareDone = false, tabooPatterns = [] } = {}) {
+export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummary, touchedPoints = [], constraintsSatisfied = [], resolvedGaps = [], evidenceByGap = {}, modelId = 'default', nowMs = Date.now(), executor = null, userEvolution = null, skipReanchor = false, declareDone = false, tabooPatterns = [], liveSegment = null } = {}) {
   const { file, c } = lhLoad(dataDir ?? '');
   if (!c) return lhTampered();
   const rej = (error, extra = {}) => ({ ok: false, go: false, error, toolCalls: 0, ...extra });
@@ -749,6 +751,12 @@ export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummar
   const left = cur.residual.filter((g) => !gaps.includes(g)); const addedGoal = lhNonEmpty(userEvolution?.addedGoal) ? userEvolution.addedGoal : null;
   const residual = addedGoal ? [...left, addedGoal] : left;
   if (declareDone && residual.length > 0) { writeJsonAtomic(file, c); return rej('DONE_REJECTED_RESIDUAL_OPEN', { status: 'DONE_REJECTED', residual, ...info }); }
+  let live = {}; // Batch 5J：统御官裁决必须先于 executor；非 GO 立即阻断，executor 调用 0 次
+  if (liveSegment && typeof liveSegment === 'object') {
+    const ls = evaluateLiveProgressSegment({ rootIntentId: a.rootIntentDigest, rootGoal: a.originalGoal, ...liveSegment });
+    live = { liveProgress: ls.liveProgress, forecast: ls.forecast, fourSlotAudit: ls.fourSlotAudit, commanderDecision: ls.commanderDecision };
+    if (ls.commanderDecision.action !== 'GO') return { ok: false, go: false, blockedAt: 'LIVE_COMMANDER_DECISION', error: `LIVE_COMMANDER_${ls.commanderDecision.action}: ${ls.commanderDecision.reason}`, toolCalls: 0, ...live };
+  }
   let result = null; let toolCalls = 0;
   if (typeof executor === 'function') {
     toolCalls = 1;
@@ -762,5 +770,81 @@ export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummar
     version = v.version;
   }
   st.lastStepIndex = stepIndex; writeJsonAtomic(file, c);
-  return { ok: true, go: true, toolCalls, result, version, residual, status: declareDone ? 'DONE' : 'CONTINUE', rootIntentDigest: a.rootIntentDigest, ...info };
+  return { ok: true, go: true, toolCalls, result, version, residual, status: declareDone ? 'DONE' : 'CONTINUE', rootIntentDigest: a.rootIntentDigest, ...info, ...live };
+}
+
+// ── Batch 5J：立体进度条 × 后果预测条 × 证据绑定四段论 × 统御官 GO 令牌（版本绑定，上游变更自动失效）──
+const LP_SECRET = crypto.randomBytes(32); const lpSha = (v) => dig(v);
+const lpSign = (payload) => crypto.createHmac('sha256', LP_SECRET).update(JSON.stringify(payload)).digest('hex');
+const lpRel = (id) => String(id ?? '').replace(/^repo:/, '');
+const lpDisk = (root, rel) => { try { return crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'); } catch { return null; } };
+const lpScopeDigest = (root, rels) => lpSha([...new Set(rels)].sort().map((r) => [r, lpDisk(root, r)]));
+const lpWeight = (o) => (Number.isFinite(Number(o?.weight)) && Number(o.weight) > 0 ? Number(o.weight) : 1);
+const lpStructOk = (e) => Boolean(e) && typeof e === 'object' && !Array.isArray(e) && e.ok === true && e.revoked !== true && e.valid !== false && typeof e.proof === 'string' && e.proof.trim().length > 0;
+const lpEvDigest = (obligations, ev) => lpSha(obligations.filter((o) => lpStructOk(ev?.[o.id])).map((o) => [o.id, ev[o.id].proof]).sort());
+const lpScope = (space, nodeId) => { // 目标节点 + 它（传递）依赖的文件：依赖变了才让 GO 失效，无关文件不受影响
+  const snap = space?.current; if (!snap || !nodeId) return null; const rel = lpRel(nodeId); const node = snap.nodes.find((n) => n.id === rel) ?? snap.nodes.find((n) => n.id.endsWith(`/${rel}`));
+  if (!node) return null; const fwd = new Map(); for (const e of snap.edges) { if (e.kind !== 'import') continue; if (!fwd.has(e.from)) fwd.set(e.from, []); fwd.get(e.from).push(e.to); }
+  const seen = new Set([node.nodeId]); const st = [node.nodeId]; while (st.length) for (const y of fwd.get(st.pop()) ?? []) if (!seen.has(y)) { seen.add(y); st.push(y); }
+  return { node, rels: [...seen].map(lpRel), deps: [...seen].filter((x) => x !== node.nodeId) };
+};
+const lpScopeChangedRev = (space, rels, root) => { // 返回依赖范围最近一次变化所在的修订号（历史快照里摘要不一致的最新修订）
+  let last = 0; const hist = space.history ?? []; const dg = (s) => lpSha(rels.map((r) => [r, s.nodes.find((n) => n.id === r)?.digest ?? null]).sort());
+  for (let i = 1; i < hist.length; i++) if (dg(hist[i]) !== dg(hist[i - 1])) last = hist[i].revision; return last;
+};
+export function evaluateLiveProgressSegment({ segmentId, rootIntentId = null, rootGoal = '', rootDir = null, factSpace = null, targetNodeId = null, obligations = [], evidenceById = {}, logs = [], candidateAction = {}, downstreamConsumers = [], assumptions = [], claimedDoneIds = null, humanConfirmed = false, tabooPatterns = [] } = {}) {
+  const consumed = []; const obs = (Array.isArray(obligations) ? obligations : []).filter((o) => o && typeof o === 'object' && o.id != null).map((o) => ({ ...o, id: String(o.id), weight: lpWeight(o) }));
+  const ev = evidenceById && typeof evidenceById === 'object' ? evidenceById : {}; const act = candidateAction && typeof candidateAction === 'object' ? candidateAction : {};
+  // ② 周围动态：真实复用 smart_context_engine 的 openFactSpace / projectNode / refreshFactSpace
+  let space = factSpace; let projection = null; let scope = null; let dyn = { envRevision: null, snapshotDigest: null, upstream: [], downstream: [], lateral: [], changedNodes: [], blindSpots: [], nodes: [] };
+  if (!space && rootDir) { space = createFactSpaceApi({ rootDir }).openFactSpace({ rootDir }); consumed.push('smart_context_engine.openFactSpace'); }
+  if (space?.current && targetNodeId) {
+    const api = createFactSpaceApi({ rootDir: space.rootDir }); projection = api.projectNode(space, targetNodeId); consumed.push('smart_context_engine.projectNode'); scope = lpScope(space, projection.nodeId ?? targetNodeId);
+    if (scope) {
+      const snap = space.current; const prev = space.history.length > 1 ? space.history.at(-2) : null; const nodes = scope.rels.map((rel) => { const n = snap.nodes.find((x) => x.id === rel); const p = prev?.nodes.find((x) => x.id === rel);
+        const state = !n ? 'UNKNOWN' : n.readState === 'VIRTUAL' ? 'UNOBSERVABLE' : p && p.digest !== n.digest ? 'CHANGED' : n.readState === 'UNREAD' ? 'UNKNOWN' : snap.topologyTrusted === false ? 'STALE' : 'VERIFIED'; return { nodeId: `repo:${rel}`, state }; });
+      dyn = { envRevision: snap.revision, snapshotDigest: lpScopeDigest(space.rootDir, scope.rels), upstream: projection.downstream ?? [], downstream: projection.upstream ?? [], lateral: projection.lateral ?? [], changedNodes: nodes.filter((n) => n.state === 'CHANGED').map((n) => n.nodeId), blindSpots: nodes.filter((n) => ['UNKNOWN', 'STALE', 'UNOBSERVABLE'].includes(n.state)), nodes };
+    }
+  }
+  // ① 事实完成度：只认结构化实证；日志不计；依赖变化后比实证更新的才有效；允许倒退
+  const staleAt = scope ? lpScopeChangedRev(space, scope.rels, space.rootDir) : 0;
+  const okEv = (o) => lpStructOk(ev[o.id]) && !(staleAt > 0 && !(typeof ev[o.id].observedRev === 'number' && Number.isFinite(ev[o.id].observedRev) && ev[o.id].observedRev >= staleAt)); // 环境变更后：无有效 observedRev 或 observedRev < 变更修订 一律过期
+  const verified = obs.filter(okEv); const verifiedSet = new Set(verified.map((o) => o.id)); const totalWeight = obs.reduce((a, o) => a + o.weight, 0); const verifiedWeight = verified.reduce((a, o) => a + o.weight, 0);
+  const residual = obs.map((o) => o.id).filter((id) => !verifiedSet.has(id));
+  const liveProgress = { totalCount: obs.length, verifiedCount: verified.length, verifiedIds: [...verifiedSet], totalWeight, verifiedWeight, ratio: totalWeight > 0 ? verifiedWeight / totalWeight : 0, residual, ignoredLogCount: Array.isArray(logs) ? logs.length : 0, label: `${verified.length}/${obs.length}` };
+  // ③ 后果预测：mental_simulator + five_d_compass + negative_space + world_model_bt 真实调用
+  const destructive = act.destructive === true || act.removesLegacy === true; const taboos = [...(Array.isArray(act.tabooPatterns) ? act.tabooPatterns : []), ...(Array.isArray(tabooPatterns) ? tabooPatterns : [])];
+  const summary = String(act.summary ?? act.id ?? ''); const sim = simulatePathsCounterfactual({ candidatePaths: [{ id: String(act.id ?? segmentId ?? 'segment'), steps: [{ action: summary, irreversible: act.irreversible === true }] }], tabooPatterns: taboos }); consumed.push('mental_simulator.simulatePathsCounterfactual');
+  const bloom = createBloomGate(taboos.map(String)); const negHit = summary !== '' && taboos.length > 0 && (bloom.mightContain(summary) || sim.prunedReasons.some((r) => String(r.reason).startsWith('命中负空间禁区'))); consumed.push('negative_space.createBloomGate');
+  const wm = createWorldModel({ legacyConsumersAlive: (downstreamConsumers?.length ?? 0) + (projection?.upstream?.length ?? 0) > 0 }).defineRule(summary || 'act', { pre: destructive ? { legacyConsumersAlive: false } : {}, effect: { done: true } }); const wmPred = wm.predict(summary || 'act'); consumed.push('world_model_bt.createWorldModel');
+  const compass = locateOnFiveD({ eventText: summary || String(rootGoal ?? ''), knownFacts: verified.map((o) => String(ev[o.id].proof).slice(0, 80)), missingSlots: residual.map((id) => ({ name: id })), negativeHints: taboos.map(String), availableTools: [] }); consumed.push('five_d_compass.locateOnFiveD');
+  const consumers = [...new Set([...(Array.isArray(downstreamConsumers) ? downstreamConsumers : []).map((c) => String(c?.id ?? c?.target ?? c)), ...(destructive ? (projection?.upstream ?? []) : [])])];
+  const secondOrder = destructive && (consumers.length > 0 || wmPred.ok === false) ? consumers.map((t) => ({ target: t, impact: `仍依赖被${act.removesLegacy ? '移除的旧协议' : '破坏的接口'}，将随之失效`, severity: 'HIGH' })) : [];
+  const alternatives = (Array.isArray(act.alternatives) ? act.alternatives : []).map((a) => (typeof a === 'string' ? { id: a } : a)).filter((a) => a && typeof a === 'object');
+  const irreversible = act.irreversible === true || act.removesLegacy === true || sim.prunedReasons.some((r) => r.verdict === 'PRUNED_TABOO_OR_IRREVERSIBLE' && !String(r.reason).startsWith('命中负空间禁区'));
+  const forecast = { firstOrder: [{ claim: summary || '(未给出候选动作)', kind: 'inferred', basis: sim.verdict }, { claim: `已验证 ${liveProgress.label}`, kind: 'fact' }], secondOrder, irreversible, irreversibleReason: irreversible ? (act.removesLegacy ? '删除旧协议/不可回滚' : '候选动作被判定为不可逆') : null, alternatives, negativeSpaceHit: negHit, simulatorVerdict: sim.verdict, worldModelPredictOk: wmPred.ok, compass: compass.ok ? { quadrant: compass.quadrant, vector: compass.vector } : null, note: '高完成度不抵消二阶灾难或不可逆风险' };
+  // ④ 证据绑定四段论：explicitlyNotDone 严格等于 residual
+  const claimed = Array.isArray(claimedDoneIds) ? claimedDoneIds.map(String) : null; const hidden = claimed ? claimed.filter((id) => residual.includes(id)) : [];
+  const fourSlotAudit = { explicitCommitments: obs.map((o) => o.id), omittedPremises: [...(Array.isArray(assumptions) ? assumptions : []).map((a) => ({ kind: 'assumption', text: String(a?.text ?? a) })), ...dyn.blindSpots.map((b) => ({ kind: 'blind_spot', nodeId: b.nodeId, state: b.state }))], secondOrderConsequences: secondOrder, explicitlyNotDone: [...residual], auditIntegrityOk: hidden.length === 0, closureRejected: hidden.length > 0, hiddenUnfinished: hidden };
+  // ⑤ 统御官裁决 + 版本绑定 goToken
+  let action = 'GO'; let reason = '审计通过，放行';
+  if (!fourSlotAudit.auditIntegrityOk) { action = 'BLOCKED'; reason = '宣称完成与真实 residual 冲突'; } else if (negHit) { action = 'BLOCKED'; reason = '命中负空间禁区'; }
+  else if (secondOrder.some((s) => s.severity === 'HIGH')) { action = alternatives.length ? 'REPLAN' : 'BLOCKED'; reason = alternatives.length ? '二阶高危破坏，改走替代路径' : '二阶高危破坏且无替代路径'; }
+  else if (irreversible && humanConfirmed !== true) { action = 'PAUSE_NEED_HUMAN'; reason = '不可逆动作需真人确认'; }
+  let goToken = null; if (action === 'GO') { const payload = { segmentId: segmentId ?? null, rootIntentId, obligationsDigest: lpSha(obs.map((o) => [o.id, o.weight])), envRevision: dyn.envRevision, snapshotDigest: dyn.snapshotDigest, evidenceDigest: lpEvDigest(obs, ev), targetNodeId: scope ? scope.node.nodeId : null, scopeRels: scope?.rels ?? [], rootDir: space?.rootDir ?? null }; goToken = { payload, sig: lpSign(payload) }; }
+  return { ok: true, segmentId: segmentId ?? null, rootIntentId, liveProgress, surroundingDynamics: dyn, forecast, fourSlotAudit, commanderDecision: { action, reason, goToken }, consumedCoreOutputs: consumed, ...(space && !factSpace ? { _factSpace: space } : {}) };
+}
+export async function executeWithLiveGoToken({ goToken, factSpace = null, currentEvidenceById = {}, obligations = [], executor = null } = {}) {
+  const rej = (error, extra = {}) => ({ ok: false, error, toolCalls: 0, ...extra }); const p = goToken?.payload;
+  if (!p || typeof goToken.sig !== 'string' || goToken.sig.length !== 64 || !crypto.timingSafeEqual(Buffer.from(goToken.sig), Buffer.from(lpSign(p)))) return rej('INVALID_GO_TOKEN');
+  const obs = (Array.isArray(obligations) ? obligations : []).filter((o) => o && o.id != null).map((o) => ({ id: String(o.id), weight: lpWeight(o) }));
+  if (lpSha(obs.map((o) => [o.id, o.weight])) !== p.obligationsDigest) return rej('STALE_GO_TOKEN_OBLIGATIONS_CHANGED');
+  if (lpEvDigest(obs, currentEvidenceById) !== p.evidenceDigest) return rej('STALE_GO_TOKEN_ENV_CHANGED', { reason: 'EVIDENCE_DIGEST_CHANGED' });
+  if (factSpace?.current) {
+    const r = createFactSpaceApi({ rootDir: factSpace.rootDir }).refreshFactSpace(factSpace); if (!r.ok) return rej('FACT_SPACE_REFRESH_FAILED');
+    const hit = (r.changedNodes ?? []).filter((n) => (p.scopeRels ?? []).includes(lpRel(n))); const now = lpScopeDigest(factSpace.rootDir, p.scopeRels ?? []);
+    if (hit.length > 0 || now !== p.snapshotDigest) return rej('STALE_GO_TOKEN_ENV_CHANGED', { reason: 'UPSTREAM_CHANGED', changedNodes: hit });
+  }
+  if (typeof executor !== 'function') return rej('EXECUTOR_REQUIRED');
+  try { return { ok: true, toolCalls: 1, result: await executor() }; } catch (e) { return { ok: false, error: 'EXECUTOR_FAILED', message: String(e?.message ?? e), toolCalls: 1 }; }
 }
