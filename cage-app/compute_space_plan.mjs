@@ -10,6 +10,8 @@ import { signEvidence, verifyEvidence } from '../core/verified_seal.mjs';
 import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
+import { createWorldModel, executeShapeExtension } from '../core/world_model_bt.mjs';
 const dig = (v) => { try { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); } catch { return crypto.createHash('sha256').update(String(v)).digest('hex'); } };
 export const ROADMAP = [['L0', '需求地图/预算模型'], ['L1', '最小可玩垂直原型'], ['L2', '垂直切片'], ['L3', '独立完整版'], ['L4', '工业级大作']].map(([level, goal]) => ({ level, goal }));
 // ── 领域依赖图 + 方案求解：预算/团队/期限真实改变推荐阶段、砍范围与优先级；游戏与操作系统用互不同构的真有向图 ──
@@ -212,4 +214,46 @@ export function createConvergedRuntime({ dataDir: baseDir, staleLockMs = 60000, 
     return { ok: action !== null, action, task: String(t).slice(0, 200), basis: best ? `exp_active:${best[0]}` : 'default_safe', reflectionReason: hit ? `经验 ${hit.id} 已撤回（${hit.retractReason}），不再加权 ${parse(hit).action}，改走 ${action}` : null };
   };
   return { dispatchEffectWithVerdict, recordExperienceBelief, retractExperienceAndReflect, chooseNextActionWithReflection };
+}
+
+/** Batch 5C 形状延伸闭环（连续多轮）：主体思维 → 形状导出(可选变换) → 活行为树执行 → 世界对账反馈 → 回灌主体 → 下一轮。
+ *  传入 shape 键（含 null）即断开形状传递：不回退到 exportThoughtShape，executeShapeExtension 必返 INVALID_THOUGHT_SHAPE。
+ *  每轮完整传递 goal / actualObserver / transform / handlers / worldModel；每轮 execution.ok 为假即停并穿透错误；rounds[] 记录全轨迹。
+ *  归因不唯一（ambiguousCause）或无法归因的偏差：停止并写明 stopReason，绝不替主体猜一个前提撤回。 */
+export function runShapeExtensionLoop(args = {}) {
+  const { mind = createLogicalMind(), worldModel = createWorldModel(), handlers = {}, actualObserver = null, transform = null } = args;
+  const maxRounds = args.maxRounds ?? 2;
+  if (!Number.isInteger(maxRounds) || maxRounds < 1) return { ok: false, error: 'INVALID_MAX_ROUNDS', stage: 'args', rounds: [] };
+  const goal = args.goal ?? mind.W?.goal ?? null;
+  let shape = Object.hasOwn(args, 'shape') ? args.shape : exportThoughtShape(mind, { goal });
+  const rounds = [];
+  let first = null;
+  let stopReason = 'MAX_ROUNDS_REACHED';
+  const view = (extra) => ({
+    shape: first, execution: rounds[0]?.execution ?? null, feedbackResult: rounds[0]?.feedbackResult ?? null,
+    nextExecution: rounds[1]?.execution ?? null, rounds, goal, ...extra,
+  });
+  for (let round = 1; round <= maxRounds; round++) {
+    if (transform) {
+      const t = transformThoughtShape(shape, transform);
+      if (!t.ok) return view({ ok: false, error: t.error, stage: 'transform', failedRound: round });
+      shape = t.shape;
+    }
+    if (round === 1) first = shape;
+    const execution = executeShapeExtension(shape, { worldModel, handlers, actualObserver });
+    const rec = { round, goal, shapeDigest: shape?.shapeDigest ?? null, execution, feedbackResult: null };
+    rounds.push(rec);
+    if (!execution.ok) {
+      return view({ ok: false, error: execution.error ?? execution.reason ?? 'EXECUTION_FAILED', stage: 'execute', failedRound: round });
+    }
+    const fb = execution.feedback;
+    if (!fb || fb.match !== false) { stopReason = fb ? 'PREDICTION_MATCHED' : 'NO_FEEDBACK'; break; }
+    if (fb.contradictedPremiseId === null && fb.ambiguousCause !== true) { stopReason = 'UNATTRIBUTED_MISMATCH'; break; }
+    const feedbackResult = ingestWorldFeedback(mind, { ...fb, goal });
+    rec.feedbackResult = feedbackResult;
+    if (!feedbackResult.ok) return view({ ok: false, error: feedbackResult.error, stage: 'ingest', failedRound: round });
+    if (!feedbackResult.revised) { stopReason = feedbackResult.reason ?? 'NOT_REVISED'; break; }
+    shape = feedbackResult.nextShape;
+  }
+  return view({ ok: true, stopReason, converged: stopReason === 'PREDICTION_MATCHED' });
 }

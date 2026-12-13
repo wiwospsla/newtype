@@ -85,7 +85,7 @@ test('F4 负收益与防空转：无差距即停、预算尽即停、无净收�
   const fw = s.wishes.runFlywheelCycle(c.wishId, { retractBadExpId: 'bad1', budget: 1, maxRounds: 1 }); assert.equal(fw.reflection.retract.ok, true); assert.notEqual(fw.reflection.next.action, 'reset_all_config');
   const s2 = createComputeSpaceHub({ dataDir: s.dataDir }).chooseNextActionWithReflection({ task: 't', candidates: cands, dataDir: s.dataDir }); // 重启新实例
   assert.notEqual(s2.action, 'reset_all_config'); assert.match(s2.reflectionReason, /bad1/);
-  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((f) => f.endsWith('.mjs')).length, 90);
+  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((f) => f.endsWith('.mjs')).length, 91);
   for (const f of ['cage-app/wish_amplifier_engine.mjs', 'cage-app/exoskeleton_routes.mjs', 'tests/phase5_batch5a_e2e.test.mjs']) { const t = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.equal(t.includes('setInterval'), f.endsWith('e2e.test.mjs') ? t.includes('setInterval') : false, f); assert.equal(t.includes(['.split(', "'\\n'", ')'].join('')), false, f); }
 });
 

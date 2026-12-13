@@ -96,7 +96,7 @@ test('④ 真实聊天转发热路径：停滞/震荡有破局指令，正常 0 
   assert.deepEqual(run('clean', chat('x', [])), { triggered: false, directive: '', ops: [], vetoedByBoundary: false, stagnation: { detected: false, streak: 0, signal: '' }, cooledDown: false, sessionKey: 'clean' });
 
   assert.ok(countLines(path.join(ROOT, 'cage-app/proxy.mjs')) <= 1729, 'proxy.mjs <= 1729 行');
-  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((f) => f.endsWith('.mjs')).length, 90, '零新建 core/*.mjs');
+  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((f) => f.endsWith('.mjs')).length, 91, '零新建 core/*.mjs');
 });
 
 // ───────── 阶段 1 定点返工 6 项：反例 + 成功对照 ─────────

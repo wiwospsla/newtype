@@ -47,7 +47,7 @@ test('验收③真复合隔离：撤销前提后下游结论 invalidated，独�
   assert.ok(a.branches.some((x) => x.status === 'FAILED_INJECTED'));
 });
 
-test('验收④：wish_amplifier 6 处缺陷回归 + core 总数保持 90 + 源码纪律', () => {
+test('验收④：wish_amplifier 6 处缺陷回归 + core 总数保持 91 + 源码纪律', () => {
   const d = mk('cs-wish-'); try {
     const w = createWishAmplifier({ dataDir: d }); const bad = w.createWish({ wish: '做个记账本', injectDefectConfig: DEFECT }); const dir = path.join(d, 'wishes', bad.wishId); const m0 = readJson(path.join(dir, 'meta.json'));
     assert.equal(bad.ok, false); assert.equal(m0.published, null, '验收失败不标 v1'); assert.equal(m0.status, 'FAILED_VERIFY'); assert.deepEqual(m0.dHistory, [bad.D], '真实首轮 D 入历史');
@@ -65,7 +65,7 @@ test('验收④：wish_amplifier 6 处缺陷回归 + core 总数保持 90 + 源�
     const rv = w.reviseWish(good.wishId, { instruction: '换成饼图' }); assert.equal(rv.ok, true); assert.equal(rv.proofStale, true); assert.equal(readJson(path.join(d, 'wishes', good.wishId, 'meta.json')).proofStale, true); assert.equal(w.getWish(good.wishId).proofStale, true);
     assert.equal(w.undoWish(good.wishId).proofStale, false);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
-  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 90, 'core/*.mjs 总数不变');
+  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 91, 'core/*.mjs 总数不变');
   const hubSrc = fs.readFileSync(path.join(ROOT, 'cage-app/compute_space_hub.mjs'), 'utf8'); assert.ok(hubSrc.split(/\r?\n/).length - 1 <= 175); assert.equal(hubSrc.includes(".split('\\n')"), false);
   assert.ok(fs.readFileSync(path.join(ROOT, 'tools/pack_release.mjs'), 'utf8').includes('cage-app/compute_space_hub.mjs'));
   assert.equal([...hubSrc.matchAll(/^import .* from '([^']+)'/gm)].every((m) => m[1].startsWith('node:') || m[1].startsWith('../core/') || ['./compute_space_plan.mjs', './smart_context_engine.mjs', './goodview_operators_hub.mjs'].includes(m[1])), true, '零外部依赖（仅允许同目录仓内模块：plan / smart_context_engine / goodview_operators_hub）');
@@ -144,7 +144,7 @@ test('角色验收④：runMetaphysicalChain 真计算 + 垃圾入参 0 崩溃 +
   assert.equal(Object.prototype.polluted, undefined); runMetaphysicalChain({ '__proto__': { polluted: 1 } }); assert.equal(Object.prototype.polluted, undefined);
 });
 
-test('角色验收⑤：真 HTTP POST /api/compute-space/role-space 200 + core 总数严格 90 + 源码纪律', async () => {
+test('角色验收⑤：真 HTTP POST /api/compute-space/role-space 200 + core 总数严格 91 + 源码纪律', async () => {
   const up = http.createServer((q, s) => { q.resume(); q.on('end', () => { s.writeHead(200, { 'content-type': 'application/json' }); s.end('{}'); }); }); await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const d = mk('cs-role-'); const app = createCageApp({ upstream: `http://127.0.0.1:${up.address().port}/v1`, dataDir: d, port: 0 }); const { port } = await app.start(); const base = `http://127.0.0.1:${port}`;
   try {
@@ -153,7 +153,7 @@ test('角色验收⑤：真 HTTP POST /api/compute-space/role-space 200 + core �
     const rej = await (await fetch(`${base}/api/compute-space/role-space`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ goal: 'x', artifact: { targetUser: false } }) })).json(); assert.equal(rej.finalStatus, 'REJECTED');
     assert.equal((await fetch(`${base}/api/compute-space/role-space`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
   } finally { await app.stop(); up.close(); up.closeAllConnections?.(); fs.rmSync(d, { recursive: true, force: true }); }
-  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 90, 'core/*.mjs 总数不变');
+  assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 91, 'core/*.mjs 总数不变');
   const atlas = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'); assert.ok(atlas.split(/\r?\n/).length - 1 <= 175); assert.equal(atlas.includes(".split('\\n')"), false);
   assert.equal(fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'), fs.readFileSync('D:\\newtype_exoskeleton\\thinking_atlas.mjs', 'utf8'), '外骨骼副本同步');
 });

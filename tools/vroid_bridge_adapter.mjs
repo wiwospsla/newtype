@@ -87,7 +87,7 @@ const H = {
   attach: () => { const created = ensure(); return { attached: true, created, state: state() }; },
   detach: () => ({ released: true, externalSoftwareTouched: false }),
   snapshot: () => { ensure(); const id = `v-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`; const dir = path.join(VERSIONS, id); fs.mkdirSync(dir, { recursive: true });
-    const vb = fs.readFileSync(FILE); const mb = fs.readFileSync(MANIFEST); fs.writeFileSync(path.join(dir, 'model.vrm'), vb); fs.writeFileSync(path.join(dir, 'manifest.json'), mb);
+    const vb = fs.readFileSync(FILE); const mb = fs.readFileSync(MANIFEST); fs.writeFileSync(path.join(dir, 'model.vrm'), vb); writeJsonAtomic(path.join(dir, 'manifest.json'), JSON.parse(mb.toString('utf8')));
     const copy = fs.readFileSync(path.join(dir, 'model.vrm')); if (sha(copy) !== sha(vb)) throw new Error('SNAPSHOT_COPY_MISMATCH');
     return { captured: { versionId: id, versionDir: dir, file: FILE, vrmSha256: sha(vb), manifestSha256: sha(mb), bytes: vb.length } }; },
   rollback: (snap) => { const c = snap?.payload; if (!c?.versionDir || !c.vrmSha256) throw new Error('BAD_SNAPSHOT'); const vb = fs.readFileSync(path.join(c.versionDir, 'model.vrm')); const mb = fs.readFileSync(path.join(c.versionDir, 'manifest.json'));
