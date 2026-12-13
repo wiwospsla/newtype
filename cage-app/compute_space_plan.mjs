@@ -10,7 +10,8 @@ import { signEvidence, verifyEvidence } from '../core/verified_seal.mjs';
 import { writeJsonAtomic, noteFault } from '../core/safe_io.mjs';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
+import { inferImplicature } from '../core/commonsense_frame.mjs';
+import { represent, distinguish, createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
 import { createWorldModel, executeShapeExtension } from '../core/world_model_bt.mjs';
 import { negativeSpaceInvert } from '../core/goodview_ops_algebra.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
@@ -295,6 +296,8 @@ const layPoints = (pts) => ['X', 'Y', 'Z'].flatMap((ax) => (Array.isArray(pts?.[
 export function runNeuralIntentGovernance(o = {}) {
   const { callerLevel = 'L4', directL1ToolCall = false, goal = '', utterance = '', intentPoints = {}, userInput = null, requiredBoundaryPoints = null, candidateAction = null, executor = null, verifier = null, expectedEntities = null, capabilityScope = [], taboos = [] } = o ?? {};
   if (callerLevel === 'L5' && directL1ToolCall === true) return blocked('L5_VIOLATION', 'L5_CANNOT_CALL_L1_DIRECTLY');
+  const gateConflicts = intentConflicts(o?.intent, [userInput, utterance, goal]); // Batch 5F 意图门：矛盾硬约束先于一切，executor 一次都不调
+  if (gateConflicts.length) return blocked('L4_INTENT_CONFLICT', 'CONTRADICTORY_HARD_CONSTRAINTS', { conflicts: gateConflicts });
   const P = [...new Set(layPoints(normalizeIntentPoints(intentPoints, userInput)))];
   const B = [...new Set([...STANDARD_BOUNDARY, ...(Array.isArray(requiredBoundaryPoints) ? requiredBoundaryPoints.map(String) : [])])]; // 标准 X/Y/Z 基线不可缩减，调用方只能扩严
   const inv = negativeSpaceInvert({ universe: B, present: P, top: B.length });
@@ -475,4 +478,133 @@ export function takeoverScan({ rootDir, constraints = [], text = '', hasFailing 
   const residual = [...found.map((d) => `DEVIATION:${d.kind} ${d.file}:${d.line}`), ...(evidenceStatus === 'INSUFFICIENT_EVIDENCE' ? [`INSUFFICIENT_EVIDENCE:${String(rootDir)}`] : []), ...(evidenceStatus === 'PARTIAL' ? [`PARTIAL_EVIDENCE:${String(rootDir)} readErrors=${readErrors}`] : [])];
   const recoveryPlan = found.map((d) => ({ priority: d.priority, file: d.file, line: d.line, action: d.action, verify: d.verify, rollback: `改前备份 ${d.file}，验真失败则还原该备份` })).sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.file.localeCompare(b.file) || a.line - b.line);
   return { evidenceStatus, fileCount: files.length, inferredIntent, deviations, residual, recoveryPlan };
+}
+
+// ── Batch 5F：一句话意图编译器 compileNaturalIntent × 局部反连大目的 anchorLocalToPurpose（共用 STANDARD_BOUNDARY，零新依赖） ──
+const SLOT_RULES = [ // [槽位, 原文命中正则]：explicit 只认原文真实子串
+  ['X:object', /记账软件|账本|软件|工具|应用|系统|网站|小程序|app/i], ['X:role', /管理员|家人|团队|同事|客户|我自己|老人|学生/], ['X:scene', /本地|离线|手机|电脑|网页|云端|线上/],
+  ['Y:motive', /(?:因为|为了)[^，。,；;]*/], ['Y:goal', /(?:帮我|我想|我要|想要)?(?:做|写|开发|实现|搭)[^，。,；;]*/], ['Y:task', /记账|统计|同步|导出|备份|查询|提醒/],
+  ['Y:evidence', /证据|回执|日志|截图/], ['Z:premise', /(?:前提|假设|已有)[^，。,；;]*/], ['Z:boundary', /[^，。,；;]*(?:不能|不许|不准|严禁|禁止|必须|零依赖)[^，。,；;]*/],
+  ['Z:exception', /断电|崩溃|失败|异常|报错/], ['Z:acceptance', /验收[^，。,；;]*|通过测试|能跑通/],
+];
+const SLOT_RISK = Object.freeze({ 'Z:premise': 9, 'Z:exception': 8, 'Z:acceptance': 7, 'Z:boundary': 6, 'Y:goal': 5, 'X:object': 4, 'X:scene': 3, 'X:role': 2 });
+const PLAIN_ASK = { 'Z:premise': '换设备后以前的账还要能找回来吗？', 'Z:exception': '不小心删错一笔，需要能撤销恢复吗？', 'Z:acceptance': '没有网络时也要能正常记账吗？', 'Z:boundary': '有什么绝对不能碰的底线吗？', 'Y:goal': '你最想先解决的是哪一件事？', 'X:object': '你想做出来的是个什么东西？', 'X:scene': '主要在哪里用，手机还是电脑？', 'X:role': '主要是谁在用？', 'Y:motive': '为什么现在要做这件事？', 'Y:task': '最常做的一个操作是什么？', 'Y:evidence': '做完以后怎样算你亲眼确认过？' };
+const DEFAULT_CONFLICTS = [
+  [/完全离线|严禁联网|纯本地不联网|不能联网|禁止联网|不联网/, /实时云|云端(?:多人)?同步|自动上传云|云同步/, '完全不联网 与 云端同步 无法同时做到'],
+  [/只读|不改文件|不修改文件|不许改文件/, /删除重写|重写文件|覆盖文件|删除文件/, '只读不改文件 与 删除重写文件 无法同时做到'],
+  [/零依赖|不装第三方|不用第三方/, /安装第三方|npm install|pip install|引入第三方/, '零依赖 与 安装第三方包 无法同时做到'],
+];
+const toRe = (x) => (x instanceof RegExp ? x : new RegExp(String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+/** 用逻辑内核 distinguish 判定：两条硬约束一正一反同键即互斥；文本均命中才进入判定。 */
+function detectConflicts(text, extra = []) {
+  const t = String(text ?? ''); const out = [];
+  [...DEFAULT_CONFLICTS, ...(Array.isArray(extra) ? extra.map((p) => (Array.isArray(p) ? p : [p?.a, p?.b, p?.reason])) : [])].forEach(([ra, rb, reason], i) => {
+    if (!ra || !rb) return; const ma = toRe(ra).exec(t); const mb = toRe(rb).exec(t); if (!ma || !mb) return;
+    const M = createLogicalMind(); represent(M, { id: 'a', predicate: `capability:${i}`, isBaseEvidence: true }); represent(M, { id: 'b', predicate: `¬capability:${i}`, isBaseEvidence: true });
+    if (distinguish(M, 'a', 'b').incompatible) out.push({ a: ma[0], b: mb[0], reason: String(reason ?? `${ma[0]} 与 ${mb[0]} 互斥`) });
+  });
+  return out;
+}
+/** 意图门：结构化 intent.status===CONFLICT 或任一文本含互斥硬约束 → 返回冲突清单（空数组=放行）。 */
+function intentConflicts(intent, texts) {
+  if (intent && typeof intent === 'object' && intent.status === 'CONFLICT') return Array.isArray(intent.conflicts) && intent.conflicts.length ? intent.conflicts : [{ a: '?', b: '?', reason: 'INTENT_MARKED_CONFLICT' }];
+  return texts.filter((x) => typeof x === 'string' && x.trim()).flatMap((x) => detectConflicts(x));
+}
+export function compileNaturalIntent(sentence, opts = {}) {
+  const s = String(sentence ?? '').trim(); const o = opts && typeof opts === 'object' ? opts : {};
+  if (!s) return { ok: false, status: 'CLARIFY', sentence: '', error: 'EMPTY_SENTENCE', slots: [], holes: [], conflicts: [], questions: ['你想做什么？先用一句话说说看。'] };
+  const hit = Object.fromEntries(SLOT_RULES.map(([k, re]) => [k, re.exec(s)?.[0]?.trim() || null]));
+  let common = null; try { common = inferImplicature({ utterance: s }); } catch { common = null; }
+  const cn = Array.isArray(common?.claims) ? common.claims.length : Array.isArray(common) ? common.length : 0;
+  const infer = {}; // 只给有依据的推断；依据写明，且永远 hard:false
+  if (hit['X:object'] && !hit['X:role']) infer['X:role'] = ['个人自己使用', '句子未提到其他使用者，按单人使用推断（待确认）'];
+  if (hit['Z:boundary'] && /丢|坏|错|没了/.test(hit['Z:boundary'])) { infer['Z:exception'] = ['写盘中断或断电时已存数据不能损坏', `边界「${hit['Z:boundary']}」隐含容错要求（commonsense_frame 线索 ${cn} 条）`]; infer['Z:acceptance'] = ['重启后数据仍能读回', `边界「${hit['Z:boundary']}」隐含重启不丢`]; }
+  const slots = STANDARD_BOUNDARY.map((key) => {
+    const axis = key[0];
+    if (hit[key]) return { key, axis, value: hit[key], source: 'explicit', evidence: [hit[key]], confidence: 1, hard: key === 'Z:boundary' };
+    if (infer[key]) return { key, axis, value: infer[key][0], source: 'inferred', evidence: [infer[key][1]], confidence: 0.5, hard: false };
+    return { key, axis, value: null, source: 'unknown', evidence: [], confidence: 0, hard: false };
+  });
+  const confirmed = new Set(Array.isArray(o.confirmed) ? o.confirmed.map(String) : []);
+  const baseline = [...new Set([...STANDARD_BOUNDARY, ...(Array.isArray(o.requiredBoundaryPoints) ? o.requiredBoundaryPoints.map(String) : [])])];
+  const present = baseline.filter((k) => slots.some((x) => x.key === k && x.source === 'explicit') || confirmed.has(k));
+  const weights = Object.fromEntries(baseline.map((k) => [k, SLOT_RISK[k] ?? 1]));
+  const inv = negativeSpaceInvert({ universe: baseline, present, weights, top: baseline.length });
+  const pset = new Set(present); const diff = baseline.filter((k) => !pset.has(k));
+  if (!inv.ok || diff.length !== inv.absent.length) return { ok: false, status: 'CLARIFY', sentence: s, error: inv.error ?? 'HOLE_COMPUTE_MISMATCH', slots, holes: diff, conflicts: [], questions: [] };
+  const holes = inv.absent; const conflicts = detectConflicts(s, o.conflictPairs);
+  const asks = holes.map((k) => PLAIN_ASK[k]).filter(Boolean);
+  const questions = (conflicts.length ? [`你同时提了「${conflicts[0].a}」和「${conflicts[0].b}」，这两件事没法都做到，哪个更重要？`, ...asks] : asks).slice(0, 3);
+  const digest = dig(s); const status = conflicts.length ? 'CONFLICT' : holes.length ? 'CLARIFY' : 'READY';
+  return { ok: true, status, sentence: s, rootIntent: { id: `intent:${digest.slice(0, 12)}`, digest, summary: s.slice(0, 120), hardConstraints: slots.filter((x) => x.hard).map((x) => x.value), version: 1 }, slots, baseline, present, holes, conflicts, questions };
+}
+
+// ── Batch 5F-B：任意局部 → 全路径向上溯源 → 双向影响 → 目的门 → Residual 真实重算 → 原子回填 ──
+const IMPORT_RE = /(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g; const FN_RE = /^\s*(?:export\s+)?(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/gm;
+/** 无 graph 时从 rootDir 真实代码建边：被引文件→引用方，函数→所在文件，仅「入口/锚点」文件(index/main/app/entry 或 rootAnchors 显式声明且无人引用)→根目的；孤立文件不连根。边方向 = 「服务于」。 */
+const ENTRY_RE = /^(?:index|main|app|entry)$/i;
+function buildEdgesFromRoot(rootDir, rootId, rootAnchors = []) {
+  const d = discoverProjectFiles(rootDir); const rels = new Set(d.files.filter((f) => CODE_EXT.has(path.extname(f.rel))).map((f) => f.rel)); const edges = []; const imported = new Set();
+  for (const f of d.files.filter((x) => rels.has(x.rel))) {
+    let t = ''; try { t = fs.readFileSync(f.abs, 'utf8'); } catch { continue; }
+    for (const m of t.matchAll(IMPORT_RE)) { const to = path.posix.normalize(path.posix.join(path.posix.dirname(f.rel), m[1])); if (rels.has(to)) { edges.push([to, f.rel]); imported.add(to); } }
+    for (const m of t.matchAll(FN_RE)) edges.push([m[1], f.rel]);
+  }
+  const anchors = new Set(rootAnchors.map(String));
+  for (const r of rels) if (anchors.has(r) || (!imported.has(r) && ENTRY_RE.test(path.basename(r, path.extname(r))))) edges.push([r, rootId]);
+  return edges;
+}
+const normEdges = (g) => (Array.isArray(g?.edges) ? g.edges : []).map((e) => (Array.isArray(e) ? [String(e[0]), String(e[1])] : [String(e?.from), String(e?.to)])).filter(([a, b]) => a && b && a !== 'undefined' && b !== 'undefined');
+const STATE_FILE = 'purpose_anchor_state.json';
+const anchorOut = (status, extra) => ({ ok: status === 'PASS', status, paths: [], upstream: [], downstream: [], inheritedConstraints: [], checks: [], evidence: [], residualBefore: [], residualAfter: [], invalidated: [], committedVersion: null, rejectedResolves: [], ...extra });
+export function anchorLocalToPurpose({ rootDir, dataDir, localTarget, rootIntent, change = {}, graph, verifier, rootAnchors = [], persist = true } = {}) {
+  const target = String(localTarget ?? '').trim(); const ri = rootIntent && typeof rootIntent === 'object' ? rootIntent : null;
+  if (!target || !ri) return anchorOut('UNANCHORED', { localTarget: target, humanSummary: '❌ 缺少起点或大目的，无法反连' });
+  const digest = String(ri.digest ?? dig(ri.summary ?? ri.id ?? '')); const rootId = String(ri.id ?? `intent:${digest.slice(0, 12)}`);
+  const edges = Array.isArray(graph?.edges) ? normEdges(graph) : rootDir ? buildEdgesFromRoot(rootDir, rootId, Array.isArray(rootAnchors) ? rootAnchors : []) : [];
+  const up = new Map(); const down = new Map(); // 同一份边表一次性建正反向索引
+  for (const [a, b] of edges) { (up.get(a) ?? up.set(a, []).get(a)).push(b); (down.get(b) ?? down.set(b, []).get(b)).push(a); }
+  const paths = []; const walk = (n, trail) => { if (paths.length >= 50) return; if (n === rootId) { paths.push([...trail]); return; } for (const p of up.get(n) ?? []) if (!trail.includes(p)) walk(p, [...trail, p]); };
+  if (target !== rootId) walk(target, [target]);
+  const reach = (start, idx) => { const seen = new Set(); const st = [start]; while (st.length) for (const n of idx.get(st.pop()) ?? []) if (!seen.has(n)) { seen.add(n); st.push(n); } return [...seen]; };
+  const upstream = reach(target, up); const downstream = reach(target, down);
+  if (!paths.length) return anchorOut('UNANCHORED', { localTarget: target, upstream, downstream, humanSummary: `❌ 「${target}」连不到大目的，不能确认这次改动是为了目的服务，已拒绝` });
+  const onPath = new Set(paths.flat());
+  const inherited = [...new Set([...(Array.isArray(ri.hardConstraints) ? ri.hardConstraints.map(String) : []), ...[...onPath].flatMap((n) => (Array.isArray(graph?.constraints?.[n]) ? graph.constraints[n].map(String) : []))])];
+  const gaps = [...new Set((Array.isArray(ri.gaps) ? ri.gaps : []).map(String))];
+  const file = dataDir ? path.join(String(dataDir), STATE_FILE) : null; let all = { roots: {} };
+  if (file && fs.existsSync(file)) { try { all = JSON.parse(fs.readFileSync(file, 'utf8')); if (!isPlainObj(all.roots)) throw new Error('bad'); } catch { return anchorOut('BLOCKED', { localTarget: target, paths, upstream, downstream, inheritedConstraints: inherited, error: 'STATE_CORRUPT', humanSummary: '❌ 已保存的进度文件损坏，为保护已通过版本，本次未做任何改动' }); } }
+  const st = all.roots[digest] ?? { versions: [], evidence: [] }; const resolvedOf = (ev) => new Set(ev.filter((e) => e.valid).flatMap((e) => e.resolves));
+  const residualBefore = gaps.filter((g) => !resolvedOf(st.evidence).has(g));
+  const scope = new Set([target, ...downstream]); const oldValid = st.evidence.filter((e) => e.valid && scope.has(e.target)).map((e) => e.id);
+  const localOk = change?.localTestPassed === true; const checks = [{ name: 'local_test', ok: localOk }];
+  const finish = (status, extra) => {
+    const out = anchorOut(status, { localTarget: target, paths, upstream, downstream, inheritedConstraints: inherited, checks, residualBefore, ...extra });
+    if (persist && file && extra.write) { all.roots[digest] = st; writeJsonAtomic(file, all); }
+    delete out.write; return out;
+  };
+  const invalidate = (keep = []) => { const gone = oldValid.filter((id) => !keep.includes(id)); for (const e of st.evidence) if (gone.includes(e.id)) e.valid = false; return gone; };
+  const hasChange = isPlainObj(change) && Object.keys(change).length > 0;
+  const unverified = (detail, msg) => { // 有真实变更却没验证：受影响旧证据必须失效、Residual 重算，但不推进版本
+    checks.push({ name: 'root_verifier', ok: false, detail }); const gone = hasChange ? invalidate() : []; const after = gaps.filter((g) => !resolvedOf(st.evidence).has(g));
+    return finish('UNVERIFIED', { invalidated: gone, residualAfter: after, committedVersion: st.versions.at(-1)?.version ?? null, write: gone.length > 0, humanSummary: msg });
+  };
+  if (typeof verifier !== 'function') return unverified('NO_VERIFIER', '⚠️ 还没有对大目的做实测，只是局部看起来没问题，不能算通过（尚未验证）；受这次改动影响的旧证据已作废');
+  let v = null; try { v = verifier({ localTarget: target, change, inheritedConstraints: inherited, paths }); } catch (e) { v = { ok: false, error: String(e?.message ?? e) }; }
+  const evs = (Array.isArray(v?.evidence) ? v.evidence : v?.evidence ? [v.evidence] : []).filter((x) => (typeof x === 'string' ? x.trim() : x && typeof x === 'object' && Object.keys(x).length));
+  if (v?.ok === true && !evs.length) return unverified('EMPTY_EVIDENCE', '⚠️ 验证器没给出可核对的证据，不能算通过（尚未验证）；受这次改动影响的旧证据已作废');
+  checks.push({ name: 'root_verifier', ok: v?.ok === true, detail: v?.error ?? null });
+  if (!localOk || v?.ok !== true) {
+    const gone = invalidate(); const after = gaps.filter((g) => !resolvedOf(st.evidence).has(g));
+    return finish('BLOCKED', { evidence: evs, invalidated: gone, residualAfter: after, committedVersion: st.versions.at(-1)?.version ?? null, write: gone.length > 0, humanSummary: `❌ ${localOk ? '局部没问题，但大目的实测没过' : '局部检查没过'}，已拒绝提交；上一个已通过的版本原样保留，相关旧证据已作废` });
+  }
+  const listed = [...new Set((Array.isArray(v.resolves) ? v.resolves : []).map(String))]; const byGap = isPlainObj(v.evidenceByGap) ? v.evidenceByGap : {};
+  const nonEmptyStr = (s) => typeof s === 'string' && s.trim().length > 0;
+  const proven = (g) => { const b = Object.prototype.hasOwnProperty.call(byGap, g) ? byGap[g] : undefined; if (isPlainObj(b) && b.ok === true && (nonEmptyStr(b.proof) || nonEmptyStr(b.receipt))) return true; return evs.some((x) => isPlainObj(x) && x.gapId === g && x.ok === true && nonEmptyStr(x.proof)); };
+  const resolves = listed.filter((g) => gaps.includes(g) && proven(g)); const rejectedResolves = listed.filter((g) => !resolves.includes(g));
+  const evId = `ev:${dig([target, evs, resolves]).slice(0, 12)}`; const gone = invalidate([evId]);
+  st.evidence = st.evidence.filter((e) => e.id !== evId); st.evidence.push({ id: evId, target, valid: true, resolves, evidence: evs });
+  const after = gaps.filter((g) => !resolvedOf(st.evidence).has(g)); const changeDigest = dig([target, evs, resolves, change?.summary ?? null]); const last = st.versions.at(-1);
+  if (!last || last.changeDigest !== changeDigest) st.versions.push({ version: `v${st.versions.length + 1}`, target, changeDigest, evidenceIds: [evId], residualAfter: after });
+  return finish('PASS', { evidence: evs, invalidated: gone, residualAfter: after, rejectedResolves, committedVersion: st.versions.at(-1).version, write: true, humanSummary: `✅ 已通过：大目的实测通过（有证据），还剩 ${after.length} 个根级缺口；其余未列出的部分尚未验证` });
 }

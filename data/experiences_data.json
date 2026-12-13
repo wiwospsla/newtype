@@ -37899,5 +37899,77 @@
     "contentHash": "4fb58c4387f5",
     "schemaVersion": 1,
     "ts": "2026-12-13T10:54:37.534Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：39 支持以 **UI 组件/按钮（如 `ui.saveButton`）、文件（如 `src/ledger.mjs`）、函数（如 `addEntry`）、或报错位置** 为任意局部起点，严格按代理【USER】锁死顺序执行：",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "03683c6ebb14",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T11:22:13.031Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ F3 按钮/函数/报错三类起点反连大目的；断边返回 UNANCHORED 且不伪造路径；rootDir 真实建边 (56.2681ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9fa098101881",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T11:25:11.305Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (file && fs.existsSync(file)) { try { all = JSON.parse(fs.readFileSync(file, 'utf8')); if (!isPlainObj(all.roots)) throw new Err",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2b2e88adef38",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T11:34:45.487Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：52:test('F3 按钮/函数/报错三类起点反连大目的；断边返回 UNANCHORED 且不伪造路径；rootDir 真实建边', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9241fa283b5a",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T11:39:08.735Z"
   }
 ]
