@@ -37971,5 +37971,77 @@
     "contentHash": "9241fa283b5a",
     "schemaVersion": 1,
     "ts": "2026-12-13T11:39:08.735Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：54:const sovFail = (failedStage, error) => ({ ok: false, failedStage, error, committed: false });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "466c2a306711",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T12:39:57.451Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：9 - `evaluateLongHorizonStep` 强制校验 `stepIndex` 必须是正整数且严格单调递增：**`stepIndex === lastStepIndex + 1`**（若 `stepIndex <= lastStepIndex` 即",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "1a1dfdd15da8",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T12:45:18.471Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const lhTampered = () => ({ ok: false, go: false, error: 'INTENT_CHAIN_TAMPERED_OR_BROKEN', toolCalls: 0 });",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9df750c9b93b",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T12:45:24.606Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：✔ E4 步序单调：重复 1 / 回退 0 / 跨周期跳步 15 全拦且 executor 0 次，失败不推进可原号重试 (2490.0765ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "a0e0fe28aca8",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T12:47:30.150Z"
   }
 ]

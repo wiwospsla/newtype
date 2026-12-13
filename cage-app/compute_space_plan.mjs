@@ -608,3 +608,143 @@ export function anchorLocalToPurpose({ rootDir, dataDir, localTarget, rootIntent
   if (!last || last.changeDigest !== changeDigest) st.versions.push({ version: `v${st.versions.length + 1}`, target, changeDigest, evidenceIds: [evId], residualAfter: after });
   return finish('PASS', { evidence: evs, invalidated: gone, residualAfter: after, rejectedResolves, committedVersion: st.versions.at(-1).version, write: true, humanSummary: `✅ 已通过：大目的实测通过（有证据），还剩 ${after.length} 个根级缺口；其余未列出的部分尚未验证` });
 }
+
+// ───── Batch 5G 维度12：长程任务注意力不涣散 × 意图空间自身可延续性（M1 根锚点 / M2 双重偏移 / M3 只追加版本链 / M4 强制回锚）─────
+const LH_FILE = 'long_horizon_intent_chain.json'; const DAY_MS = 86_400_000; const CUM_CAP = 1.5;
+const lhNonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
+const lhList = (v) => (Array.isArray(v) ? v.filter(lhNonEmpty) : []);
+const lhRootDigest = (a) => dig({ originalGoal: a.originalGoal, constraints: a.constraints, acceptance: a.acceptance, requiredPoints: a.requiredPoints, createdAt: a.createdAt });
+const lhEntryDigest = (v) => dig([v.version, v.parentDigest, v.timestamp, v.modelId, v.delta, v.reason, v.evidence, v.milestone, v.residual, v.constraints, v.goal]);
+const lhTampered = () => ({ ok: false, go: false, error: 'INTENT_CHAIN_TAMPERED_OR_BROKEN', toolCalls: 0 });
+const lhVerify = (c) => {
+  try {
+    const a = c.rootAnchor; const vs = c.versions;
+    if (!a || !Array.isArray(vs) || vs.length < 1 || a.rootIntentDigest !== lhRootDigest(a)) return false;
+    if (dig(vs[0].constraints) !== dig(a.constraints)) return false;
+    for (let i = 0; i < vs.length; i += 1) {
+      if (vs[i].version !== i + 1 || vs[i].parentDigest !== (i === 0 ? a.rootIntentDigest : vs[i - 1].entryDigest) || vs[i].entryDigest !== lhEntryDigest(vs[i])) return false;
+    }
+    return c.state?.headDigest === vs.at(-1).entryDigest && Array.isArray(vs.at(-1).residual) && Array.isArray(c.reanchorHistory);
+  } catch { return false; }
+};
+const lhLoad = (dataDir) => {
+  const file = path.join(String(dataDir), LH_FILE);
+  if (!fs.existsSync(file)) return { file, c: null };
+  try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); return { file, c: lhVerify(c) ? c : undefined }; } catch { return { file, c: undefined }; }
+};
+const lhSeal = (v) => ({ ...v, entryDigest: lhEntryDigest(v) });
+const lhAppend = (c, p) => {
+  const last = c.versions.at(-1);
+  const v = lhSeal({ version: last.version + 1, parentDigest: last.entryDigest, timestamp: p.nowMs, modelId: p.modelId, delta: p.delta, reason: p.reason, evidence: p.evidence, milestone: p.milestone, residual: p.residual, constraints: p.constraints, goal: p.goal ?? last.goal });
+  c.versions.push(v); c.state.headDigest = v.entryDigest; return v;
+};
+export function createLongHorizonIntentChain({ dataDir, rootGoal, constraints = [], acceptance = [], requiredPoints = [], reanchorEvery = 10, maxSemanticDrift = 0.65, maxStructuralDrift = 0 } = {}) {
+  if (!lhNonEmpty(dataDir) || !lhNonEmpty(rootGoal)) return { ok: false, go: false, error: 'ROOT_GOAL_AND_DATADIR_REQUIRED', toolCalls: 0 };
+  const okNum = (v, lo, hi, loOpen) => typeof v === 'number' && Number.isFinite(v) && (loOpen ? v > lo : v >= lo) && v <= hi;
+  if (!okNum(maxSemanticDrift, 0, 1, true) || !okNum(maxStructuralDrift, 0, 1, false) || !Number.isInteger(reanchorEvery) || reanchorEvery < 1) return { ok: false, go: false, error: 'INVALID_CHAIN_CONFIG', toolCalls: 0 };
+  const { file, c } = lhLoad(dataDir);
+  if (c === undefined) return lhTampered();
+  const cfg = { reanchorEvery, maxSemanticDrift, maxStructuralDrift };
+  const want = { constraints: lhList(constraints), acceptance: lhList(acceptance), requiredPoints: lhList(requiredPoints) };
+  if (c) {
+    const a = c.rootAnchor;
+    if (a.originalGoal !== rootGoal || dig([a.constraints, a.acceptance, a.requiredPoints]) !== dig([want.constraints, want.acceptance, want.requiredPoints])) return { ok: false, go: false, error: 'SILENT_CONSTRAINT_DROP_OR_HISTORY_OVERWRITE', toolCalls: 0 };
+    return { ok: true, created: false, alreadyExists: true, config: c.config, rootIntentDigest: a.rootIntentDigest, version: c.versions.at(-1).version, residual: c.versions.at(-1).residual };
+  }
+  const createdAt = Date.now(); const rootAnchor = { originalGoal: rootGoal, ...want, createdAt }; rootAnchor.rootIntentDigest = lhRootDigest(rootAnchor);
+  const v1 = lhSeal({ version: 1, parentDigest: rootAnchor.rootIntentDigest, timestamp: createdAt, modelId: null, delta: 'root', reason: 'created', evidence: [], milestone: 'v1', residual: [...want.acceptance], constraints: [...want.constraints], goal: rootGoal });
+  const chain = { rootAnchor, versions: [v1], reanchorHistory: [], config: cfg, state: { headDigest: v1.entryDigest, lastStepAt: createdAt, lastModelId: null, lastPid: process.pid, lastStepIndex: 0, cumulativeDrift: 0, pendingBranches: [], suspendedBranches: [] } };
+  writeJsonAtomic(file, chain);
+  return { ok: true, created: true, rootIntentDigest: rootAnchor.rootIntentDigest, version: 1, residual: v1.residual };
+}
+const lhUnits = (s) => {
+  const out = new Set(); const txt = String(s ?? '').toLowerCase();
+  for (const w of txt.match(/[a-z0-9]{2,}/g) ?? []) out.add(w);
+  for (const run of txt.match(/\p{Script=Han}+/gu) ?? []) { if (run.length === 1) out.add(run); for (let i = 0; i + 1 < run.length; i += 1) out.add(run.slice(i, i + 2)); }
+  return out;
+};
+const lhSemanticDrift = (action, ref) => {
+  const a = lhUnits(action); if (a.size === 0) return 1; const r = lhUnits(ref);
+  let hit = 0; for (const u of a) if (r.has(u)) hit += 1;
+  return Math.round((1 - hit / a.size) * 1000) / 1000;
+};
+const lhStructuralDrift = (v, a, satisfied, touched) => {
+  const need = [...v.constraints, ...a.requiredPoints]; if (need.length === 0) return 0;
+  const have = new Set([...lhList(satisfied), ...lhList(touched)]);
+  return need.filter((x) => !have.has(x)).length / need.length;
+};
+const lhEvidenceOk = (e, root) => isPlainObj(e) && e.ok === true && typeof e.proof === 'string' && e.proof.trim().length > 0 && typeof e.artifactDigest === 'string' && /^[0-9a-f]{64}$/.test(e.artifactDigest)
+  && e.artifactDigest === sha256(typeof e.artifactContent === 'string' ? e.artifactContent : e.proof) && typeof e.rootIntentDigest === 'string' && e.rootIntentDigest === root;
+const lhCrossTask = (e, root) => isPlainObj(e) && (typeof e.rootIntentDigest !== 'string' || e.rootIntentDigest !== root);
+export const LH_EVOLUTION_ACTION = 'long_horizon_evolution';
+/** 人类演化确认的载荷摘要：绑定 rootIntentDigest + reason + addedGoal（及 newConstraints / clearGaps），凭据不可跨任务/跨内容复用。 */
+export const longHorizonEvolutionDigest = ({ rootIntentDigest, reason, addedGoal, newConstraints, clearGaps } = {}) => dig([rootIntentDigest, reason ?? null, addedGoal ?? null, Array.isArray(newConstraints) ? newConstraints : null, Array.isArray(clearGaps) ? clearGaps : null]);
+const lhHuman = (u, dataDir, root) => {
+  try {
+    if (!isPlainObj(u) || u.confirmedByHuman !== true || !isPlainObj(u.humanProof)) return false;
+    const p = u.humanProof; const key = fs.readFileSync(path.join(path.resolve(String(dataDir)), 'sovereignty_secret.key'), 'utf8').trim();
+    if (!/^[0-9a-f]{64}$/.test(key) || !lhNonEmpty(p.ref) || typeof p.at !== 'number' || !Number.isFinite(p.at) || Math.abs(Date.now() - p.at) > 600000) return false;
+    const pd = longHorizonEvolutionDigest({ rootIntentDigest: root, reason: u.reason, addedGoal: u.addedGoal, newConstraints: u.newConstraints, clearGaps: u.clearGaps });
+    if (p.payloadDigest !== pd) return false;
+    const want = crypto.createHmac('sha256', key).update(['human', LH_EVOLUTION_ACTION, p.ref, p.at, pd].map(String).join('\0')).digest('hex');
+    return typeof p.hmac === 'string' && p.hmac.length === want.length && crypto.timingSafeEqual(Buffer.from(p.hmac), Buffer.from(want));
+  } catch { return false; }
+};
+export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummary, touchedPoints = [], constraintsSatisfied = [], resolvedGaps = [], evidenceByGap = {}, modelId = 'default', nowMs = Date.now(), executor = null, userEvolution = null, skipReanchor = false, declareDone = false } = {}) {
+  const { file, c } = lhLoad(dataDir ?? '');
+  if (!c) return lhTampered();
+  const rej = (error, extra = {}) => ({ ok: false, go: false, error, toolCalls: 0, ...extra });
+  const a = c.rootAnchor; const cur = c.versions.at(-1); const st = c.state; const cfg = c.config ?? {};
+  const lastIdx = Number.isInteger(st.lastStepIndex) && st.lastStepIndex >= 0 ? st.lastStepIndex : 0;
+  if (!Number.isInteger(stepIndex) || stepIndex !== lastIdx + 1) return rej('NON_MONOTONIC_OR_SKIPPED_STEP_INDEX', { blockedAt: 'LONG_HORIZON_STEP_ORDER' });
+  const human = lhHuman(userEvolution, dataDir, a.rootIntentDigest);
+  if (userEvolution && (userEvolution.overwriteHistory || userEvolution.replaceVersion != null || userEvolution.dropRoot)) return rej('SILENT_CONSTRAINT_DROP_OR_HISTORY_OVERWRITE', { status: 'HISTORY_IMMUTABLE' });
+  if (userEvolution && userEvolution.confirmedByHuman === true && !human) return rej('UNTRUSTED_OR_MISMATCHED_HUMAN_PROOF');
+  const evoConstraints = userEvolution && Array.isArray(userEvolution.newConstraints) ? lhList(userEvolution.newConstraints) : null;
+  if (evoConstraints && !human && cur.constraints.some((k) => !evoConstraints.includes(k))) return rej('SILENT_CONSTRAINT_DROP_OR_HISTORY_OVERWRITE');
+  if (userEvolution && !human && (userEvolution.addedGoal || evoConstraints)) return rej('EVOLUTION_REQUIRES_HUMAN_CONFIRMATION');
+  const reasons = [];
+  if (stepIndex > 0 && stepIndex % (cfg.reanchorEvery || 10) === 0) reasons.push('PERIODIC');
+  if (Number.isFinite(nowMs) && nowMs - st.lastStepAt >= DAY_MS) reasons.push('CLOCK_JUMP_24H');
+  if (st.lastModelId !== null && modelId !== st.lastModelId) reasons.push('MODEL_SWITCH');
+  if (st.lastPid !== process.pid) reasons.push('PROCESS_RESTART');
+  if (reasons.length && (skipReanchor === true)) return rej('REANCHOR_REQUIRED_CANNOT_SKIP', { status: 'REANCHOR_REQUIRED_CANNOT_SKIP', reasons });
+  if (declareDone && skipReanchor === true) return rej('REANCHOR_REQUIRED_CANNOT_SKIP', { status: 'REANCHOR_REQUIRED_CANNOT_SKIP', reasons });
+  let reanchor = null;
+  if (reasons.length) {
+    st.suspendedBranches.push(...st.pendingBranches); st.pendingBranches = [];
+    reanchor = { rootGoal: a.originalGoal, currentVersion: cur.version, inheritedResidual: [...cur.residual], focusSet: [...cur.constraints, ...a.requiredPoints, ...cur.residual], suspendedBranches: [...st.suspendedBranches] };
+    c.reanchorHistory.push({ at: nowMs, stepIndex, reasons, modelId, rootIntentDigest: a.rootIntentDigest, version: cur.version, residual: [...cur.residual] });
+    st.lastPid = process.pid;
+  }
+  const sem = lhSemanticDrift(actionSummary, `${a.originalGoal} ${cur.goal}`);
+  const str = lhStructuralDrift(cur, a, constraintsSatisfied, touchedPoints);
+  st.cumulativeDrift = sem > 0.4 ? Math.min(CUM_CAP, st.cumulativeDrift * 0.95 + (sem - 0.4)) : st.cumulativeDrift * 0.5;
+  const cumLimit = (cfg.maxSemanticDrift ?? 0.65) * 1.5;
+  const info = { semanticDrift: sem, structuralDrift: str, cumulativeDrift: st.cumulativeDrift, reanchorRequired: reasons.length > 0, reanchorReasons: reasons, reanchor };
+  st.lastStepAt = Number.isFinite(nowMs) ? nowMs : st.lastStepAt; st.lastModelId = modelId;
+  if (sem > (cfg.maxSemanticDrift ?? 0.65) || str > (cfg.maxStructuralDrift ?? 0) || st.cumulativeDrift > cumLimit) {
+    st.pendingBranches.push(String(actionSummary ?? '').slice(0, 200)); writeJsonAtomic(file, c);
+    return { ok: false, go: false, blockedAt: 'LONG_HORIZON_DRIFT_GATE', toolCalls: 0, ...info };
+  }
+  const gaps = lhList(resolvedGaps).filter((g) => cur.residual.includes(g));
+  const bad = gaps.filter((g) => !lhEvidenceOk(evidenceByGap?.[g], a.rootIntentDigest) && !(human && lhList(userEvolution.clearGaps).includes(g)));
+  if (bad.length) { writeJsonAtomic(file, c); if (bad.some((g) => lhCrossTask(evidenceByGap?.[g], a.rootIntentDigest))) return rej('CROSS_TASK_EVIDENCE_REUSE', { gaps: bad, ...info }); return rej('RESIDUAL_CLEARED_WITHOUT_EVIDENCE', { gaps: bad, ...info }); }
+  const left = cur.residual.filter((g) => !gaps.includes(g)); const addedGoal = lhNonEmpty(userEvolution?.addedGoal) ? userEvolution.addedGoal : null;
+  const residual = addedGoal ? [...left, addedGoal] : left;
+  if (declareDone && residual.length > 0) { writeJsonAtomic(file, c); return rej('DONE_REJECTED_RESIDUAL_OPEN', { status: 'DONE_REJECTED', residual, ...info }); }
+  let result = null; let toolCalls = 0;
+  if (typeof executor === 'function') {
+    toolCalls = 1;
+    try { result = await executor(); } catch (e) { writeJsonAtomic(file, c); return { ok: false, go: true, error: 'EXECUTOR_FAILED', message: String(e?.message ?? e), toolCalls, ...info }; }
+    if (result && result.ok === false) { writeJsonAtomic(file, c); return { ok: false, go: true, error: 'EXECUTOR_REPORTED_FAILURE', toolCalls, result, ...info }; }
+  }
+  let version = cur.version;
+  if (gaps.length || addedGoal || evoConstraints) {
+    const evid = gaps.map((g) => (lhEvidenceOk(evidenceByGap?.[g], a.rootIntentDigest) ? { gap: g, proof: evidenceByGap[g].proof, artifactDigest: evidenceByGap[g].artifactDigest } : { gap: g, humanProofRef: userEvolution.humanProof.ref }));
+    const v = lhAppend(c, { nowMs, modelId, delta: { resolved: gaps, addedGoal, newConstraints: evoConstraints }, reason: userEvolution?.reason ?? 'residual-resolved', evidence: addedGoal || evoConstraints ? [...evid, { humanProofRef: userEvolution.humanProof.ref }] : evid, milestone: addedGoal ? 'evolution' : 'residual-cleared', residual, constraints: evoConstraints ?? cur.constraints, goal: addedGoal ? `${cur.goal} ${addedGoal}` : cur.goal });
+    version = v.version;
+  }
+  st.lastStepIndex = stepIndex; writeJsonAtomic(file, c);
+  return { ok: true, go: true, toolCalls, result, version, residual, status: declareDone ? 'DONE' : 'CONTINUE', rootIntentDigest: a.rootIntentDigest, ...info };
+}
