@@ -11,6 +11,7 @@ import { buildMultiscalePyramid, propagateCausalRipple, computeHolonEnvelope } f
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
 import { createExoskeletonRegistry, composeGlobalGoodView } from '../core/cognitive_exoskeleton.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
+import { discoverProjectFiles, takeoverScan } from './compute_space_plan.mjs';
 
 const MAX_TEXT = 16384; const DYNAMIC = new Set(['env', 'route', 'data_stream']); const HEALTH_RANK = { CRITICAL: 3, TENSE: 2, UNKNOWN: 2, STABLE: 1 };
 const clamp01 = (x) => { const n = Number(x); return Number.isFinite(n) ? Math.min(1, Math.max(0, Math.round(n * 1000) / 1000)) : 0; };
@@ -50,7 +51,8 @@ const healthOf = (issueCount, hotTension, severe, unknown = false) => (hotTensio
 
 /** 烂摊子全局分格局：返回 { ok, sectors[], globalPicture }。 */
 export function partitionMessIntoSectors(opts) {
-  const { rootDir, messyText = '', focusFiles = [] } = opts && typeof opts === 'object' ? opts : {}; const root = rootDir ? path.resolve(str(rootDir)) : null; const focus = new Set(strs(focusFiles)); const src = repoSource(root);
+  const { rootDir, messyText = '', focusFiles = [] } = opts && typeof opts === 'object' ? opts : {}; const root = rootDir ? path.resolve(str(rootDir)) : null; const focus = new Set(strs(focusFiles)); const src = repoSource(root); const disc = root ? discoverProjectFiles(root) : null; // 任意外部目录：仓内蛛网为空时退回文件枚举
+  if (disc && !src.nodes.length) { src.nodes = disc.files.map((f) => ({ id: f.rel, kind: 'code' })); src.fallback = true; }
   const dirOfNode = new Map(src.nodes.map((n) => [n.id, dirOf(n.id)])); const groups = new Map();
   for (const n of src.nodes) { if (!groups.has(dirOfNode.get(n.id))) groups.set(dirOfNode.get(n.id), { nodes: [], issues: [], links: new Map(), hot: false }); groups.get(dirOfNode.get(n.id)).nodes.push(n); }
   for (const x of src.issues) { const g = groups.get(dirOfNode.get(x.file) ?? dirOf(x.file)); if (g) g.issues.push(x); }
@@ -78,10 +80,12 @@ export function partitionMessIntoSectors(opts) {
   }
   const spill = (s) => s.crossSectorLinks.reduce((n, l) => n + l.edgeCount, 0);
   const order = [...sectors].sort((a, b) => HEALTH_RANK[b.healthStatus] - HEALTH_RANK[a.healthStatus] || b.issueCount - a.issueCount || b.globalWeight - a.globalWeight || spill(a) - spill(b) || a.id.localeCompare(b.id));
-  const recommendedOrder = order.map((s, i) => ({ rank: i + 1, sectorId: s.id, name: s.name, whyFirst: `${s.healthStatus}，${s.issueCount} 处问题，对外牵连 ${spill(s)} 条边${i === 0 ? '：最急，先手急所' : spill(s) <= 3 ? '：牵连小，动它不易连锁' : ''}` }));
+  const recommendedOrder = order.map((s, i) => ({ rank: i + 1, sectorId: s.id, name: s.name, whyFirst: `${s.healthStatus}，${s.issueCount} 处问题，对外牵连 ${spill(s)} 条边${i === 0 ? '：最急，先手急所' : !src.fallback && totalNodes > 0 && spill(s) <= 3 ? '：牵连小，动它不易连锁' : ''}` }));
   const critical = sectors.filter((s) => s.healthStatus === 'CRITICAL'); const totalIssues = sectors.reduce((n, s) => n + s.issueCount, 0);
-  const humanSummary = sectors.length ? `这摊子共分 ${sectors.length} 块，${totalNodes} 个仓内节点、${totalIssues} 处问题，其中 ${critical.length} 块告急。先动「${order[0].name}」（${order[0].healthStatus}），${spill(order[0]) <= 3 ? '它对外牵连很少，不会引发连锁雪崩' : `它对外牵连 ${spill(order[0])} 条边，动之前先圈出波及范围`}。` : '没有读到任何仓库节点或问题文本，无从分格局。请提供 rootDir 或 messyText。';
-  return { ok: true, readOnly: true, sectors, sourceErrors: src.errors, globalPicture: { totalSectors: sectors.length, totalNodes, totalIssues, criticalSectors: critical.map((s) => s.id), recommendedOrder, humanSummary } };
+  const humanSummary = sectors.length ? `这摊子共分 ${sectors.length} 块，${totalNodes} 个仓内节点、${totalIssues} 处问题，其中 ${critical.length} 块告急。先动「${order[0].name}」（${order[0].healthStatus}），${src.fallback || !totalNodes ? '牵连未量化（仅按文件枚举或无仓内证据），动手前先圈出波及范围' : spill(order[0]) <= 3 ? '它对外牵连很少，不会引发连锁雪崩' : `它对外牵连 ${spill(order[0])} 条边，动之前先圈出波及范围`}。` : '没有读到任何仓库节点或问题文本，无从分格局。请提供 rootDir 或 messyText。';
+  const evidenceStatus = disc ? disc.evidenceStatus : 'NOT_SCANNED'; // 0 个文件即证据不足，绝不当低风险
+  const summary = evidenceStatus === 'INSUFFICIENT_EVIDENCE' ? `INSUFFICIENT_EVIDENCE：${root} 下没有可扫描文件，无法判断风险高低，不能当作低风险。${humanSummary}` : humanSummary;
+  return { ok: true, readOnly: true, evidenceStatus, sectors, sourceErrors: src.errors, globalPicture: { totalSectors: sectors.length, totalNodes, totalIssues, criticalSectors: critical.map((s) => s.id), recommendedOrder, humanSummary: summary, evidenceStatus } };
 }
 
 /** 单独深度分析一块局势：现状根因 + 先手急所 + 对全局牵连 + 3–5 步落地清单。 */
@@ -137,16 +141,17 @@ export function diagnoseMessAndContinue({ rootDir, dataDir, explicitUserIntent, 
   });
   for (const t of failing) if (t.passedBefore === true) add('REGRESSED', t.name ?? t.path ?? 'test', '此前通过现失败');
   for (const c of previousClaims) { const cl = typeof c === 'string' ? { claim: c } : c ?? {}; if (FAKE_CLAIM.test(str(cl.claim)) && (failing.length || openPromises.length || !cl.evidence)) add('FAKE_DONE', str(cl.claim).slice(0, 60), '声称完成但有失败测试/未兑现承诺/无证据'); }
+  const T = takeoverScan({ rootDir, constraints, text, hasFailing: failing.length > 0, base: dev }); // 5E：自动读盘取证 + 4 块接盘
   const verified = arts.filter((a) => a.kind === 'verified' && str(a.evidence).trim()); const resolved = new Set(verified.flatMap((a) => [...(a.resolves ?? []), ...(a.goal ? ['GOAL:' + a.goal] : [])]));
   arts.filter((a) => a.kind === 'promise' && a.status === 'verified').forEach((a) => resolved.add('PROMISE:' + str(a.text)));
   const viol = []; for (const c of constraints) { const k = typeof c === 'string' ? { id: c } : c ?? {}; let re = null; try { re = k.forbid ? new RegExp(k.forbid) : null; } catch { re = null; } if (arts.some((a, i) => (a.violates ?? []).includes(k.id) || (re && re.test(bodies[i])))) viol.push('CONSTRAINT:' + k.id); }
   const current = [...goals.map((g) => 'GOAL:' + g), ...viol, ...openPromises.map((a) => 'PROMISE:' + str(a.text))].filter((r) => !resolved.has(r));
   const recovered = Array.isArray(prior?.residual) ? prior.residual : []; const failedRes = failing.map((t) => 'failed_test:' + str(t.name ?? t.path ?? 'test')); // 当前仍失败的测试无条件入 Residual，不被 verified/resolves 抵消
-  const residual = [...new Set([...recovered.filter((r) => !resolved.has(r)), ...current, ...failedRes])];
+  const residual = [...new Set([...recovered.filter((r) => !resolved.has(r) && !(rootDir && str(r).startsWith('DEVIATION:'))), ...current, ...failedRes, ...T.residual])];
   const M = createLogicalMind(); hypothesize(M, { id: 'EXPLICIT', prior: 0.95 }); const hist = dev.filter((d) => d.type === 'DRIFTED').map((d) => d.ref); hist.forEach((h) => hypothesize(M, { id: h, prior: 0.3 }));
   const dung = testDung(M, { args: ['EXPLICIT', ...hist], attacks: hist.map((h) => ['EXPLICIT', h]) });
   const rec = reconcileActualToDesired(createDesiredBlueprint({ id: 'bdi', goal: text, entities: goals }), { selfLocation: 'bdi', actualEntities: goals.filter((g) => resolved.has('GOAL:' + g)) });
-  const out = { ok: true, status: residual.length || dev.length || failing.length ? 'NEEDS_WORK' : 'DONE', deviations: dev, residual, recovered, adoptedIntent: { text, goals, source: 'explicitUserIntent' }, rejectedInferences: dung.OUT, distance: rec.D ?? null, fingerprint, ledgerFile: file };
-  writeJsonAtomic(file, { version: 1, updatedAt: new Date().toISOString(), explicitUserIntent: { text, goals }, supersededIntent: prior?.explicitUserIntent && prior.explicitUserIntent.text !== text ? prior.explicitUserIntent : prior?.supersededIntent ?? null, bdi: { beliefs: fingerprint, desires: goals, intentions: current }, residual, claims: [...(prior?.claims ?? []), ...previousClaims], deviations: dev });
+  const out = { ok: true, status: residual.length || T.deviations.length || failing.length ? 'NEEDS_WORK' : 'DONE', deviations: T.deviations, inferredIntent: T.inferredIntent, recoveryPlan: T.recoveryPlan, evidenceStatus: T.evidenceStatus, residual, recovered, adoptedIntent: { text, goals, source: 'explicitUserIntent' }, rejectedInferences: dung.OUT, distance: rec.D ?? null, fingerprint, ledgerFile: file };
+  writeJsonAtomic(file, { version: 1, updatedAt: new Date().toISOString(), explicitUserIntent: { text, goals }, supersededIntent: prior?.explicitUserIntent && prior.explicitUserIntent.text !== text ? prior.explicitUserIntent : prior?.supersededIntent ?? null, bdi: { beliefs: fingerprint, desires: goals, intentions: current }, residual, claims: [...(prior?.claims ?? []), ...previousClaims], deviations: T.deviations });
   return out;
 }

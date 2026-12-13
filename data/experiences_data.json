@@ -37701,5 +37701,203 @@
     "contentHash": "25dce6466eb6",
     "schemaVersion": 1,
     "ts": "2026-12-13T09:27:43.898Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：timeout: ['L1', 'bounded_retry', false], prediction_error: ['L2', 'local_correction', false], permission_changed: ['L3', 're_gate_n",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "0b9d2185119e",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:19:48.481Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：./tests/batch5d_three_purposes_e2e.test.mjs:103: const r2 = diagnoseMessAndContinue({ dataDir, explicitUserIntent: { text: g, goals",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "ac83d805cb56",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:20:05.396Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：* Z 轴 4 槽：`Z:premise`（前提/假设/依赖/初始）、`Z:boundary`（边界/禁止/严禁/不许/限制/约束）、`Z:exception`（异常/报错/失败/回滚/断电/崩溃）、`Z:acceptance`（验收/测试/通过/覆盖/断言）；",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "2b3a43ddd7f8",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:24:34.814Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：const residual = rec.ok ? [...rec.missingIds.map((id) => `MISSING:${id}`), ...rec.driftIds.map((id) => `DRIFT:${id}`), ...rec.orpha",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "d09b2e5e0429",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:24:39.978Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：if (!goals.length || !file) return { ok: false, error: !goals.length ? 'NEED_EXPLICIT_INTENT' : 'NEED_LEDGER_LOCATION', status: 'BL",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "bf4714dafb39",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:24:54.404Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：./core/cognitive_manifold.mjs:43: if (new Set(refs).size < 2 || !p) return { ok: false, error: 'INSUFFICIENT_EVIDENCE' };",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "12951e693b4e",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:30:58.546Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：✔ 5E-07 证据状态：全读失败/超大跳过 INSUFFICIENT_EVIDENCE；部分读失败 PARTIAL 且记入 residual (5.2917ms)",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "61350c000bf7",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:34:09.886Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：101-test('5E-07 证据状态：全读失败/超大跳过 INSUFFICIENT_EVIDENCE；部分读失败 PARTIAL 且记入 residual', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "9af553642fb1",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:35:59.964Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：107-test('5E-07 证据状态：全读失败/超大跳过 INSUFFICIENT_EVIDENCE；部分读失败 PARTIAL 且记入 residual', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "e0eb76235c30",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:41:57.597Z"
+  },
+  {
+    "title": "调用 Bash 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Bash 执行步骤时",
+    "trap": "中途发生真实报错：test('5E-07 证据状态：全读失败/超大跳过 INSUFFICIENT_EVIDENCE；部分读失败 PARTIAL 且记入 residual', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Bash"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "c97a56c4a38f",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:51:08.535Z"
+  },
+  {
+    "title": "调用 Edit 执行步骤时",
+    "thinkingAngle": "任何中途报错修好都不能当没发生，必须留下触发原因与绕过做法",
+    "scene": "调用 Edit 执行步骤时",
+    "trap": "中途发生真实报错：144 test('5E-07 证据状态：全读失败/超大跳过 INSUFFICIENT_EVIDENCE；部分读失败 PARTIAL 且记入 residual', () => {",
+    "howToSucceed": "动手前先查证依赖/语法/路径，不准修完就当没发生",
+    "sources": [
+      "auto-harvest:Edit"
+    ],
+    "counterExamples": [],
+    "sourceCount": 1,
+    "confidence": 0.4,
+    "confidenceLevel": "UNVERIFIED",
+    "disputed": false,
+    "contentHash": "4fb58c4387f5",
+    "schemaVersion": 1,
+    "ts": "2026-12-13T10:54:37.534Z"
   }
 ]
