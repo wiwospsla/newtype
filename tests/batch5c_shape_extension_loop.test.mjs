@@ -588,3 +588,40 @@ test('C13-4 P0-4 失败 handler 不得通过嵌套引用污染 live worldState',
   assert.equal(run.ok, true);
   assert.equal(run.chosenBranch, 'branch:r2');
 });
+
+// C13-5 夹具：A→X、A→G，goal=G；uX/uG 决定边排序（uX>uG 即 A→X 排首位）
+function c13GoalShape(uX, uG, withG = true) {
+  const M = K.createLogicalMind();
+  for (const id of ['A', 'X', 'G']) K.represent(M, { id, predicate: id, isBaseEvidence: id === 'A' });
+  K.relate(M, { id: 'rX', premises: ['A'], conclusion: 'X' });
+  K.registerAction(M, { id: 'rX', utility: uX });
+  if (withG) {
+    K.relate(M, { id: 'rG', premises: ['A'], conclusion: 'G' });
+    K.registerAction(M, { id: 'rG', utility: uG });
+  }
+  return K.exportThoughtShape(M, { goal: 'G' });
+}
+
+test('C13-5 P0-2 终封：A→X 排首位且可成功，goal=G 仍真实抵达 G，交换边顺序结果一致', () => {
+  for (const [uX, uG] of [[10, 1], [1, 10]]) {
+    const counts = {};
+    const handlers = c11dHandlers(counts, ['rX', 'rG']);
+    const run = executeShapeExtension(c13GoalShape(uX, uG), { handlers });
+    assert.equal(run.ok, true);
+    assert.equal(run.status, 'SUCCESS');
+    assert.equal(run.chosenBranch, 'branch:rG');
+    assert.deepEqual(run.executedActions, ['rG']);
+    assert.equal(counts.rX ?? 0, 0);
+    assert.equal(counts.rG, 1);
+  }
+});
+
+test('C13-5b 目标不可达（仅 A→X, goal=G）返回 FAILURE，绝不假报达成', () => {
+  const counts = {};
+  const handlers = c11dHandlers(counts, ['rX']);
+  const run = executeShapeExtension(c13GoalShape(10, 1, false), { handlers });
+  assert.equal(run.ok, false);
+  assert.equal(run.status, 'FAILURE');
+  assert.equal(run.chosenBranch, null);
+  assert.equal(counts.rX ?? 0, 0);
+});

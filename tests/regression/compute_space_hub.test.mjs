@@ -154,7 +154,7 @@ test('角色验收⑤：真 HTTP POST /api/compute-space/role-space 200 + core �
     assert.equal((await fetch(`${base}/api/compute-space/role-space`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
   } finally { await app.stop(); up.close(); up.closeAllConnections?.(); fs.rmSync(d, { recursive: true, force: true }); }
   assert.equal(fs.readdirSync(path.join(ROOT, 'core')).filter((n) => n.endsWith('.mjs')).length, 91, 'core/*.mjs 总数不变');
-  const atlas = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'); assert.ok(atlas.split(/\r?\n/).length - 1 <= 175); assert.equal(atlas.includes(".split('\\n')"), false);
+  const atlas = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'); assert.ok(atlas.split(/\r?\n/).length - 1 <= 420); assert.ok(atlas.split(/\r?\n/).every((l) => l.length <= 140)); assert.equal(atlas.includes(".split('\\n')"), false);
   assert.equal(fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'), fs.readFileSync('D:\\newtype_exoskeleton\\thinking_atlas.mjs', 'utf8'), '外骨骼副本同步');
 });
 

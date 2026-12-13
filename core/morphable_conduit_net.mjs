@@ -17,7 +17,8 @@ export const createConduitNet = () => ({ version: 1, nodes: {}, pipes: {}, folde
 export function loadConduitNet(file) {
   if (!fs.existsSync(file)) return createConduitNet();
   let raw;
-  try { raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { if (e instanceof SyntaxError) return createConduitNet(); throw e; }
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) {
+    if (e instanceof SyntaxError) return createConduitNet(); throw e; }
   if (!isRec(raw) || !isRec(raw.nodes) || !isRec(raw.pipes)) return createConduitNet();
   return { version: 1, nodes: raw.nodes, pipes: raw.pipes, folded: isRec(raw.folded) ? raw.folded : {}, ticks: num(raw.ticks, 0) };
 }
@@ -44,7 +45,8 @@ export function foldSubgraph(net, groupId, nodeIds) {
   for (const [pid, p] of Object.entries(net.pipes)) {
     const a = inG.has(p.from); const b = inG.has(p.to);
     if (a && b) { rec.pipes[pid] = p; delete net.pipes[pid]; }
-    else if (a || b) { rec.boundary[pid] = { from: p.from, to: p.to }; net.pipes[pid] = { ...p, from: a ? bid : p.from, to: b ? bid : p.to }; }
+    else if (a || b) { rec.boundary[pid] = { from: p.from, to: p.to };
+      net.pipes[pid] = { ...p, from: a ? bid : p.from, to: b ? bid : p.to }; }
   }
   net.nodes[bid] = { id: bid, threshold: 0.05, refractory: 2, bubble: true, members: ids };
   net.folded[groupId] = rec;
@@ -67,7 +69,8 @@ export function rewireNet(net, { pruneBelow = 0.05, flipPipeIds = [], addPipes =
   const pruned = []; const flipped = []; const added = []; const rejected = [];
   for (const [pid, p] of Object.entries(net.pipes)) if (p.weight < pruneBelow) { delete net.pipes[pid]; pruned.push(pid); }
   for (const pid of list(flipPipeIds)) if (net.pipes[pid]) { net.pipes[pid].polarity = -1; flipped.push(pid); }
-  for (const spec of list(addPipes)) { const r = connectPipe(net, spec ?? {}); if (r.ok) added.push(r.pipe.id); else rejected.push(String(spec?.id ?? '?')); }
+  for (const spec of list(addPipes)) { const r = connectPipe(net, spec ?? {}); if (r.ok) added.push(r.pipe.id);
+    else rejected.push(String(spec?.id ?? '?')); }
   return { ok: true, pruned, flipped, added, rejected };
 }
 
@@ -81,11 +84,14 @@ export function curlAtCurvature(net, pipeId, { curvature, bridgeHint = '' } = {}
 }
 
 /** 接一根有向传导管：校验端点与极性，自动建节点；weight / curvature 钳位 0..1 */
-export function connectPipe(net, { id, from, to, fiber = 'logic', direction = 'world_to_state', weight = 0.6, polarity = 1, tau = 1.0, curvature = 0, bandwidth = 1, multiplicity = 1, spike = 0 } = {}) {
+export function connectPipe(net, { id, from, to, fiber = 'logic', direction = 'world_to_state', weight = 0.6, polarity = 1, tau = 1.0,
+  curvature = 0, bandwidth = 1, multiplicity = 1, spike = 0 } = {}) {
   if (!isId(from) || !isId(to) || from === to || (polarity !== 1 && polarity !== -1)) return { ok: false, error: 'INVALID_PIPE' };
   const pid = isId(id) ? id : `${from}->${to}`;
   for (const n of [from, to]) net.nodes[n] ??= { id: n, threshold: 0.05, refractory: 2 };
-  net.pipes[pid] = { id: pid, from, to, fiber, direction, weight: clamp(num(weight, 0.6), 0, 1), polarity, tau: Math.max(0, num(tau, 1)), curvature: clamp(num(curvature, 0), 0, 1), bandwidth: Math.max(0, num(bandwidth, 1)), multiplicity: Math.max(1, Math.floor(num(multiplicity, 1))), spike: clamp(num(spike, 0), 0, 1) };
+  net.pipes[pid] = { id: pid, from, to, fiber, direction, weight: clamp(num(weight, 0.6), 0, 1), polarity, tau: Math.max(0, num(tau, 1)),
+    curvature: clamp(num(curvature, 0), 0, 1), bandwidth: Math.max(0, num(bandwidth, 1)),
+    multiplicity: Math.max(1, Math.floor(num(multiplicity, 1))), spike: clamp(num(spike, 0), 0, 1) };
   return { ok: true, pipe: net.pipes[pid] };
 }
 
@@ -109,15 +115,20 @@ export function propagateLiquidPulse(net, { seeds = {}, steps = 3, damping = 0.8
       const imp = impedance(p.curvature ?? 0);
       delta[p.to] = (delta[p.to] ?? 0) + s * (1 / (1 + p.tau)) * p.weight * p.polarity * imp;
       emitted.add(p.from); active.add(p.id);
-      if ((p.curvature ?? 0) >= 0.5) curled[p.id] = { pipeId: p.id, curvature: p.curvature, impedance: imp, bridgeHint: p.bridgeHint ?? '' };
+      if ((p.curvature ?? 0) >= 0.5) curled[p.id] = { pipeId: p.id, curvature: p.curvature, impedance: imp, bridgeHint: p.bridgeHint ?? '' }
+        ;
     }
     for (const n of emitted) lastFired[n] = step;
-    for (const id of new Set([...Object.keys(act), ...Object.keys(delta)])) act[id] = Math.tanh(damping * (act[id] ?? 0) + (delta[id] ?? 0));
+    for (const id of new Set([...Object.keys(act), ...Object.keys(delta)])) act[id] = Math.tanh(damping * (act[id] ?? 0) + (delta[id] ?? 0))
+      ;
     const top = Object.entries(act).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-    if (top) for (const id of Object.keys(act)) if (id !== top[0] && Math.abs(act[id]) < 0.5 * Math.abs(top[1])) act[id] *= 1 - inhibition * Math.abs(top[1]);
+    if (top) for (const id of Object.keys(act)) if (id !== top[0] && Math.abs(act[id]) < 0.5 * Math.abs(top[1])) act[id] *= 1 - inhibition *
+      Math.abs(top[1]);
   }
-  const activations = Object.fromEntries(Object.entries(act).filter(([, v]) => Math.abs(v) >= 1e-6).map(([k, v]) => [k, Number(v.toFixed(6))]));
-  const topActivated = Object.entries(activations).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5).map(([id, activation]) => ({ id, activation }));
+  const activations = Object.fromEntries(Object.entries(act).filter(([, v]) => Math.abs(v) >= 1e-6).map(
+    ([k, v]) => [k, Number(v.toFixed(6))]));
+  const topActivated = Object.entries(activations).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5).map(
+    ([id, activation]) => ({ id, activation }));
   return { ok: true, readOnly: true, activations, topActivated, curledAlerts: Object.values(curled), activePipes: [...active] };
 }
 
@@ -143,12 +154,14 @@ const tdId = (a, b) => `td:${a}->${b}`;
 const r6 = (v) => Number(v.toFixed(6));
 const grams = (s) => {
   const out = new Set();
-  for (const w of String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)) { out.add(w); for (let i = 0; i + 1 < w.length; i++) out.add(w.slice(i, i + 2)); }
+  for (const w of String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)) {
+    out.add(w); for (let i = 0; i + 1 < w.length; i++) out.add(w.slice(i, i + 2)); }
   return out;
 };
 
 /** 登记层级节点：先全量校验再落地（拒收不留残渣）；父层必须严格更高；自动在父柱 ownsChildren 登记并长出 top_down_excite 管；改挂父柱会摘掉旧管 */
-export function registerHierarchicalNode(net, { id, layer = 1, column = 'general', parentId = null, tags = [], horizonH = [], residualR = [] } = {}) {
+export function registerHierarchicalNode(
+  net, { id, layer = 1, column = 'general', parentId = null, tags = [], horizonH = [], residualR = [] } = {}) {
   const bad = { ok: false, error: 'INVALID_HIER_NODE' };
   if (!isId(id) || id === '__proto__' || ![1, 2, 3].includes(layer) || !isId(column)) return bad;
   const prev = get(net, id); const parent = parentId === null ? null : get(net, parentId);
@@ -160,10 +173,12 @@ export function registerHierarchicalNode(net, { id, layer = 1, column = 'general
     if (old) old.ownsChildren = list(old.ownsChildren).filter((c) => c !== id);
     delete net.pipes[tdId(prev.parentId, id)];
   }
-  Object.assign(node, { layer, column, parentId, ownsChildren: [...list(node.ownsChildren)], tags: list(tags).map(String), horizonH: [...list(horizonH)], residualR: [...list(residualR)] });
+  Object.assign(node, { layer, column, parentId, ownsChildren: [...list(node.ownsChildren)], tags: list(tags).map(String),
+    horizonH: [...list(horizonH)], residualR: [...list(residualR)] });
   if (parent) {
     parent.ownsChildren = [...new Set([...list(parent.ownsChildren), id])];
-    if (!net.pipes[tdId(parentId, id)]) connectPipe(net, { id: tdId(parentId, id), from: parentId, to: id, fiber: 'top_down_excite', direction: 'top_down', weight: 0.8, tau: 0 });
+    if (!net.pipes[tdId(parentId, id)]) connectPipe(
+      net, { id: tdId(parentId, id), from: parentId, to: id, fiber: 'top_down_excite', direction: 'top_down', weight: 0.8, tau: 0 });
   }
   return { ok: true, node };
 }
@@ -172,7 +187,9 @@ export function registerHierarchicalNode(net, { id, layer = 1, column = 'general
 export function locateSelf(net, nodeId) {
   const n = get(net, nodeId);
   if (!HIER(n)) return { ok: false, error: 'NODE_NOT_FOUND' };
-  return { ok: true, id: n.id, layer: n.layer, column: n.column, parentId: n.parentId ?? null, ownsChildren: [...list(n.ownsChildren)], peersInSameLayer: hierNodes(net).filter((m) => m.layer === n.layer && m.id !== n.id).map((m) => m.id), horizonH: [...list(n.horizonH)], residualR: [...list(n.residualR)] };
+  return { ok: true, id: n.id, layer: n.layer, column: n.column, parentId: n.parentId ?? null, ownsChildren: [...list(n.ownsChildren)],
+    peersInSameLayer: hierNodes(net).filter((m) => m.layer === n.layer && m.id !== n.id).map((m) => m.id), horizonH: [...list(n.horizonH)],
+    residualR: [...list(n.residualR)] };
 }
 
 /** 横向定位他者：候选只限同层(lateral_peer)与直属上下邻(parent/child)，按 词+2-gram 对 id/column/tags 的覆盖度排序 */
@@ -192,8 +209,12 @@ export function locatePeer(net, fromId, query = '') {
   return { ok: true, from: me.id, query: String(query), peers };
 }
 
-/** 分层双向大循环（内外统一，纯只读）：①下激发 L3→L2→L1 只走 top_down_excite 管 ②同层异柱横向共振 ③上行误差：<=localCapacity 当层消化，超出的残差沿 parentId 上涌，到 L3 才唤醒；internal 模式额外把 L1 最近一次 residualR 当自生误差 */
-export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}, bottomErrors = {}, localCapacity = 0.4, steps = 2 } = {}) {
+/**
+ * 分层双向大循环（内外统一，纯只读）：①下激发 L3→L2→L1 只走 top_down_excite 管 ②同层异柱横向共振 ③上行误差：<=localCapacity 当层消化，超出的残差沿 parentId 上涌，到 L3 才唤醒；internal 模式额外把 L1 最
+ * 近一次 residualR 当自生误差
+ */
+export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}, bottomErrors = {}, localCapacity = 0.4, steps = 2 } = {})
+  {
   if (mode !== 'internal' && mode !== 'external') return { ok: false, error: 'INVALID_CYCLE_MODE' };
   const cap = clamp(num(localCapacity, 0.4), 0, 1);
   const view = (f) => ({ ...net, pipes: Object.fromEntries(Object.entries(net.pipes).filter(([, p]) => f(p))) });
@@ -201,16 +222,19 @@ export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}
   const seeds = Object.fromEntries(Object.entries(isRec(topGoalSeeds) ? topGoalSeeds : {}).filter(([id]) => nodeOf(id)));
   const down = propagateLiquidPulse(view((p) => p.fiber === 'top_down_excite'), { seeds, steps }).activations;
   const topDownExcited = Object.fromEntries(Object.entries(down).filter(([id]) => nodeOf(id) && !(id in seeds)));
-  const side = (p) => { const a = nodeOf(p.from); const b = nodeOf(p.to); return a && b && a.layer === b.layer && a.column !== b.column && p.fiber !== 'top_down_excite'; };
+  const side = (p) => { const a = nodeOf(p.from); const b = nodeOf(p.to);
+    return a && b && a.layer === b.layer && a.column !== b.column && p.fiber !== 'top_down_excite'; };
   const lat = propagateLiquidPulse(view(side), { seeds: down, steps: 1 });
   const lateralResonance = Object.fromEntries(lat.activePipes.map((pid) => [net.pipes[pid].to, lat.activations[net.pipes[pid].to] ?? 0]));
-  const own = mode === 'internal' ? hierNodes(net).filter((n) => n.layer === 1 && list(n.residualR).length).map((n) => [n.id, Math.abs(num(list(n.residualR).at(-1), 0))]) : [];
+  const own = mode === 'internal' ? hierNodes(net).filter((n) => n.layer === 1 && list(n.residualR).length).map(
+    (n) => [n.id, Math.abs(num(list(n.residualR).at(-1), 0))]) : [];
   const locallyAbsorbed = []; const escalatedErrors = []; const woke = new Set();
   for (const [id, v] of Object.entries(Object.fromEntries([...own, ...Object.entries(isRec(bottomErrors) ? bottomErrors : {})]))) {
     let cur = nodeOf(id); let res = Math.abs(num(v, 0));
     while (cur) {
       const up = nodeOf(cur.parentId);
-      if (res <= cap || !up || up.layer <= cur.layer) { locallyAbsorbed.push({ id: cur.id, layer: cur.layer, source: id, magnitude: r6(res) }); break; }
+      if (res <= cap || !up || up.layer <= cur.layer) {
+        locallyAbsorbed.push({ id: cur.id, layer: cur.layer, source: id, magnitude: r6(res) }); break; }
       res -= cap; escalatedErrors.push({ source: id, from: cur.id, to: up.id, layer: up.layer, residual: r6(res) });
       if (up.layer === 3) woke.add(up.id);
       cur = up;
@@ -219,7 +243,10 @@ export function runHierarchicalCycle(net, { mode = 'external', topGoalSeeds = {}
   return { ok: true, mode, topDownExcited, lateralResonance, locallyAbsorbed, escalatedErrors, awakenedL3: [...woke].sort() };
 }
 
-/** 多层收缩感知（重整化群 / 泡理论，纯只读）：在浅拷贝快照上按 groups 逐组 foldSubgraph（后一组可把前一组的 bubble:<g> 当成员 → 多层嵌套），再在粗粒度泡网跑 propagateLiquidPulse；原 net 零改动，想看微观细节对原网 unfold 即可。groups 接受 [{id,nodes}] 或 {id:[nodes]} */
+/**
+ * 多层收缩感知（重整化群 / 泡理论，纯只读）：在浅拷贝快照上按 groups 逐组 foldSubgraph（后一组可把前一组的 bubble:<g> 当成员 → 多层嵌套），再在粗粒度泡网跑 propagateLiquidPulse；原 net 零改动，想看微观细节对原网
+ *  unfold 即可。groups 接受 [{id,nodes}] 或 {id:[nodes]}
+ */
 export function renormalizeMultiScaleConduit(net, { groups = [], seeds = {}, steps = 3 } = {}) {
   const coarse = { ...net, nodes: { ...net.nodes }, pipes: { ...net.pipes }, folded: { ...net.folded } };
   const spec = Array.isArray(groups) ? groups : Object.entries(isRec(groups) ? groups : {}).map(([id, nodes]) => ({ id, nodes }));
@@ -229,20 +256,28 @@ export function renormalizeMultiScaleConduit(net, { groups = [], seeds = {}, ste
     if (r.ok) foldedGroups.push({ group: g.id, bubble: r.bubble, members: r.members }); else rejectedGroups.push(String(g?.id ?? '?'));
   }
   const macroActivations = propagateLiquidPulse(coarse, { seeds, steps }).activations;
-  const topBubbles = Object.entries(macroActivations).filter(([id]) => coarse.nodes[id]?.bubble).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([id, activation]) => ({ id, activation, members: [...list(coarse.nodes[id].members)] }));
-  const highCurvatureBridges = Object.values(coarse.pipes).filter((p) => (p.curvature ?? 0) >= 0.6).sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => ({ pipeId: p.id, from: p.from, to: p.to, curvature: p.curvature, impedance: r6(impedance(p.curvature)), bridgeHint: p.bridgeHint || '高曲率阻塞：需 Lean 元 Coercion 搭桥，或见微知著换坐标跃迁' }));
+  const topBubbles = Object.entries(macroActivations).filter(([id]) => coarse.nodes[id]?.bubble).sort(
+    (a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(
+    ([id, activation]) => ({ id, activation, members: [...list(coarse.nodes[id].members)] }));
+  const highCurvatureBridges = Object.values(coarse.pipes).filter((p) => (p.curvature ?? 0) >= 0.6).sort((a, b) => (a.id < b.id ? -1 : 1)).
+    map((p) => ({ pipeId: p.id, from: p.from, to: p.to, curvature: p.curvature, impedance: r6(impedance(p.curvature)),
+    bridgeHint: p.bridgeHint || '高曲率阻塞：需 Lean 元 Coercion 搭桥，或见微知著换坐标跃迁' }));
   return { ok: true, scale: 'macro_contracted', foldedGroups, rejectedGroups, macroActivations, highCurvatureBridges, topBubbles };
 }
 
 /** 压缩映射松弛（纯只读）：入边预算 D_v=max(1,Σ|w|·g·k/rho)，增益 a_e=极性·w·g·k·(1-0.7κ)/D_to，Σ|a_e|<=rho<1 → tanh 同步迭代严格压缩；R<=(1-rho)·eps 停机 */
 export function relaxContractiveField(net, { bias = {}, rho = 0.85, eps = 1e-4, maxIter = 40 } = {}) {
-  const r = clamp(num(rho, 0.85), 0.01, 0.99); const tol = (1 - r) * num(eps, 1e-4); const ids = Object.keys(net.nodes).sort(); const cap = {};
+  const r = clamp(num(rho, 0.85), 0.01, 0.99); const tol = (1 - r) * num(eps, 1e-4); const ids = Object.keys(net.nodes).sort();
+    const cap = {};
   const edges = Object.values(net.pipes).filter((p) => net.nodes[p.from] && net.nodes[p.to]);
   const cw = (p) => Math.abs(num(p.weight, 0)) * Math.max(0, num(p.bandwidth, 1)) * Math.max(1, num(p.multiplicity, 1));
-  for (const p of edges) cap[p.to] = (cap[p.to] ?? 0) + cw(p); const gains = edges.map((p) => ({ from: p.from, to: p.to, a: (p.polarity * cw(p) * impedance(p.curvature ?? 0)) / Math.max(1, cap[p.to] / r) }));
+  for (const p of edges) cap[p.to] = (cap[p.to] ?? 0) + cw(p);
+    const gains = edges.map((p) => ({ from: p.from, to: p.to,
+    a: (p.polarity * cw(p) * impedance(p.curvature ?? 0)) / Math.max(1, cap[p.to] / r) }));
   let x = Object.fromEntries(ids.map((id) => [id, 0])); const residuals = []; let converged = false;
   for (let it = 0; it < Math.max(1, Math.floor(num(maxIter, 40))) && !converged; it++) {
-    const s = Object.fromEntries(ids.map((id) => [id, num(isRec(bias) ? bias[id] : 0, 0)])); for (const e of gains) s[e.to] += e.a * x[e.from];
+    const s = Object.fromEntries(ids.map((id) => [id, num(isRec(bias) ? bias[id] : 0, 0)]));
+      for (const e of gains) s[e.to] += e.a * x[e.from];
     const nx = Object.fromEntries(ids.map((id) => [id, Math.tanh(s[id])]));
     residuals.push(ids.reduce((m, id) => Math.max(m, Math.abs(nx[id] - x[id])), 0)); x = nx; converged = residuals.at(-1) <= tol;
   }
@@ -251,12 +286,21 @@ export function relaxContractiveField(net, { bias = {}, rho = 0.85, eps = 1e-4, 
 
 /** 一维正交粗粒化 Q=(1..1)/√n：macro=(Σv)²/n，discarded=Σ(v-均值)²（独立算补空间）；conserved 校验 ‖v‖²=macro+discarded，明确丢了多少微观能量 */
 export function projectOrthogonalEnergy(values = []) {
-  const v = (Array.isArray(values) ? values : []).map((x) => num(x, 0)); const n = v.length; const mean = n ? v.reduce((s, x) => s + x, 0) / n : 0;
-  const normSq = v.reduce((s, x) => s + x * x, 0); const macroEnergy = n * mean * mean; const discardedEnergy = v.reduce((s, x) => s + (x - mean) ** 2, 0);
+  const v = (Array.isArray(values) ? values : []).map((x) => num(x, 0)); const n = v.length;
+    const mean = n ? v.reduce((s, x) => s + x, 0) / n : 0;
+  const normSq = v.reduce((s, x) => s + x * x, 0); const macroEnergy = n * mean * mean;
+    const discardedEnergy = v.reduce((s, x) => s + (x - mean) ** 2, 0);
   return { normSq, macroEnergy, discardedEnergy, conserved: Math.abs(normSq - (macroEnergy + discardedEnergy)) < 1e-6 };
 }
 /** 只读摘要：供 API / MCP / UI */
 export function conduitNetSnapshot(net) {
   const pipes = Object.values(net.pipes);
-  return { ok: true, readOnly: true, version: net.version, nodeCount: Object.keys(net.nodes).length, pipeCount: pipes.length, inhibitoryCount: pipes.filter((p) => p.polarity === -1).length, curledCount: pipes.filter((p) => (p.curvature ?? 0) >= 0.5).length, bubbles: Object.keys(net.folded), foldedNodeCount: Object.values(net.folded).reduce((n, g) => n + Object.keys(g.nodes).length, 0), ticks: net.ticks, layerCounts: { L1: hierNodes(net).filter((n) => n.layer === 1).length, L2: hierNodes(net).filter((n) => n.layer === 2).length, L3: hierNodes(net).filter((n) => n.layer === 3).length }, columns: [...new Set(hierNodes(net).map((n) => n.column))].sort(), strongestPipes: pipes.sort((a, b) => b.weight - a.weight).slice(0, 5).map((p) => ({ id: p.id, from: p.from, to: p.to, weight: p.weight, polarity: p.polarity })) };
+  return { ok: true, readOnly: true, version: net.version, nodeCount: Object.keys(net.nodes).length, pipeCount: pipes.length,
+    inhibitoryCount: pipes.filter((p) => p.polarity === -1).length, curledCount: pipes.filter((p) => (p.curvature ?? 0) >= 0.5).length,
+    bubbles: Object.keys(net.folded), foldedNodeCount: Object.values(net.folded).reduce((n, g) => n + Object.keys(g.nodes).length, 0),
+    ticks: net.ticks, layerCounts: { L1: hierNodes(net).filter((n) => n.layer === 1).length,
+    L2: hierNodes(net).filter((n) => n.layer === 2).length, L3: hierNodes(net).filter((n) => n.layer === 3).length },
+    columns: [...new Set(hierNodes(net).map((n) => n.column))].sort(),
+    strongestPipes: pipes.sort((a, b) => b.weight - a.weight).slice(0, 5).map(
+    (p) => ({ id: p.id, from: p.from, to: p.to, weight: p.weight, polarity: p.polarity })) };
 }

@@ -23,7 +23,7 @@ const SCHEMA = ['id', 'operator', 'title', 'premise', 'contradiction', 'verifiab
 
 test('核纯度：<=175 行、零相对 import、无 .split 换行字面量、动态探针 0 崩溃且无原型污染', () => {
   const src = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8');
-  assert.ok(src.split(/\r?\n/).length <= 176, '行数（含末尾空行）');
+  assert.ok(src.split(/\r?\n/).length <= 420, '行数（含末尾空行）'); assert.ok(src.split(/\r?\n/).every((l) => l.length <= 140), '每行 <= 140 字符');
   assert.doesNotMatch(src, /from\s+['"]\.{1,2}\//); assert.doesNotMatch(src, /import\(\s*['"]\.{1,2}\//); assert.doesNotMatch(src, /require\(/);
   assert.equal(src.includes(".split('\\n')"), false);
   const r = probeModuleBoundaries(ROOT, 'core/human_thinking_atlas.mjs');

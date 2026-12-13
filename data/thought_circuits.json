@@ -1,63 +1,5 @@
 [
   {
-    "id": "tc-a32c02c1",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 Gemini × GPT-6.2-Sol 刚完成的两轮纯数理对抗收敛闭式，",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"sed -n 1,100p core/topological_cell_complex.mjs;）踩雷：// core/topological_cell_complex.mjs — 点/线/面拓扑胞腔复形（纯计算、不写盘、零 import）。"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "grep -n \"function snapshot\\|function alignCheck\\|function scores\\|function score(\" -A14 cage-app/state_plane.mjs cage-ap",
-    "conclusionHash": "d1b5832e2318",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "a32c02c16461",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T15:21:19.454Z",
-    "hits": 10,
-    "lastHitAt": "2026-12-09T15:23:10.766Z"
-  },
-  {
-    "id": "tc-60d3c324",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 `NEWTYPE_4ROLE_WORKFLOW.md` v2 与刚刚完成的",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cat core/mediator_governor.mjs\"}）踩雷：// core/mediator_governor.mjs — 双向统御翻译官核（零外部依赖 · 零相对 import · 独立可拆卸 ·"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Edit 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "7eb9d025405e",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "60d3c324fc27",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-10T01:47:37.023Z",
-    "hits": 15,
-    "lastHitAt": "2026-12-10T01:51:03.679Z"
-  },
-  {
     "id": "tc-7ebe428f",
     "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵循刚刚写定的 `D:\\newtype\\DESIGN.md` 与 `.cla",
     "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
@@ -5788,5 +5730,63 @@
     "ts": "2026-12-13T07:07:53.707Z",
     "hits": 1,
     "lastHitAt": "2026-12-13T07:10:01.052Z"
+  },
+  {
+    "id": "tc-b4b3b792",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5e2a.md 执行 Batch 5E-2A（仅展开 core/human_thinkin",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cd /tmp && ls /c/Users/admin/AppData/Local/npm-c）踩雷：/c/Users/admin/AppData/Local/npm-cache/_npx/1e7f6d9597241db0/node_modu"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "ls -d /c/Users/admin/AppData/Local/npm-cache/_npx/*/node_modules/{prettier,acorn,esbuild,typescript,recast,@babel/core}",
+    "conclusionHash": "0d4b5844401d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "b4b3b79210a1",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T07:25:02.561Z",
+    "hits": 10,
+    "lastHitAt": "2026-12-13T07:31:47.699Z"
+  },
+  {
+    "id": "tc-a1789024",
+    "problemType": "同类问题：代理【USER】gpt-6.3-astra 已正式批准 Step 1（Batch 5C 最后 1 处 P0-2 封口，仅改 core/world_model_bt.mjs 与 tests/batch5",
+    "triggerPattern": "代理|user|gpt|6\\.3|astra|已正式批准",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\core\\\\world_model_bt.mjs\",\"limit\"）踩雷：150 const seqs = cands.map((c) => ({ 151 type: 'Sequence', name: `PPA:"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "0f21fbf9557d",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "a17890242a15",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T08:54:42.293Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-13T08:55:52.071Z"
   }
 ]

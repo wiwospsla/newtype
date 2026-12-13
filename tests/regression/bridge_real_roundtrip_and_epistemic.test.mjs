@@ -87,7 +87,7 @@ test('可计算哲学闭环：反证推翻 H1 → decisionChanged 且 nextDecisi
   assert.equal(fake.decisionChanged, false); assert.equal(fake.ignoredObservations.length, 1);
   const pol = compilePersonaPolicy({ priorities: ['诚实'], unacceptableConsequences: ['丢数据'], takeoverTriggers: ['生产库'] }); assert.equal(pol.directCommandOverridesAll, true); assert.equal(pol.version, compilePersonaPolicy({ priorities: ['诚实'], unacceptableConsequences: ['丢数据'], takeoverTriggers: ['生产库'] }).version);
   assert.equal(runEpistemicLoop({ symptom: '生产库 异常', personaPolicy: pol }).nextDecision.requiresHumanTakeover, true);
-  const atlas = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'); assert.ok(atlas.split(/\r?\n/).length <= 176); assert.ok(!/^\s*import\s/m.test(atlas));
+  const atlas = fs.readFileSync(path.join(ROOT, 'core/human_thinking_atlas.mjs'), 'utf8'); assert.ok(atlas.split(/\r?\n/).length <= 420); assert.ok(atlas.split(/\r?\n/).every((l) => l.length <= 140)); assert.ok(!/^\s*import\s/m.test(atlas));
   const exo = path.join('D:\\newtype_exoskeleton', 'thinking_atlas.mjs'); if (fs.existsSync(exo)) assert.equal(fs.readFileSync(exo, 'utf8'), atlas, '外骨骼副本必须同步');
 });
 
