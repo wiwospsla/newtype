@@ -19,8 +19,8 @@ import { createStateLedger, compileStateView } from '../core/state_compiler.mjs'
 import { createClosureLedger, addOpenLoop } from '../core/closure_ledger.mjs';
 import { createEffectBus } from '../core/effect_bus.mjs';
 import { runMetaphysicalChain } from '../core/human_thinking_atlas.mjs';
-import { ROADMAP, EFFICIENCY, DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime } from './compute_space_plan.mjs';
-export { DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime };
+import { ROADMAP, EFFICIENCY, DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime, runNeuralIntentGovernance, routeNeuralAnomaly } from './compute_space_plan.mjs';
+export { DOMAIN_GRAPHS, planProject, expandNode, createConvergedRuntime, runNeuralIntentGovernance, routeNeuralAnomaly };
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export const FIXED_CHAINS = Object.freeze({
   A_UNDERSTAND: { name: '愿望理解链', steps: ['commonsense_frame', 'five_d_compass', 'belief_digest'] },

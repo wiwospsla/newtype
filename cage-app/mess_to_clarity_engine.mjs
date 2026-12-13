@@ -1,6 +1,11 @@
 // cage-app/mess_to_clarity_engine.mjs — 烂摊子整理引擎：局部→整体分格局（partitionMessIntoSectors）+ 单块深度剖析（analyzeSingleSector）。只读、零外部依赖。
 // 双源：仓库真实盘面（节点/边/视角冲突）+ 用户丢进来的混乱文本（按主题聚类）。换行一律用正则切分，不写字面量换行切分。
 import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { readJsonOr, writeJsonAtomic } from '../core/safe_io.mjs';
+import { createLogicalMind, hypothesize, testDung } from '../core/logical_mind_kernel.mjs';
+import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 import { scanAllMovableNodes } from './topology_fiber.mjs';
 import { buildMultiscalePyramid, propagateCausalRipple, computeHolonEnvelope } from './multiscale_navigator.mjs';
 import { scanRepoFacts } from '../tools/shishan_scanner.mjs';
@@ -110,4 +115,38 @@ export function analyzeSingleSector(opts) {
     vitalMove: { target, whyVital: ripple ? `${target} 的未来光锥 ${future.length} 个节点，是这块的汇聚点` : `${target} 是这块里最先暴露问题或连接最多的入口`, firstStep },
     spilloverToGlobal: { linkedSectors: sector.crossSectorLinks, futureRippleCount: future.length, unshieldedLeaks: leaks, cleanlyDetachable: detachable, isolationAdvice: detachable === null ? '入口不在仓内蛛网里，无法量化隔离性，先确定具体文件' : detachable && !leaks.length ? '可干净拆出，单独改动不会外溢' : `需带闭包拆出；${leaks.length ? `先补 ${leaks.length} 处无测试墙的泄漏点` : '闭包较大，分步改'}` },
     blockedByThinking, actionChecklist: checklist };
+}
+
+// ── Batch 5D：逆向推意 + 持久化 BDI Residual（跨进程重启恢复）。用户明示意图永远最高优先，Residual 非空绝不 DONE ──
+const WORDS = /[\p{L}\p{N}_]{2,}/gu; const FAKE_CLAIM = /done|完成|已修复|全绿|fixed|搞定/i; const STUB = /TODO|FIXME|stub|placeholder|占位|not implemented/i;
+const overlap = (a, b) => { const A = new Set(str(a).match(WORDS) ?? []); const B = new Set(str(b).match(WORDS) ?? []); return A.size ? [...A].filter((w) => B.has(w)).length / A.size : 0; };
+export function diagnoseMessAndContinue({ rootDir, dataDir, explicitUserIntent, artifacts = [], previousClaims = [], constraints = [], ledgerFile } = {}) {
+  const ex = explicitUserIntent && typeof explicitUserIntent === 'object' ? explicitUserIntent : { text: str(explicitUserIntent) };
+  const text = str(ex.text ?? ex.goals?.[0]).trim(); const goals = (Array.isArray(ex.goals) && ex.goals.length ? ex.goals : text ? [text] : []).map(str);
+  const file = ledgerFile ?? (dataDir ? path.join(dataDir, 'intent_continuity_ledger.json') : null);
+  if (!goals.length || !file) return { ok: false, error: !goals.length ? 'NEED_EXPLICIT_INTENT' : 'NEED_LEDGER_LOCATION', status: 'BLOCKED' };
+  const prior = readJsonOr(file, null, 'diagnoseMessAndContinue.ledger'); const arts = (Array.isArray(artifacts) ? artifacts : []).filter((a) => a && typeof a === 'object');
+  const body = (a) => { if (a.content != null) return str(a.content); try { const root = path.resolve(rootDir ?? '.'); const f = path.resolve(root, str(a.path)); return a.path && f.startsWith(root + path.sep) ? fs.readFileSync(f, 'utf8') : ''; } catch { return ''; } };
+  const bodies = arts.map(body); const fingerprint = crypto.createHash('sha256').update(JSON.stringify(arts.map((a, i) => [a.kind, a.path ?? null, bodies[i], a.text ?? null, a.status ?? null]))).digest('hex');
+  const dev = []; const add = (type, ref, why) => dev.push({ type, ref, why });
+  const failing = arts.filter((a) => a.kind === 'test' && (a.passed === false || (Number.isInteger(a.exitCode) && a.exitCode !== 0))); const openPromises = arts.filter((a) => a.kind === 'promise' && a.status !== 'verified');
+  arts.forEach((a, i) => {
+    if (a.kind === 'intent_trace' && (a.conflicts === true || overlap(text || goals.join(' '), a.text) < 0.2)) add('DRIFTED', 'HIST:' + i, '历史推测意图与用户明示意图不符：' + str(a.text).slice(0, 60));
+    if ((a.kind === 'code' || a.kind === 'diff') && STUB.test(bodies[i])) add('FLATTENED', a.path ?? 'artifact:' + i, '含占位/未实现标记');
+    if (a.kind === 'promise' && a.status !== 'verified') add('ABANDONED', str(a.text), '承诺未兑现且无验证证据');
+  });
+  for (const t of failing) if (t.passedBefore === true) add('REGRESSED', t.name ?? t.path ?? 'test', '此前通过现失败');
+  for (const c of previousClaims) { const cl = typeof c === 'string' ? { claim: c } : c ?? {}; if (FAKE_CLAIM.test(str(cl.claim)) && (failing.length || openPromises.length || !cl.evidence)) add('FAKE_DONE', str(cl.claim).slice(0, 60), '声称完成但有失败测试/未兑现承诺/无证据'); }
+  const verified = arts.filter((a) => a.kind === 'verified' && str(a.evidence).trim()); const resolved = new Set(verified.flatMap((a) => [...(a.resolves ?? []), ...(a.goal ? ['GOAL:' + a.goal] : [])]));
+  arts.filter((a) => a.kind === 'promise' && a.status === 'verified').forEach((a) => resolved.add('PROMISE:' + str(a.text)));
+  const viol = []; for (const c of constraints) { const k = typeof c === 'string' ? { id: c } : c ?? {}; let re = null; try { re = k.forbid ? new RegExp(k.forbid) : null; } catch { re = null; } if (arts.some((a, i) => (a.violates ?? []).includes(k.id) || (re && re.test(bodies[i])))) viol.push('CONSTRAINT:' + k.id); }
+  const current = [...goals.map((g) => 'GOAL:' + g), ...viol, ...openPromises.map((a) => 'PROMISE:' + str(a.text))].filter((r) => !resolved.has(r));
+  const recovered = Array.isArray(prior?.residual) ? prior.residual : []; const failedRes = failing.map((t) => 'failed_test:' + str(t.name ?? t.path ?? 'test')); // 当前仍失败的测试无条件入 Residual，不被 verified/resolves 抵消
+  const residual = [...new Set([...recovered.filter((r) => !resolved.has(r)), ...current, ...failedRes])];
+  const M = createLogicalMind(); hypothesize(M, { id: 'EXPLICIT', prior: 0.95 }); const hist = dev.filter((d) => d.type === 'DRIFTED').map((d) => d.ref); hist.forEach((h) => hypothesize(M, { id: h, prior: 0.3 }));
+  const dung = testDung(M, { args: ['EXPLICIT', ...hist], attacks: hist.map((h) => ['EXPLICIT', h]) });
+  const rec = reconcileActualToDesired(createDesiredBlueprint({ id: 'bdi', goal: text, entities: goals }), { selfLocation: 'bdi', actualEntities: goals.filter((g) => resolved.has('GOAL:' + g)) });
+  const out = { ok: true, status: residual.length || dev.length || failing.length ? 'NEEDS_WORK' : 'DONE', deviations: dev, residual, recovered, adoptedIntent: { text, goals, source: 'explicitUserIntent' }, rejectedInferences: dung.OUT, distance: rec.D ?? null, fingerprint, ledgerFile: file };
+  writeJsonAtomic(file, { version: 1, updatedAt: new Date().toISOString(), explicitUserIntent: { text, goals }, supersededIntent: prior?.explicitUserIntent && prior.explicitUserIntent.text !== text ? prior.explicitUserIntent : prior?.supersededIntent ?? null, bdi: { beliefs: fingerprint, desires: goals, intentions: current }, residual, claims: [...(prior?.claims ?? []), ...previousClaims], deviations: dev });
+  return out;
 }

@@ -12,6 +12,9 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createLogicalMind, exportThoughtShape, transformThoughtShape, ingestWorldFeedback } from '../core/logical_mind_kernel.mjs';
 import { createWorldModel, executeShapeExtension } from '../core/world_model_bt.mjs';
+import { negativeSpaceInvert } from '../core/goodview_ops_algebra.mjs';
+import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
+import { amplifyDownward } from '../core/vsm_channels.mjs';
 const dig = (v) => { try { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); } catch { return crypto.createHash('sha256').update(String(v)).digest('hex'); } };
 export const ROADMAP = [['L0', '需求地图/预算模型'], ['L1', '最小可玩垂直原型'], ['L2', '垂直切片'], ['L3', '独立完整版'], ['L4', '工业级大作']].map(([level, goal]) => ({ level, goal }));
 // ── 领域依赖图 + 方案求解：预算/团队/期限真实改变推荐阶段、砍范围与优先级；游戏与操作系统用互不同构的真有向图 ──
@@ -256,4 +259,66 @@ export function runShapeExtensionLoop(args = {}) {
     shape = feedbackResult.nextShape;
   }
   return view({ ok: true, stopReason, converged: stopReason === 'PREDICTION_MATCHED' });
+}
+
+// ── Batch 5D：5 级神经行为秩序 × 3D 意图双嘴(H=B-P) × 合法行为六要素 I∧G∧P∧C∧V∧T ──
+export const SIX_FACTORS = Object.freeze([['I', 'intention'], ['G', 'goalContribution'], ['P', 'permission'], ['C', 'consistency'], ['V', 'verification'], ['T', 'traceability']]);
+export const STANDARD_BOUNDARY = Object.freeze(['X:object', 'X:role', 'X:scene', 'Y:motive', 'Y:goal', 'Y:task', 'Y:evidence', 'Z:premise', 'Z:boundary', 'Z:exception', 'Z:acceptance']);
+const ANOMALY_ROUTES = Object.freeze({
+  timeout: ['L1', 'bounded_retry', false], prediction_error: ['L2', 'local_correction', false], permission_changed: ['L3', 're_gate_nogo', false],
+  plan_invalidated: ['L4', 'replan_intent_space', false], irreversible_risk: ['L5', 'emergency_stop_human_verdict', true], goal_conflict: ['L5', 'emergency_stop_human_verdict', true],
+});
+/** 异常逐级上行：每类异常只由对应层处理；未知类型保守上交 L5 人类裁决，绝不吞掉。 */
+export function routeNeuralAnomaly({ kind, detail = null } = {}) {
+  const r = Object.hasOwn(ANOMALY_ROUTES, kind) ? ANOMALY_ROUTES[kind] : ['L5', 'emergency_stop_human_verdict', true];
+  return { kind: kind ?? null, detail, known: Object.hasOwn(ANOMALY_ROUTES, kind), handledBy: r[0], action: r[1], escalatedToHuman: r[2] };
+}
+/** 按异常真实语义分级：显式 kind/code 优先，再看消息关键词；无法识别返回 unknown_executor_error（路由器上交 L5，绝不降 L1）。 */
+const classifyExecutorError = (e) => {
+  const parts = [e?.kind, e?.code, e?.message ?? (typeof e === 'string' ? e : '')].map((x) => String(x ?? '').trim());
+  const t = parts.join(' ');
+  if (/irreversible|goal_conflict|risk|不可逆|风险|目标冲突/i.test(t)) return /goal_conflict|目标冲突/i.test(t) ? 'goal_conflict' : 'irreversible_risk';
+  if (/permission_changed|EACCES|EPERM|permission|unauthorized|forbidden/i.test(t)) return 'permission_changed';
+  if (/plan_invalid/i.test(t)) return 'plan_invalidated';
+  if (/ETIMEDOUT|timeout|timed out/i.test(t)) return 'timeout';
+  if (parts.some((x) => x === 'prediction_error')) return 'prediction_error';
+  return 'unknown_executor_error';
+};
+const isPlainObj = (v) => v !== null && typeof v === 'object' && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+const factorBad = (k, v) => (k === 'permission' && !(v === true || (isPlainObj(v) && v.allowed === true && v.revoked !== true))) || (k === 'consistency' && isPlainObj(v) && (v.ok === false || v.consistent === false));
+const hasEvidence = (r) => [r?.evidence, r?.receipt].some((v) => (typeof v === 'string' ? v.trim() !== '' : v && typeof v === 'object' ? Object.keys(v).length > 0 : false));
+const blocked = (blockedAt, error, extra = {}) => ({ ok: false, blockedAt, error, toolCalls: 0, ...extra });
+const hasVal = (v) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' && v.trim() !== 'false' : Boolean(v));
+/** 三轴铺点：intentPoints = { X:[..], Y:[..], Z:[..] }，点名统一成 "轴:名"。 */
+const layPoints = (pts) => ['X', 'Y', 'Z'].flatMap((ax) => (Array.isArray(pts?.[ax]) ? pts[ax] : []).map((n) => `${ax}:${String(n).trim()}`).filter((s) => s.length > 2));
+/** 生产入口：L5 禁越级 → L4 铺点补洞(H=B-P) → L3 基底节 NoGo → L4 下嘴下放 → L2 预测 → L1 执行(executor) → 对账 Residual → 验收。 */
+export function runNeuralIntentGovernance(o = {}) {
+  const { callerLevel = 'L4', directL1ToolCall = false, goal = '', utterance = '', intentPoints = {}, requiredBoundaryPoints = null, candidateAction = null, executor = null, verifier = null, expectedEntities = null, capabilityScope = [], taboos = [] } = o ?? {};
+  if (callerLevel === 'L5' && directL1ToolCall === true) return blocked('L5_VIOLATION', 'L5_CANNOT_CALL_L1_DIRECTLY');
+  const P = [...new Set(layPoints(intentPoints))];
+  const B = [...new Set([...STANDARD_BOUNDARY, ...(Array.isArray(requiredBoundaryPoints) ? requiredBoundaryPoints.map(String) : [])])]; // 标准 X/Y/Z 基线不可缩减，调用方只能扩严
+  const inv = negativeSpaceInvert({ universe: B, present: P, top: B.length });
+  const pset = new Set(P); const H = B.filter((x) => !pset.has(x));
+  if (!inv.ok || H.length !== inv.absent.length) return blocked('L4_VOID_CHECK', inv.error ?? 'HOLE_COMPUTE_MISMATCH', { holes: H });
+  if (H.length > 0) return blocked('L4_VOID_CHECK', 'INTENT_SPACE_HOLES_UNFILLED', { holes: H, boundary: B, laid: P });
+  const act = candidateAction && typeof candidateAction === 'object' ? candidateAction : {};
+  const missingFactors = SIX_FACTORS.filter(([, f]) => !hasVal(act[f]) || factorBad(f, act[f])).map(([k]) => k);
+  if (missingFactors.length) return blocked('L3_BASAL_GANGLIA', 'SIX_FACTORS_INCOMPLETE', { gate: 'NoGo', missingFactors });
+  const g = String(goal || utterance || '').trim();
+  const down = amplifyDownward(g, { targetOutputs: [act.id ?? act.intention], capabilityScope, taboos });
+  if (!down.ok) return blocked('L4_AMPLIFY_DOWN', down.error, { gate: 'Go' });
+  const intentId = `intent:${dig([g, act.intention]).slice(0, 12)}`;
+  const downlink = { intentId, quote: String(utterance || g), globalConstraints: taboos, authorizationBoundary: act.permission, acceptanceSlice: act.verification, commit: down };
+  if (typeof executor !== 'function') return blocked('L1_NO_EXECUTOR', 'EXECUTOR_REQUIRED', { gate: 'Go' });
+  const prediction = { entities: (Array.isArray(expectedEntities) && expectedEntities.length ? expectedEntities : [act.id ?? intentId]).map(String) };
+  let toolCalls = 1; let result;
+  try { result = executor(downlink); } catch (e) { return { ok: false, gate: 'Go', status: 'ANOMALY', toolCalls, anomaly: routeNeuralAnomaly({ kind: classifyExecutorError(e), detail: String(e?.message ?? e) }), downlink }; }
+  const desired = createDesiredBlueprint({ id: intentId, goal: g, entities: prediction.entities });
+  const rec = reconcileActualToDesired(desired, { selfLocation: intentId, actualEntities: Array.isArray(result?.actualEntities) ? result.actualEntities : [] });
+  const residual = rec.ok ? [...rec.missingIds.map((id) => `MISSING:${id}`), ...rec.driftIds.map((id) => `DRIFT:${id}`), ...rec.orphanIds.map((id) => `ORPHAN:${id}`)] : ['RECONCILE_FAILED'];
+  let verified = false; try { if (typeof verifier === 'function') { const v = verifier(result, downlink); verified = v?.ok === true && hasEvidence(v); } } catch { verified = false; }
+  if (!verified) residual.push('UNVERIFIED_ACCEPTANCE');
+  const base = { gate: 'Go', toolCalls, intentId, downlink, predictionError: rec.ok ? rec.D : 1, Residual: residual, holes: H };
+  if (residual.length) return { ok: false, status: 'RESIDUAL', anomaly: routeNeuralAnomaly({ kind: 'prediction_error', detail: residual }), ...base };
+  return { ok: true, status: 'DONE', evidence: { resultDigest: dig(result), reconciled: rec.stage }, ...base };
 }

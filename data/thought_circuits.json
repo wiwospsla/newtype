@@ -1,121 +1,5 @@
 [
   {
-    "id": "tc-7ebe428f",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵循刚刚写定的 `D:\\newtype\\DESIGN.md` 与 `.cla",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cd cage-app; sed -n 255,270p proxy.mjs; sed -n 3）踩雷：return ''; } const cookieHeader = (sid, secure = false) => `${COOKIE_N"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "cd /d/newtype/cage-app; sed -n 1,54p policy_plane.mjs; grep -n \"sort\" cockpit_search.mjs | head; grep -n \"mode\" human_co",
-    "conclusionHash": "fb8e24d39596",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "7ebe428fc986",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-10T02:36:49.426Z",
-    "hits": 16,
-    "lastHitAt": "2026-12-10T02:40:37.523Z"
-  },
-  {
-    "id": "tc-21c863cb",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵守 4 条红线（绝不改 `core/world_facade.mjs`、零",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cd cage-app; cat idempotency.mjs drain.mjs state）踩雷：// cage-app/idempotency.mjs — 幂等键存储 + 死信队列（DLQ）。零外部依赖，纯 node 内置；落盘走 JS"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "cd /d/newtype; sed -n 1,45p tests/production_governor_and_load.test.mjs | cut -c1-220; sed -n 20,60p tests/idempotency_d",
-    "conclusionHash": "76c8868fbfab",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "21c863cb9d5d",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-10T02:42:38.558Z",
-    "hits": 15,
-    "lastHitAt": "2026-12-10T02:48:19.652Z"
-  },
-  {
-    "id": "tc-d60dc2c8",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格遵循 `.claude/agents/ui-ux-designer.md`",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cd cage-app; wc -l proxy.mjs; grep -n \\\"PAGES\\\\|）踩雷：1700 proxy.mjs 263:const PAGES = { '/': 'user_ui.html', '/user': 'user"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Write 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "e9cf0e976ece",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "d60dc2c8e7a5",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-10T03:09:30.142Z",
-    "hits": 10,
-    "lastHitAt": "2026-12-10T03:11:14.357Z"
-  },
-  {
-    "id": "tc-5100a7a8",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式提出核心架构升级：**不要把 AI 只限制在当前小坑里！要强化 AI 的「",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Grep 原路（{\"glob\":\"**/*.mjs\",\"pattern\":\"runGovernorLiveReply|FILES\\\\s*）踩雷：Found 14 files tools\\pack_release.mjs cage-app\\workspace_engine.mjs ca"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "35f393778a8c",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "5100a7a81b55",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-10T03:24:39.822Z",
-    "hits": 14,
-    "lastHitAt": "2026-12-10T03:26:22.826Z"
-  },
-  {
     "id": "tc-e174b14d",
     "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 `NEWTYPE_4ROLE_WORKFLOW.md` SOP v2 与",
     "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
@@ -5788,5 +5672,121 @@
     "ts": "2026-12-13T08:54:42.293Z",
     "hits": 2,
     "lastHitAt": "2026-12-13T08:55:52.071Z"
+  },
+  {
+    "id": "tc-0bf1e6e5",
+    "problemType": "同类问题：请直接读取 data/claude_task_batch5d_3purposes.md，严格执行代理【USER】gpt-6.3-astra 批准的 Step 2 (Batch 5D：三大新目的生产落地",
+    "triggerPattern": "请直接读取|data|claude_task_batch5d_3purposes\\.md|严格执行代理|user|gpt",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF_MSG' | node 落黑板.mjs --stdin\\n请直接读取 da）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_batch5d_3purposes.md，严格执行"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; sed -n 380,428p core/logical_mind_kernel.mjs | cut -c1-180; sed -n 8,12p core/logical_mind_kernel.mjs|cut",
+    "conclusionHash": "82af96422415",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "0bf1e6e53696",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T09:14:02.269Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-13T09:17:44.000Z"
+  },
+  {
+    "id": "tc-b34ec42f",
+    "problemType": "同类问题：请直接读取 data/claude_task_batch5d_fix4p0.md，严格修清代理【USER】gpt-6.3-astra 对 Batch 5D 揪出的全部 4 处 P0（1. execut",
+    "triggerPattern": "请直接读取|data|claude_task_batch5d_fix4p0\\.md|严格修清代理|user|gpt",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"echo '请直接读取 data/claude_task_batch5d_fix4p0.md，严）踩雷：✅ 已落黑板 (taboo=false): 请直接读取 data/claude_task_batch5d_fix4p0.md，严格修清代理【"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "b34ec42fb018",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T09:19:36.585Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-13T09:21:52.453Z"
+  },
+  {
+    "id": "tc-bef4b08a",
+    "problemType": "同类问题：代理【USER】gpt-6.3-astra 已通过 Batch 5D 的 P0-2 与 P0-4，只剩 compute_space_plan.mjs 里最后 2 行极小边界（严守仅改 cage-app",
+    "triggerPattern": "代理|user|gpt|6\\.3|astra|已通过",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"node 落黑板.mjs --stdin <<'EOF_MSG'\\n代理【USER】gpt-6.）踩雷：✅ 已落黑板 (taboo=true): 代理【USER】gpt-6.3-astra 已通过 Batch 5D 的 P0-2 与 P0-4，"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd tests && sed -i \"13s/permission: 'repo:write'/permission: { allowed: true, grantId: 'grant-repo-write' }/\" batch5d_th",
+    "conclusionHash": "51e0b20fbef5",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "bef4b08ac4c8",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T09:23:27.405Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-13T09:24:40.942Z"
+  },
+  {
+    "id": "tc-4734f1cb",
+    "problemType": "同类问题：代理【USER】gpt-6.3-astra 已通过 Batch 5D 的 P0-1/P0-2/P0-4，只剩最后 1 行极简原型校验：把 cage-app/compute_space_plan.mjs",
+    "triggerPattern": "代理|user|gpt|6\\.3|astra|已通过",
+    "steps": [
+      "先读 Edit 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Edit）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Edit 原路（{\"replace_all\":false,\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\com）踩雷：The file D:\\newtype\\cage-app\\compute_space_plan.mjs has been updated s"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Edit 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "6df4a2ea9dfd",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "4734f1cb9902",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T09:25:56.217Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-13T09:27:49.494Z"
   }
 ]
