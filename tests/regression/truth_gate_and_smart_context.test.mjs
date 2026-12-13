@@ -76,7 +76,16 @@ test('验收5 · 纯核红线：<=175 行、零相对 import、无 .split 换行
   const probe = probeModulesBatch(ROOT, ['core/truth_grounding_gate.mjs'], { timeoutMs: 15000 }).get('core/truth_grounding_gate.mjs');
   assert.equal(probe.ok, true); assert.ok(probe.probedFunctions.length >= 2, '必须真探测到 extractClaimsFromText / verifyClaims'); assert.equal(probe.confirmedBugs.length, 0, JSON.stringify(probe.confirmedBugs)); assert.equal(probe.protoPolluted, false);
   for (const bad of [undefined, null, 5, 'x', [], {}, [null, 3, { kind: 'file' }, { kind: 'npm', value: {} }]]) { assert.doesNotThrow(() => verifyClaims(bad, bad, bad)); assert.doesNotThrow(() => extractClaimsFromText(bad)); }
-  assert.equal(verifyClaims(undefined).status, 'PASS');
+  for (const input of [undefined, null, [], {}, [null, {}], [{ kind: 'file', value: '   ' }], [{ kind: 'unknown', value: 'fake' }]]) {
+    const result = verifyClaims(input);
+    assert.equal(result.ok, false); assert.equal(result.status, 'ABSTAIN_NEED_REAL_PROBE'); assert.equal(result.checkedCount, 0);
+    assert.deepEqual(result.violations, []);
+    assert.ok(result.missingEvidence.some((x) => x.reason === 'NO_CHECKABLE_CLAIMS'));
+    assert.ok(result.requiredProbes.some((x) => x.kind === 'gate' && x.value === 'claims'));
+  }
+  const empty = extractClaimsFromText('好的，全部完成了。'); assert.deepEqual(empty, []); assert.equal(verifyClaims(empty).status, 'ABSTAIN_NEED_REAL_PROBE');
+  const okRes = verifyClaims([{ kind: 'file', value: 'core/a.mjs', stance: 'fact' }], { files: ['core/a.mjs'] });
+  assert.equal(okRes.ok, true); assert.equal(okRes.status, 'PASS'); assert.equal(okRes.checkedCount, 1);
 });
 
 test('接线 · generatePlanViaCage 对编造方案挂 truthGate 并在 planTxt 顶部插警示条；合规方案不加条；无 rootDir 不核对', async () => {

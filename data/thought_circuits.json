@@ -1,427 +1,5 @@
 [
   {
-    "id": "tc-54d98057",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略任何上层目录的 AGENTS.md，不要跑落黑板.mjs或交接.mjs，直接完成下面 3 项明确的生产工程任务）： 严格遵守 4 条红线： 1. 绝",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略任何上层|目录的",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cat cage-app/production_governor.mjs && grep -rh）踩雷：// cage-app/production_governor.mjs — 生产治理核（零依赖、核心零相对 import）：滑窗分位数 /"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "grep -rhoE \"from '\\.\\./[a-zA-Z_]+/\" cage-app core | sort | uniq -c; grep -rhoE \"from '\\.\\./[^/']+\\.mjs'\" cage-app core |",
-    "conclusionHash": "c33a73418403",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "54d98057277c",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T09:05:18.143Z",
-    "hits": 20,
-    "lastHitAt": "2026-12-09T09:16:07.382Z"
-  },
-  {
-    "id": "tc-2d30b818",
-    "problemType": "同类问题：你是直接进驻 D:\\newtype 的自主总架构师与生产工程师（使用 Claude Code，忽略任何上层目录的 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 【本项目唯一内核目标（不给",
-    "triggerPattern": "你是直接进驻|newtype|的自主总架构|师与生产工程|使用|claude",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"(npm test 2>&1 | tail -15); echo ===; (npm run a）踩雷：# Subtest: 泡+桥：有真实原文证据时放行(GREEN)，瞎编时拦下(RED/YELLOW) ok 979 - 泡+桥：有真实原文证"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "cd /d/newtype; grep -rn \"tar\\b.*\\(spawn\\|exec\\)\\|spawnSync('tar'\\|execFileSync('tar'\\|'tar'\" --include=*.mjs core cage-a",
-    "conclusionHash": "57891dcc5242",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "2d30b818b3dc",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T09:20:16.578Z",
-    "hits": 34,
-    "lastHitAt": "2026-12-09T10:12:55.320Z"
-  },
-  {
-    "id": "tc-f6643e5a",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户已正式拍板你刚才给出的生产数据流组件方案，且两项边界按最稳方案定死： - 流式",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cat core/safe_io.mjs tools/cli.mjs; cat tests/pr）踩雷：<persisted-output> Output too large (31.4KB). Full output saved to: C:"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "grep -n \"forward(\\|async function chat\\|function chat\\|async function handle\\|dispatchRoute\\|SWALLOWED\\|JSON_H =\" cage-a",
-    "conclusionHash": "123babed20a3",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "f6643e5a7edd",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T10:41:48.950Z",
-    "hits": 19,
-    "lastHitAt": "2026-12-09T10:47:53.693Z"
-  },
-  {
-    "id": "tc-1b31e4a7",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 第 1 批（idempotency + DLQ + drain）已经 32/32",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"wc -l tools/cli.mjs && cat tools/cli.mjs && cat ）踩雷：167 tools/cli.mjs #!/usr/bin/env node // tools/cli.mjs — newtype 极简门面："
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Write 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "1b31e4a76ef0",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T10:50:18.960Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-09T10:50:50.991Z"
-  },
-  {
-    "id": "tc-28a1e98d",
-    "problemType": "同类问题：你现在是加载了 `.claude/agents/aidlc-architect-agent.md` 与 `.claude/agents/aidlc-architecture-reviewer-agen",
-    "triggerPattern": "你现在是加载|\\.claude|agents|aidlc|architect|agent\\.md",
-    "steps": [
-      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Read 原路（{\"file_path\":\"D:\\\\newtype_architect_studio\\\\TOP_DOWN_ARCHITE）踩雷：1 # NewType 全局大块架构空白诊断 2 3 先给结论：**76 个 core 是\"器官\"，cage-app 是\"神经末梢\"，但整个"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "cd D:/newtype/cage-app && wc -l proxy.mjs admin_api.mjs production_governor.mjs idempotency.mjs; echo ---PROXY; grep -nE",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "28a1e98d9720",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T11:49:39.218Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-09T11:49:44.094Z"
-  },
-  {
-    "id": "tc-87b59ceb",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 请严格按你刚才设计的 `D:\\newtype_architect_studio\\F",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cd /d/newtype; cat /d/newtype_architect_studio/F）踩雷：# FOUR_PLANES_DESIGN_SPEC 我读了蓝图、`proxy.mjs` 的挂载点(L374-382 命名路由表、L727-7"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "cd /d/newtype; grep -n \"export function checkQuotaAllowed\" -A22 cage-app/quota_guard.mjs | cut -c1-220; sed -n 189,196p",
-    "conclusionHash": "691ec01640fa",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "87b59cebf877",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T11:52:16.048Z",
-    "hits": 5,
-    "lastHitAt": "2026-12-09T11:53:24.869Z"
-  },
-  {
-    "id": "tc-ee3bb23d",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 Batch 1（`cage-app/plane_bus.mjs`、`cage-ap",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\plane_bus.mjs\"}）踩雷：1 // cage-app/plane_bus.mjs — 平面总线（零依赖）：同步进程内 emit/on + 追加落盘 data/plan"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Write 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "a750fa676fb2",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "ee3bb23d9bd2",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T12:02:22.982Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-09T12:03:01.822Z"
-  },
-  {
-    "id": "tc-be30be68",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 三方架构师（AWS AI-DLC + BMAD Brownfield + Open",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Write 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"cat tests/ui_governor_workbench.test.mjs | head ）踩雷：// tests/ui_governor_workbench.test.mjs — 双向统御官客户端：Easy 一句话三连直连 + 系统活状"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Write 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "0612b1d8aca0",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "be30be684aae",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T12:13:16.888Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-09T12:15:57.040Z"
-  },
-  {
-    "id": "tc-d054710f",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式下令：“废话，修！而且统御官（`core/mediator_governo",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Bash 原路（{\"command\":\"wc -l core/mediator_governor.mjs cage-app/human_）踩雷：150 core/mediator_governor.mjs 206 cage-app/human_cockpit.mjs 1645 cag"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "python3 - <<'EOF' p='cage-app/human_cockpit.mjs' s=open(p,encoding='utf8').read() s=s.replace(\"import { evaluatePolicy }",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "d054710fd496",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T13:55:34.598Z",
-    "hits": 6,
-    "lastHitAt": "2026-12-09T13:56:33.662Z"
-  },
-  {
-    "id": "tc-6c2a60ca",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN [4D流动仪表盘] D=0.25 v=0 accel=0 τ=∞ 空腔=src/smoke.test.mjs(DRIFT) 波及=无",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|流动仪表盘",
-    "steps": [
-      "按 read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "4d8156f5d122",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "6c2a60cac044",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T14:23:50.381Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-3a692a1c",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说 [VSM 阻尼] SWITCH_PATH: 偏差连续 3 步未严格缩",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "21ad56f08d34",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "3a692a1cecdc",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T14:23:51.277Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-1ea1c9b6",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test [VSM 阻尼]",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "按 read_file → read_file → read_file 递进查证，命中后回读原文",
-      "结论必须附真实输出，查不到就明说没查，不准凭印象下结论"
-    ],
-    "antiTrap": "查证步数不足就下结论会漏掉真实前提",
-    "failedBranch": [],
-    "causalNodes": [
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回",
-      "查 read_file 的真实返回"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "7841081938c2",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "1ea1c9b6e6e9",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T14:24:04.866Z",
-    "hits": 0
-  },
-  {
-    "id": "tc-c6e343a0",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test [VSM 阻尼]",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 run_node_test 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 write_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（run_node_test）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "run_node_test 原路（{\"test_files\": [\"src/warehouse.test.mjs\"]}）踩雷：sync Test.processPendingSubtests (node:internal/test_runner/test:744:7"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 write_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "c6e343a01f87",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T14:24:08.771Z",
-    "hits": 1,
-    "lastHitAt": "2026-12-09T14:24:09.945Z"
-  },
-  {
-    "id": "tc-d9b91569",
-    "problemType": "同类问题：[偏差Δ·温度0.4] 仍差 1 项：TEST_NOT_GREEN。连续 2 步没缩小：别再原样重试，换工具/换路径，先补缺口再说｜相关失败节点：s6.0:run_node_test | s9.0:r",
-    "triggerPattern": "偏差|温度|0\\.4|仍差|test_not_green|连续",
-    "steps": [
-      "先读 run_node_test 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 write_file 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（run_node_test）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "run_node_test 原路（{\"test_files\": [\"src/warehouse.test.mjs\"]}）踩雷：sync Test.processPendingSubtests (node:internal/test_runner/test:744:7"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 write_file 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "",
-    "conclusionHash": "547a567322ea",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "d9b915698a51",
-    "sourceModel": "deepseek-chat",
-    "ts": "2026-12-09T14:24:11.728Z",
-    "hits": 4,
-    "lastHitAt": "2026-12-09T14:24:20.308Z"
-  },
-  {
-    "id": "tc-90235858",
-    "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 用户正式下令落地以下 UI 综合搜索与智能分类优化（零外部 npm 依赖、绝不碰",
-    "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
-    "steps": [
-      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
-      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
-      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
-    ],
-    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
-    "failedBranch": [
-      "Grep 原路（{\"glob\":\"cage-app/**\",\"pattern\":\"summonBar|api/cockpit\"}）踩雷：Found 3 files cage-app\\user_ui.html cage-app\\human_cockpit.mjs cage-ap"
-    ],
-    "causalNodes": [
-      "读原路真实报错行确认是真报错",
-      "换到 Bash 跑通",
-      "回读真实输出确认结论有据"
-    ],
-    "executableProbe": "grep -n \"auto-harvest\" -r cage-app/*.mjs | head -5; sed -n 510,530p cage-app/user_ui.html; grep -n \"scold-history\" cage-",
-    "conclusionHash": "",
-    "verificationLevel": "L0_DRAFT",
-    "weight": 1,
-    "reuseCount": 0,
-    "contentHash": "90235858ff98",
-    "sourceModel": "claude-sonnet-5-5",
-    "ts": "2026-12-09T14:24:20.692Z",
-    "hits": 7,
-    "lastHitAt": "2026-12-09T14:26:10.004Z"
-  },
-  {
     "id": "tc-a32c02c1",
     "problemType": "同类问题：你现在直接工作在 D:\\newtype 仓库内（忽略上层 AGENTS.md，不要跑落黑板.mjs或交接.mjs）。 严格按 Gemini × GPT-6.2-Sol 刚完成的两轮纯数理对抗收敛闭式，",
     "triggerPattern": "你现在直接工|作在|newtype|仓库内|忽略上层|agents\\.md",
@@ -5777,5 +5355,438 @@
     "ts": "2026-12-13T04:15:11.060Z",
     "hits": 3,
     "lastHitAt": "2026-12-13T04:15:58.495Z"
+  },
+  {
+    "id": "tc-6bdfecf1",
+    "problemType": "同类问题：请完整阅读代理【USER】gpt-6.3-astra 正式签发的 Batch 5D 施工令（D:\\newtype\\data\\gpt63_batch5d_plan_verdict.md），并 100%",
+    "triggerPattern": "请完整阅读代|user|gpt|6\\.3|astra|正式签发的",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat <<'EOF' | node 落黑板.mjs --stdin\\n请完整阅读代理【USER）踩雷：A pipeline in this command can't be checked before it runs 1 # NewType"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "printf '%s' '请完整阅读代理【USER】gpt-6.3-astra 正式签发的 Batch 5D 施工令（D:\\newtype\\data\\gpt63_batch5d_plan_verdict.md），并 100% 严格按其中的每",
+    "conclusionHash": "68736637bf67",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6bdfecf12ca1",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T04:35:16.349Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-13T04:35:23.981Z"
+  },
+  {
+    "id": "tc-38339a17",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请阅读 D:\\newtype\\data\\gpt63_batch5d_plan_verdict.md 并严格按其中的 Batch 5D 正式施工令执行（先写 tests",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请阅读|newtype|data",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\data\\\\gpt63_batch5d_plan_verdict.）踩雷：1 # NewType · Batch 5D 正式施工令 2 3 **裁决：APPROVED FOR IMPLEMENTATION（批准立即"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; ls gates; grep -rn \"140\" gates --include=*.mjs | head; cat package.json | head -40; for f in core/go_play",
+    "conclusionHash": "423d59d092f9",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "38339a17c6f6",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T04:37:13.034Z",
+    "hits": 30,
+    "lastHitAt": "2026-12-13T04:44:08.378Z"
+  },
+  {
+    "id": "tc-6bcc4aa9",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格阅读并执行 D:\\newtype\\data\\claude_task_batch5d_r1.md 中的全部 6 项返修（R1-01 至 R1-06），保持所有核心",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格阅读并|执行|newtype",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\data\\\\claude_task_batch5d_r1.md\"}）踩雷：1 # Claude Code 专职定点返修令（Batch 5D-R1 · 仅改 truth_grounding_gate + 外骨骼镜像"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "python3 - <<'EOF' p='core/truth_grounding_gate.mjs' s=open(p,encoding='utf8').read() def rep(a,b): global s assert a in",
+    "conclusionHash": "9d521b291c0f",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "6bcc4aa9e807",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T04:52:31.537Z",
+    "hits": 13,
+    "lastHitAt": "2026-12-13T04:54:34.023Z"
+  },
+  {
+    "id": "tc-83f9e24d",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r2.md 完成最后 3 处极小返修（5D-R2-P0-01、5D-R2-P0-02",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\data\\\\claude_task_batch5d_r2.md\"}）踩雷：1 # Claude Code 专职定点返修令（Batch 5D-R2 · 最后 3 处极小精准收口） 2 3 代理【USER】`gpt-6"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cd /d/newtype; node -e \" for (const f of ['core/truth_grounding_gate.mjs','core/spec_alignment_loop.mjs']){const L=requi",
+    "conclusionHash": "",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "83f9e24d2297",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T05:06:22.079Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-13T05:06:28.591Z"
+  },
+  {
+    "id": "tc-ecc89902",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r3.md 完成最后 2 行修改（仅改 core/truth_grounding_g",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Grep 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Grep）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Grep 原路（{\"glob\":\"core/truth_grounding_gate.mjs\",\"pattern\":\"CLAUSE_RE）踩雷：Found 1 file core\\truth_grounding_gate.mjs 146 core/truth_grounding_ga"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"CLAUSE_RE =\\|const own =\" core/truth_grounding_gate.mjs",
+    "conclusionHash": "bf680eb50ee5",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "ecc899023175",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T05:11:18.890Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-13T05:12:32.453Z"
+  },
+  {
+    "id": "tc-dc3fff22",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r4.md 完成 Batch 5D-R4（仅改 core/truth_groundi",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Grep 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\core\\\\truth_grounding_gate.mjs\"}）踩雷：1 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的\"事实声明\"必须对得上可信宿主给的世界"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Grep 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "cb3bff449149",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "dc3fff228e3c",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T05:17:11.475Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-13T05:18:40.900Z"
+  },
+  {
+    "id": "tc-fc894375",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r5.md 完成 Batch 5D-R5（仅改 core/truth_groundi",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\core\\\\truth_grounding_gate.mjs\"}）踩雷：1 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的\"事实声明\"必须对得上可信宿主给的世界"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "(cd /d/newtype_exoskeleton && node --test 2>&1 | grep -E \"^ℹ (tests|pass|fail)\"); cd /d/newtype; for g in l0_precommit l",
+    "conclusionHash": "36f0402b2397",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "fc8943754712",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T05:23:14.469Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-e108676f",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r6.md 完成 Batch 5D-R6（仅改 core/truth_groundi",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Edit 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Edit）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Edit 原路（{\"replace_all\":false,\"file_path\":\"D:\\\\newtype\\\\core\\\\truth_g）踩雷：The file D:\\newtype\\core\\truth_grounding_gate.mjs has been updated suc"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "awk 'length>140{print NR\": \"length}' core/truth_grounding_gate.mjs | head -20; cd ../newtype_exoskeleton && node --test",
+    "conclusionHash": "e3be62f5f527",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e108676ffbdd",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T05:32:12.443Z",
+    "hits": 0
+  },
+  {
+    "id": "tc-c572e92c",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r7.md 完成 Batch 5D-R7（仅改 core/truth_groundi",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\core\\\\truth_grounding_gate.mjs\"}）踩雷：1 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的\"事实声明\"必须对得上可信宿主给的世界"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "cat > /tmp/r7.mjs <<'E' import fs from 'node:fs'; const p='D:/newtype/core/truth_grounding_gate.mjs'; let s=fs.readFileS",
+    "conclusionHash": "9a5f41adad51",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "c572e92cc6a5",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T06:26:23.041Z",
+    "hits": 2,
+    "lastHitAt": "2026-12-13T06:27:23.137Z"
+  },
+  {
+    "id": "tc-f6c1114b",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r9.md 完成 Batch 5D-R9（仅改 core/truth_groundi",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat -n core/truth_grounding_gate.mjs && cmp core）踩雷：1 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的\"事实声明\"必须对得上可信宿主给的世界"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"CLAUSE_HEAD\\|CLAUSE_RE\\|PLANNED_ONLY\\|const own\" core/truth_grounding_gate.mjs; cmp core/truth_grounding_gate.m",
+    "conclusionHash": "d7ae8909deac",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "f6c1114b2956",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T06:34:05.341Z",
+    "hits": 3,
+    "lastHitAt": "2026-12-13T06:36:48.936Z"
+  },
+  {
+    "id": "tc-e765249c",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：请严格按 D:\\newtype\\data\\claude_task_batch5d_r10.md 完成 Batch 5D-R10 最终封口（仅改 core/truth_",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|请严格按|newtype|data",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"cat -n core/truth_grounding_gate.mjs | head -200）踩雷：1 // core/truth_grounding_gate.mjs — 真实性接地门：AI 方案里的\"事实声明\"必须对得上可信宿主给的世界"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "55d3620f0837",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "e765249c797a",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T06:39:39.116Z",
+    "hits": 5,
+    "lastHitAt": "2026-12-13T06:42:41.094Z"
+  },
+  {
+    "id": "tc-f8311e65",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，直接开工：仅改 1 行彻底根治所有「并 + 副词 + 未来词」的跨目标污染：1) 在 D:\\newtype\\core\\truth_grounding_gate.mjs 把 L3",
+    "triggerPattern": "无需跑落黑板|或交接脚本|直接开工|仅改|行彻底根治所|副词",
+    "steps": [
+      "先读 Bash 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Bash）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Bash 原路（{\"command\":\"python3 - <<'E'\\np='core/truth_grounding_gate.mj）踩雷：same ✖ 5D-R12 · 双仓：已创建 ghost 并明确计划明天新增 new：ghost=fact，new=proposal，CON"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"CLAUSE_RE\\|PLANNED_ONLY_RE\\|EXPLICIT_FUTURE_RE\\|COMPLETED_FACT_RE\\|PREP_PLAN_RE\" core/truth_grounding_gate.mjs",
+    "conclusionHash": "e1893e589670",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "f8311e651de4",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T06:51:54.636Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-13T06:53:22.029Z"
+  },
+  {
+    "id": "tc-02364f7d",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，仅修改 D:\\newtype\\tests\\regression\\batch_5d_old_core_truth.test.mjs 第 9-11 行（禁止改任何 core/*.m",
+    "triggerPattern": "无需跑落黑板|或交接脚本|仅修改|newtype|tests|regression",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Bash 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\tests\\\\regression\\\\batch_5d_old_c）踩雷：1 // tests/regression/batch_5d_old_core_truth.test.mjs — Batch 5D：旧核 5"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Bash 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "grep -n \"gates\" tests/regression/batch_5d_old_core_truth.test.mjs | head -20",
+    "conclusionHash": "87fbbb6902f9",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "02364f7dcce7",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T07:01:29.309Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-13T07:01:32.888Z"
+  },
+  {
+    "id": "tc-29b77278",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，经代理【USER】gpt-6.3-astra 正式 PASS 批准，请仅修改 D:\\newtype\\cage-app\\wish_amplifier_engine.mjs 两处（",
+    "triggerPattern": "无需跑落黑板|或交接脚本|经代理|user|gpt|6\\.3",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\wish_amplifier_engine.m）踩雷：215 } finally { if (!committed) { restore(); if (cand) fs.rmSync(cand,"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Edit 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "1dedb657fb61",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "29b77278332f",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T07:06:36.238Z",
+    "hits": 6,
+    "lastHitAt": "2026-12-13T07:07:10.990Z"
+  },
+  {
+    "id": "tc-1bebc226",
+    "problemType": "同类问题：无需跑落黑板或交接脚本，请仅在 D:\\newtype\\cage-app\\wish_amplifier_engine.mjs L158（createWish 的 dispatchEffectWithVe",
+    "triggerPattern": "无需跑落黑板|或交接脚本|请仅在|newtype|cage|app",
+    "steps": [
+      "先读 Read 这次返回的报错行，确认是真报错而不是没查到",
+      "同一个动作连续失败就换路：改用别的工具或改参数再试，禁止原样重试",
+      "换到 Edit 跑通后回读真实输出，确认结论有据再交付"
+    ],
+    "antiTrap": "原路（Read）报错后不准原地重试，必须换工具或改参数",
+    "failedBranch": [
+      "Read 原路（{\"file_path\":\"D:\\\\newtype\\\\cage-app\\\\wish_amplifier_engine.m）踩雷：140 initProject(dir, spec); const defect = pickDefect(injectDefectConf"
+    ],
+    "causalNodes": [
+      "读原路真实报错行确认是真报错",
+      "换到 Edit 跑通",
+      "回读真实输出确认结论有据"
+    ],
+    "executableProbe": "",
+    "conclusionHash": "407e5dc7e9ee",
+    "verificationLevel": "L0_DRAFT",
+    "weight": 1,
+    "reuseCount": 0,
+    "contentHash": "1bebc226b227",
+    "sourceModel": "claude-sonnet-5-5",
+    "ts": "2026-12-13T07:07:53.707Z",
+    "hits": 1,
+    "lastHitAt": "2026-12-13T07:10:01.052Z"
   }
 ]
