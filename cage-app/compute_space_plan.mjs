@@ -16,6 +16,8 @@ import { createWorldModel, executeShapeExtension } from '../core/world_model_bt.
 import { negativeSpaceInvert } from '../core/goodview_ops_algebra.mjs';
 import { createDesiredBlueprint, reconcileActualToDesired } from '../core/blueprint_reconciler.mjs';
 import { amplifyDownward } from '../core/vsm_channels.mjs';
+import { simulatePathsCounterfactual } from '../core/mental_simulator.mjs';
+import { locateOnFiveD } from '../core/five_d_compass.mjs';
 const dig = (v) => { try { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); } catch { return crypto.createHash('sha256').update(String(v)).digest('hex'); } };
 export const ROADMAP = [['L0', '需求地图/预算模型'], ['L1', '最小可玩垂直原型'], ['L2', '垂直切片'], ['L3', '独立完整版'], ['L4', '工业级大作']].map(([level, goal]) => ({ level, goal }));
 // ── 领域依赖图 + 方案求解：预算/团队/期限真实改变推荐阶段、砍范围与优先级；游戏与操作系统用互不同构的真有向图 ──
@@ -317,6 +319,8 @@ export function runNeuralIntentGovernance(o = {}) {
   const g = String(goal || utterance || '').trim();
   const down = amplifyDownward(g, { targetOutputs: [act.id ?? act.intention], capabilityScope, taboos });
   if (!down.ok) return blocked('L4_AMPLIFY_DOWN', down.error, { gate: 'Go' });
+  const sim = simulatePathsCounterfactual({ candidatePaths: [{ id: String(act.id ?? act.intention), steps: [{ action: String(act.intention), post: [String(act.goalContribution)] }] }], tabooPatterns: taboos, receiptHistory: o.receiptHistory, maxRisk: o.maxRisk ?? 0.6 }); // Batch 5I：脑内反事实预演，命中禁区/不可逆/高风险→NoGo 且 executor 零调用
+  if (sim.verdict !== 'WINNER') return blocked('L3_MENTAL_SIMULATOR', 'COUNTERFACTUAL_PRUNED', { gate: 'NoGo', pruned: sim.prunedReasons });
   const intentId = `intent:${dig([g, act.intention]).slice(0, 12)}`;
   const downlink = { intentId, quote: String(utterance || g), globalConstraints: taboos, authorizationBoundary: act.permission, acceptanceSlice: act.verification, commit: down };
   if (typeof executor !== 'function') return blocked('L1_NO_EXECUTOR', 'EXECUTOR_REQUIRED', { gate: 'Go' });
@@ -542,8 +546,11 @@ export function compileNaturalIntent(sentence, opts = {}) {
   const holes = inv.absent; const conflicts = detectConflicts(s, o.conflictPairs);
   const asks = holes.map((k) => PLAIN_ASK[k]).filter(Boolean);
   const questions = (conflicts.length ? [`你同时提了「${conflicts[0].a}」和「${conflicts[0].b}」，这两件事没法都做到，哪个更重要？`, ...asks] : asks).slice(0, 3);
-  const digest = dig(s); const status = conflicts.length ? 'CONFLICT' : holes.length ? 'CLARIFY' : 'READY';
-  return { ok: true, status, sentence: s, rootIntent: { id: `intent:${digest.slice(0, 12)}`, digest, summary: s.slice(0, 120), hardConstraints: slots.filter((x) => x.hard).map((x) => x.value), version: 1 }, slots, baseline, present, holes, conflicts, questions };
+  let compass = null; try { compass = locateOnFiveD({ eventText: s, knownFacts: present, missingSlots: holes.map((k) => ({ name: k, critical: (SLOT_RISK[k] ?? 1) >= 8, value: (SLOT_RISK[k] ?? 1) / 10, cost: 0.1 })), negativeHints: o.negativeHints }); } catch { compass = null; } // Batch 5I：五维罗盘
+  const probeKey = compass?.ok ? compass.highestVoIProbe?.slot : null; if (!conflicts.length && probeKey && PLAIN_ASK[probeKey]) { const i = questions.indexOf(PLAIN_ASK[probeKey]); if (i > 0) questions.unshift(...questions.splice(i, 1)); }
+  const dead = compass?.ok === true && compass.quadrant === 'DEAD_END';
+  const digest = dig(s); const status = dead ? 'BLOCKED' : conflicts.length ? 'CONFLICT' : holes.length ? 'CLARIFY' : 'READY';
+  return { ok: true, status, sentence: s, rootIntent: { id: `intent:${digest.slice(0, 12)}`, digest, summary: s.slice(0, 120), hardConstraints: slots.filter((x) => x.hard).map((x) => x.value), version: 1 }, slots, baseline, present, holes, conflicts, questions, compass: compass?.ok ? { quadrant: compass.quadrant, vector: compass.vector, warnings: compass.warnings, probe: probeKey ?? null } : null };
 }
 
 // ── Batch 5F-B：任意局部 → 全路径向上溯源 → 双向影响 → 目的门 → Residual 真实重算 → 原子回填 ──
@@ -697,7 +704,7 @@ const lhHuman = (u, dataDir, root) => {
     return typeof p.hmac === 'string' && p.hmac.length === want.length && crypto.timingSafeEqual(Buffer.from(p.hmac), Buffer.from(want));
   } catch { return false; }
 };
-export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummary, touchedPoints = [], constraintsSatisfied = [], resolvedGaps = [], evidenceByGap = {}, modelId = 'default', nowMs = Date.now(), executor = null, userEvolution = null, skipReanchor = false, declareDone = false } = {}) {
+export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummary, touchedPoints = [], constraintsSatisfied = [], resolvedGaps = [], evidenceByGap = {}, modelId = 'default', nowMs = Date.now(), executor = null, userEvolution = null, skipReanchor = false, declareDone = false, tabooPatterns = [] } = {}) {
   const { file, c } = lhLoad(dataDir ?? '');
   if (!c) return lhTampered();
   const rej = (error, extra = {}) => ({ ok: false, go: false, error, toolCalls: 0, ...extra });
@@ -734,6 +741,8 @@ export async function evaluateLongHorizonStep({ dataDir, stepIndex, actionSummar
     st.pendingBranches.push(String(actionSummary ?? '').slice(0, 200)); writeJsonAtomic(file, c);
     return { ok: false, go: false, blockedAt: 'LONG_HORIZON_DRIFT_GATE', toolCalls: 0, ...info };
   }
+  const sim = simulatePathsCounterfactual({ candidatePaths: [{ id: `step-${stepIndex}`, steps: [{ action: String(actionSummary ?? '') }] }], tabooPatterns: Array.isArray(tabooPatterns) ? tabooPatterns : [] }); // Batch 5I：反事实预演剪枝
+  if (sim.verdict !== 'WINNER') { st.pendingBranches.push(String(actionSummary ?? '').slice(0, 200)); writeJsonAtomic(file, c); return { ok: false, go: false, blockedAt: 'LONG_HORIZON_COUNTERFACTUAL_PRUNE', toolCalls: 0, pruned: sim.prunedReasons, ...info }; }
   const gaps = lhList(resolvedGaps).filter((g) => cur.residual.includes(g));
   const bad = gaps.filter((g) => !lhEvidenceOk(evidenceByGap?.[g], a.rootIntentDigest) && !(human && lhList(userEvolution.clearGaps).includes(g)));
   if (bad.length) { writeJsonAtomic(file, c); if (bad.some((g) => lhCrossTask(evidenceByGap?.[g], a.rootIntentDigest))) return rej('CROSS_TASK_EVIDENCE_REUSE', { gaps: bad, ...info }); return rej('RESIDUAL_CLEARED_WITHOUT_EVIDENCE', { gaps: bad, ...info }); }

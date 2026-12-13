@@ -96,6 +96,21 @@ async function productionScenario(rootDir, tmp, log) {
     const anchored = hub.anchorLocalToPurpose({ localTarget: 'addEntry', rootIntent: root, graph, persist: false }); need(anchored.status !== 'UNANCHORED', `反连失败 ${anchored.status}`);
     need(hub.anchorLocalToPurpose({ localTarget: 'orphan.mjs', rootIntent: root, graph, persist: false }).status === 'UNANCHORED', '孤立起点应 UNANCHORED');
   });
+  await step('batch5i_http_gateway:/api/intent/compile+anchor+long-horizon', async () => { // 第 11 条：经 createCageApp 真实监听随机端口 + fetch，验证 200 与 400，最后关闭释放端口
+    const { createCageApp } = await imp('cage-app/proxy.mjs'); const dd = path.join(tmp, 'http'); fs.mkdirSync(dd, { recursive: true });
+    const app = createCageApp({ upstream: 'http://127.0.0.1:1/v1', dataDir: dd, port: 0 });
+    try {
+      const { port } = await app.start(); const call = async (p, body) => { const r = await fetch(`http://127.0.0.1:${port}/api/intent/${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json() }; };
+      const c = await call('compile', { sentence: '我想做一个本地记账应用，数据不能上传，要能导出账单' }); need(c.status === 200 && c.json.rootIntent?.id, `compile 非 200: ${c.status}`);
+      need((await call('compile', { sentence: '   ' })).status === 400, 'compile 空句应 400');
+      const graph = { edges: [['addEntry', 'src/ledger.mjs'], ['src/ledger.mjs', c.json.rootIntent.id]] };
+      const a = await call('anchor', { localTarget: 'addEntry', rootIntent: c.json.rootIntent, graph }); need(a.status === 200 && a.json.status && a.json.status !== 'UNANCHORED', `anchor 失败 ${a.status} ${a.json.status}`);
+      need((await call('anchor', { rootIntent: c.json.rootIntent })).status === 400, 'anchor 缺 localTarget 应 400');
+      const cr = await call('long-horizon', { op: 'create', rootGoal: '本地记账应用', constraints: ['数据不上传'], acceptance: ['可导出账单'], requiredPoints: ['export'] }); need(cr.status === 200 && cr.json.ok === true, `create 失败 ${cr.status}`);
+      const st = await call('long-horizon', { op: 'step', stepIndex: 1, actionSummary: '本地记账应用导出账单', touchedPoints: ['export'], constraintsSatisfied: ['数据不上传'] }); need(st.status === 200 && st.json.go === true, `step 失败 ${st.status} ${st.json.error ?? ''}`);
+      need((await call('long-horizon', { op: 'bogus' })).status === 400, '非法 op 应 400'); need((await call('long-horizon', { op: 'step' })).status === 400, 'step 缺参应 400');
+    } finally { await app.stop(); }
+  });
   await step('H-04_fault_injection:corrupt_config->undoWish rollback', async () => {
     const eng = await imp('cage-app/wish_amplifier_engine.mjs'); const dd = path.join(tmp, 'h04'); fs.mkdirSync(dd, { recursive: true }); const amp = eng.createWishAmplifier({ dataDir: dd, rootDir });
     const r = amp.createWish({ wish: '做个个人待办任务看板' }); need(r?.wishId, 'createWish 失败'); const cfg = path.join(dd, 'wishes', r.wishId, 'app_config.json'); const usr = path.join(dd, 'wishes', r.wishId, 'user_data.json');

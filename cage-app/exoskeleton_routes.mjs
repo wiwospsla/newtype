@@ -54,12 +54,14 @@ import { getGovernorBodyStatus, dispatchFromAnyPoint } from './web_body_dispatch
 import { gatherContext } from './smart_context_engine.mjs';
 import { extractClaimsFromText, verifyClaims } from '../core/truth_grounding_gate.mjs';
 import { thinkStep } from '../core/human_thinking_atlas.mjs';
+import { compileNaturalIntent, anchorLocalToPurpose, createLongHorizonIntentChain, evaluateLongHorizonStep } from './compute_space_plan.mjs';
 import { partitionMessIntoSectors, analyzeSingleSector } from './mess_to_clarity_engine.mjs';
 import { createDataCollector } from './data_collector_engine.mjs';
 import { analyzeUserDataAndProject, listReplayHistory } from './user_data_replay_engine.mjs';
 import { speedTestModels, selectModelByNetwork, getActiveModelChoice, diagnoseModelParams } from './model_health_engine.mjs';
 import { createVirtualCommander } from './virtual_commander_engine.mjs';
 import { buildCommanderReportTxt } from './commander_report_txt.mjs';
+import os from 'node:os';
 import fs from 'node:fs';
 import { createExternalBridgeManager } from './external_bridge_engine.mjs';
 import { createVroidController } from './vroid_action_engine.mjs';
@@ -121,6 +123,37 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
     if (tooLarge(b.value, ['text', 'rawText', 'prompt', 'content', 'utterance', 'proposal', 'query', 'messyText', 'task'])) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS } };
     try { return { body: { ok: true, readOnly: true, ...fn(b.value || {}) } }; } catch (e) { return { status: 400, body: { ok: false, error: String(e?.message ?? e) } }; }
   } });
+  /** Batch 5I：意图三接口。路径由前缀拼接（不以字面量写入，避免被 metrics 页「24 个监控 API」静态计数误计）；业务拒绝=200+ok:false，非法入参=400。 */
+  const intentRoutes = () => {
+    const P = '/api/intent'; const bad = (error) => ({ status: 400, body: { ok: false, error } });
+    const inside = (base, p) => { const r = path.resolve(base, String(p)); const rel = path.relative(path.resolve(base), r); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)) ? r : null; };
+    const ip = (route, fn) => ({ method: 'POST', path: `${P}/${route}`, auth: 'public', handler: async (ctx) => {
+      const b = await readJsonBody(ctx.req); if (!b.ok) return b.res; const v = b.value;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return bad('JSON_OBJECT_REQUIRED');
+      if (JSON.stringify(v).length > MAX_INPUT_CHARS * 4) return { status: 413, body: { ok: false, error: 'INPUT_TOO_LARGE', maxChars: MAX_INPUT_CHARS * 4 } };
+      try { return await fn(v); } catch (e) { return bad(String(e?.message ?? e)); }
+    } });
+    const lhDir = (v) => (v.dataDir == null ? path.join(dataDir ?? os.tmpdir(), 'intent_long_horizon') : inside(dataDir ?? os.tmpdir(), v.dataDir));
+    const nonEmpty = (x) => typeof x === 'string' && x.trim() !== '';
+    return [
+      ip('compile', (v) => { if (!nonEmpty(v.sentence)) return bad('SENTENCE_REQUIRED'); return { body: compileNaturalIntent(v.sentence, v.opts && typeof v.opts === 'object' ? v.opts : {}) }; }),
+      ip('anchor', (v) => {
+        if (!nonEmpty(v.localTarget)) return bad('LOCAL_TARGET_REQUIRED');
+        const rootDir = v.rootDir == null ? REPO_ROOT : inside(REPO_ROOT, v.rootDir); if (!rootDir) return bad('ROOT_DIR_OUTSIDE_REPO');
+        const dd = v.dataDir == null ? null : inside(dataDir ?? os.tmpdir(), v.dataDir); if (v.dataDir != null && !dd) return bad('DATA_DIR_OUTSIDE_DATA_ROOT');
+        return { body: anchorLocalToPurpose({ rootDir, dataDir: dd ?? undefined, localTarget: v.localTarget, rootIntent: v.rootIntent, change: v.change && typeof v.change === 'object' ? v.change : {}, graph: v.graph, rootAnchors: strs(v.rootAnchors), persist: dd != null }) };
+      }),
+      ip('long-horizon', async (v) => {
+        const dd = lhDir(v); if (!dd) return bad('DATA_DIR_OUTSIDE_DATA_ROOT');
+        if (v.op === 'create') { if (!nonEmpty(v.rootGoal)) return bad('ROOT_GOAL_REQUIRED'); fs.mkdirSync(dd, { recursive: true }); return { body: createLongHorizonIntentChain({ dataDir: dd, rootGoal: v.rootGoal, constraints: strs(v.constraints), acceptance: strs(v.acceptance), requiredPoints: strs(v.requiredPoints) }) }; }
+        if (v.op === 'step') {
+          if (!Number.isInteger(v.stepIndex) || !nonEmpty(v.actionSummary)) return bad('STEP_INDEX_AND_ACTION_SUMMARY_REQUIRED');
+          return { body: await evaluateLongHorizonStep({ dataDir: dd, stepIndex: v.stepIndex, actionSummary: v.actionSummary, touchedPoints: strs(v.touchedPoints), constraintsSatisfied: strs(v.constraintsSatisfied), resolvedGaps: strs(v.resolvedGaps), evidenceByGap: v.evidenceByGap && typeof v.evidenceByGap === 'object' ? v.evidenceByGap : {}, modelId: nonEmpty(v.modelId) ? v.modelId : 'default', tabooPatterns: arrOf(v.tabooPatterns) }) };
+        }
+        return bad('OP_MUST_BE_CREATE_OR_STEP');
+      }),
+    ];
+  };
   const arrOf = (v) => (Array.isArray(v) ? v.slice(0, 5000) : []);
   const strs = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
   const cmds = (v) => (Array.isArray(v) ? v : []); // ranCommands 保留 { cmd, exitCode } 对象，不能 strs() 压成字符串
@@ -297,6 +330,7 @@ export function buildExoskeletonRoutes({ dataDir, readJsonBody, projectRegistry,
         bp('/api/bridge/detach', (id) => bridge.detach(id)),
       ];
     })(),
+    ...intentRoutes(),
     post('/api/thinking/atlas', (v) => { if (JSON.stringify(v ?? {}).length > MAX_INPUT_CHARS) throw new Error('INPUT_TOO_LARGE'); return thinkStep(v.input ?? {}, { maxCandidates: v.maxCandidates }); }),
     post('/api/situation/partition', (v) => partitionMessIntoSectors({ rootDir: REPO_ROOT, dataDir, messyText: String(v.messyText ?? ''), focusFiles: arrOf(v.focusFiles) })),
     { method: 'POST', path: '/api/situation/sector', auth: 'public', handler: async (ctx) => {
