@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NewType v3 多轨工作台</title>
+<style>
+  :root { --bg: #14161a; --panel: #1d2026; --line: #2d323b; --fg: #e6e8ec; --dim: #8b93a1; --ok: #4cc38a; --bad: #ef6a6a; --acc: #5b9cf5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 "Microsoft YaHei", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header { flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 16px; }
+  #gov-banner { flex: 1 1 100%; min-width: 0; padding: 6px 10px; border: 1px solid #b8962e; border-radius: 4px; background: #3a3216;
+    color: #f2d675; white-space: pre-wrap; word-break: break-all; }
+  #gov-banner.bad { color: var(--bad); border-color: var(--bad); }
+  #status { color: var(--dim); }
+  main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+  .track { display: grid; grid-template-columns: 140px 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .head { padding: 10px; border-right: 1px solid var(--line); font-weight: bold; }
+  .head small { display: block; color: var(--dim); font-weight: normal; }
+  .lane { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; min-width: 140px; }
+  select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
+  button { background: var(--acc); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
+  button.alt { background: #3a4150; }
+  pre { margin: 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; max-height: 180px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #status.ok, .ok { color: var(--ok); }
+  #status.bad, .bad { color: var(--bad); }
+  #role-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  #role-bar button { padding: 4px 10px; font-size: 13px; background: #3a4150; max-width: 100%; }
+  #role-bar button[aria-pressed="true"] { background: var(--acc); color: #fff; outline: 2px solid #f2d675; outline-offset: 1px; }
+  #four-channels-compass { flex: 1 1 100%; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px;
+    background: var(--bg); color: var(--fg); font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  .stack-node { padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); display: flex; flex-wrap: wrap;
+    gap: 8px; align-items: center; }
+  .stack-node .info { flex: 1; min-width: 200px; }
+  .disconnect-banner { padding: 6px 10px; background: #3a1616; border: 1px solid var(--bad); border-radius: 4px; color: var(--bad);
+    margin-bottom: 8px; }
+  @media (max-width: 600px) { .track { grid-template-columns: 1fr; } .head { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header role="banner">
+  <h1>NewType v3 多轨工作台</h1>
+  <span id="status">正在检查服务状态…</span>
+  <button id="btn-export-report" type="button">导出八节中文汇报</button>
+  <div id="gov-banner" role="status" aria-live="polite"></div>
+  <div id=role-bar role=group aria-label=多角色活模视角><button id=role-easy type=button aria-pressed=false>小白直达</button><button id=role-emperor type=button aria-pressed=true>掌舵总台</button><button id=role-audit type=button aria-pressed=false>审计排障</button><button id=role-explore type=button aria-pressed=false>探索学习</button></div><div id=four-channels-compass role=region aria-label=四口并照与双分录>正在读取四口并照…</div>
+</header>
+<main role="main">
+  <section class="track">
+    <div class="head">动态投影<small>自由命令生成界面</small></div>
+    <div class="lane">
+      <form aria-label="自由命令" class="row" onsubmit="return false">
+        <input id="cmd-input" placeholder="run_task:项目:目标 或 ingest_repo:目录 或 snapshot:项目" value="run_task:demo:offline_audit">
+        <button id="cmd-submit" type="button">投影并执行</button>
+      </form>
+      <div id="a11y-stage" aria-live="polite"></div>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">能力自知<small>我能做什么、不能做什么</small></div>
+    <div class="lane"><pre id="cap-out">正在读取能力清单…</pre></div>
+  </section>
+  <section class="track">
+    <div class="head">任务轨<small>提交一次可追溯的任务</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="t-project" placeholder="项目编号" value="demo">
+        <input id="t-receipt" placeholder="回执编号（不可重复）">
+        <input id="t-goal" placeholder="目标" value="offline_audit">
+        <button id="t-run">运行任务</button>
+        <button id="t-example" class="alt">填入示例</button>
+      </div>
+      <pre id="t-out">尚未运行</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">世界轨<small>查看项目当前状态</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="w-project" placeholder="项目编号" value="demo">
+        <button id="w-load">查看快照</button>
+      </div>
+      <pre id="w-out">尚未查看</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">仓库接盘轨<small>读取本地目录</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="r-dir" placeholder="本地目录路径">
+        <button id="r-ingest">接盘仓库</button>
+      </div>
+      <pre id="r-out">尚未接盘</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">工具轨<small>全部 MCP 工具</small></div>
+    <div class="lane">
+      <div class="row"><button id="m-load" class="alt">刷新工具清单</button><span id="m-count"></span></div>
+      <pre id="m-out">尚未加载</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">许愿轨<small>配置与用户数据分开保存</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="s-app" placeholder="应用编号" value="my-app">
+        <input id="s-title" placeholder="标题" value="我的应用">
+        <button id="s-create">创建</button>
+        <button id="s-revise" class="alt">修改标题</button>
+        <button id="s-undo" class="alt">撤销上次修改</button>
+      </div>
+      <pre id="s-out">尚未操作</pre>
+    </div>
+  </section>
+  <section class="track" id="stack-track">
+    <div class="head">流程数据栈轨<small>时间地址×结构轨地址</small></div>
+    <div class="lane">
+      <div class="row">
+        <select id="st-scope"><option value="active">活跃</option><option value="all">全部</option><option value="archived">已归档</option></select>
+        <button id="st-load" type="button">刷新流程栈</button>
+        <button id="st-export" type="button" class="alt">导出栈切片 JSON</button>
+      </div>
+      <div id="st-list"></div>
+    </div>
+  </section>
+  <section class="track" id="shishan-track">
+    <div class="head">AI 意图石山诊断轨<small>宣称意图 vs 观测实现</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="sh-obligation" placeholder="义务/宣称意图" value="消除重复写入">
+        <input id="sh-quote" placeholder="用户原话出处" value="同一回执不得写两条">
+      </div>
+      <div class="row">
+        <select id="sh-kind"><option value="mainchain_wired">假集成检查</option><option value="idempotent_write" selected>代理指标刷绿检查</option><option value="read_only_duty">职责暗增检查</option></select>
+        <input id="sh-obs" placeholder="观测 JSON" value='{"gatesPassed":3,"persistedRowsOnDuplicate":2}'>
+        <button id="sh-run" type="button">运行意图-石山诊断</button>
+      </div>
+      <pre id="sh-out">尚未诊断</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">八节汇报<small>如实列出成果与剩余风险</small></div>
+    <div class="lane"><pre id="report-out">点击页首"导出八节中文汇报"查看或下载当前项目的汇报</pre></div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ERR = {
+    EMPTY_GOAL_FORBIDDEN: '请填写具体目标，目标不能为空', EMPTY_PROJECT_ID: '请填写项目编号，项目编号不能为空',
+    ROOT_GOAL_DRIFT: '目标偏离了该项目最初的根目标，请换一个项目编号或回到原目标', GATE_DENIED: '安全门禁拒绝了这次操作',
+    REPLAYED_RECEIPT: '这个回执编号已经用过，请换一个新的回执编号', INVALID_JSON: '提交的内容格式有误',
+    INVALID_APP_ID: '应用编号只能包含字母、数字、点、下划线和短横线', DRAINING: '服务正在排水，暂时不接收新任务',
+    FACADE_CLOSED: '服务已关闭', INVALID_TASK: '任务信息不完整', NOT_FOUND: '没有找到对应的接口'
+  };
+  var busy = false;
+  var currentStackData = null;
+
+  function renderStage(ir) {
+    var stage = $('a11y-stage');
+    while (stage.firstChild) stage.removeChild(stage.firstChild);
+    (ir.nodes || []).forEach(function (n) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.setAttribute('data-node-id', n.id);
+      var label = document.createElement('span');
+      label.textContent = n.role + ' ' + n.name + ' [' + n.state + '] ' + n.value;
+      row.appendChild(label);
+      (n.actions || []).forEach(function (a) {
+        var b = document.createElement('button');
+        b.className = 'alt';
+        b.type = 'button';
+        b.textContent = a;
+        row.appendChild(b);
+      });
+      stage.appendChild(row);
+    });
+  }
+
+  $('cmd-submit').addEventListener('click', function () {
+    fetch('/api/ui/project', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: $('cmd-input').value, execute: true })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.ok && r.ir) renderStage(r.ir);
+      else $('a11y-stage').textContent = explain(r);
+    }).catch(function () { $('a11y-stage').textContent = '请求失败'; });
+  });
+
+  function show(id, data, ok) {
+    var el = $(id);
+    el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    el.className = ok === false ? 'bad' : '';
+  }
+
+  function explain(r) {
+    var code = r && (r.code || r.error);
+    return '操作未成功：' + (ERR[code] || ('错误码 ' + String(code || '未知')));
+  }
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+
+  function getJson(url) {
+    return fetch(url).then(function (r) { return r.json(); });
+  }
+
+  function setStatus(good) {
+    var s = $('status');
+    s.textContent = good ? '服务正常' : '服务离线或正在排水（不可用）';
+    s.className = good ? 'ok' : 'bad';
+  }
+
+  function checkReady() {
+    return fetch('/api/readyz').then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        setStatus(res.status === 200 && body.ready === true);
+      });
+    }).catch(function () { setStatus(false); });
+  }
+
+  function guard(id, fn) {
+    return function () {
+      checkReady();
+      Promise.resolve().then(fn).catch(function (e) { show(id, '请求失败：' + e.message, false); });
+    };
+  }
+
+  function loadWorld(projectId) {
+    return getJson('/api/world/snapshot?projectId=' + encodeURIComponent(projectId))
+      .then(function (r) { show('w-out', r, r.ok !== false); });
+  }
+
+  function loadCaps() {
+    return getJson('/api/self/capabilities').then(function (r) {
+      var inv = r.inventory || {};
+      var sim = (r.capabilities || []).filter(function (c) { return c.status !== 'VERIFIED'; }).map(function (c) { return c.id; });
+      show('cap-out', '已验证能力：' + inv.verifiedCount + ' 项\n未验证：' + inv.unverifiedCount + ' 项\n' +
+        '仅模拟项：' + (sim.length ? sim.join('、') : '无') + '\n边界说明：只有已验证的能力可以放心使用，未验证的只是清单登记，不保证可用。');
+    }).catch(function () { show('cap-out', '暂时无法读取能力清单', false); });
+  }
+
+  function loadBanner() {
+    var el = $('gov-banner');
+    var pid = (($('w-project') && $('w-project').value) || ($('t-project') && $('t-project').value) || '').trim() || 'demo';
+    return getJson('/api/ui/snapshot?projectId=' + encodeURIComponent(pid)).then(function (r) {
+      if (!r || r.ok !== true) throw new Error('snapshot');
+      var g = r.governance || {};
+      var v = r.vitality || {};
+      var four = (r.ir && r.ir.nodes && r.ir.nodes[0] && r.ir.nodes[0].fourElements) || {};
+      var af = four.allowedAndForbidden || {};
+      var state = g.esbLocked ? '急停锁' : (g.sopFrozen ? '冻结' : (g.yellowListed === true ? '黄榜隔离 / 异常' : '正常'));
+      var vit = v.overall === 'UNKNOWN' || v.overall === undefined ? '能动度：暂无样本' : '能动度：' + v.overall;
+      el.textContent = '制度全景：' + state + ' ｜ ' + vit + '\n当前态：' + (four.currentState || '未知') +
+        '\n允许：' + (af.allowed || []).join('、') + '\n禁止：' + (af.forbidden || []).join('、') +
+        '\n须交证据：' + (four.requiredEvidence || []).join('；') + '\n失职后果：' + (four.liabilityConsequence || '');
+      el.className = g.esbLocked || g.sopFrozen || g.yellowListed === true ? 'bad' : '';
+      renderCompass(r.fourChannels, r.dualEntry, r.growthLedger);
+    }).catch(function () {
+      el.textContent = '制度全景暂时无法读取';
+      el.className = 'bad';
+      var c = $('four-channels-compass');
+      if (c) c.textContent = '四口并照：UNKNOWN\n双分录：UNKNOWN（快照暂时无法读取）';
+    });
+  }
+
+  function honestValue(v) {
+    if (v === undefined || v === null || v === '') return 'UNKNOWN';
+    return String(v);
+  }
+
+  function renderCompass(fc, de, gl) {
+    var c = $('four-channels-compass');
+    if (!c) return;
+    var a = fc && typeof fc === 'object' ? fc : {};
+    var d = de && typeof de === 'object' ? de : null;
+    var fr = a.freedom && typeof a.freedom === 'object' ? a.freedom : {};
+    var canRefuse = fr.canRefuse === true ? '是' : (fr.canRefuse === false ? '否' : 'UNKNOWN');
+    var root = honestValue(a.rootAnchor);
+    var lines = [
+      '四口并照：根锚 ' + root + ' ｜ 善 ' + honestValue(a.goodCount) + ' ｜ 恶 ' + honestValue(a.badCount) +
+        ' ｜ 自由 分支 ' + honestValue(fr.activeBranches) + ' / 可拒绝 ' + canRefuse,
+      d ? ('双分录：世界 ' + honestValue(d.worldTotal) + ' ｜ 自我 ' + honestValue(d.selfTotal) +
+        ' ｜ 悬账 ' + honestValue(d.openSuspense) + ' ｜ 笔数 ' + honestValue(d.postingCount))
+        : '双分录：UNKNOWN'
+    ];
+    if (gl && typeof gl === 'object') {
+      lines.push('成长账簿：净验证能力 ' + honestValue(gl.netVerifiedCapability) + ' ｜ 活动回执 ' +
+        honestValue(gl.activeReceipts) + ' ｜ 拒假宣称 ' + honestValue(gl.rejectedFalseClaims));
+    }
+    c.textContent = lines.join('\n');
+  }
+
+  var ROLE_IDS = ['role-easy', 'role-emperor', 'role-audit', 'role-explore'];
+  ROLE_IDS.forEach(function (id) {
+    var btn = $(id);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      ROLE_IDS.forEach(function (other) {
+        var b = $(other);
+        if (b) b.setAttribute('aria-pressed', other === id ? 'true' : 'false');
+      });
+    });
+  });
+
+  checkReady();
+  loadCaps();
+  loadBanner();
+
+  $('btn-export-report').addEventListener('click', function () {
+    checkReady();
+    var out = $('report-out');
+    var project = ($('w-project').value || '').trim() || 'demo';
+    fetch('/api/ui/report?projectId=' + encodeURIComponent(project)).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function (text) {
+      out.className = '';
+      out.textContent = text;
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'newtype-report-' + project + '.txt';
+      a.textContent = '下载汇报 TXT';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }).catch(function (e) {
+      out.className = 'bad';
+      out.textContent = '导出失败：' + e.message;
+    });
+  });
+
+  $('t-example').addEventListener('click', guard('t-out', function () {
+    $('t-project').value = 'demo-guide';
+    $('t-receipt').value = 'guide-' + Date.now();
+    $('t-goal').value = '梳理项目现状并给出下一步建议';
+    show('t-out', '已填入示例，点击"运行任务"即可');
+  }));
+
+  $('t-run').addEventListener('click', guard('t-out', function () {
+    if (busy) return null;
+    var project = $('t-project').value.trim();
+    if (!project) { show('t-out', ERR.EMPTY_PROJECT_ID, false); return null; }
+    if (!$('t-goal').value.trim()) { show('t-out', ERR.EMPTY_GOAL_FORBIDDEN, false); return null; }
+    var btn = $('t-run');
+    var receipt = $('t-receipt').value || 'rcpt-' + Date.now();
+    busy = true;
+    btn.disabled = true;
+    return post('/api/task/run', {
+      projectId: project, subjectId: 'ui', receiptId: receipt, branchId: 'b-' + receipt,
+      goal: $('t-goal').value, action: { capability: 'read', target: 'ui', reversibility: 'R0' }, lensPatch: { summary: receipt }
+    }).then(function (r) {
+      if (!r.ok) { show('t-out', explain(r), false); return null; }
+      show('t-out', r, true);
+      $('w-project').value = project;
+      return loadWorld(project);
+    }).finally(function () { busy = false; btn.disabled = false; });
+  }));
+
+  $('w-load').addEventListener('click', guard('w-out', function () {
+    return loadWorld($('w-project').value);
+  }));
+
+  $('r-ingest').addEventListener('click', guard('r-out', function () {
+    return post('/api/repo/ingest', { rootDir: $('r-dir').value.trim() }).then(function (r) {
+      if (!r.ok) { show('r-out', explain(r), false); return; }
+      var missing = r.missingImports || [];
+      show('r-out', '文件数：' + (r.files || []).length + '\n完整性：' + JSON.stringify(r.completeness) +
+        '\n缺失依赖：' + (missing.length ? JSON.stringify(missing) : '无'));
+    });
+  }));
+
+  $('m-load').addEventListener('click', guard('m-out', function () {
+    return getJson('/api/mcp/tools').then(function (r) {
+      $('m-count').textContent = '共 ' + r.tools.length + ' 个工具';
+      show('m-out', r.tools.map(function (t) { return t.name + '：' + t.description; }).join('\n'));
+      checkReady();
+    }).catch(function (e) {
+      $('m-count').textContent = '';
+      checkReady();
+      throw e;
+    });
+  }));
+
+  $('s-create').addEventListener('click', guard('s-out', function () {
+    return post('/api/wish/create', { appId: $('s-app').value, template: 'ledger', title: $('s-title').value })
+      .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+  }));
+  $('s-revise').addEventListener('click', guard('s-out', function () {
+    return post('/api/wish/revise', { appId: $('s-app').value, patch: { title: $('s-title').value } })
+      .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+  }));
+  $('s-undo').addEventListener('click', guard('s-out', function () {
+    var appId = $('s-app').value;
+    return getJson('/api/wish/snapshots?appId=' + encodeURIComponent(appId)).then(function (s) {
+      if (!s.ok || !s.latestSnapshotId) { show('s-out', '暂无可撤销的修改记录', false); return null; }
+      return post('/api/wish/undo', { appId: appId, snapshotId: s.latestSnapshotId })
+        .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+    });
+  }));
+
+  function loadProcessStack() {
+    var project = ($('t-project').value || '').trim() || 'demo';
+    var scope = $('st-scope').value;
+    return getJson('/api/self/process-stack?projectId=' + encodeURIComponent(project) + '&scope=' + encodeURIComponent(scope))
+      .then(function (r) {
+        if (!r || !r.ok) throw new Error('failed');
+        currentStackData = r;
+        renderProcessStack(r);
+      }).catch(function () {
+        var list = $('st-list');
+        while (list.firstChild) list.removeChild(list.firstChild);
+        var msg = document.createElement('div');
+        msg.textContent = '无法加载流程栈数据';
+        msg.className = 'bad';
+        list.appendChild(msg);
+      });
+  }
+
+  function renderProcessStack(data) {
+    var list = $('st-list');
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var st = data.stack || {};
+    var stack = Array.isArray(st) ? st : (st.nodes || []);
+    var disconnects = data.disconnects || st.disconnects || [];
+    if (disconnects.length > 0) {
+      var banner = document.createElement('div');
+      banner.className = 'disconnect-banner';
+      banner.textContent = 'DATA_DISCONNECT 警告 Z0：发现 ' + disconnects.length + ' 处数据断连';
+      list.appendChild(banner);
+    }
+    if (stack.length === 0) {
+      var empty = document.createElement('div');
+      empty.textContent = '当前范围无流程栈节点';
+      list.appendChild(empty);
+      return;
+    }
+    stack.forEach(function (node) {
+      var nodeEl = document.createElement('div');
+      nodeEl.className = 'stack-node';
+      var info = document.createElement('div');
+      info.className = 'info';
+      var track = node.track || 'UNKNOWN';
+      var step = node.stepId || 'UNKNOWN';
+      var status = node.status || 'UNKNOWN';
+      var shType = node.shishanType || 'NONE';
+      var inRefs = (node.inputRefs || []).join(', ') || '无';
+      var outRefs = (node.outputRefs || []).join(', ') || '无';
+      info.textContent = '[' + track + '] ' + step + ' | ' + status + ' | ' + shType + '\n输入: ' + inRefs + ' → 输出: ' + outRefs;
+      nodeEl.appendChild(info);
+      if (node.status !== 'archived') {
+        var archBtn = document.createElement('button');
+        archBtn.className = 'alt';
+        archBtn.type = 'button';
+        archBtn.textContent = '归档';
+        archBtn.addEventListener('click', function () {
+          var project = ($('t-project').value || '').trim() || 'demo';
+          post('/api/self/process-stack/archive', { projectId: project, stepId: step }).then(function (r) {
+            if (r && r.ok) return loadProcessStack();
+            else alert('归档失败: ' + explain(r));
+          }).catch(function () { alert('归档请求失败'); });
+        });
+        nodeEl.appendChild(archBtn);
+      }
+      list.appendChild(nodeEl);
+    });
+  }
+
+  $('st-load').addEventListener('click', function () {
+    checkReady();
+    loadProcessStack();
+  });
+
+  $('st-export').addEventListener('click', function () {
+    checkReady();
+    if (!currentStackData) {
+      alert('请先刷新流程栈数据');
+      return;
+    }
+    var json = JSON.stringify(currentStackData, null, 2);
+    var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'process-stack-' + Date.now() + '.json';
+    a.textContent = '下载';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $('sh-run').addEventListener('click', function () {
+    checkReady();
+    var out = $('sh-out');
+    var obsRaw = $('sh-obs').value.trim();
+    var observed;
+    try {
+      observed = JSON.parse(obsRaw);
+    } catch (e) {
+      out.textContent = '观测 JSON 解析失败：格式有误，请检查双引号和逗号';
+      out.className = 'bad';
+      return;
+    }
+    var project = ($('t-project').value || '').trim() || 'demo';
+    var payload = {
+      projectId: project, obligation: $('sh-obligation').value.trim(), sourceQuote: $('sh-quote').value.trim(),
+      expected: { kind: $('sh-kind').value }, observed: observed
+    };
+    post('/api/self/diagnose-intent', payload).then(function (r) {
+      if (!r || !r.ok) {
+        out.textContent = explain(r);
+        out.className = 'bad';
+        return;
+      }
+      var diag = r.diagnosis || r;
+      var verdict = diag.verdict || 'UNKNOWN';
+      var shType = diag.shishanType || 'NONE';
+      var counter = diag.counterexample || '无';
+      var repair = diag.repairPlan || '无';
+      var regTest = diag.regressionTest || '无';
+      out.textContent = '裁决：' + verdict + '\n石山类型：' + shType + '\n反例：' + counter + '\n修复方案：' + repair + '\n回归测试：' + regTest;
+      out.className = '';
+      return loadProcessStack();
+    }).catch(function () {
+      out.textContent = '诊断请求失败';
+      out.className = 'bad';
+    });
+  });
+})();
+</script>
+</body>
+</html>

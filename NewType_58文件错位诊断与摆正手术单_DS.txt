@@ -1,0 +1,53 @@
+# NewType v3 摆错位置诊断与摆正手术单
+
+## 一、放错位置的函数/模块（逐一点名）
+
+**1. `kernel/pipeline.mjs` 与 `kernel/scheduler.mjs` 错层塞进 kernel**
+`runPipeline`、`checkSpaceGates`、`nextResiduals`、`scheduleOperators` 属于 Core-5「编排管道与十二态主循环」，总纲明确说 Core-5 宿主是 `kernel/pipeline + kernel/scheduler + runtime/sop_machine + runtime/facade`，但同表又写 Core-5 位置是"全系统唯一中枢主干"——而 `kernel/` 硬禁区是"绝不管业务策略"。`pipeline.mjs` 里对 residual/space gates 的调度明显是运行期编排策略，不是"不可变物理定律"。这违背了 kernel "立定律与真相账本"的唯一目的。
+
+**2. `kernel/gradient_linker.mjs`、`kernel/institution_grammar.mjs` 是 kernel 里的"制度壳"**
+`linkByGradients`、`selectNonDominated` 属 Core-3/多维纯算，应归 `dims/P` 或 `dims/L`；`createIntegritySeal`、`createCorrectionEntry`、`evaluateEvidenceTier`、`unsealAndReseal` 是制度审议语法，属 Core-6/runtime 侧。kernel 里没有它们的位置——它们既不是"不可篡改事实源"，也不是"纯自证契约"（后者已被 `contract.mjs` 独占）。尤其 `evaluateEvidenceTier` 是打分式启发，直接踩了 kernel "绝不做奖励打分"的禁区。
+
+**3. `dims/T.mjs` 末尾 leak 出 `createAbstractionFlywheel / mountL1Case / runSleepCompression`**
+这三个是 Core-7「活固化学习」的巩固/睡眠压缩函数，被塞进纯算子 `T`。dims 硬禁区是"绝不碰磁盘/状态，绝不把多维压成标量"，而 sleep compression 必然是状态性、跨会话的——它们真正的归属是 `runtime/learning.mjs` 或 `runtime/granary.mjs`。这是 T 维度的越界，也是 learning 的"假拆分"。
+
+**4. `runtime/facade_helpers.mjs` 里的 `evaluateRoute / createRouteFeedback / runRetractExperiment / senseSignals`**
+`facade_helpers.mjs` 自称"pure route/impact/UI helpers"，但 `evaluateRoute`、`runRetractExperiment` 属于 Core-5 主循环里的探索/撤回策略，属 `sop_machine` 或 `facade_institution` 的职责。把它挂成 facade 的独立 helper，就是在造"facade 返回包里塞被动工具方法"——正是总纲点名"绝不挂方法包假集成"的违规样态。
+
+**5. `runtime/ingest.mjs` 的 `computeReverseImpact` 越到 Core-7**
+repo ingest 的"反向影响计算"是学习/迁移召回的一部分（Core-7），却寄生在 ingest 模块里，没有走 `learning.mjs` 的 `recallApplicableSkills / recallCounterexamples`。这让学习路径一分为二，违背 Core-7 "跨任务/跨会话唯一演化闭环"。
+
+**6. `adapters/mcp/registry.mjs` 直接 dispatch 到 `dims/*` 绕过 facade**
+脚注写明"each dispatches to its own physical dimension (dims/*) or the facade"——adapters 硬禁区是"绝不直接绕过 runtime/facade"，但 MCP 工具直接打 dims 意味着外部写入没经 Core-5 主干、也没经 Core-1 commit 落点。这是最典型的"物理层越权"。
+
+**7. `adapters/wish.mjs` 的 `runWishFlywheel` 内嵌了飞轮闭环逻辑**
+`previewWishIntent` 属 adapters（读人愿望），但 `runWishFlywheel` 是一个完整的探索-固化闭环驱动，属 Core-7/Core-5。adapters 只能"回读愿望"，不能自起闭环——否则飞轮绕过 `sop_machine` 十二态。
+
+**8. `runtime/institution_pulse.mjs` 的 `recordCalibrationAttribution` 越到 Core-7**
+"校准归因"本质是学习固化的反思记录，属 `learning.mjs`。挂在 pulse 意味着制度心跳在替学习记账，违背 Core-6 "只发信号不接管"。
+
+**9. `runtime/node_scorecard_engine.mjs` 的 `propagateCoLiability / createOverreachAccumulator`**
+这两者是"打分 + 惩罚传播"的启发式打分器，落在 runtime 的 scorecard 模块里，但它既不属于 Core-6（自省四口并照），也不属于 Core-4（0/1 硬边），而是"多维压成标量"的典型违规——与 dims 硬禁区同位，只不过换了宿主。
+
+## 二、摆正方案（最小改动、守 4 层 DAG）
+
+| 原位置 | 应摆到 | 理由 |
+|---|---|---|
+| `kernel/pipeline.mjs`、`kernel/scheduler.mjs` | **`runtime/pipeline.mjs`、`runtime/scheduler.mjs`** | Core-5 属 runtime 主干；kernel 只留 commit/journal/audit_seal_chain 与纯 contract/lens/world/boundary/capability。零新文件，只挪层。 |
+| `kernel/gradient_linker.mjs` 的 `linkByGradients/selectNonDominated` | **并入 `dims/L.mjs`（reachability 旁）或 `dims/P.mjs`（Pareto 已在）** | `paretoFrontier5D` 已在 P，`selectNonDominated` 一句话可共享；kernel 不再留任何打分。 |
+| `kernel/institution_grammar.mjs` 全部导出 | **`runtime/institution_pulse.mjs`（语法部分）+ `runtime/legitimacy.mjs`（seal/版本链）** | correction/integrity/versioned ref 都是制度审议，属 Core-6 制度侧。kernel 只留 `contract.mjs` 的 proof bundle。 |
+| `dims/T.mjs` 的 `createAbstractionFlywheel/mountL1Case/runSleepCompression` | **`runtime/learning.mjs`（与 `consolidateAndPrune` 合并）** | 睡眠压缩与 L1 冻结隔离正是 Core-7 的 TTL 修剪/根意图切换；T 维度只留 `projectTrajectory/readTMetrics/asTOperator`。 |
+| `runtime/facade_helpers.mjs` 的 `evaluateRoute/runRetractExperiment` | **`runtime/sop_machine.mjs`（探索/撤回态算子）** | 十二态里 EXPLORE/CORRECT 的策略应在 sop_machine，facade 只暴露"下一步该进哪个态"。 |
+| `runtime/ingest.mjs::computeReverseImpact` | **`runtime/learning.mjs::recallApplicableSkills` 的调用点** | 反向影响即召回依据，走唯一学习闭环，消灭双路径。 |
+| `adapters/mcp/registry.mjs` 直连 dims 的路径 | **全部改为 `facade.request(...)`，dims 调用作为 facade 内部算子** | 恢复 adapters→runtime→dims→kernel 的 DAG；MCP 不得越过 Core-5 主干。 |
+| `adapters/wish.mjs::runWishFlywheel` | **挪入 `runtime/learning.mjs` 或 `runtime/sop_machine.mjs`** | wish 只做"愿望回读 + 意图预览"；飞轮驱动归 Core-5/Core-7。 |
+| `runtime/institution_pulse.mjs::recordCalibrationAttribution` | **`runtime/learning.mjs`** | 归因是学习固化的反思记录；pulse 只留 signal/beat/coupling gate。 |
+| `runtime/node_scorecard_engine.mjs` 的 co-liability/overreach | **删除标量累加器，改为 `dims/G` 0/1 硬边 + `dims/C` obligation gap** | 无中间打分层，符合"绝不压成一个可互相抵消标量"。 |
+
+## 三、就算全绿也会拖累项目的头号结构性错位
+
+**隐患一：Core-5「唯一主干」实际没被守成唯一主干。**
+`adapters/mcp/registry.mjs` 直连 dims、`adapters/wish.mjs` 自跑飞轮、`runtime/facade_helpers.mjs` 挂策略 helper——三条旁路都在同一时间戳上各跑一套"探索/召回/撤回"逻辑。即使每条路径单测全绿，一旦真实外部请求进来，写请求就出现"两套判定 + 两套账"，Core-1 的"唯一事实源"和 Core-5 的"唯一不绕过主循环"同时破功。这不是 bug，是结构性的"看似集成实际平行"。**手术关键**：把 MCP/wish 全部收敛到 `facade.request()`，facade_helpers 里的策略函数搬去 sop_machine，让"通过 facade 的请求数 = 全系统写请求数"成为可验证不变量（`invariant_sentinel` 加一条探针即可）。
+
+**隐患二：Core-7「活固化学习」被撕成三处，跨根意图冻结隔离无法成立。**
+学习函数分散在 `runtime/learning.mjs`、`dims/T.mjs`、`runtime/granary.mjs`、`runtime/ingest.mjs` 私有里，`recallTransferableRules` 与 `consolidateAndPrune` 不在同一事务上下文中；rootIntentRef 切换时，L0/L1 冻结锚在 granary、睡眠压缩在 T、召回在 learning，三者看不到同一根意图 ID。后果是"切换根意图后旧经验偷偷污染新意图"——这是 Core-7 存在目的的直接否定，且不报错、长期累积。**手术关键**：把 L1 冻结与 TTL 修剪的锚点统一到 `runtime/learning.mjs` 单事务里，T 维度退回纯投影；granary 只做"持久化储存"，不再决定召回规则。这样"根意图切换 → 冻结 → 召回 L2"才是一条可审计的单一链路。

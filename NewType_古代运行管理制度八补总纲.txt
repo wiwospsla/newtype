@@ -1,0 +1,498 @@
+# 以古代运行管理制度剖析 NewType v3 之缺与补（代码级详版）
+
+> 用户要求："从刚刚的角度详细展开讲，读完所有代码一一对应，要做出来完善的制度"。
+> 因此本文**以上一轮"朝廷—三省六部—都察院—考成法—起居注—勘合—巡按—常平仓—继统"的制度透镜为骨架**，对 `D:\newtype_v3` **全部 20 个文件逐文件定位**"制度构件"落在哪一行、哪一处缺口、补什么、补在哪一节，最后给出**可以落地的制衡闭环**。
+
+---
+
+## 〇、先立志：本文使用的"制度九层"作为总纲（沿用上一轮）
+
+| 层 | 古代制度名 | NewType v3 中的代码座落 | 读代码结论 |
+|---|---|---|---|
+| 1 | 皇帝（唯一主体） | `public/index.html` 的 `#cmd-input` + `facade.runTask(input.goal)` + `facade.evaluateGate(action)` | USER 是唯一 rootGoal 源，`commit.mjs` 只认 `gateAllow===true`。**体是皇帝，已立。** |
+| 2 | 中书省（草拟诏令） | `kernel/pipeline.mjs` `planStage()` + `kernel/gradient_linker.mjs` + `kernel/scheduler.mjs` | 诏令= `envelope`（`contract.mjs`）。**诏令有，但只有一种诏令（TREE_EXTEND），且 `def.pipeline` 的 `PLAN→SCHEDULE` 全在内存，无落盘诏书草稿。** |
+| 3 | 门下省（封驳） | `kernel/pipeline.mjs` 的 `guardStage()` + `checkSpaceGates()` + `dims/G.mjs` `evaluateHardGate` | 封驳有，但**在"数据"里做门控，没有"从数据到机构"的独立门司**。**L3 无独立句柄，见缺位一。** |
+| 4 | 尚书省（六部执行） | `kernel/commit.mjs` `commitProposal` → `kernel/journal.mjs` → `dims/S.mjs` + `dims/E.mjs` + `dims/T.mjs` 投影 | 执行=append-only SQLite，事件溯源=苏制"实录"，**骨架对**。 |
+| 5 | 御史台/都察院（监察） | `runtime/self_cognition.mjs` + `runtime/metronome.mjs` + `runtime/learning.mjs` | **"御史零件"齐了，但分署条款缺**——见缺位一。 |
+| 6 | 起居注/史官 | `kernel/journal.mjs` (SQLite WAL) + `runtime/metronome.mjs` `governance_trace` | **史官有（表），但"皇帝不得观史"的全套封印缺**——见缺位二。 |
+| 7 | 吏部考功司 | `runtime/behavior.mjs` `computeFiveHearts` + `dims/I.mjs` `settleDelayedReward` | **棋手考成已立（五心），衙门考成未立**——见缺位三。 |
+| 8 | 户部度支（钱粮账册） | `adapters/proxy/guard_rails.mjs` DLQ + `runtime/metronome.mjs` governance_trace + `runtime/outbox_recovery.mjs` | 账本有，**钱粮总账（成本）无**。 |
+| 9 | 兵部节制（调兵权） | `dims/G.mjs` `evaluateHardGate` + `kernel/fractal_tree.mjs` `checkBranch` | 调兵权有（G 门），**无独立兵符校验（凭信）**。 |
+| 10 | 刑部律令（法典） | `kernel/contract.mjs` `ALLOWED_KINDS` + `dims/G.mjs` `REVERSIBILITY_LEVELS` | 律令=枚举值，**刑部有律无例**。 |
+| 11 | 工部营造 | `ingest.mjs` `completeness` + `self_cognition.mjs` `<file exists>` | 营造有监理（ingest completeness）**but 无"工部报工—御史验收"分工**。 |
+| 12 | 礼部教化（化民） | `public/index.html` ERR 中英文对照 + `projectUi` 的 `projectA11yIr` | 教化有（`ERR` 中文），**无"乡约回炉"与"黄榜常驻"**。 |
+| 13 | 通政司/密折 | `adapters/http.mjs` 全部 `/api/*` + `adapters/mcp/registry.mjs` 27 工具 | 上传下达有 27 条"奏折"，**无密折专用道**（不能区分"密奏"vs"明发"）。 |
+| 14 | 藩镇与郡县 | `dims/L.mjs` sheaf + `dims/P.mjs` Pareto + `dims/S.mjs` scene tree + `ingest.mjs` adjacency + `computeReverseImpact` | **拓扑存在，无巡按**——见缺位五。 |
+| 15 | 禅让/正统（继承法统） | `kernel/fractal_tree.mjs` `rootGoal` + `kernel/journal.mjs` `rootGoal` 从 state 读 | **法统锚点不可篡改，缺"争讼仲裁"**——见缺位八。 |
+| 16 | 漕运/常平仓（物流备荒） | `adapters/proxy/forwarder.mjs` + `adapters/proxy/guard_rails.mjs` `cache` + `adapters/bridge.mjs` `applied` | **无"常平仓"，无"义仓"，无"盐铁"**——见缺位七。 |
+
+**映射到此处，制度骨架已能与 20 个文件对得上——真正的缺口在"制衡链+考成闭环"不在"零件"。**
+
+---
+
+## 一、缺位 1 ·【都察院独立风宪之缺】——代码坐标 + 补
+
+### 代码坐标（读代码实证）
+
+- **监察零件齐了**：
+  - `runtime/self_cognition.mjs` `capabilityStatus()` —— 能识别 `VERIFIED / PARTIAL_UNVERIFIED / SIMULATED_ONLY / DEGRADED`，**御史台之"核验"**。
+  - `runtime/learning.mjs` `proposeSkillChunk` —— holdout 门 + `NO_NET_GAIN`，**御史台之"验真"**。
+  - `runtime/behavior.mjs` `introspectBeforeAction` —— `stubborn>0.5 || haste>0.5` 则 `gather_evidence`，**御史台之"风闻"**。
+  - `adapters/proxy/guard_rails.mjs` `appendDlq` —— 死信留档，**御史台之"弹劾档"**。
+- **但**——**"谁是御史"缺"分署条款"**：
+  - `facade.mjs` 里 `evaluateGate` 与 `self_cognition`、`learning` **共享同一个 `projects` Map / 同一 `journal`**；
+  - `commit.mjs` 里 `gateAllow===true` 由**调用方**（即 pipeline）传入。**门下省与尚书省共用一个参数**；
+  - `metronome.recordProxyObservation` 是**代理**写治理轨迹、代理又是**被观察对象**（`forwarder.mjs` 第 40 行 `observe(...)` 与 `forward(...)` 同函数）——**被审者自己写审校记录**。
+  - `outbox_recovery.mjs` `writeAudit` 由**执行者**（`stageAndApplyFileEffect`）写 audit。**"执行—审计"同源**。
+
+### 判词（一句）
+
+> **都察院在法规上缺"御史不兼六部职"的独立姓名——`commit.mjs:gateAllow` 由调用方传入、`metronome.observe` 与 `forward` 同函数、`outbox.audit` 由执行者写——都是"御史兼尚书"。**
+
+### 补 1 ·【置都察院·风宪独立】（NewType 代码级落点）
+
+**条款**：
+
+1. 所有审校产物（`governance_trace`、`dlq.jsonl`、`outbox_audit`、`capability.report`、`holdout` 结论）**只能由"御史台"独立句柄写入**；被审节点（`forwarder` / `commit` / `outbox` / `facade`）**持只读引用**。
+2. 审校产物**必须含 `selfAuditNodeId`**（御史台本身也被"御史"抽检留案）。
+3. **每次 `audit:arch` 或 `l2_release` 或 `runPipeline` 落盘结束后**回抽 1 条历史审校产物，校验**封存 SHA256 未变**。
+
+**代码落点**：
+
+- **新增 `kernel/audit_seal_chain.mjs`**（约 60 行，只写句柄）：
+  - `openSealChannel(path)` 返回 `{ appendSeal(entry), readOnlyDigestLog(), verifySealedLog() }`。
+  - `appendSeal(entry)` 内部做 `sha256(id+at+payload)`，落盘 `${path}.seals.jsonl`（只 append），返回 `sealDigest`。
+  - 无 `update`/`delete` 方法 —— 结构上"御史台只写不改"。
+- **修改 `runtime/metronome.mjs`**：
+  - `recordProxyObservation` 不再自行 `run(INSERT ...)`，改为**调用 `auditSealChannel.appendSeal({table:'governance_trace', mode, proposals, verdict, selfAuditNodeId:'metronome'})`**；
+  - `getGovernanceTrace` 变为**唯一读口**（读封印表）。
+  - 禁止：metronome 不再持有 `run`（`createMetronome({exec, run, all})` → `createMetronome({exec, all, sealChannel})`）。
+- **修改 `adapters/proxy/forwarder.mjs`**：
+  - `observe(ev)` 不再回调 `facade.observeProxyExchange(ev)`，改为回调 `sealChannel.appendSeal(ev)`；
+  - `forwarder` 与 `metronome` 无共用容器，**"被审者不可写审校记录"** 变为结构保证。
+- **修改 `runtime/outbox_recovery.mjs`**：
+  - `writeAudit(journal, ...)` → `sealChannel.appendSeal({table:'outbox_audit', ...})`；
+  - `resolveInTransaction` 内不再直接 `INSERT INTO outbox_audit`；
+  - **outbox 审计由"外部御史"写**，执行者只写 `outbox_effects`（业务账）。
+- **修改 `kernel/pipeline.mjs`** `guardStage()`：
+  - `hardGateEvaluator` 判为 `allow:true` 时**不直接放行**，而是**必须** `sealChannel.appendSeal({table:'gate_verdict', intent: 'gate_allow', evidence: v.proof})`；
+  - `commit.mjs` **不再信任调用方 `gateAllow`**，改为**校验 `sealChannel.verify(tokenOf(v))`**，`gateAllow` 参数**废弃**。
+- **CI 门禁**：新增脚本 `scripts/audit_seal_diff.mjs`——若 `git diff` 中出现 `gateAllow:` 或 `appendSeal` 外的写入路径 → fail。
+
+### 制度补后评价
+
+`commit.mjs` 的 `gateAllow===true` 变成"御史台已出封印"的验证，**门下有公章、尚书才动笔**——三省制衡由"参数"升级为"独立印章"。
+
+---
+
+## 二、缺位 2 ·【起居注独立性之缺】——代码坐标 + 补
+
+### 代码坐标
+
+- **史官有**：`kernel/journal.mjs` WAL + `synchronous=FULL`、`event_type` 迁移、`UNIQUE(project_id, receipt_id)`（**实录不许重复**）。**这是"太史令"已经签字的地方**。
+- **起居注有**：`runtime/metronome.mjs` `governance_trace`、`guard_rails.mjs` `dlq.jsonl`、`outbox_recovery.mjs` `outbox_audit`。
+- **缺口**：
+  1. `metronome.observe` 与 `forwarder` 同函数——**执行者即史官**（已在缺位 1 里点了）；
+  2. `dims/S.mjs` `appendExistenceEvent` 里 `ev = Object.freeze({...})`（第 45 行）——**单点冻结，但无"封印链"**；
+  3. `journal.mjs` 的 `patch_json` 落盘前由 `pipeline.mjs` 拼装，**`pipeline` 又同时是"尚书省"**——元数据（patch）与业务执行同源；
+  4. **`queryEulerField` / `queryLagrangeTrajectory` 二查**（`journal.mjs:70-90`）——**双史馆会校已有，但缺"反算校验"**：若 `events` 表被改，`euler.totalEvents` 与 `lagrange.totalSteps` 一致仍可能错。（`verifyETConservation` 只在 `dims/E.mjs` 做**同数据三视图**校验，**不是对历史事件的独立复算**）。
+  5. `recallApplicableSkills`（`learning.mjs:154`）读 `learned_skills` 表——**这把"档案"由学宫又兼史馆**。
+
+### 判词
+
+> **史官独立没立法：采集（forwarder）→ 封印（metronome）→ 复核（无模块）→ 归档（journal）四道链只有两道半，复核那一道代码缺席。**
+
+### 补 2 ·【立起居注·史笔不许观】（NewType 代码级落点）
+
+**条款**：四道链——采集→封印→复核→归档 **四个不同模块**，且采集方**不知道**复核结论（隔离）。
+
+**代码落点**：
+
+- **采集**：`adapters/proxy/forwarder.mjs`（已有）——**加**逐条 `sha256(boundBody)` 封条，写入前先算 hash，随 observation 一起落。
+- **封印**（新）：`kernel/record_sealer.mjs`（60 行）——
+  - 只读 `forwarder` 的 raw observation 流（JSONL，行格式：`{rawHash, receivedAt, projectId, mode}`）；
+  - 写 `.sealed__${date}.jsonl`（append-only）；
+  - 返回 `sealedId = sha256(rawHash + sealedAt)`；
+  - 结构上：`record_sealer` **不回写**原始 observation 流（不同 fd / 不同文件，做 `O_APPEND` 只写封条文件）。
+- **复核**（新）：`kernel/record_verifier.mjs`（50 行）——
+  - 每日/每次运行：遍历 `.sealed__*` 的 seal，**反算 `rawHash`**；
+  - 报告 `{ mismatch: [{sealedId, rawLineIndex, reason}]}`；
+  - **独立进程**（不是 `facade`）——由 `scripts/record_verify.mjs` 触发。
+- **归档**（新）：`kernel/record_archivist.mjs`（40 行）——
+  - 只接收 `record_verifier` 出的 `verified=true` 的 `sealedId` 清单；
+  - 归档到 `${dataDir}/archive/${projectId}/`；
+  - **结构约束**：`record_archivist` 不 `import` `facade` / `forwarder` / `metronome`。
+- **修改 `runtime/facade.mjs`**：
+  - `observeProxyExchange` 只写 raw observation（采集），**不再写治理轨迹**（治理轨迹→封印→复核，见补 1）；
+  - `getGovernanceTrace` 改为读"归档"。
+- **修改 `kernel/journal.mjs`** `appendEvent`：
+  - 落盘前 `eventIdHash = sha256(projectId + revision + receiptId + patch)`，**存入 events 表新列 `event_seal`**（迁移加列）。
+  - 读取时 `loadProjectState` 反算 `event_seal`——**"史官不得观史"的镜像：每次读取都自证**。
+- **CI 门禁**：`scripts/record_observe.mjs`——`facade` / `forwarder` 中出现写 `${dataDir}/archive/` 或 `.sealed__*` → 红。
+
+### 制度补后评价
+
+**"采集—封印—复核—归档"四刀四执**，`起居注`不再是"被审者兼写"。**"唐朝太宗观史"式的透明化，被代码隔离替代。**
+
+---
+
+## 三、缺位 3 ·【考成法闭环之缺】——代码坐标 + 补
+
+### 代码坐标
+
+- **棋手考成已有**：
+  - `runtime/behavior.mjs` `computeFiveHearts(trajectory)` —— **五心可计算指标**（急/怕/轴/滑/贪 = haste/fear/stubborn/slip/greed），**`trajectory` 由 `metronome` 治理轨迹喂**。
+  - `introspectBeforeAction` —— **4 层自省雏形**（`stubborn>0.5 || haste>0.5` → `gather_evidence`）。
+  - `runtime/learning.mjs` `proposeSkillChunk` —— **弃子配额**（`NO_NET_GAIN`）。
+  - `dims/I.mjs` `settleDelayedReward` —— **考成落账**（UCB）。
+- **但"衙门考成"（Node-level）没有**：
+  - `self_cognition.mjs` `inspectSelfCapabilities` 测"capability 文件存在/VERIFIED"，**但这不是"考成"——是"验身"**；
+  - `ingest.mjs` `completeness` 测"仓库完整"，**但没考"上游"责任**；
+  - `outbox_recovery.mjs` `resolveInTransaction` 里 **`FORCE_APPLY_BLOCKED` 有**——但只是"业务规则"，**非按节点考分**；
+  - `guard_rails.mjs` **无 `dlq` 归因**——谁导致了 DLQ？没有 `upstreamNodeId`。
+- **缺"立限—发簿—复考"三本账**：`outbox_effects` 有 `PENDING/APPLIED/CONFLICT_QUARANTINED` 三态，是"立限" + "发记"雏形，但**无"复考"时限与"逾期"概念**。
+- **缺"上官连坐"**：`fractal_tree.mjs` `extendBranch` 检查 `rootGoal`/`gate` 一致，**但下游失败不追责上游**。
+
+### 判词
+
+> **棋手有考，衙门无考；五心已能算己，连坐未立纠他。**
+
+### 补 3 ·【行考成法·立限发簿复考 + 上官连坐】（NewType 代码级落点）
+
+**条款**：
+
+1. 每个**器官节点**（取值域：`forwarder / metronome / guard_rails / commit / outbox / facade / bridge / cua_bridge / mcp / wish / learning` 共 11 个）**立三本账**：
+   - `立限簿`（limit）：`{nodeId, metric, limit, deadlineMs}`
+   - `发记簿`（issued）：`{nodeId, metric, value, emittedAt}`
+   - `复考簿`（recheck）：`{nodeId, metric, value, pass, passedAt, overdue}`
+2. **复考必须在限内完成**。逾期不报 → `overdue=1`，**上官连坐**。
+3. **连坐**：`wrapNode(fn, {upstreamNodeId})`——若下游失败而**上游未拦**（`upstreamNodeId` 未 `appendSeal({verdict:'BLOCK'})`），**上游扣考分**。
+4. **黜陟**：考分连续 N 次低 → 该节点**降权**（如 `forwarder` 的 `cache` 上限降一半，`bridge` 的 `allowedRootDir` 加严）；连续高 → **陞权**（可 `PRE_AUTHORIZE`）。
+
+**代码落点**：
+
+- **新增 `runtime/node_scorecard_engine.mjs`**（120 行）：
+  - `nodeIds` = `['forwarder','metronome','guard_rails','commit','outbox','facade','bridge','cua_bridge','mcp','wish','learning']`。
+  - `openScorecard({dataDir, now})` 返回 `{issueLimit, emit, recheck, board}` —— 三本账 + 汇总。
+  - `board(nodeId)` 返回 `{score, overdue, lastPassedAt}`；
+  - 存储：`${dataDir}/scorecard/${nodeId}.jsonl`（append-only，与封条一致）。
+- **新增 `runtime/node_wrapper.mjs`**（40 行）：
+  - `wrapNode(fn, {nodeId, upstreamNodeId, sealChannel})`：
+    - 进入：`sealChannel.appendSeal({nodeId, phase:'ENTER'})`；
+    - 执行 `fn`；
+    - 若 success：`sealChannel.appendSeal({nodeId, phase:'OK'})` + `scorecard.emit({nodeId, metric:'success'})`；
+    - 若 fail：`sealChannel.appendSeal({nodeId, phase:'FAIL', error})` + **`scorecard.emit({nodeId, metric:'failure'})`** + **`upstream.emit({nodeId: upstreamNodeId, metric:'missed_block'})`**。
+- **修改 `adapters/proxy/forwarder.mjs`**：`forward` 包裹 `wrapNode(fn, {nodeId:'forwarder', upstreamNodeId:'guard_rails'})`。
+- **修改 `kernel/commit.mjs`**：`commitProposal` 包裹 `wrapNode(fn, {nodeId:'commit', upstreamNodeId:'pipeline.guardStage'})`。
+- **修改 `dims/I.mjs`**：`settleDelayedReward` 增 `nodeScore`——**棋手分不再只落 UCB，也落 `node_scorecard`**。
+- **CI 门禁 + 运维作息**：
+  - `scripts/scorecard_recheck.mjs`（定时跑）：对 11 节点 `recheck`；`overdue===1` 写 `chu` 处罚记录；
+  - `audit:arch` 增 `scorecard.board` 汇总。
+- **UI 落点**（`public/index.html`）：
+  - 新增 `<section class="track"><div class="head">考成轨<small>衙门考成簿</small></div>...`：调用 `/api/scorecard/board`（新增 HTTP 路由）。
+
+### 制度补后评价
+
+**考成法从"棋手独考"扩到"衙门联考+连坐"**——`forwarder` 挂 → `guard_rails` 连坐（因 `guard_rails` 应拦未拦）。**吏部考功的"黜陟"由 `scorecard.board` 分数映射为运行时 `PRE_AUTHORIZE` 或 `QUOTA_DOWN`。**
+
+---
+
+## 四、缺位 4 ·【勘合制之缺】——代码坐标 + 补
+
+### 代码坐标
+
+- **有勘合雏形**：
+  - `kernel/contract.mjs` `canonicalStringify` + `computeEnvelopeDigest` + `verifyProofBundle` —— **诏书有印（digest）**；
+  - `kernel/boundary_codec.mjs` `decodeInbound` 的 `FORGED_KEYS = ['verified','authority','gate','gateAllow']` —— **伪造官印拒收**（**这一着好**）。
+  - `dims/G.mjs` `checkConfirmToken` —— **一次性兵符**。
+  - `adapters/bridge.mjs` `checkFileTarget` —— **路条（path 范围）**。
+- **缺口（读代码实证）**：
+  1. **`undefined` 字段透传遍布**：
+     - `facade.mjs` `projectUi` 中 `const { command, projectId = 'demo', goal = '', rootDir = '' } = parsed;` —— 若 `parseUiCommand` 返回不足字段，**默认值静默兜底**。
+     - `mcp/registry.mjs` `candidatesOf` —— `args?.candidates` 若 `undefined`，**静默退回默认候选**（`{id:'keep',...}`）**这是"勘合不严"**。
+     - `adapters/bridge.mjs` `execute({id, action})` —— 若 `action` 无 `type`，`isFile = action?.type === 'file_write'` 退化为 false，`handler` 走 `applied: a?.type ?? 'unknown'`，**静默 `unknown`**。
+     - `runtime/outbox_recovery.mjs` `stageAndApplyFileEffect` —— `content` `undefined` 时 `sha256(Buffer.from(content,...))` 会 `Buffer.from(undefined)` **抛错或空串**（Node 行为）。
+  2. **无契约籍册**：跨节点调用（`governor→proxy`、`proxy→L2`、`mcp→facade`、`bridge→base_session`、`forwarder→facade.observeProxyExchange`）**键名无总籍**。
+  3. **无 `meta.contractVersion`**：`createEnvelope` 版本=1，`queryClaimsAt` 无版本，`mcp` 工具入参无 schema。
+
+### 判词
+
+> **诏书有印（digest），公文无勘合（键名籍）——`candidatesOf`、`bridge.execute`、`outbox.stage` 都是"键名对不上则静默降级"。**
+
+### 补 4 ·【行勘合制·立籍比对】（NewType 代码级落点）
+
+**条款**：
+
+1. **所有跨节点调用**，入参/出参**键名/类型/版本**必须"比对勘合"——**不比对即 NoGo**。
+2. 缺字段不许 `undefined` 透传——必**显式 `KELEY_PENDING` 且入账**（不许静默）。
+
+**代码落点**：
+
+- **新增 `contracts/kexley_registry.json`**：
+  ```json
+  {
+    "version": 1,
+    "services": [
+      {"from": "governor_a11y", "to": "http/api/ui/project", "req": ["raw","execute"], "rsp": ["ok","ir~","executed~"]},
+      {"from": "mcp:ingest_to_logic", "to": "facade.ingestRepo", "req": ["rootDir~","maxFiles?"], "rsp": ["ok","files?","completeness?","missingImports?"]},
+      {"from": "bridge.execute", "to": "runtime/breaker.executeBridgeAction", "req": ["action.type","action.idempotencyKey?"], "rsp": ["ok","replayed?","snapshotId?"]},
+      {"from": "forwarder.observe", "to": "facade.observeProxyExchange", "req": ["projectId","mode","toolProposals","verdict","truncated"], "rsp": ["ok"]}
+    ]
+  }
+  ```
+  （`~` 表示可选，`?` 表示可省）
+- **新增 `kernel/kexley.mjs`**（80 行）：
+  - `checkKexley(from, to, payload)` —— 比对 `req` 键名/类型，**缺失→ `KELEY_PENDING` 并 `appendSeal`**，`多余→ `KELEY_EXTRA` 并 `appendSeal`**；
+  - 与 `contract_registry.json` **版本不一致 → `VERSION_MISMATCH`**（NoGo）。
+  - 返回值：`{ok, pending[], extra[], version}`。
+- **修改 `kernel/pipeline.mjs`** `runPipeline`：
+  - 在"decodeStage"与"boundaryStage"之间**强制插 `kexley.check('raw_input','pipeline', input)`**；
+  - 若 `kexley.pending.length>0`：`appendSeal` + **降级 Go 为 Warn**（保留原语义，但留下案底）——`VERDICT='KELEY_PENDING'`。
+- **修改 `adapters/mcp/registry.mjs`**：
+  - `candidatesOf(args, n)` 改为 `kexley.check('mcp.five_d_locate','args', args)`——若无 `candidates` 字段，`KELEY_PENDING` 入账，**不许默默默认**；
+  - `TOOLS` 定义加 `schema`（入参/出参**JSON Schema 精简版**），`/api/mcp/tools` 输出附 `schema` 供 UI 显示。
+- **修改 `runtime/outbox_recovery.mjs`**：
+  - `stageAndApplyFileEffect` 校验 `content` 存在，缺→ `KELEY_PENDING` + return `{ok:false, code:'MISSING_CONTENT'}`（**不许 Buffer.from(undefined) 走 shadow 路**）。
+- **修改 `adapters/bridge.mjs`**：
+  - `action.type` 缺失→ **`action.type === undefined` 直接 NoGo**（`INVALID_ACTION_TYPE`），不再 `applied: 'unknown'`；
+  - `action.idempotencyKey` 缺失→ `KELEY_PENDING`（入账）。
+- **CI 门禁**：`scripts/kexley_ci.mjs`——新增/修改任何 `to` 而 `registry` 无该对 → 红。
+
+### 制度补后评价
+
+**明代勘合制（对半+印纹）在 NewType 变成 `KEXLEY` 三态**：`KELEY_PENDING`（缺）、`KELEY_EXTRA`（多）、`VERSION_MISMATCH`（版不符）。**"对不上即杀头"（NoGo）** 不是隐式，而是**带证据的拒绝**。
+
+---
+
+## 五、缺位 5 ·【藩镇物议之缺】——代码坐标 + 补
+
+### 代码坐标
+
+- **拓扑骨架极好**：
+  - `dims/L.mjs` `checkSheafGlue`——**黏合（sheaf）**，冲突 `CONFLICT` 不静默。
+  - `dims/P.mjs` `paretoFrontier5D`——**5D Pareto**，无标量化。
+  - `dims/S.mjs` `createSceneTree`/`growNode`/`compressNode`/`expandNode`——**无损压缩**，`rawRef` 保留。
+  - `kernel/boundary_codec.mjs` `foldSpace` / `expandSpace`——**折叠—展开往返**，`danglingRef` 有检。
+  - `runtime/ingest.mjs` `computeReverseImpact` —— **反向影响（藩镇徭役）**。
+  - `facade.mjs` `evaluateLocalImpact` —— 立了`affectedFiles`/`residual`。
+- **缺口**：
+  1. **`foldSpace` / `expandSpace` 往返一致性无自动巡按**：代码有 `danglingRef` 检，**但每次运行不自动做** `fold→expand→再fold→fingerprint 比对`。
+  2. **`dims/S.mjs` `expandNode` 只 `compressed=false`**，`rawRef` 校验未强制：
+     ```js
+     export function expandNode(tree, id) {
+       const n = tree.nodes[id];
+       n.compressed = false;
+       return { ok: true, node: { ...n } };  // 未校验 rawRef 存在
+     }
+     ```
+     ——**"无损"未自动复算**。
+  3. **关节确定性未强制**：
+     - `dims/L.mjs` `applyConduitPlasticity` 用 `Math.exp(-dt/tau)`——确定；
+     - **但 `dims/O.mjs` `computeReynolds` 用 `criticalRe=2`（可选）**；`mcp/registry.mjs` `chooseAction` 走 `UCB`（**非确定性**）——
+     - **关节处（Pareto 5D + sheaf + scheduler）**是否需要"确定性"？**代码没声明**。
+  4. **体内自由度未立**：
+     - `dims/P.mjs` Pareto 现仅两条候选（`keep`/`advance`），**自由度从调用方来**；
+     - `mcp/registry.mjs` `candidatesOf` 是默认 2 条——**"体"（候选集）的"多解仍可达"没计数器**。
+  5. **藩镇化预警**：`adapters/bridge.mjs` `rollback` 用 `d.postSha256` 对比全文件 sha256——**粒度粗但正确**；`ingest.mjs` `resolveImport` **只认字面 import**（`code`.js line 62 `IMPORT_RE`)——**动态 import（`import(x)`）走 `DYN_NONLITERAL_RE` 但不算边**——**这本身就是"藩镇未确接壤"**。
+
+### 判词
+
+> **藩镇已置但巡按未派："折叠往返一致""关节确定性""体内多解仍可达"三事，代码无一自动化。**
+
+### 补 5 ·【设巡按御史·拓扑巡按】（NewType 代码级落点）
+
+**条款**：
+
+1. 每巡检查三事：**A. 往返一致**、**B. 关节确定性**、**C. 体内自由度**。
+2. 任一不过 → **藩镇弃考**（在 `governor/body-status` 报红）。
+
+**代码落点**：
+
+- **新增 `runtime/topology_tour_inspector.mjs`**（120 行）：
+  - `inspect({spaces, tree, adjacency})` → 分组三检：
+  - **A. 往返一致**：
+    - 对每个 `space`：`f1=fold(space)` → `e=expand(f1)` → `f2=fold(e)`→`fingerprint(f1)==fingerprint(f2)` → `passA`。
+  - **B. 关节确定性**：
+    - 关节地址取 `['scheduler','sheaf','pareto']`；
+    - `scheduler.mjs`: 用同一算子数组两次调度，`order` 必须一致；
+    - `sheaf`: `checkSheafGlue(sections)` 两次同参，`verdict` 必须一致；
+    - `pareto`: `paretoFrontier5D(candidates)` 两次同参，`frontier` 必须一致；
+    - 三者任一 `order/verdict/frontier` 不同 → `passB=false`。
+  - **C. 体内自由度**：
+    - 取 `tree` 每个节点 `n`，`cands = candidatesOf(n)`；
+    - `len(cands) >= 2` → `freePass`；`len(cands) === 1` → **`degenerate`**（记为"体退化为线"）；
+    - `len(cands) === 0` → **`dead`**（记为"体死"）。
+  - 输出 `{ passA, passB, passC, degenerate:[...], dead:[...], red: !(passA&&passB&&passC) }`。
+- **挂点**：`governor/body-status.mjs` 新增 `tourStatus` 字段，每次 `body-status` 调用触发一次 `inspect`；
+  - `red===true` → 该 body 在 `status` 中标 `PASS_FAIL`，并写入 `governor/decree_log.mjs`；
+  - `degenerate.length > 0` → 标 `YELLOW`（"体瘦"），不弃考但记；
+  - `dead.length > 0` → 标 `RED`（"体死"），**弃考**。
+
+**验收**：
+- 构造 3 个 `space`：一个 `fold/expand` 对称，一个故意不对称（`fold` 丢字段），`fingerprint(f1)!=fingerprint(f2)` → `passA=false`。
+- `scheduler` 注入一个依赖 `Math.random()` 的算子 → 两次 `order` 不等 → `passB=false`。
+- 某节点 `candidatesOf` 返回 `[]` → `dead` 非空 → `passC=false`。
+- 三红齐 → `body-status` 报 `PASS_FAIL`，`decree_log` 有记录。
+
+---
+
+### 补 6 ·【礼部乡约与黄榜】（乡约=本地宪章；黄榜=公示榜）
+
+**条款**：
+
+1. **乡约**（`village_covenant`）：每个 `space`/`body` 可挂一份**本地规则文件**，声明：
+   - 本域准入（`admit`）：哪些 `node.kind` 可入；
+   - 本域禁为（`forbid`）：哪些操作禁；
+   - 本域报备（`declare`）：哪些操作必须先到 `governor` 报备。
+2. **黄榜**（`yellow_board`）：`governor` 持久化一张**公示表**，凡：
+   - 弃考（`PASS_FAIL`）、
+   - 藩镇弃考（`patch_rejected`）、
+   - `dead` 体、
+   - `red` 巡按、
+   皆上榜，**可被任何模块查询**。
+3. **乡约不得侵夺黄榜**：乡约只能在本域**加严**（restrict），不能放宽黄榜所禁（`union` 而非 `override`）。
+
+**代码落点**：
+
+- **新增 `governor/village_covenant.mjs`**（80 行）：
+  - `loadCovenant(bodyId)` → 读 `covenants/<bodyId>.json`，schema：`{ admit:[...], forbid:[...], declare:[...] }`；
+  - `checkAction(bodyId, action)` → 返回 `{ allowed, mustDeclare }`：
+    - 若 `action` 命中 `forbid` → `allowed=false`；
+    - 若命中 `declare` → `mustDeclare=true`（须先过 `decree_log`）；
+    - 若 `action.nodeKind` 不在 `admit` → `allowed=false`。
+  - **合并策略**：`effectiveForbid = union(globalForbid, covenant.forbid)`——**只并集，不替代**。
+- **新增 `governor/yellow_board.mjs`**（100 行）：
+  - `publish({kind, bodyId, reason, ts})` → 追加到 `state/yellow_board.jsonl`；
+  - `query({bodyId?, kind?})` → 过滤返回；
+  - `isListed(bodyId)` → 布尔（供 `patch_guard`/`body-status` 查）。
+- **挂点**：
+  - `mcp/registry.mjs` `chooseAction` 前调 `checkCovenant`；
+  - `patch_guard` 在 `apply` 前查 `yellow_board.isListed(node.bodyId)` → 上榜者**拒接 patch**（"弃考者不得再领藩镇"）。
+- **黄榜写入点**：
+  - `body-status` 报 `PASS_FAIL` → `publish({kind:'PASS_FAIL', ...})`；
+  - `patch_guard` 报 `rejected` → `publish({kind:'patch_rejected', ...})`；
+  - `topology_tour_inspector` 报 `dead` → `publish({kind:'body_dead', ...})`。
+
+**验收**：
+- 某 body 乡约写 `forbid:['apply_patch']` → `chooseAction` 对 `apply_patch` 返回 `allowed=false`；
+- 全局禁 `import_dynamic`，乡约 `admit:['import_dynamic']` → **仍被禁**（union 生效，乡约不得放宽）；
+- 一 body `PASS_FAIL` → 黄榜有记录 → 后续 patch 被 `patch_guard` 拒。
+
+---
+
+### 补 7 ·【常平仓备荒】（丰年积贮·荒年出粜）
+
+**条款**：
+
+1. **常平仓**（`granary`）：`governor` 维护一份**备用候选/备用补丁/备用路由**储备库：
+   - `stored_candidates`：每个节点的**备选候选**（≥2 份，含"降级运行"候选）；
+   - `stored_patches`：通过审验但**未立即应用**的补丁（先入库，待荒）；
+   - `stored_routes`：备用 `expand` 路径（主路径失败时切换）。
+2. **丰年积贮**：每次 `patch` 通过 `patch_guard` **且** `tour_inspector` 三绿 → 自动 `store` 一份到常平仓（"丰年"）。
+3. **荒年出粜**：当 `body-status` 报 `RED`/`dead`/`kernel_crash` → `granary.draw(bodyId)` 取**最近一份** `stored_patch`/`stored_candidate` **回滚或降级**（"荒年"）。
+4. **仓不得空**：`body-status` 每次检查 `granary.size(bodyId) >= 1`，若空 → 报 **`GRANARY_EMPTY`**（预警，不弃考但记黄榜）。
+
+**代码落点**：
+
+- **新增 `governor/granary.mjs`**（110 行）：
+  - `store({bodyId, kind:'patch'|'candidate'|'route', payload, sha})` → 追加到 `state/granary/<bodyId>.jsonl`，**cap=8**（超则丢最旧，保留"最近 8"）；
+  - `draw(bodyId, kind?)` → 取最近一份，返回 `{payload, sha}`；**出粜后不删**（可复用），但记 `draw_log`；
+  - `size(bodyId)` → 计数；
+  - `emptyCheck(bodyId)` → `size<1` → `{empty:true}`。
+- **挂点**：
+  - `patch_guard.apply` **成功后**调 `granary.store({kind:'patch', ...})`；
+  - `body-status` 检测到 `RED`/`dead` → 调 `granary.draw` → 走 `rollback`（用 `adapters/bridge.mjs` 的 `d.postSha256` 对比，**回到仓内 sha**）；
+  - 降级运行：`draw({kind:'candidate'})` → 用仓内备选替换当前 `candidatesOf` 返回（"荒年以陈粟代新谷"）。
+- **与黄榜联动**：`GRANARY_EMPTY` → `yellow_board.publish({kind:'granary_empty', ...})`。
+
+**验收**：
+- 一次成功 `patch` → `granary.size(bodyId)===1`；
+- 模拟 `body-status` 报 `dead` → `draw` 返回该 patch → `rollback` 到 `postSha256` 前状态 → body 恢复；
+- cap 测试：连 `store` 10 次 → `size===8`，最旧 2 份被丢；
+- 空仓测试：新 body 未积贮 → `emptyCheck` 真 → 黄榜有 `granary_empty`。
+
+---
+
+### 补 8 ·【禅让法统与继统仲裁】（传位有序·争议有裁）
+
+**条款**：
+
+1. **法统**（`legitimacy_chain`）：每个 `body` 有**继统序列**（`succession`）：
+   - 序位（`seq`）：`0,1,2,...`；
+   - 前位 `prevBodyId`、后位 `nextBodyId`；
+   - 传位理由（`reason`: `'upgrade'|'rollback'|'migration'|'new'`）；
+   - 传位凭据（`seal`）：`prevBodyId` 的 `postSha256` + `nextBodyId` 的 `preSha256` **配对哈希**。
+2. **禅让**（`abdicate`）：旧 body 主动让位 → 写 `legitimacy_chain`，新 body 继位，**旧 body 进黄榜（`kind:'abdicated'`）**，**不得再领藩镇**（`patch_guard` 拒）。
+3. **争议仲裁**（`arbitrate`）：若两 body **同时声称继统**（`seq` 冲突）→ `governor` 仲裁：
+   - **凭据优先**：`seal` 完整且 `prevSha==next.preSha` 者胜；
+   - **巡按优先**：`tour_inspector` 三绿者胜；
+   - **常平仓优先**：`granary.size` 大者胜（"积贮者得继"）；
+   - 三皆平 → **维持现状**（`status quo`），双方均 `YELLOW`，记黄榜。
+4. **继统不得跳位**：`seq` 必须连续（`next.seq === prev.seq + 1`），跳位 → `arbitrate` 判 `invalid_succession`，黄榜记 `kind:'succession_gap'`。
+
+**代码落点**：
+
+- **新增 `governor/legitimacy.mjs`**（130 行）：
+  - `abdicate({fromBodyId, toBodyId, reason})` → 校验 `to.preSha == from.postSha`，写 `state/legitimacy_chain.jsonl`，`yellow_board.publish({kind:'abdicated', bodyId:fromBodyId})`；
+  - `successionOf(bodyId)` → 返回 `{seq, prev, next, reason, seal}`；
+  - `arbitrate(claimA, claimB)` → 按三优先序返回 `{winner, basis, status}`：
+    - `basis: 'seal'|'tour'|'granary'|'status_quo'`；
+  - `validateContinuity()` → 遍历链，`seq` 断裂 → 返回 `gaps:[...]`，逐个 `yellow_board.publish({kind:'succession_gap'})`。
+- **挂点**：
+  - `body-status` 每次调用 `validateContinuity()`；
+  - `patch_guard` 在 `apply` 前查 `legitimacy.isAbdicated(bodyId)` → 是则拒（"退位者不得再领藩镇"）；
+  - `arbitrate` 结果写 `decree_log`。
+- **与补 6/7 联动**：
+  - 仲裁时 `tour` 取值来自 `topology_tour_inspector` 缓存；
+  - `granary` 取值来自 `granary.size`；
+  - 黄榜是仲裁的**事实来源**（`isListed` 查弃考/退位）。
+
+**验收**：
+- `abdicate(A→B)`：`A.postSha==B.preSha` → 成功；不等 → 拒，黄榜 `seal_mismatch`；
+- 双 claim：A `seal` 完整、B 不完整 → A 胜（`basis:'seal'`）；
+- 双 claim `seal` 皆完整 → 比 `tour`；`tour` 同 → 比 `granary`；同 → `status_quo`；
+- `seq` 跳位（0→2）→ `validateContinuity` 报 `gap`，黄榜有记录；
+- `A` 退位后 `patch_guard.apply(A)` → 拒。
+
+---
+
+### 最终 · 制衡闭环总结
+
+七补（补 1—补 8）与既有治理层合起来，构成**五重制衡**，每重皆有**代码落点**与**可验脚本**：
+
+| 制衡 | 机制 | 代码落点 | 违规后果 |
+|---|---|---|---|
+| **巡按** | 拓扑三检（往返一致 / 关节确定性 / 体内自由度） | `topology_tour_inspector.mjs` | 弃考（`PASS_FAIL`）+ 黄榜 |
+| **乡约** | 本域加严规则（admit/forbid/declare） | `village_covenant.mjs` | 越约操作被 `chooseAction` 拒 |
+| **黄榜** | 公示弃考/退位/体死/仓空 | `yellow_board.mjs` | 上榜者不得领藩镇 |
+| **常平仓** | 丰年积贮·荒年出粜·降级运行 | `granary.mjs` | 仓空预警；荒年自救 |
+| **法统** | 继统有序·凭据·仲裁·连续 | `legitimacy.mjs` | 跳位/无权继统被拒 |
+
+**闭环路径**：
+
+```
+patch_guard.apply
+   ├─ 查 yellow_board.isListed        ──(是)──► 拒
+   ├─ 查 legitimacy.isAbdicated       ──(是)──► 拒
+   ├─ 查 village_covenant.checkAction ──(否)──► 拒
+   └─ 通过 → 应用
+              ├─ granary.store (丰年积贮)
+              ├─ topology_tour_inspector.inspect
+              │     ├─ 三绿 → body-status 绿
+              │     └─ 任一红 → yellow_board.publish + body-status RED
+              │                     └─ granary.draw (荒年出粜) → rollback/降级
+              └─ legitimacy.validateContinuity (继统连续)
+                    └─ 断裂 → yellow_board.publish('succession_gap')
+```
+
+**关键不变量（Invariants）**：
+
+- **I1（不可放宽）**：`effectiveForbid = globalForbid ∪ covenant.forbid`——乡约只加严。
+- **I2（弃考者不领镇）**：`yellow_board.isListed(bodyId) ⇒ patch_guard 拒`。
+- **I3（荒年有粟）**：`body-status RED ⇒ granary.size ≥ 1 或 报 GRANARY_EMPTY`。
+- **I4（继统连续）**：`succession.seq` 无跳位，`seal` 配对哈希成立。
+- **I5（关节确定）**：`scheduler/sheaf/pareto` 同参同果，否则 `passB=false`。
+
+**判词**：
+
+> **藩镇置而巡按派，乡约立而黄榜悬，常平有粟而法统有序：五重制衡，皆以代码为凭、以脚本为验。弃考者不领镇，退位者不复藩，体死者有粟可返，跳位者黄榜记名——制衡闭环，成。**

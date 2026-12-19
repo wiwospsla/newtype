@@ -1,0 +1,18 @@
+{
+  "name": "newtype-v3",
+  "version": "2.0.0-alpha.0",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=23.4.0"
+  },
+  "dependencies": {},
+  "scripts": {
+    "gate:inventory": "node gates/inventory_gate.mjs",
+    "gate:fitness": "node gates/arch_fitness.mjs",
+    "test:m0": "node --test tests/m0_kernel_persistence.test.mjs",
+    "gate:all": "node gates/inventory_gate.mjs && node gates/arch_fitness.mjs && node --test tests/*.test.mjs"
+  }
+}
+
