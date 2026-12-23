@@ -152,6 +152,7 @@
         <button id="ai-load-pack" type="button">拉取 Context-Pack</button>
         <button id="ai-load-rep" type="button" class="alt">表征/意志六步环</button>
         <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
+        <button id="ai-explore" type="button" class="alt">三路弹性发散</button>
         <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
         <button id="ai-eng-brief" type="button" class="alt">开工简报(一线)</button>
         <button id="ai-action-topo" type="button" class="alt">意识→操作拓扑</button>
@@ -2230,6 +2231,28 @@
         }
         frag.appendChild(nc);
       });
+    } else if (kind === 'explore') {
+      var p = d.posture || {};
+      var ch = mkEl('div', null, 'ai-eng-card exp');
+      var hh = mkEl('h4', '当前姿态 · ' + (p.label || p.id || 'EXPLORE'));
+      hh.appendChild(mkEl('span', '只锁 3 条底线', 'ai-pill exp'));
+      ch.appendChild(hh);
+      ch.appendChild(mkEl('div', p.rule || ''));
+      ch.appendChild(mkEl('div', '硬底线: ' + ((d.hardFloor || []).join(' ｜ '))));
+      if (d.remainingUnknowns && d.remainingUnknowns.length) {
+        ch.appendChild(mkEl('div', '保留未知 r: ' + d.remainingUnknowns.join('；')));
+      }
+      frag.appendChild(ch);
+      (d.options || []).forEach(function (o) {
+        var oc = mkEl('div', null, 'ai-eng-card reframe');
+        var oh = mkEl('h4', o.label || o.id);
+        oh.appendChild(mkEl('span', '代价 ' + (o.cost || '?') + ' · 可逆', 'ai-pill'));
+        oc.appendChild(oh);
+        oc.appendChild(mkEl('div', '适用: ' + (o.whenToUse || '')));
+        oc.appendChild(mkEl('div', '动作: ' + (o.move || '')));
+        oc.appendChild(mkEl('div', '证伪: ' + (o.falsifyBy || '')));
+        frag.appendChild(oc);
+      });
     } else if (kind === 'mirror') {
       var cm1 = mkEl('div', null, 'ai-eng-card reframe');
       var hm1 = mkEl('h4', d.scaleLabel || ('镜面切片 · ' + (d.scale || 'meso')));
@@ -2364,6 +2387,17 @@
           $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : '拓扑生成失败';
         }
       }).catch(function () {});
+  });
+  if ($('ai-explore')) $('ai-explore').addEventListener('click', function () {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || '怎么让系统既灵活又不丢事实底线';
+    var url = '/api/ego/explore?projectId=' + encodeURIComponent(pid) + '&q=' + encodeURIComponent(q);
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('explore', d);
+      if ($('ai-op-toast')) $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : '发散失败';
+    }).catch(function () {});
   });
   function loadMirror(scale) {
     var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';

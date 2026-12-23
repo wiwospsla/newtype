@@ -9,6 +9,7 @@ import {
   buildUnifiedEgoDirective, dispatchCognitiveSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot, resolveEffectiveDrift,
 } from './cognitive_spine.mjs';
 import { dispatchMetabolicMirrorRoute } from './metabolic_intake.mjs';
+import { exploreHypotheses } from './hypothesis_explorer.mjs';
 
 export { buildUnifiedEgoDirective as buildEgoSelfDirective, recordLiveFlowEvent };
 
@@ -250,6 +251,19 @@ export async function dispatchExtendedRoute({
     });
     const out = translateToPlainTruth(input.text ?? input.payload ?? '', { context: { brief, stack } });
     sendJson(res, 200, out); return true;
+  }
+  if ((method === 'GET' || method === 'POST') && p === '/api/ego/explore') {
+    const stack = tExt.attentionStack(dataDir).getStack(pid);
+    const contradictions = [...new Set((stack.openDebts || []).map((d) => d.contradiction).filter(Boolean))];
+    const out = exploreHypotheses({
+      problem: String(input?.problem ?? input?.q ?? input?.text ?? ''),
+      target: String(input?.target || ''),
+      contradictions,
+      repoRoot,
+      preferredPosture: String(input?.posture || ''),
+    });
+    sendJson(res, out.ok ? 200 : 400, out);
+    return true;
   }
   if (dispatchMetabolicMirrorRoute({
     method, p, input, pid, dataDir, repoRoot, facade, tExt, resolveEffectiveDrift, vault, sendJson, res,

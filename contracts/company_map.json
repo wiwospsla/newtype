@@ -118,6 +118,8 @@
         { "method": "POST", "path": "/api/ego/metabolic-intake", "audience": "both", "danger": "write", "summaryZh": "吞食者式多源阻力代谢口：将测试/HTTP/门禁/审图/纠偏统一编译为带证据引用的观察" },
         { "method": "GET", "path": "/api/ego/mirror", "audience": "both", "danger": "read", "summaryZh": "多尺度镜面切片（micro/meso/macro）：同源投影并显式标注本尺度盲区与未照到残差 r" },
         { "method": "POST", "path": "/api/ego/mirror", "audience": "both", "danger": "read", "summaryZh": "按指定尺度与目标模块生成多尺度镜面切片" },
+        { "method": "GET", "path": "/api/ego/explore", "audience": "both", "danger": "read", "summaryZh": "弹性思维发散器：按问题自动切换姿态(探索/排障/验收/重构)，并行保留3条可逆思路与证伪点" },
+        { "method": "POST", "path": "/api/ego/explore", "audience": "both", "danger": "read", "summaryZh": "只锁3条硬底线，其余按异质假设开放探索（防越管越死板）" },
         { "method": "GET", "path": "/api/ego/context-pack", "audience": "both", "danger": "read", "summaryZh": "AI 专用单次调用立体约束包（目标+常识锚+注意力预算+语用+作用域经验+避雷热点）" },
         { "method": "GET", "path": "/api/ui/report", "audience": "both", "danger": "read", "summaryZh": "导出八节中文汇报" },
         { "method": "GET", "path": "/api/ui/snapshot", "audience": "both", "danger": "read", "summaryZh": "获取工作台聚合快照" },
