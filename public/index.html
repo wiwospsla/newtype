@@ -2183,6 +2183,41 @@
             if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
           nc.appendChild(humBtn);
+        } else if (n.id === 'world_feedback') {
+          var obsBox = mkEl('div', null);
+          obsBox.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-top:6px';
+          var symIn = mkEl('input', null);
+          symIn.placeholder = '真实故障/纠偏现象（必填）';
+          symIn.style.cssText = 'font-size:12px;padding:4px 6px';
+          var evIn = mkEl('input', null);
+          evIn.placeholder = '证据引用 evidenceRef（如 commit / 截图 / 命令）';
+          evIn.style.cssText = 'font-size:12px;padding:4px 6px';
+          var obsBtn = mkEl('button', '记录真实阻力观察', 'alt');
+          obsBtn.type = 'button';
+          obsBtn.addEventListener('click', function () {
+            var sym = symIn.value.trim();
+            var evRef = evIn.value.trim();
+            if (!sym || !evRef) {
+              if ($('ai-op-toast')) $('ai-op-toast').textContent = '拒绝记录：必须同时填写「现象」和「证据引用 evidenceRef」';
+              return;
+            }
+            fetch('/api/ego/brain/observe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ kind: 'runtime_friction', symptom: sym, evidenceRef: evRef, verified: true }),
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (!res || !res.ok) {
+                if ($('ai-op-toast')) $('ai-op-toast').textContent = '记录失败：' + (res && res.code || 'unknown');
+                return;
+              }
+              if ($('ai-op-toast')) $('ai-op-toast').textContent = '已记录真实观察（证据：' + evRef + '），正在刷新拓扑…';
+              if ($('ai-action-topo')) $('ai-action-topo').click();
+            }).catch(function () {});
+          });
+          obsBox.appendChild(symIn);
+          obsBox.appendChild(evIn);
+          obsBox.appendChild(obsBtn);
+          nc.appendChild(obsBox);
         }
         frag.appendChild(nc);
       });
