@@ -2154,6 +2154,36 @@
         if (n.blockedBy && n.blockedBy.length) {
           nc.appendChild(mkEl('div', '前置依赖: ' + n.blockedBy.join('、')));
         }
+        var ep = String(n.endpoint || '');
+        if (ep.indexOf('GET /') === 0) {
+          var getUrl = ep.slice(4).trim();
+          var actBtn = mkEl('button', '执行查看', 'alt');
+          actBtn.type = 'button';
+          actBtn.style.marginTop = '6px';
+          actBtn.addEventListener('click', function () {
+            fetch(getUrl).then(function (r) { return r.json(); }).then(function (res) {
+              lastPackText = JSON.stringify(res, null, 2);
+              if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+              if (getUrl.indexOf('/api/ego/reframe') === 0) renderAiStructuredView('reframe', res);
+              else if (getUrl.indexOf('/api/ego/impact') === 0) renderAiStructuredView('impact', res);
+              else if (getUrl.indexOf('/api/ego/engineer-brief') === 0) renderAiStructuredView('engineer_brief', res);
+              if ($('ai-op-toast')) {
+                $('ai-op-toast').textContent = (res && res.summaryZh) || ('已拉取 ' + getUrl);
+              }
+            }).catch(function () {});
+          });
+          nc.appendChild(actBtn);
+        } else if (n.id === 'pending_drafts') {
+          var humBtn = mkEl('button', '切人类视图拍板草稿', 'alt');
+          humBtn.type = 'button';
+          humBtn.style.marginTop = '6px';
+          humBtn.addEventListener('click', function () {
+            setLensView('human');
+            var el = $('spatial-ego-bar');
+            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          nc.appendChild(humBtn);
+        }
         frag.appendChild(nc);
       });
     } else if (kind === 'pack') {
