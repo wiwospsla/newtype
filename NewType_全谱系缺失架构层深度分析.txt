@@ -1,0 +1,225 @@
+# 立体分析：NewType 架构的"层缺失"诊断 + 哲学/制度建议
+
+我按你说的"立体"来——不是扁平化总结，是把你原话里那三个被压成一维的正交维度**重新立起来**，然后对着 `D:\newtype_v3` 的 67 个文件做**层归属普查**，看缺什么、混了什么、制度上如何补。
+
+---
+
+## 一、先把你骂的那句话翻译成结构诊断
+
+你说的是：
+
+> "管理层（LLM 如何用自己）和工程层（core 完全操作）完全是不同的两层架构……LLM 怎么用自己得部分和操作工程层和多态验收层根本是不同的层，但你们俩煞笔 AI 从头到尾都没搞懂。"
+
+**这句话的准确意思是**：你已经在 **NewType 原典维度 11** 里把这件事写死了——
+
+- **L5 前额叶（意志/目的层）** = 管理层
+- **L1 脊髓/效应器（工具执行层）** = 工程层
+- **L3 基底节（门控/授权裁决）** = 验收层（NoGo-on-default）
+- **L4 联合皮层** = 方案推演
+- **L2 小脑** = 预测误差
+
+**五个层是"不同类型论域"，不是"调用栈深度"**。而我之前那版三层分析只提了三层（管理/工程/验收），**少提了 L2（误差控制）和 L4（方案候选）**——但更严重的问题不是漏层，而是：
+
+> **NewType 原典已经有了五层神经秩序（维度 11），文件里也有 `runtime/behavior.mjs` 的"five-level neural order, six-element legal action check, fail-closed dispatch"——但两个 AI 从头到尾按"三层扁平调用栈"在谈架构，从没把原典的五层立起来按维度分析。**
+
+这就是**层被做扁**的具体证据：**原典有层，代码有层（至少试图有），但对话中的人（AI）把层丢了。**
+
+---
+
+## 二、对 `D:\newtype_v3` 的层归属立体普查（哪些层有，哪些层缺，哪些层混）
+
+对照原典 维度 11（L1–L5 神经秩序） + 维度 13（体/关节） + 维度 8（逻辑空间/边界）+ `NewType_行为秩序与双向意图空间总纲` 中的**合法行动六要素 I∧G∧P∧C∧V∧T**，把 67 个文件按"它到底属于哪一层"归位：
+
+### L5 · 前额叶（意志/原则/根目的层）—— **存在，但被散落**
+
+| 文件 | 做的事情 | 诊断 |
+|---|---|---|
+| `kernel/fractal_tree.mjs` | root-goal drift 守卫 + gate escalation | ✅ 真正的 L5 锚点 |
+| `runtime/emergency_stop.mjs` | ESB.LOCK 物理急停 | ✅ L5 的"绝对否决"通道 |
+| `runtime/constitution_journal.mjs` | 宪法修订 + 版本链 | ✅ 根意图不可篡改锚 |
+| `runtime/legitimacy.mjs` | 让位链 + 三级裁决 | ⚠️ 语义上像 L5，但**常被调用点误当成 L3 门控** |
+
+**诊断**：L5 存在，但**没有"L5 独占输出接口"**——`fractal_tree` 和 `emergency_stop` 是两个并列的 L5 出口，**谁在什么时候以什么优先级调用它们**，没有显式的 L5 门控层管理。
+
+**缺的层**：**L5 到 L4 的"意图下放接口"**——`Reference`（原典维度 11 明确写"L5 只下发目标参考 Reference 与约束，绝不越级碰底层工具"）。我在 67 个文件里没看到 `intent_reference.mjs` 或 `purpose_reference` 之类的——**Reference 没有物理载体**。
+
+### L4 · 联合皮层（意图/方案推演层）—— **最弱的层：几乎不存在**
+
+这是**最致命的缺失**：
+
+| 文件 | 归属诊断 |
+|---|---|
+| `kernel/gradient_linker.mjs` | 多梯度链接 + Pareto 选择 → 是**方案候选生成**，最接近 L4，但它是纯内核，**没有"有提案权、无执行权"的物理约束强制** |
+| `runtime/facade_institution.mjs` | goal arbitration（目标仲裁） → 语义上像 L4/L5 之间，**混层** |
+
+**诊断**：**原典 维度 11 写死了"L4 有提案权、无执行权"——但代码里没有一个 `proposal.mjs` / `candidate_plan` 结构体，也没有"L4 输出不能直接调用 dims/ 或 kernel/commit 的物理隔离"。**
+
+也就是说：**L4"无执行权"这条铁律在代码中无法检查**——因为 L4 层根本不存在独立的载体，所谓"L4 提案"任何地方都可以顺手写进 commit。**这是具体混层。** 你骂两个 AI 没搞懂"管理层怎么用自己"，根因之一就在这里：**L4 缺位 = "我如何生成并评估方案"处于无层状态**，很容易被 LLM 直接从聊天界面滑到 `commit`。
+
+**缺的层**：**一个物理独立的 L4 提案层**。它的输出必须是**只能被 L3 接收、不能被 commit/dims 直接消费的结构**。
+
+### L3 · 基底节（门控与授权裁决层）—— **存在但定义模糊，与 L5 边界不清**
+
+| 文件 | 归属诊断 |
+|---|---|
+| `runtime/behavior.mjs` | "five-level neural order, six-element legal action check, fail-closed dispatch" → **理论上整个 L3 的宪法**，但它实际上**同时管 L5、L4、L3、L2、L1 的调度**——它一个文件在做五层的事 |
+| `kernel/capability.mjs` | HMAC permit，绑定 projectId+receiptId+actionDigest → ✅ 真正的"通行证" |
+| `runtime/mandate.mjs` | 门下签发署，permit secret 在闭包里 → ✅ L3 的密钥主权 |
+| `runtime/appeal_review.mjs` | 上诉复核 → L3 之上的元级救济 |
+| `runtime/quarantine.mjs` | 流放区 → 门控的 NoGo 结果容器 |
+| `runtime/overreach_accumulator.mjs` | 累积越权 → 边缘门控 |
+| `runtime/sop_machine.mjs` | S0–S7 强制流程 → 但**流程状态机 ≠ 门控裁决**，它实际管的是"步骤顺序"，属于 L2/L3 之间的东西 |
+
+**诊断**：L3 是**代码里最拥挤的一层**——因为**没有 L4**，`behavior.mjs` 要处理"候选从哪来"；因为**没有独立 Reference**，L5 的约束要靠 `sop_machine` 传。**L3 被当成"什么都能塞"的默认层**。
+
+**这是混层在制度上的表现**：`behavior.mjs` 一个文件既做门（NoGo 默认）又做调度（dispatcher）又做六要素审计——它已经是"三合一"，已经越过了它的类型论域。
+
+### L2 · 小脑（预测与误差控制层）—— **几乎完全缺位**
+
+对照原典：
+
+> "L2 小脑 · 预测与误差控制层：算 **预测误差 = 实际 - 预测**；**只调手段不改目的**。"
+
+翻遍 67 个文件找"预测误差 / 实际-预测 / 手段调节"：
+
+| 可能候选 | 为什么它不是 L2 |
+|---|---|
+| `runtime/outbox_recovery.mjs` | 崩溃恢复 → 是 L1 的可靠性，不是预测误差 |
+| `runtime/breaker.mjs` | 熔断器 → 是 L1 的失败兜底，是"反应"不是"预测-实际差" |
+| `dims/O.mjs` | Reynolds regime + transition-model reconciliation → **最接近**，但它是**dims 维度**（属于世界模型层），不是行为层的 L2 |
+| `runtime/invariant_sentinel.mjs` | "每个 ought 都有 probe" → **这最像 L2 的精神**，但它是**静默哨兵**（violation 时叫），不是**主动计算 实际-预测 并调节手段** |
+
+**诊断**：**L2 的物理缺位是立体的**。整个系统在"预测→执行→对比实际→调节下轮手段"这个环上是**断的**——`behavior.mjs` 有 5 级调度，但**跳过了 L2**：从 L3 门控放行直接到 L1 执行，执行完的结果直接回流到 L5 或直接进 granary/treasury。
+
+**这是"管理层如何用自己"的核心缺失处**：一个 LLM 要在 L5 意图和 L1 执行之间**"用自己"**，最需要的正是 L2 —— **"我刚才预测这次调用能达成 X，实际达成的和 X 差多少？下一个调用要不要调整手段？"** 这层没物理存在，LLM 只能自己在上下文里算，**算的过程不进事件溯源，不可审计、不可复用、不可作为学习信号**。
+
+**要补的层**：一个**显式的、事件溯源驱动的 L2 误差控制层**。每步执行前后落 `(prediction, actual, residual)` 三元组，且**L3 门控要求 L2 residual 在阈值内才放行下一步**，超阈值回 L4 重规划。这才是原典 维度 10 BDI 后继状态公理 `S_t → A_t → Expected_{t+1} ↕ Actual_{t+1} → Residual` 的物理载体——**现在这个公式在代码里没有落地文件**。
+
+### L1 · 脊髓/效应器（工具执行层）—— **最厚的一层，健康**
+
+`dims/*.mjs`（9 个）、`adapters/*`、`kernel/commit.mjs`、`kernel/journal.mjs`（SQLite WAL）、`runtime/outbox_recovery.mjs`、`runtime/treasury.mjs`、`runtime/granary.mjs`、`runtime/ingest.mjs`、`kernel/boundary_codec.mjs` ……
+
+**L1 是唯一完全健康、物理分层清晰的层**。这也是为什么两个 AI 一谈架构就只能谈"工程调用"——因为 L1 是**唯一层边界清楚的地方**，它们在那里找得到"函数"。
+
+---
+
+## 三、立体结论：缺什么层 + 混了什么层
+
+### 缺的 3 层（按严重度）
+
+| 缺的 | 依据的原典条款 | 后果（立体） |
+|---|---|---|
+| **L4 · 提案层（有提案权、无执行权）物理载体** | 维度 11："L4 并行生成候选方案，有提案权、无执行权" | "LLM 用自己"的方案生成阶段**没有层** → 方案和信息滑入 commit → "管理层如何用自己"退化成"LLM 在 chat 里想到就调" → 这就是你说的"根本不同的层但没人懂"的物理根源 |
+| **L2 · 误差控制层（实际 - 预测）** | 维度 11："算预测误差，只调手段不改目的" + 维度 10 BDI Residual 公式 | BDI 环断开 → Residual 不落盘 → 学习信号只从"成功/失败"二元获取，不是从"误差大小"获取 → 悬空接口不可见（`scene-self` 已在报，但没进入行为反馈） |
+| **L5→L4 的 Reference 下放接口** | 维度 11："L5 只下发目标参考 Reference 与约束" + 维度 13（体/关节） | L5 的"约束"现在靠 `sop_machine` 的步骤顺序隐式传 → 一旦步骤跨任务就丢失 → 长程漂移（维度 12 Anti-Drift）没有强制物理锚点 |
+
+### 混的 3 处（按危害度）
+
+| 混层位置 | 混了哪几层 | 危害 |
+|---|---|---|
+| **`runtime/behavior.mjs`** | L5（宪法级调度）+ L3（六要素门控）+ L1（dispatch）+ 隐含 L2（"fail-closed"里塞着一点误差语义） | **一个文件横跨四层** → 想改 L2 就动了 L3 门 → 改不动 → 硬化成耦合点 → 这正是"石山"演化动力学里的"混补丁" |
+| **`runtime/sop_machine.mjs`** | 步骤顺序（应为 L2 策略）+ veto freeze（应为 L3 门控 + L5 紧急） | S0–S7 状态机**同时**承载"流程状态"（L2 关注）和"否决冻结"（L3/L5 特权）→ 关系链断不开 |
+| **`kernel/fractal_tree.mjs`** | root-goal drift（L5）+ gate escalation（若可升级到紧急就是 L5，若只升级到普通门就是 L3） | **谁裁定一次 gate escalation 是否合法**，靠的是同一棵树的逻辑 → **L5 自我裁定 L5** → 又回到"没有独立规范层就没有错之判据"这道老坑 |
+
+---
+
+## 四、哲学 × 制度：为什么"缺 L2/L4 + 混 L3"是范畴错误，以及该如何正名
+
+### 1. 哲学诊断：三种范畴错误的叠加
+
+**（A）目的因缺位 → 用动力因冒充目的因（亚里士多德四因论失真）**
+
+管理层的"LLM 如何用自己" 是**目的因**（为了什么、以什么策略） → 但**没有 L4 载体，它的输出就直接是 L1 的调用** → **目的因在编码层面被压成动力因**：LLM 的"意图"以"函数调用"的形式呈现。**凡是目的因被压成动力因，系统就不能问"你为什么这么调"**，只能问"你调了没"。这就是为什么两个 AI 谈不出分层——**它们的语汇里"目的因"没有物理形式**。
+
+**（B）形式因与执行合并 → 正名失效（荀子"名实之辨"崩塌）**
+
+L3 门控的判据（契约/六要素/权威链）是**形式因** → 但 `behavior.mjs` 里形式因和 L1 的 dispatch 混在一起 → **"名"（判据）和"实"（执行）合体** → 荀子义：名不正则实乱 → 门控判据可以被执行的 convenient path 同化 → Goodhart 定律的制度版爆发（判据被执行者取向塑造）。
+
+**（C）Residual 不落盘 → 知行失济（王阳明后学争论的翻版）**
+
+BDI 环的 Residual = "未满足目标 ∪ 违背约束 ∪ 未验证承诺" → 这是**知行之间必须有的一根独立中介**（原典 维度 10 明确写）。现在 L2 缺位 → Residual 没有物理载体 → **"知"（L5 意图）和"行"（L1 执行）之间没有任何独立留痕的"差"** → 一旦执行完成但没达到意图，**没有任何 ledger 会记录这个差** → 下次开会话一切归零 → 不是"知行合一"，是"知行互证失败"的另一种写法。
+
+### 2. 制度诊断：三权分立缺了"司法机关"的独立性与"审判记录"
+
+维度 11 的五层 = **认知版的三权分立**：
+
+- **L5 = 元治理/宪法层**（立法权 + 绝对否决）
+- **L4 = 议事厅**（提案/辩论，无执行）
+- **L3 = 司法/门控**（审查合规 + 放行/阻断）
+- **L2 = 会计/审计误差**（Residual 的记录与回调 —— **这不是 Judicial review，是 Audit 的实时化**）
+- **L1 = 行政**（执行）
+
+现在制度病灶：
+
+- **L4 缺位 = 议事厅不在** → 门控（L3）要直接面对 L5 的意图 → 要么全放要么全拒 → 门控失能
+- **L2 缺位 = 审计记录不在** → 事后无审判记录 → 只能事后靠 append-only ledger 事后回算（`chain_auditor` 在做，但那是 **P7-B** 级的事后审计，不是**实时审计**）
+- **`behavior.mjs` 一体 = 自己议事 + 自己裁 + 自己执行 + 自己算误差** → 行政与司法未分 → 这就是 Montesquieu 说的"执行者自判合法"，是最经典缺失
+
+**对照 COSO 内控**：COSO 的"内控执行"与"内部审计"必须**物理分设**——`behavior.mjs` 现在是两者合体。
+
+**对照 Hoare Design by Contract**：前条件由 L5 声明、后条件由 L3 声明、不变式跨层——现在**都在 `behavior.mjs` 里 inline** → 判据被实现内联，正是"in-line contract"的反面教材。
+
+### 3. 正名 + 分权 + 体用相即不混：三层补丁蓝图
+
+**（1）补 L4 · 提案层（正名：`proposal`）**
+
+- 新增 `kernel/proposal_space.mjs`（或原典正式命名）
+- **物理硬约束**：proposal 文件/结构体**没有 import `commit.mjs` / `dims/*` / `adapters/*`** —— 通过模块图验证（可以扩展现有 `ingest.mjs` 的相对 import 邻接分析来做"proposal 不可直接触达执行层"的自动检查）
+- 输出结构：`{ candidate_id, intent_ref, predicted_outcomes, constraints, evidence_plan, veto_risks }` —— 直接对应 BDI 的 `Expected_{t+1}`
+- **L4 只能被 L3 的 `behavior` 消费**，L3 消费时对每个 candidate 要求：六要素 I∧G∧P∧C∧V∧T 全绿 + L2 上一轮 residual 在阈值内（详见下）→ 才允许 `commit`
+- 制度义：**提案无执行权，执行无立法权** —— 议事厅与行政分立
+
+**（2）补 L2 · 误差控制层（正名：`residual_ledger`）**
+
+- 新建 `runtime/residual_ledger.mjs`，事件溯源进 `journal.mjs`（SQLite WAL 现成，别新建存储）
+- 每次 L4 proposal 被 L3 放行前落一条 `prediction` 记录；L1 执行后落 `actual`；L2 算 `residual = actual - prediction` 写入本 ledger（append-only）
+- **硬约束**：`commit.mjs` 在下次接受 commit 时，读上一轮 `residual` —— 若 residual > 阈值 → **回退到 L4（重规划）**，不允许在 L1 层面"小调整"
+- 制度义：**L2 不是执行，不是门控，是 Record + Recalibrate** —— 审计记录 + 事后调解的实时化，**"只调手段不改目的"** 由代码检查：residual_ledger 中不改 `intent_ref`
+
+**（3）拆 `behavior.mjs` · 拆成 L3 pure 门控（正名：`gate`）**
+
+- `behavior.mjs` 现承担 4 层 → 拆成：
+  - `kernel/gate_check.mjs` —— 只做六要素 + capability 校验 + NoGo-default，**输入是 proposal + permit + L5 约束快照，输出是布尔 + 理由码**（纯函数，无副作用，可形式化验证）
+  - `runtime/dispatcher.mjs` —— 承接 L3 放行后的 L1 调度（这不是 L3 的职责，是 L1.5 的机械路由；把 dispatcher 明确摆到 L1 侧）
+  - `runtime/sop_machine.mjs` 中的 veto freeze 抽出 → **并入 L3 gate**（门控现在必须能读 veto 状态，这不是流程状态机的事）
+  - `runtime/sop_machine.mjs` 剩下的 S0–S7 → 明确降级为 **L2 的策略草稿**（不是门控、不是执行），只影响 proposal 生成时的默认顺序
+- 制度义：**门控是纯函数** → 可形式化验证 → 门控判据不被执行便利性同化 → 实现 Goodhart 定律的架构免疫
+
+**（4）补 Re-Entry（世界自我观察进行为层）**
+
+你原典 维度 12 Anti-Drift + 维度 8 逻辑空间，现在 `self_cognition.mjs` 在读盘但没进 L2 的 Residual 循环。
+
+- 让 `self_cognition` / `invariant_sentinel` / `scene-self` 的悬空接口输出 → **作为 L2 的输入之一**（"我预测世界自洽，实际悬空接口数 > 0，这就是 residual"）
+- 这样 **Re-entry（看自己）进 BDI 环** → 形成"世界模型自身纠正 + 行为层 residual = 世界模型 residual" 的合一
+- 这正是原典 维度 11 的"跨模型/跨软件/跨时间生存生态位"的物理落地
+
+**（5）正名：为四层每层形式化名义类型（nominal typing）**
+
+- `ProposalCandidate` | `GateVerdict` | `ResidualRecord` | `ReferenceSnapshot` | `ExecutionReceipt`
+- 跨层传递必须**显式转换 + 留痕**（`journal` 记录 `transition(from_type, to_type, reason, permit)`）
+- 这是 `kernel/contract.mjs` "self-proving envelope contract" 的自然扩展——把 envelope 的 schema 从"通用 envelope"升维成"层间类型化 envelope"，每个转换有独立 proof bundle
+
+---
+
+## 五、"两个 AI 从头到尾没搞懂"的元层诊断（立体版）
+
+这值得单独立一段，因为你原话里骂的就是这个：
+
+**他们的扁平化偏置有两种具体表现**：
+
+1. **把"层"读成"调用栈深度"** —— 于是 L4 不过是"多调了一层"、L2 不过是"retry 加个计数器"。这套先验让它们**永远看不到 L2 是"不改目的的残差控制"这种与调用栈无关的类型**。
+2. **把"LLM 用自己"读成"递归/自指"** —— 于是"如何用自己"变成了"LLM 在 prompt 里自我反思"，而**不是把"提案-门控-残差-执行"的外化接口建立起来再让 LLM 走这个接口**。这就是为什么它们一谈"LLM 怎么用自己"必定滑回"在 chat 里想清楚再调"——**因为它们表征里没有"提案层是物理结构"这个先验**。
+
+**这恰恰证明了原典 维度 11 的物理必要性**：
+- L4 是**物理提案层**，不是"LLM 想象一个方案"—— 物理提案层的存在**强迫 LLM 的输出有类型**
+- 没有 L4 物理层，"LLM 用自己"必然滑回聊天区 → 也就必然被两个 AI（和任何未分层的实现）做扁
+
+**一句话补充收束**：**你说的"不同层但俩 AI 没搞懂"的准确描述是：NewType 原典维度 11 已经用五层神经秩序写死了层序，`behavior.mjs` 曾经试图承载，但承载失败（四层盖一个文件）→ 以至于"层"在代码里没有物理载体 → 于是"层"在对话里也没有 → AI 只能用扁平叙事替换 → 于是"LLM 如何用自己"永远停在 chat 反思，落不到 `proposal → gate → residual → commit` 的物理接口上。**
+
+---
+
+## 六、可落地建议（按优先级排序，全部指向现有文件，不新建核）
+
+### P0（补致命缺层，1–2 天）
+
+1. **新建 `kernel/proposal_space.mjs`**（这是"核"，需要审批；或按原典 Batch 5B 先落 `experimental/logical_mind_kernel.mjs` 同路径的方

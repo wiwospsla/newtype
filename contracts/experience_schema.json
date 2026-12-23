@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NewType Experience Entry v1",
+  "description": "Strict canonical schema for every lesson distilled from user feedback, failures, or engineering post-mortems. Refuses raw venting, missing boundaries, or unverified claims.",
+  "schemaId": "newtype.experience.v1",
+  "required": [
+    "ruleId",
+    "boundary",
+    "severity",
+    "symptom",
+    "rootCause",
+    "antiPattern",
+    "rule",
+    "triggers",
+    "evidenceRef",
+    "status",
+    "counterexamples"
+  ],
+  "enums": {
+    "boundary": [
+      "global",
+      "ui_layout",
+      "proxy_llm",
+      "persistence_db",
+      "narrative_rp",
+      "arch_gates",
+      "spatial_ego",
+      "communication"
+    ],
+    "severity": ["P0", "P1", "P2"],
+    "status": ["ACTIVE", "NARROWED", "REVOKED"],
+    "polarity": ["lesson", "experience"],
+    "role": ["human_engineer", "operator", "agent"]
+  },
+  "fields": {
+    "ruleId": "Stable snake_case unique identifier (e.g. exp_ui_single_screen_focus).",
+    "boundary": "Exact applicability scope so rules do NOT bleed across domains (wrong-place reuse != flawed rule).",
+    "severity": "P0 hard redline / P1 structural defect / P2 ergonomic polish.",
+    "symptom": "Plain-Chinese user-facing complaint or observable failure cue.",
+    "rootCause": "Underwater structural reason (abductive diagnosis, not emotion).",
+    "antiPattern": "Concrete bad habit forbidden by this lesson.",
+    "rule": "Actionable, falsifiable engineering rule the agent/proxy must obey.",
+    "triggers": "Array of 2-8 concise keywords that auto-recall this rule when matched in matching boundary.",
+    "evidenceRef": "Traceable source reference (commit SHA, test id, blackboard index, or screenshot path).",
+    "status": "ACTIVE (usable) | NARROWED (scope tightened after misuse) | REVOKED (evidence retracted).",
+    "counterexamples": "Array of strings documenting where this rule must NOT be blindly applied.",
+    "rawExcerpt": "Optional anonymized short excerpt of original user phrasing (max 120 chars, zero secrets).",
+    "polarity": "Optional dual-channel tag: 'lesson' (negative constraint / 为了不扭) | 'experience' (positive reusable pattern / 为了好). Defaults to 'lesson' when omitted for backward compatibility.",
+    "role": "Optional perspective layer: 'human_engineer' (global architecture & physical friction) | 'operator' (runtime site/UI operation) | 'agent' (execution tool/prompt discipline). Defaults to 'agent' when omitted."
+  }
+}

@@ -1,0 +1,188 @@
+﻿# 《NewType v3 全部 58 生产文件（330,646 字）逐行全文审读诊断汇总（DS 四批原稿合订）》
+
+## 批次 1：kernel (14) + dims (9)
+# 硬核诊断：kernel(14) + dims(9)
+
+## 真错位
+
+**1. `kernel/journal.mjs:107-113` `appendEvent` 的分录缺席**
+`appendEvent` 只做 `INSERT INTO events` 单分录，而同文件 `recordDualEntryPosting`（`journal.mjs:196-214`）与 `resolveSuspensePosting` 是**独立导出函数**，并不在同一事务内被 `commit.mjs:28-42` 的 `applyInTx` 调用。结果：Core-1 的"同事件 ID 上同生记账"在提交主链上根本不存在——`commit.mjs` 的 `applyInTx` 只 `appendEvent`，双分录零强制。这是 Core-1 目的的核心违背。
+**修**：`applyInTx` 在 `appendEvent` 后同事务内必须写入 `dual_entry_postings` INITIAL 行，未配平则 `ROLLBACK`。
+
+**2. `kernel/pipeline.mjs:189-199` `runPipeline` 绕开 `commit` 的 CAS 语义**
+`pipeline.mjs:187` 先 `currentRevision`，再在 `commitProposal`（`commit.mjs:79`）里用同一 `expectedRevision: rev`，但中间 `planStage`（`pipeline.mjs:88-105`）执行了任意 `op.run` 同步副作用，未保证 `rev` 仍为头。更糟：`buildEnvelope` 的 `before:{revision:rev}` 与 `applyInTx` 的 CAS 用的不是同一原子点。Core-5"唯一不可绕过主循环"被旁路。
+**修**：`rev` 必须在 `commitProposal` 的 `BEGIN IMMEDIATE` 内重新读取并作为 CAS 依据。
+
+**3. `dims/G.mjs:78-96` `asGOperator` 用 `new Set()` 空用 token**
+`evaluateHardGate(policy, act, { usedTokens: new Set() })` 永远用一个全新空集验证，`R2/R3` 的 `confirmToken` 检查形同虚设——重放检测永远通过。这直接违背 `G_META.invariant`（`G.mjs:5`）"single_use_confirm_token"。
+**修**：`usedTokens` 由调用方注入持久集合并与 `journal.used_confirm_tokens` 对齐，或 `asGOperator` 显式标记不可评估。
+
+**4. `kernel/gradient_linker.mjs:42-44` `dominates` 维度 None 处理**
+`P.mjs:24-34` 的 `dominates` 显式要求 `known(a)&&known(b)` 否则不淘汰；但 `gradient_linker.mjs:35-44` 里 `if(!isNum(y))return false` 只处理 B 未知，若 A 某维 `x` 未知则 `if(!isNum(x))return false` 也返回 false —— 看似对称，**但当 A 某维已知、B 该维缺失**时 `y` 未知直接 `return false`，其实已 正确不等。真问题在 `gradient_linker.mjs:44` `dominates` 与 `P.mjs:34` 的 `selectNonDominated` 调用 `selectNonDominated(selected,['P','C'])`（`pipeline.mjs:89`）——`dimensions` 用的是 `['P','C']` 但 `P.mjs` 是五维 `P,C,O,L,I`，漏维导致 `C` 未知候选永不被淘汰但也不被 `needsConfirm` 捕获（`P.mjs:27-31`）。跨模块维度不一致。
+**修**：`pipeline.mjs:89` 改用 `P.paretoFrontier5D`，禁止平行 Pareto 实现。
+
+**5. `dims/T.mjs:43-59` `runSleepCompression` 的 L2/L3 未持久化也未挂 TTL**
+Core-7 要求"三问 + TTL 修剪 + 冲突池"，但 `runSleepCompression` 只重写 `fw.l2/l3` 数组，无 TTL、无冲突池、无三问校验；且 `mountL1Case`（`T.mjs:27-31`）不查 `id` 是否重复。
+**修**：L2 节点带 `expiresAt`，L3 冲突进 `conflictPool`，`mountL1Case` 增 `DUPLICATE_ID` 检查。
+
+**6. `kernel/pipeline.mjs:85-91` `planStage` 未消费 `parked`**
+`linkByGradients` 返回 `parked`（`gradient_linker.mjs:25`），但 `planStage` 只在 `trace.parkedCount` 记数，从不交由 `learning` 或 `granary` 固化——Core-7"见微知著提炼"缺口。
+**修**：`parked` 必须回灌到 `runtime/granary` 或 `learning` 的失败指纹库。
+
+## 真缺口
+
+**7. `kernel/boundary_codec.mjs:68-73` `foldSpace` 对 `rawPayload` 处理不一致**
+`foldSpace` 展开了 `const {children, rawPayload, ...rest}`，但**从未把 `rawPayload` 写入折叠结果**；而 `expandSpace`（`boundary_codec.mjs:78-89`）用 `folded.rawRef` 重新取石。若无 `rawRef` 仅 `rawPayload`，`foldSpace` 静默丢弃数据——违反 Core-2"无损分层"。
+**修**：`foldSpace` 必须校验 `rawPayload` 存在时同步写 `rawRef`（`putRawStone`）。
+
+**8. `kernel/commit.mjs:66-77` `checkSigners` 仅 `signers` 存在时执行**
+`commitProposal` 中 `if(proposal?.signers !== undefined)` 才调用 `checkSigners`。不传 `signers` 的 proposal 直接跳过三权分立，`B2 same-office prohibition` 形同可选。违反 Core-4"独立授权闸"。
+**修**：`signers` 缺省应 fail-closed（`SIGNERS_REQUIRED`）。
+
+**9. `kernel/contract.mjs:110-133` `assayFreedomState` 仅校验 `location==='internal'` 但未用 `worldFacts` 反证 "realityCoupled"**
+`invalidationRule.factKey` 检查（`contract.mjs:129-131`）只处理"事实与期望不符"，但 `grounded:true`（`contract.mjs:124`）是自声明，无外部锚验证五判据之一"内生于现实"。
+**修**：至少要求 `attributionMap` 中每条 `grounded` 可追溯到 `worldFacts` 键，否则 `PSEUDO_SELF_HOLDING_UNGROUNDED`。
+
+**10. `dims/C.mjs:138-152` `readCMetrics` 硬编码 `[0.5,0.5]` 传熵**
+`computePosteriorEntropy([0.5,0.5])` 恒返回 1 bit，`posteriorEntropy` 指标永远无信息量。Core-4/Core-6 要求"不可抵消的独立测量"。
+**修**：传入真实预测分布或标记 `unmeasurable`。
+
+**11. `dims/E.mjs:64-77` `verifyETConservation` 的 `srcOk` 未纳入 `a.length===b.length` 之前**
+`srcOk` 只比较 `a` 与 `src`，最终 `ok` 又拼了 `a.length===b.length` 和逐项 `a[i]===b[i]`——逻辑上冗余但**未校验 `b` 与 `src`**，若 `lagrange.eventIds` 排序后与 `euler` 一致却与 `src` 不一致，`srcOk` 通过而 `b` 是假值。Core-3"证据撤回传播"依赖此守恒。
+**修**：`ok` 必须 `srcOk && counts && b.every((x,i)=>x===src[i])`。
+
+**12. `kernel/lens.mjs:34-36` `lensPut` 的 `expectedRevision` 未校验 `nextWorld.revision`**
+`replaceLayerEntities`（`world.mjs:30-32`）无条件 `revision+1`，但 `lensPut` 只比 `coord.expectedRevision===world.revision`，返回 `nextWorld` 后 `pipeline.mjs:131` 用它，而 `journal` 侧 `rev+1` 用 `currentRevision`（`pipeline.mjs:124`）——两 revision 源可能漂移，GetPut/PutGet 律在跨层不同步时破。
+**修**：`lensPut` 的 `expectedRevision` 应绑定到 `journal` 分支的实际 revision，或 `pipeline` 用 `lens.nextWorld.revision` 作 `rev` 源。
+
+**13. `kernel/pipeline.mjs:32-44` `renameKey` 把 `gate` 全局改名，副作用污染子节点 `spaceGate`**
+若 payload 内部本就有 `spaceGate` 字段会经 `Object.entries` 碰撞覆盖。此为边界扫描的脆弱实现，非安全破口但误判高。
+**修**：`decodeInbound` 用路径白名单豁免，而非字段重命名。
+
+## 批次 2：runtime 前 14 文件
+# 批次2（runtime 前14）逐文件硬核诊断
+
+**1. `runtime/facade.mjs:112-135` — 真错位：外部副作用先于过闸的硬判据**
+`runTask` 里对 `fileEffect` 有两处闸：`:115` 用 `evaluateGate(action).allow` 判；但 `:113` 的 `stageAndApplyFileEffect` 调在 `runPipeline`（`:120`）之前，而真正运行主链的 gate 是在 pipeline 里的 `hardGateEvaluator`。`:115` 只判“allow”，没让 pipeline 内的 `evaluateHardGate` 拿到一致结果；更关键的是 `:110` `isActionBlockedByPriorFailure` → `:113` 外部生效 → `:120` pipeline 提交，中间若 pipeline gate 否决，**文件已改、账本未记**，违反 Core-8「DB 先写→外部执行」的顺序。修法：把 `stageAndApplyFileEffect` 挪到 `runPipeline` 返回 `res.ok` 之后，或在外部生效前用同一 `evaluateGate` 硬挡并在失败时回滚 staged。
+
+**2. `runtime/facade.mjs:112` — 真缺口：`beforeRunCommit` 无 `observedLoss` 自采**
+`beforeRunCommit` 传 `observedLoss: input.observedLoss`，但 `commitmentSlip` 的 `maxLoss` 与 `observedLoss` 全凭调用方给，runtime 侧无外部回读反哺。Core-6「承诺单与三色信号闸门」要求 loss 来自外部回读，此处 `observedLoss=0` 默认可直接过 RED。修法：`observedLoss` 缺省时从 `outbox_recovery`/失败指纹聚合，不得静默为 0。
+
+**3. `runtime/behavior.mjs:34-36` — 真错位：`computeFiveHearts` 用 `hasPrecheck` 未定义行为判“急”**
+`haste` 用 `s?.hasPrecheck === false || (s?.hasPrecheck === undefined && s?.hasNewEvidence === false)`。`governanceTraceToTrajectory`（`:64`）只产出 `{ok,hasPrecheck:true,...}`，永不产出 `hasPrecheck:false`。即经治理痕迹换算的轨迹 **haste 恒为 0**，五心自省对真实 trace 失效。修法：`governanceTraceToTrajectory` 需映射真实 precheck 缺失（如 `verdict` 未带前置证据标记）。
+
+**4. `runtime/behavior.mjs:107-110` — 真缺口：`reorganizeSelfHoldingState` 恢复后未回写账本**
+删除级联条件后返回 `nextState`，但无 `journal` 提交点，reorg 是内存态，断电即失；且 `assayFreedomState` 只验剩余条件非空，没校验根锚是否仍成立。修法：返回 `nextState` 时由调用方经 `facade` 落 `runTask`/双分录，或在函数内接 `journal` 参数。
+
+**5. `runtime/breaker.mjs:100-113` — 真错位：`rollbackBridge` 未重置 `state`**
+`executeBridgeAction` 失败把 `s.state` 置 `ISOLATED`（`:100`），但 `rollbackBridge` 只恢复数据、清幂等键，**不回 `ATTACHED`**，会话永久卡死。下游 `detachBridge` 才回 `DISCONNECTED`。修法：`rollbackBridge` 成功后 `s.state = 'ATTACHED'`。
+
+**6. `runtime/chain_auditor.mjs:21-31` — 真错位：`createCrisisDesk` 内部构造 auditor 未传 secret**
+`createCrisisDesk` 调 `createChainAuditor({ dataDir, quarantine })` 无 `gateSecret/chancerySecret`，默认 `requireSignatures=true` 但 `secretsValid()` 恒 false → `unfreezeEsb` 必返 `INVALID_SECRET_CONFIG`，ESB 解锁链路在 desk 路径上**永久不可用**。修法：`createCrisisDesk` 透传 secret，或 `createCrisisDesk` 收 `keyConfig` 明确解锁能力。
+
+**7. `runtime/chain_auditor.mjs:44` — 真缺口：`auditProjectChain` 只在 seal 坏时锁，不覆盖“链断但 `loadProjectState` 未抛”的分支**；且 `quarantine.exile` 按 `subject_id` 驱逐，但 `listProjectEvents` 返回空集时无驱逐无锁。修法：以 `loadProjectState` 幂等返回的 revision 与 `listProjectEvents` 计数交叉校验。
+
+**8. `runtime/institution_pulse.mjs:91` — 真错位：`metabolismRate` 无 exile 时给 100**
+`exiles ? pct(...) : 100`，与同文件 `:84` `selfHealRate` 零事件给 `UNKNOWN` 原则矛盾，制造“未演练即满分”的补偿假象。修法：`exiles ? pct : 'UNKNOWN'`。
+
+**9. `runtime/institution_pulse.mjs:112` — 真缺口：`beat` 不清 `blocked` 是对的（注释），但无自动 `checkMissed` 触发点**；`checkMissed` 从未在 `route_hub`/tick 中被调用，`missed` 行永不产生，脉动失真。修法：`hub_router` 周期审计里挂 `pulse.checkMissed()`。
+
+**10. `runtime/invariants_sentinel.mjs:18-20` — 真缺口：`observe` 慢/失败仅 publish 黄榜，不回传分数/失败指纹**；Core-4/8 要求失败反哺双分录或失败指纹库。修法：`observe` 返回体被 `institution_hub.recordGoodPatch` 丢弃（`institution_hub.mjs:26`），应在 anomaly 时 `recordFailure`。
+
+**11. `runtime/granary.mjs:11-14` — 真缺口：`fileOf` 对 `SAFE_NAME` 未做 `..` 校验**，`bodyId='..'` 匹配 `^[\w.-]+$` 但写出路径越界风险低（有 `dir` 前缀 + 无斜杠），但 `bodyId` 含 `..` 拼成 `...` 文件名合法。风险低，不做主错位；但 `SAFE_NAME` 未排除前导 `.`，可留。
+
+**12. `runtime/facade_institution.mjs:139-143` — 真错位：`afterRunCommit` 的 `dualEntry` 从未无条件提交**，只有调用方显式传 `input.dualEntry` 才 `recordDualEntryPosting`。Core-1 要求“所有不可逆状态变更最终原子落点”，`runPipeline` 成功后无默认双分录，账实分离风险。修法：成功后由 facade 自动生成最小双分录（`ok?` 由 `res.ok` 派生）。
+
+**13. `runtime/facade_helpers.mjs:55-58` — 真错位：`evaluateRoute` 用 `scoreRoute` 线性加权 `gain/cost` 得单一标量**，与 Core-2/九维「绝不压成可互抵标量」硬边界冲突；但 `evaluateRoute` 本属 facade 决策辅助，Pareto 前沿在 `paretoFrontier5D` 保留 5D，`scoreRoute` 只在 tie-break。可接受，但应在 `ROUTES` 固定 3 条时明确。不作主错位。
+
+**14. `runtime/ingest.mjs:96` — 真缺口：`onDisk` 同步 `fs.existsSync`+`statSync` 在循环内无 try**，遇无权限文件抛异常中断整个 ingest，违背 `completeness:'PARTIAL'` 的降级承诺。修法：包 try/catch 记 `failedFiles`。
+
+**15. `runtime/constitution_journal.mjs:27` — 真错位：`recordRevision` 不校验 `deprecatesRefs` 引用的旧版本是否在链上**，只校验 `versionFrom===last.versionTo`，可引不存在 ref。修法：交 `deprecated` 每项必须命中历史 `clauseRange`/版本。
+
+**16. `runtime/hub_router.mjs:19` — 真缺口：`createHubRouter` 用 `createInstitutionPulse` 但不调 `checkMissed`**，且 `crisis.vitality` 每次都重算 `computeInstitutionalVitality` 会重复读盘无缓存，性能问题，非核心错位。保留观察。
+
+---
+
+## 硬核诊断汇总（真错位/真缺口）
+
+| # | 定位 | 类型 | 硬判据 |
+|---|---|---|---|
+| 1 | `facade.mjs:113→:120` | 错位 | 文件副作用先于 pipeline gate，违反 `DB 先写→外部执行`（Core-8） |
+| 2 | `facade.mjs:112` | 缺口 | `observedLoss` 无外部回读聚合，承诺单静默 0（Core-6） |
+| 3 | `behavior.mjs:34-36` vs `:64` | 错位 | `haste` 对治理 trace 恒 0，五心自省失效（Core-6） |
+| 4 | `behavior.mjs:107` | 缺口 | `reorganizeSelfHoldingState` 无账本落点（Core-1） |
+| 5 | `breaker.mjs:100-113` | 错位 | `rollbackBridge` 未复位 `ATTACHED`，会话卡死（Core-8） |
+| 6 | `chain_auditor.mjs:21-31` | 错位 | `createCrisisDesk` 未透传 secret，解锁永久失败（Core-4） |
+| 8 | `institution_pulse.mjs:91` | 错位 | `metabolismRate` 无样本给 100，假满分（Core-6） |
+| 9 | `institution_pulse.mjs:112` | 缺口 | `checkMissed` 无 tick 触发，脉动失真（Core-6） |
+| 10 | `invariant_sentinel.mjs:18` | 缺口 | 异常不回传失败指纹，仅黄榜（Core-4） |
+| 12 | `facade_institution.mjs:139` | 错位 | 双分录非默认提交，账实分离（Core-1） |
+| 14 | `ingest.mjs:96` | 缺口 | `statSync` 未 try，异常破坏 `PARTIAL` 承诺（Core-8） |
+
+**统一修法原则**：所有外部副作用必须落到 `runPipeline` 提交成功之后或配可回滚 staged；所有“零样本”率值一律 `UNKNOWN`；所有心跳/脉动需 hub_router 周期 tick 驱动；所有 facade 提交成功路径默认生成最小双分录。
+
+## 批次 3：runtime 后 14 文件
+# 批次3 硬核诊断（runtime 后 14 文件）
+
+## 真错位
+
+**1. `runtime/treasury.mjs:14,22,100-113` — 绕开宪法唯一真相账本，自建平行 SQLite 写域**
+`createTreasury` 内 `new DatabaseSync(path.join(dataDir, 'newtype_v3.sqlite'))`（:22）自建 `treasury_budget_events` 表并 `BEGIN IMMEDIATE`（:104），完全不经 `kernel/journal` 提交终点。core-1 铁律「唯一不可篡改同源双分录」被此文件平替成第二本独立 SQLite 账。修：预算四阶段（publish/commit/pay/settle）必须改为经 `facade→journal` 落账；若确有并发串行需求，由 kernel 暴露事务闭包，不允许 runtime 自开 `DatabaseSync`。
+
+**2. `runtime/outbox_recovery.mjs:7/169` 与 `kernel/kexley` 依赖跨界**
+`import { checkContract } from '../kernel/kexley.mjs'`（:7）让 outbox（Core-8 受权执行外壳）直接依赖 kernel 契约。按总纲，契约判定属 Core-4 硬闸，应在进 outbox 之前由 `facade`/`legitimacy` 完成，而非动作壳内部自检（:69 `if (!checkContract...)`）。修：把 content 类型校验上移到 `facade` 调用点；outbox 只接收已验证的 args。
+
+**3. `runtime/self_cognition.mjs:22-31` — 能力清单硬编码且与真相账脱节**
+`CAPABILITY_DEFS` 里 `entry` 与 `inventoryIds` 是函数内静态常量，`capabilityStatus`（:40）只 `fs.existsSync(entry)` + 查 inventory `behaviorVerified`。这与 core 存在目的「自省活体库存」错位：它读的是上一次快照 JSON，而非 kernel 实时真相；`cua_desktop_bridge.simulatedOnly:true`（:31）写死，等于把能力真值固化在代码里。修：能力真值必须从 `kernel/journal` 或 `facade` 暴露的运行时注册表读取，`simulatedOnly` 应由运行时标记。
+
+**4. `runtime/registrar.mjs:27-35` — 注册表靠 `fs.writeFileSync(tmp)+rename` 自造事务**
+`register()` 里 `load()` 重读、拼 `next`、写 tmp 再 rename（:30-31），看似原子，实则是**无锁 O_APPEND 的伪并发安全**：多实例同时 `register` 会互相覆盖（后改名者吞掉前者，未检测 mtime/size）。Core-1 双分录本应接住所有「不可覆写账本写」——此处绕过 journal，自称 clause-to-code 台账。修：注册记录走 `journal`；至少 rename 前 `statSync(file)` 校验与 `rows` 加载时一致，失配即拒写。
+
+**5. `runtime/legitimacy.mjs:86-88` — 摄政禁止清单以字符串数组固化**
+`FORBIDDEN = [...]` 是模块级 const，`checkRegencyAction` 只做 `FORBIDDEN.includes`。摄政行为边界属 Core-4 硬闸内容，应来自 `dims/G`/`capability` 或制度书，而非此文件私定义。修：禁项从注入的 `capability`/`yellowBoard` 账读取，或至少由 kernel 契约签发。
+
+## 真缺口
+
+**6. `runtime/metronome.mjs:44` — `recordProxyObservation` 缺 `projectId` 校验**
+`String(projectId)` 直接入库（:44），不拒空串/非法 ID；表 DDL 有 NOT NULL 但无 CHECK。Core-8 要求 trace 严格按项目隔离，`projectId=''` 会污染 `getGovernanceTrace` 回放。修：入口 `if (!projectId || !/^[a-z0-9_-]+$/i.test(projectId)) return {ok:false,code:'BAD_PROJECT'}`。
+
+**7. `runtime/node_scorecard_engine.mjs:63-70` — `checkOverdue` 用 `for(j=i+1)` 扫后续 recheck，但 `rows` 被 `emit` 追加时可能并发**
+`rows.push(full)` 无锁（:28-31 `append`），若两实例共享 dataDir，`checkOverdue` 只看到本实例内存数组，遗漏他实例写入的 recheck → 误判逾期。修：从盘重读或经 journal 查 recheck。
+
+**8. `runtime/precedent_book.mjs:41-49` — `recordDecision` 的先例存在性只在 `existing.length>0` 分支校验 citedPrecedentId**
+`if (existing.length > 0 || !isFirstCase)` 无 `else`，`isFirstCase=false` 且 `existing=[]` 时**跳过**所有先例一致性校验直接入库（:48），与同案同判的宪约冲突。修：`!isFirstCase && existing.length===0` 也应拒 `code:'NO_VALID_PRECEDENT_TO_CITE'`。
+
+## 小真错位（需记）
+
+**9. `runtime/sop_machine.mjs:52-56` `clearVeto` 不校验 proof 与 `activeVeto` 的关联**
+任何四个非空字符串都能解冻，`offender` 与 `locateProof` 无绑定。属 Core-4 制度闸口弱化。修：`locateProof` 须含 `activeVeto.offender`。
+
+**10. `runtime/quarantine.mjs:24` `loadedSize` 变长判定依赖 `statSync` 瞬时值**，若别进程同长度追加（无此场景但存在理论串写），`size===loadedSize` 会错误跳过重载。修：改 `size+中段 sha 差` 或每读全载。
+
+## 批次 4：adapters (7)
+# 批次4 硬核诊断（基于逐行真读）
+
+## 一、真错位
+
+**1. `adapters/mcp/registry.mjs` 绕过 `runtime/facade` 直接对 `dims/*` 暴露写语义工具且非法自证“全只读”。**
+`registry.mjs:248` 注释写“all 27 are analysis-only”，`WRITE_TOOLS = new Set()`（`:250`）为空。但 `INGEST`（`:207-220`）调用 `facade.ingestRepo(...)`，这是**持久化写库**（入库 repo 到账本），却在 `http.mjs:71` 的 `mcp.isReadOnly(input.name)` 判定为 true，`http.mjs:155` 的 ESB 锁根本不拦。这是 Core-8 硬闸失灵：写工具被误标只读。`registry.mjs:250` 必须把 `ingest_to_logic` 加入 `WRITE_TOOLS`。
+
+**2. `adapters/http.mjs` 在 `/api/task/run` 里**手动 `delete input.authorizedWriteKeys`**（`:175`），越了“协议翻译”边界——用 HTTP 层删字段假装替代 `facade` 内的写域授权，等于 Core-4 的 `capability` 硬闸被隐藏在 HTTP 层的单行补丁里，且 `auth...` 若字段名变更即失效，属脆弱越界。应改为 `facade.runTask` 内部或 `kernel/capability` 拒绝来源字段。
+
+**3. `adapters/wish.mjs` 的 `previewWishIntent`（`:134`）把“理解回读”当纯文本拼接，从不经 `facade`/`learning` 做意图固化，也未写任何账本**，违反 Core-7“理解+固化”闭环；且 `committed:false` 是自我声明的“安全标签”而非真实提交对象，属平行壳。
+
+## 二、真缺口
+
+**4. `adapters/proxy/forwarder.mjs:57` 的 `guard.lookup(key,body)` 在 `body` 为 `Buffer` 时** `sha(body)` `正常，但 `guard_rails.mjs:17` `lookup` 只 `cache.get(key)` 不区分 method/url**——同 key 不同端点复用旧响应，幂等语义被误扩展；`forwarder.mjs:58` 命中即返回 `seen.response`，不校验 `projectId`、headers，属真串味缺口。`guard_rails.mjs:22` `remember` 存的 key 也仅来自 header，无 namespace。
+
+**5. `adapters/bridge.mjs:74` `execute` 对 `isFile` 用 `fs.readFileSync(chk.resolved)` 在 `exists` 判断后仍可能 TOCTOU 竞态（`existsSync` 后文件被删），且 `:87` `atomicWrite` 用 `fs.renameSync`，但 Windows 上目标被占用时抛错未被 `executeBridgeAction` 的 handler 捕获作回滚信号，实际会把快照留在 `s.snapshots`（`:96` 只在 `!res.ok` 清，异常穿出后残留幻影快照）。
+
+**6. `adapters/cua_bridge.mjs:96` `executeWrite` 在 `driver.invoke` 抛同步错时会穿透到 `http.mjs` 的 `route().catch` 返回 400，**但已 `usedConfirmTokens.add(token)`（`:91`）且 `takeBridgeSnapshot` 已建快照，无 `isolate()` 隔离**——与 `executeRead` 的 `fail()` 隔离行为不一致（`:57`），违反 Core-8“失败隔离自愈”。`cua_bridge.mjs:95-97` 需 try/catch 包 `executeBridgeAction` 并统一走 `isolate`。
+
+## 三、怎么修（落点）
+
+- `registry.mjs:250`：`WRITE_TOOLS = new Set(['ingest_to_logic'])`。
+- `guard_rails.mjs:17,22`：key 拼 `method+url+key`，`lookup` 校验 body hash 已够但需加 namespace。
+- `bridge.mjs:74`：改 `fs.stat` 一次取 `exists` 后用 `readFileSync` 的 `ENOENT` 兜底；`:87` handler 包 try、失败返回 `{ok:false}` 让 `executeBridgeAction` 统一回滚。
+- `cua_bridge.mjs:96`：包 try/catch → 审计 + `isolate()`。
+- `wish.mjs:134`：`previewWishIntent` 走 `facade.runTask` 只读动作留痕，或降级命名 `readbackDraft` 免冒充“意图固化”。

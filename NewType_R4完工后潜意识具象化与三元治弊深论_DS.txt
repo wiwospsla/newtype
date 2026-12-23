@@ -1,0 +1,79 @@
+# NewType v3 石山重构后的深度讨论：从真实 explore 到三元问题闭环
+
+---
+
+## 一、切换 / 表征 / 潜意识空间具象化：怎么从"模糊"落到"具体解决"
+
+### 1.1 现状诊断：R1->R4 已经给了我们什么弹药
+
+R1->R4 做完之后，有一条非常关键的因果链第一次真正打通：**explore 态吃的不再是 demo 候选，而是真实 activeBranches + fractal_tree 阻力 + computeReverseImpact 爆炸半径 + precedent_book 反例 + learning L2 规律**。这意味着 semantic drift（"把根意图藏起来乱转"）第一次**可被世界本身反证**——因为现在 `evaluateRoute` 的 `resistanceApplied` / `impactApplied` 两个布尔位是真实的，如果两者都是 false 且 `candidateSource === 'DEFAULT_DEMO'`，就能立刻识别出"这个 explore 是伪探索"。这是一个**结构性自指**：explore 的合法性由 explore 自己吃进去的真实信号决定，不再由调用者声明。
+
+但还差三步：
+
+### 1.2 "模糊潜意识 -> 世界阻力面碰撞 -> 清晰具象化候选 -> 零解重构"的四段落地
+
+**第一段（模糊潜意识显式化）**：当前 `senseSignals(revision, openCount)` 是标量（rawValue/P/C），太窄。要在 58 文件里做一件很小但关键的事：把 `runTask` 的 planStage 里 plan 阶段的 `trace` 与 `residualVector` 挂到 project 的潜意识区（一个按 `projectId` 索引的稀疏 map），**每次未解决 residual 就是一条"还没具象化"的潜意识锚点**。这不需要新文件——`kernel/pipeline.mjs` 的 `planStage` 已经返回 `plan.trace`，只需在 commit 后把它 append 到一个 `projectProjection.subconscious` 里，kernel/fractal_tree 已有分支结构可以直接挂。
+
+**第二段（借世界阻力面碰撞）**：现在 `postResistance` / `readResistances` 已经是 fractal_tree 的一等公民，但阻力只在 branch 上，还没反向挂到 subconscious 锚点上。做法：**当一条 residual 超过阈值（比如连续 N 次 runTask 未消解）时，把它与当前所有 activeBranches 做一次笛卡尔匹配，自动 post 一条 `kind: 'subconscious_vs_world'` 的阻力记录**，从 branch 反向带回来的 `resistance.fromBranch` 就变成锚点上的世界碰撞读数。这一步完全在 `facade_institution.mjs` 现有 `postBranchResistance` 之上扩展即可，零新文件。
+
+**第三段（清晰具象化候选）**：`evaluateRoute` 现在拿到的是 activeBranches；下一步是把 `subconscious` 锚点 + 阻力碰撞 + L2 规律（`recallTransferableRules`）+ `recallSharedRefs`（反例 + 证据）+ `computeReverseImpact` 的爆炸半径合成为**一个候选对象**的完整 5D 投影：P（Potential 剩余）、C（Confirmation 支撑度）、O（Obligation 缺口）、L（reachability 可连通）、I（Impact 可逆性）。载体不用新造——`evaluateRoute` 的 `LIVE_BRANCHES` 分支已经在做这件事，只需把候选源改成 `{branch, anchorId, resistanceRef, counterexampleRef, impactRef}`。这就是**"具象化"**的定义：一个候选不再是"我想到的方案"，而是**一个有世界侧证据引用的、可被反证的实体**。
+
+**第四段（零解重构）**：这是最关键的一刀。当前 `evaluateRoute` 在 `eligible.length === 0` 时返回 `chosen: null`——没错但太弱，它只是"没选"。要在 facade 里加一条消费"零解"的规则：**一旦连续 k 轮 explore 都是零解，就触发 `enforceReplan`（behavior.mjs 已有）+ `arbitrateGoalChange`（facade_institution 已有）双路径**——要么重构 residual（在 fractal_tree 上 revoke 底层 branch 释放空间），要么升级到 goal arbitration 让人类确认是否要改根意图。这样"藏根意图乱转"就**没有藏身处**：零解必须是显式重构事件，不能是沉默的继续转。
+
+综合起来：**模糊 → 世界碰撞 → 带证据的候选 → 显式零解重构**，四段每一步都有 58 文件里现成的一等接口承载。
+
+---
+
+## 二、靠边生长的势能场与 L2 规律耦合：为什么死背会僵化，势能衔接才能巩固
+
+### 2.1 死背经验为什么会僵化——机制层面
+
+死背经验的僵化不是"记太多"，而是**记忆形态与验证结构解耦**。具体三条：
+
+1. **无阻力背书的记忆无法自我否证**：一条没有挂在 fractal_tree 阻力面上的经验，当世界变了，它没有 `fromBranch` 引用可以去查"这条经验在当前分支上还有没有阻力未消除"。它只能靠额外调用去验证——而 LLM 不会主动调用，于是僵化。
+2. **无影响半径背书的记忆无法估算代价**：`computeReverseImpact` 给的是爆炸半径。一条没有 `impactByRoute` 的经验，在选路时会被误当成零代价选项。这不是僵化，是**盲选**。
+3. **无 L2 规律的记忆无法横向迁移**：`learning.mjs` 的 `consolidateAndPrune` / `recallTransferableRules` 依靠触发式 pattern，而不是 case 式句子。死背的 case 不能在不同 context bucket 之间横跳；只有被提炼成 L2 规律（`proposeSkillChunk` 通过 holdout gate 才能 solidified）才能跨 context 复用。
+
+### 2.2 "靠边生长的势能场"——`L` 维的活性杠杆
+
+`dims/L.mjs` 的 `applyConduitPlasticity` 是这件事的物理本质：**权重不是一次性写入，而是 trace 衰减 + reward 累积的动态平衡**。这决定了势能场是"活的"。具体到 58 文件里的衔接：
+
+- **势能场的边 = fractal_tree 的 branch-to-branch 连接**：`addConduitEdge` 里的 `from`/`to` 直接映射为 branch id，`weight` 由 `evaluateRoute` 的 Pareto 得分 + 阻力计数共同调制。**一次成功的 explore 会通过 `applyConduitPlasticity(edgeId, {dt, reward})` 强化这条边；一次失败（残留未消）会通过负 reward 削弱它**。这就是"靠自己的边生长"。
+- **势能场与历史 L2 规律耦合**：`distillCandidateRule` 产出的 skill chunk 要带上 `conduitSignature`（哪些 L 边的权重模式在什么 context 下被 synthesize）。`recallTransferableRules` 反过来可以预激活对应 L 边——**L2 规律预言"这类 context 下这条边容易走通"，L 边预言"这条边近期被走通过"，两者交集就是最高势能的探索方向**。这个交集不用写新代码：`recallTransferableRules(opts)` 返回的 rules 里塞一个 `expectedEdges: [id...]`，然后 `evaluateRoute` 在 `LIVE_BRANCHES` 上用 `+0.1 * ruleHit` 微调 P，现成结构。
+- **反例耦合在 `precedent_book` 到 `learning.syncPrecedentRefs`**：R4 刚做的 `evidenceRefs/counterexampleRefs` 只读导出已经打通了。下一步是把 `recallSharedRefs` 返回的 `counterexampleRefs` 也当作 L 边的**负势能**——出现频率越高的反例 ref，对应 branch 的 L 边权重自动衰减得更快。这是"靠反例生长"，比"靠打分生长"更接近真实认知。
+
+最后，"巩固而不僵化"的判据：**L 边权重的方差不能为零**。全部权重收敛到相同值就是僵化（系统忘记怎么区分），全部权重漂移就是失稳（系统忘记教训）。在 `readLMetrics` 里加一个 `weightVariance` 指标，作为 explore 的健康度探针——这个加完 58 文件一个不增。
+
+---
+
+## 三、三元问题（好 / 坏 / 自由 与 根意图）：完整思路与消灭 LLM 弊病的机制
+
+### 3.1 三元问题的完整建模
+
+"三元"指的是每个决策必须同时在**三个不可替代的维度**上验收，缺一不可：
+
+- **好（Good）**：决策推进了目标。不靠自评，靠 `O`（Obligation gap 闭合）+ `P`（Potential gradient 朝 target）+ `C`（bitemporal ATMS claim 有新支撑）。三者构成"好"的客观向量。
+- **坏（Bad）**：决策留下了可被反证的痕迹。不靠审查，靠 `T`（E/T 守恒，`projectEulerFromEvents` + `projectLagrangeFromEvents` 两边总量对齐）+ `reverseImpact` 爆炸半径 + `precedent_book.counterexampleRefs`。**坏是可枚举、可引用、可复核的**。
+- **自由（Freedom）**：决策保留了重回原路的能力。靠 `assayFreedomState` + `measureExploreFreedom`（R4 已有）+ `contract.verifyProofBundle` 的 R2/R3 可逆性约束 + `evaluateRoute` 的 Pareto 前沿（不是单点最优，而是**多点可替代**）。**自由 = 有替代方案 + 有撤回路径 + 可拒绝**。
+- **根意图（Root Intent）**：不能藏在 prompt 的隐式约束里，必须落到 `legitimacy_chain.abdicate` 的 `fromPostSha/toPreSha` 硬对接上。任何对根意图的变更必须走 `arbitrateGoalChange`（要求 humanApproved=true + deltaRationale 非空 + 三元验收）。**根意图变了就是 abdicate 事件，没变就是 shell 里的冻结引用**——这样"藏根意图"在机制上变得不可能，因为它要么被冻结在 shell 里被所有维度读，要么走 abdicate 留痕。
+
+三元 + 根意图的第一性作用：**它是 anti-gaming 的前置条件**——三元必须**同时**被勾选才算通过，任何单一维度刷高分都会被另外两维否决。这是"spec constraint"，而不仅仅是"objective"。
+
+### 3.2 从根上消灭六种 LLM 弊病的机制
+
+| 弊病 | LLM 常规表现 | NewType 三元机制如何消灭 |
+|---|---|---|
+| **幻觉** | 断言无来源 | "好"里的每条 claim 必须挂 `verbatimRef`（`assertClaim` 强制 `MISSING_VERBATIM_REF`）；无 ref 的 claim 无法进 store，没进 store 的 claim 无法通过 `O` 支撑闭合 |
+| **迎合** | 顺着用户走，不问对错 | "坏"必须挂 `counterexampleRefs`；用户偏好是 `evidence` 不是 `supportGroups`，抵不过一个已登记的反例。`precedent_book` 只读导出 + `institution_hub.legitimacy.arbitrate` 强制走制度链 |
+| **单维刷分 / Specification Gaming** | 只刷指标 | "好/坏/自由"必须**同时**过；E/T 守恒（`verifyETConservation`）是硬约束，单维刷高分立刻守恒破缺→ fail-loud。Pareto 前沿也拒绝把单点推到边界 |
+| **表征坍缩** | 多样性收敛，输出同质 | "自由"里的 `measureExploreFreedom` 给的是 `coverage.ratio = occupied / reachable`；ratio 跌破阈值 = freedom 判负 → 强制 `enforceReplan`；L 边 `weightVariance` 归零 = 势能场僵化 → 阻断 explore |
+| **去主体化甩锅** | "模型说的"/"是用户要的" | `E_META.counterexample: 'event_without_coord_or_subject_id'` 让无主体事件 fail-loud；`normalizeEvent` 强制 `subjectId`；`und of it` 都必须落在某 Node 上并记录 `nodeId`——`node_scorecard_engine` 的 joint liability 会挂到 `upstreamNodeId` |
+| **过早提交** | 没想清就先 commit | Pipeline 的两段式：planStage（纯算，零提交）→ commit（原子）。`measureExploreFreedom.prematureCommitCount` 显式计量；`evaluateRoute` 在 `eligible.length===0` 时返回 `chosen:null` 且**不允许调用方无视 overrides**；R2/R3 可逆性约束挡住"想退无可退的提交" |
+
+**总结这一路的唯一定理**：LLM 弊病的共同上游是"考核前可自指"，而三元 + 根意图把它变成**不可自指、必被他者（世界、反例、时间守恒、人类确认）反证**的结构。
+
+---
+
+## 收束
+
+R1->R4 是这条路的**起点**，不是终点。给下一步最小可实施清单（都在 58 文件内，零新增）：① planStage 挂 subconscious 锚点到 projectProjection；② postBranchResistance 支持 `subconscious_vs_world` kind；③ evaluateRoute 的 LIVE_BRANCHES 分支里把候选对象补成带世界侧证据引用的实体；④ 零解触发 enforceReplan + arbitrateGoalChange 双路径；⑤ recallTransferableRules 带 `expectedEdges` 预激活 L 边；⑥ readLMetrics 加 `weightVariance` 探针；⑦ counterexampleRefs 当作 L 负势能；⑧ `measureExploreFreedom` 加 `prematureCommitCount` 硬门（现在只是计量）。这八项做完，三元问题从"制度层描述"变成"每一轮 explore 的编译期约束"，LLM 弊病在**接口层就被拒绝**，而不是事后被纠错。

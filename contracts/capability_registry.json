@@ -1,0 +1,216 @@
+{
+  "schema": "newtype.capability_registry.v1",
+  "revision": "3.1.0",
+  "actions": [
+    {
+      "actionId": "task_run",
+      "method": "POST",
+      "path": "/api/task/run",
+      "permissions": ["read", "local_write"],
+      "preconditions": ["esb_unlocked", "sop_not_frozen", "non_empty_project_and_goal"],
+      "dependsOn": [],
+      "errors": ["EMPTY_PROJECT_ID", "EMPTY_GOAL_FORBIDDEN", "ESB_LOCKED", "DELIVERY_FROZEN_BY_VETO", "ROOT_GOAL_DRIFT"],
+      "selfRescue": "若报 ROOT_GOAL_DRIFT 须回到原根目标或走目标仲裁；若报 ESB_LOCKED 须双签解锁",
+      "postconditions": ["journal_appended", "process_stack_persisted_tx", "growth_ledger_updated_honestly"],
+      "evidence": "receiptId + boundFileHash(若宣称能力增长)",
+      "human": {
+        "mapId": "H-01",
+        "title": "发起一次可追溯的工作任务",
+        "goal": "按既定目标推进一步，并把真实结果与未完成项记入账本",
+        "entry": "工作台「任务轨」→ 填写项目编号、目标与不重复回执 → 点击运行",
+        "owner": "当前提交人（需经制度门禁核验）",
+        "risk": "偏离原目标或无证据提交会被当场拦下",
+        "undo": "使用可撤销方式提交或保留历史版本回查，不会静默覆盖旧记录"
+      }
+    },
+    {
+      "actionId": "facet_split",
+      "method": "POST",
+      "path": "/api/self/facets/split",
+      "permissions": ["write"],
+      "preconditions": ["acyclic_dependsOn", "known_dependencies"],
+      "dependsOn": [],
+      "errors": ["DEP_CYCLE", "DEP_UNKNOWN"],
+      "selfRescue": "若报 DEP_CYCLE 须移除循环依赖边后再整批提交；未知依赖先登记",
+      "postconditions": ["facets_registered_atomically", "trajectory_event_appended"],
+      "evidence": "stackSHA256",
+      "human": {
+        "mapId": "H-02",
+        "title": "把一件大事拆成互不打架的子侧面",
+        "goal": "让不同执行者只盯自己负责的那一块，先后顺序清清楚楚",
+        "entry": "工作台「双视角与侧面分流」→ 输入真实意图与侧面清单 → 拆分",
+        "owner": "掌舵人或主协调者",
+        "risk": "如果依赖关系绕成死循环，整批不会写入",
+        "undo": "可随时通过人工决策取消尚未完成的侧面"
+      }
+    },
+    {
+      "actionId": "facet_claim",
+      "method": "POST",
+      "path": "/api/self/facets/claim",
+      "permissions": ["write"],
+      "preconditions": ["dependsOn_all_verified", "disjoint_active_writeSet"],
+      "dependsOn": ["facet_split"],
+      "errors": ["DEP_UNMET", "WRITESET_CONFLICT", "UNKNOWN_FACET"],
+      "selfRescue": "若报 DEP_UNMET 等待上游独立验收通过；若报 WRITESET_CONFLICT 等锁释放或缩写集",
+      "postconditions": ["fencing_token_incremented", "lease_acquired"],
+      "evidence": "fencingToken + leaseUntil",
+      "human": {
+        "mapId": "H-03",
+        "title": "正式认领一个已经准备好的子侧面",
+        "goal": "确保同一时间只有一个人改同一批文件，避免互相覆盖",
+        "entry": "工作台「双视角与侧面分流」→ 选择前置已完成的侧面 → 点击认领",
+        "owner": "实际执行者",
+        "risk": "前置没做完或别人正在改相同文件时会被自动挡住",
+        "undo": "租约到期自动释放，也可主动交接给下一位"
+      }
+    },
+    {
+      "actionId": "facet_handoff_accept",
+      "method": "POST",
+      "path": "/api/self/facets/accept",
+      "permissions": ["write"],
+      "preconditions": ["state_is_offered", "actor_is_designated_receiver"],
+      "dependsOn": ["facet_claim"],
+      "errors": ["NOT_OFFERED", "NOT_RECEIVER", "UNKNOWN_FACET"],
+      "selfRescue": "先由原执行者提交有效交接并带证据，再由接收方本人确认接收",
+      "postconditions": ["state_is_accepted"],
+      "evidence": "accept event in trajectory",
+      "human": {
+        "mapId": "H-04",
+        "title": "接收交接并确认责任转移",
+        "goal": "避免「我以为你接了，其实没人干」的丢活事故",
+        "entry": "工作台「双视角与侧面分流」→ 在待接收侧面点确认接收",
+        "owner": "指定接收人",
+        "risk": "没有显式点确认就无法进入下一步验收",
+        "undo": "若发现信息不全，可退回并要求补交证据"
+      }
+    },
+    {
+      "actionId": "facet_verify",
+      "method": "POST",
+      "path": "/api/self/facets/verify",
+      "permissions": ["verify"],
+      "preconditions": ["state_is_accepted", "verifier_not_owner", "non_empty_evidenceRef"],
+      "dependsOn": ["facet_handoff_accept"],
+      "errors": ["NOT_ACCEPTED", "SELF_VERIFY", "NO_EVIDENCE"],
+      "selfRescue": "严禁自写自验；须换独立验收人并附带可复现测试或截图证据",
+      "postconditions": ["state_is_verified", "downstream_dependsOn_unlocked"],
+      "evidence": "verifier != owner + evidenceRef",
+      "human": {
+        "mapId": "H-05",
+        "title": "独立验收并解锁后续环节",
+        "goal": "杜绝自己夸自己过关，只有第三方核实后下游才能开工",
+        "entry": "工作台「双视角与侧面分流」→ 填入独立验收人与证据引用 → 通过验收",
+        "owner": "独立于执行者的验收人",
+        "risk": "执行者自己点验收会被直接拒绝",
+        "undo": "历史记录永久保留，如有新反例可新开纠错侧面"
+      }
+    },
+    {
+      "actionId": "user_decision",
+      "method": "POST",
+      "path": "/api/self/facets/decide",
+      "permissions": ["human_decision"],
+      "preconditions": ["unique_decisionId", "valid_choice"],
+      "dependsOn": ["facet_split"],
+      "errors": ["DECISION_REPLAY", "UNKNOWN_FACET"],
+      "selfRescue": "重复决策 ID 会被安全拦下，仅第一次生效；如需改判请用新决策编号",
+      "postconditions": ["user_decision_appended_to_same_stream", "facet_state_updated"],
+      "evidence": "decisionId + reason",
+      "human": {
+        "mapId": "H-06",
+        "title": "掌舵人拍板（取消或继续推进）",
+        "goal": "你的每一次裁决都会直接写进同一条历史记录，AI 立刻能看见",
+        "entry": "工作台「双视角与侧面分流」→ 填决策说明并点人工裁决",
+        "owner": "人类掌舵者",
+        "risk": "一旦取消某个侧面，依赖它的下游不会再被自动解锁",
+        "undo": "旧记录不删，可重新发起新决策或重新拆分子侧面"
+      }
+    },
+    {
+      "actionId": "repo_shishan_scan",
+      "method": "POST",
+      "path": "/api/repo/shishan-scan",
+      "permissions": ["read"],
+      "preconditions": ["valid_local_rootDir"],
+      "dependsOn": [],
+      "errors": ["INVALID_ROOT_DIR", "REPO_NOT_FOUND"],
+      "selfRescue": "确认本地目录存在且可读，如含大量临时文件可指定 maxFiles 或忽略运行目录",
+      "postconditions": ["dead_islands_and_side_effects_reported"],
+      "evidence": "entryPoints + reachable + findings",
+      "human": {
+        "mapId": "H-07",
+        "title": "真实扫描一个代码仓库找烂摊子",
+        "goal": "自动找出没人调用的孤岛文件、假装接线的模块和偷偷写盘的只读文件",
+        "entry": "工作台「AI 意图石山诊断轨」→ 输入本地目录 → 点扫描真实目录石山",
+        "owner": "发起人（只读操作）",
+        "risk": "只读扫描不会改动你的任何文件",
+        "undo": "无写入副作用，无需撤回"
+      }
+    },
+    {
+      "actionId": "diagnose_intent",
+      "method": "POST",
+      "path": "/api/self/diagnose-intent",
+      "permissions": ["read", "write_stack"],
+      "preconditions": ["obligation_and_observed_provided"],
+      "dependsOn": [],
+      "errors": ["INVALID_JSON"],
+      "selfRescue": "缺少观测事实时系统诚实返回证据不足，绝不瞎编通过",
+      "postconditions": ["diagnosis_appended_to_process_stack"],
+      "evidence": "counterexample + repairPlan + regressionTest",
+      "human": {
+        "mapId": "H-08",
+        "title": "核对「嘴上答应的」和「实际做出来的」差多远",
+        "goal": "抓出假集成、拿漂亮指标刷绿灯、暗中塞越界职责这三类典型骗局",
+        "entry": "工作台「AI 意图石山诊断轨」→ 填写承诺与实际观测 → 运行诊断",
+        "owner": "审计人或掌舵者",
+        "risk": "证据不足时会明确标注待查，而不是假装合格",
+        "undo": "诊断记录可归档收起，原始历史完整保留"
+      }
+    },
+    {
+      "actionId": "dual_view_read",
+      "method": "GET",
+      "path": "/api/self/dual-view",
+      "permissions": ["read"],
+      "preconditions": [],
+      "dependsOn": [],
+      "errors": ["DUAL_VIEW_DIVERGENCE"],
+      "selfRescue": "若报 DUAL_VIEW_DIVERGENCE 禁止发布，立即按同一事件流前缀重算双视图",
+      "postconditions": ["aligned_ai_and_user_views_returned"],
+      "evidence": "asOfSeq + stackSHA256 + alignment.ok",
+      "human": {
+        "mapId": "H-09",
+        "title": "同一份真相、两种看法（AI 细节 vs 人类宏观）",
+        "goal": "让你只看进度、阻塞和需要拍板的事，同时 AI 看到它需要的所有约束细节",
+        "entry": "工作台「双视角与侧面分流」→ 点刷新双视角对账",
+        "owner": "所有人（只读）",
+        "risk": "两边数据只要对不上，系统就会直接挂红灯告警",
+        "undo": "只读查询，无需撤回"
+      }
+    },
+    {
+      "actionId": "export_report",
+      "method": "GET",
+      "path": "/api/ui/report",
+      "permissions": ["read"],
+      "preconditions": [],
+      "dependsOn": [],
+      "errors": ["HTTP_ERROR"],
+      "selfRescue": "确认服务在线并检查项目编号后重试",
+      "postconditions": ["eight_section_plain_report_generated"],
+      "evidence": "reportTxt",
+      "human": {
+        "mapId": "H-10",
+        "title": "导出八节人话体检汇报",
+        "goal": "一键把项目现状、隐性坑、关键急所和下一步建议导出成普通文字文件",
+        "entry": "页首「导出八节中文汇报」按钮",
+        "owner": "掌舵者（只读）",
+        "risk": "缺失样本处会如实写未知，不会凑满分",
+        "undo": "只读导出，无需撤回"
+      }
+    }
+  ]
+}

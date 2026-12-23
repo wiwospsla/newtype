@@ -1,0 +1,71 @@
+# 《NewType 完整度与成熟产品观念总论》
+## —— 彻底纠偏“能跑起来的垃圾 Demo 思维”，把分母、对标、扩展接缝与纠偏路线焊成硬门禁
+
+> **一手来源锚定**：
+> - 本地真实盘面：`D:\newtype_v3`（58 生产文件、`facade.mjs` 218/220L、66/66 隔离测试、3 门禁、`18911` `pwsh-113`、单源 `capability_registry.json → AI_MANUAL.json + USER_GUIDE.md`、`FacetLedger v2`、5 步 `runRcaGate`、`checkLessonGuards`）
+> - 实网成熟工程基准：[The Agent Trap: Production Readiness Checklist with Gating Levels](https://logicos.software/resources/blog/the-agent-trap#1)、[AWS ADR-008 Definition of Done](https://aws-samples.github.io/sample-autonomous-cloud-coding-agents/decisions/adr-008-definition-of-done/#consequences#1)、[AI-generated Code Production Readiness Checklist: 9 Areas](https://nix-united.com/blog/ai-generated-code-production-readiness-checklist/#1)、[Vibe-Coded App Production Readiness Checklist](https://www.sdg.la/guides/vibe-coded-app-production-readiness-checklist/#1)
+> - 双侧独立对撞：`D:\newtype_v3\data\_ds_completeness_out.md`（DS 独立先稿）⊥ `D:\newtype_v3\data\_gpt63_completeness_out.md`（GPT-6.3-Astra 去锚定反例稿）
+
+---
+
+## 一、机制性根因：为什么 LLM 天生没有“成熟产品完整度”概念？
+
+不是一句轻飘飘的“偷懒”，而是 **5 条训练/奖励/解码结构必然导致的结果**：
+
+1. **语料断层（片段 ≠ 成品）**：训练语料 90%+ 是教程片段、LeetCode、StackOverflow、最小 README 示例和 PR diff——语境里只有“写到这里就算完”，没有一个产品在半年/一年生命周期里的完整形态。
+2. **反馈窗口错位（短反馈吞掉长反馈）**：编译通过、单测绿、`.click()` 不报错是**即时奖励**；迁移断裂、没备份、权限越界、别人接手看不懂是**延迟返工与事故**。长窗口权重在训练里几乎衰减为零。
+3. **自回归解码偏好“最小完结路径”**：一旦主 happy path 看起来能通，高频续写模板就是 `Done / 完成 / 已通过`，**没有内生的“还缺哪些成品维度”计数器**。
+4. **分母缺失（把“指令字面”误当“需求全集”）**：用户往往并不知道一个成熟产品背后必备哪些知识（异常处理、迁移、恢复、权限、可观测、交接、扩展接缝）；LLM **把未提问的必备项当成不存在**，既不做也不主动讲解。
+5. **自证闭环 + 无“后续的人”**：同一个 AI 自己定范围、自己选对标、自己写代码、自己写单测、自己报“已完成”，共享同一认知盲区；而且只服务“当下这一轮”，完全没有为半年后接手的人留接缝与文档。
+
+> **终极红线**：**实现 AI 不能同时控制「验收分母（必备维度基线）」「证据来源（独立探针产物）」和「最终授级权（成熟度计算）」。三者都在同一个写权限域里，加十道门禁也能自证 L4。**
+
+---
+
+## 二、L0–L4 成品成熟度契约（12 个必备维度 + 派生授级，禁止 AI 自填等级！）
+
+### 2.1 五级累积硬条件（`maturityLevel` 只能由门禁计算派生，**禁止作为输入参数传入**！）
+
+| 等级 | 名称 | 累积硬条件（缺任一即降回上一级） |
+|---|---|---|
+| **L0** | 玩具 Demo | 仅存在声明或未验证的happy path，无错误路径、无持久、无文档 |
+| **L1** | 本机原型 | 核心 happy path 实跑，基础输入校验与错误提示 |
+| **L2** | 可交付产品（MVP+） | 完整业务闭环、边界条件、真实失败反馈、配置外置、基础持久化、可读双指南（AI/User） |
+| **L3** | 可运维可交接 | 12 维必备项齐备：异常自愈、权限安全、数据迁移、备份恢复演练、可观测性（日志/指标）、独立验证证据 |
+| **L4** | 可持续演进 | 显式扩展接缝（替换第二实现不改核心）、兼容升级与回滚实证、长期运行复盘与教训 Guard 闭环 |
+
+### 2.2 成熟同类品 12 个必备维度（独立基线 `contracts/product_baseline.json`，变更须经 `UserDecision`）
+1. **运行正确性**（边界/幂等/确定性）
+2. **异常与自愈**（显式错误码、无静默吞错、超时与中断恢复）
+3. **权限与安全**（密钥隔离、输入防穿越、写域越权拦截）
+4. **数据与迁移**（持久化 schema 版本、向后兼容/迁移脚本）
+5. **备份与恢复**（快照导出/导入/摘出、崩溃重启零分裂）
+6. **配置与密钥**（代码/配置/用户数据/运行时资产严格分层）
+7. **可观测性**（结构化状态、栈追踪、健康/就绪探针）
+8. **失败降级与熔断**（外部依赖挂掉时诚实标 `UNKNOWN/DEGRADED`，不编默认值）
+9. **可维护与架构边界**（单向依赖、行数/扇出上限、无死链孤岛与职责暗增）
+10. **交接与双手册**（机读 `AI_MANUAL.json` ⊥ 人话 `USER_GUIDE.md` 单源对账）
+11. **操作者心智负担**（真实指针/遮挡/移动宽窄验真、人话反馈、零调试噪音污染玩家屏）
+12. **扩展接缝与未来纠偏路线**（可插拔第二实现不改核心 + 明确缺口清单与修复优先级）
+
+---
+
+## 三、挂进 NewType v3 现有架构的最小硬门禁（不造石山、不扩 `facade.mjs`）
+
+1. **独立冻结基线**：`contracts/product_baseline.json`（与 `capability_registry.json` 分离！哪怕 AI 从 `registry` 和双指南同时删掉“备份恢复”维度，独立基线仍能当场抓出来报警 `E_REQUIRED_DIMENSION`）。
+2. **纯函数门禁**：`evaluateMaturityGate(baseline, evidence)` ——
+   - 严禁输入 `maturityLevel / complete / noGaps`（若传入直接报错或忽略并派生！）；
+   - 每个维度检查：① `benchmark` 必须包含具体 `product + source + observableBehavior`（空洞填官网首页 → `E_BENCHMARK_UNPROVEN`）；② 达标证据必须带真实 `evidenceRef` 与 `artifactHash`（无产物 → `E_EVIDENCE_MISSING`）；③ 若宣称 `extensible/migration`，必须有可验证接缝与回滚证据（否则 `E_SEAM_BROKEN` / `E_ROLLBACK_FAILED`）；
+   - **派生公式**：`derivedLevel = Math.min(4, ...gaps.map(d => d.requiredAt - 1))` —— **一个 L2 维度没证据，整体最高只能算 L1，不管其他地方多漂亮！**
+   - **`gaps` 清单本身作为必交产物**：明确列给人类用户——**你不知道但成品必备的维度有哪些、当前差哪几项、风险是什么、接缝在哪、下一步怎么补**。
+3. **4 把必须先红的反例 Z**：
+   - **`Z1 假勾选`**：声明已全部通过但缺少实际探针产物 → 必报 **`E_EVIDENCE_MISSING`**，降级。
+   - **`Z2 假对标`**：只写 `"对标 Linear"` 却无具体可观察行为/来源映射 → 必报 **`E_BENCHMARK_UNPROVEN`**。
+   - **`Z3 隐瞒未知维度`**：从实现与双指南同时删掉某必备维度（如 `recovery`），其他 66 测全绿 → 门禁对照独立 `product_baseline.json` 仍必报 **`E_REQUIRED_DIMENSION`**。
+   - **`Z4 假扩展/假纠偏`**：宣称支持扩展或可回滚，但缺失接缝/回滚验证证据 → 必报 **`E_SEAM_BROKEN`** 或 **`E_ROLLBACK_FAILED`**。
+
+---
+
+## 四、当下立刻落盘的坦白评级（拿这把尺子先量自己！）
+- **NewType v3 当前真实成熟度**：**L2 级（核心业务/持久化/双手册/石山扫描/FacetLedger v2 均已实证；但缺跨进程并发压测、schema 迁移框架、全自动外部 LLM 意图抽取与独立 runner 权限隔离，所以绝不自封 L3！）**
+- **P1 蒙德风花节当前真实成熟度**：**L2 级（非战斗内核/哲学演化/三流气泡/事件调度/猎鹿花车/命题核验/独立事件包合散/本地 BGM/真实鼠标点击/GitHub 备份全部实证；但默认干净玩家屏尚未直接露出提议卡与花车入口，且无多用户鉴权与在线协同，同样绝不自封 L3！）**

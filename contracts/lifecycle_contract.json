@@ -1,0 +1,72 @@
+{
+  "schema": "shared.lifecycle_contract.v1",
+  "version": 6,
+  "levels": ["L0", "L1", "L2", "L3", "L4"],
+  "modes": ["SUSPEND", "EXPLORE", "CORRECT", "COMMIT", "AUDIT", "REFLECT"],
+  "modeContracts": {
+    "SUSPEND": { "entry": "blocked", "exit": "unblocked" },
+    "EXPLORE": { "entry": "unknown", "exit": "evidence" },
+    "CORRECT": { "entry": "failed_or_broken_promise", "exit": "verifiedFix" },
+    "COMMIT": { "entry": "ready", "exit": "actionReceipt" },
+    "AUDIT": { "entry": "executed", "exit": "auditResult" },
+    "REFLECT": { "entry": "passed", "exit": "regressionTest" }
+  },
+  "theories": [
+    {
+      "id": "facet_routing_v2",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S4_BUILD",
+      "handler": "runtime/invariant_sentinel.mjs",
+      "test": "tests/facet_v2_rca_and_manuals.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "maturity_gate_l0_l4",
+      "doc": "NewType_完整度与成熟产品观念总论.txt",
+      "stage": "S5_VERIFY",
+      "handler": "runtime/quarantine.mjs",
+      "test": "tests/maturity_gate.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "six_mode_self_awareness",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S7_REFORM",
+      "handler": "runtime/sop_machine.mjs",
+      "test": "tests/six_mode_and_lifecycle_bridge.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "state_space_horizon_projection",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S4_BUILD",
+      "handler": "runtime/legitimacy.mjs",
+      "test": "tests/state_horizon_projection.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "proxy_live_steering_and_intent_align",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S5_VERIFY",
+      "handler": "adapters/proxy/forwarder.mjs",
+      "test": "tests/proxy_live_steer_injection.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "thinking_step_collapse_and_adapter_contract",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S4_BUILD",
+      "handler": "runtime/thinking_engine.mjs",
+      "test": "tests/thinking_collapse_page.test.mjs",
+      "status": "wired"
+    },
+    {
+      "id": "volumetric_closure_and_anti_layering",
+      "doc": "NewType_世界层_表征_潜意识_主体缺失总论.txt",
+      "stage": "S5_VERIFY",
+      "handler": "kernel/fractal_tree.mjs",
+      "test": "tests/anti_layering_and_closure.test.mjs",
+      "status": "wired"
+    }
+  ]
+}
