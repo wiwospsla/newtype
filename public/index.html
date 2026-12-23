@@ -153,6 +153,7 @@
         <button id="ai-load-rep" type="button" class="alt">表征/意志六步环</button>
         <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
         <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
+        <button id="ai-eng-brief" type="button" class="alt">开工简报(一线)</button>
         <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
         <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
         <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
@@ -2034,7 +2035,7 @@
       c1.appendChild(h1);
       c1.appendChild(mkEl('div', d.summaryZh || ''));
       var pr1 = mkEl('div', null, 'ai-pill-row');
-      (d.matchedFiles || []).slice(0, 6).forEach(function (f) { pr1.appendChild(mkEl('span', f.rel || f, 'ai-pill')); });
+      (d.directMatches || d.matchedFiles || []).slice(0, 6).forEach(function (f) { pr1.appendChild(mkEl('span', f.rel || f, 'ai-pill')); });
       c1.appendChild(pr1);
       frag.appendChild(c1);
       var c2 = mkEl('div', null, 'ai-eng-card');
@@ -2088,6 +2089,49 @@
         ce.appendChild(row);
       });
       frag.appendChild(ce);
+    } else if (kind === 'engineer_brief') {
+      var imp = d.impact || {};
+      var dm = d.dualMemory || {};
+      var rbCls = d.riskLevel === 'HIGH' ? 'risk-high' : (d.riskLevel === 'LOW' ? 'risk-low' : 'risk-mid');
+      var cb1 = mkEl('div', null, 'ai-eng-card');
+      var hb1 = mkEl('h4', '① 定点与波及 · ' + (d.target || ''));
+      hb1.appendChild(mkEl('span', '风险 ' + (d.riskLevel || '?'), 'ai-pill ' + rbCls));
+      cb1.appendChild(hb1);
+      cb1.appendChild(mkEl('div', '作用域: ' + (d.targetBoundary || 'global') + ' ｜ 门禁: ' + (d.liveGates && d.liveGates.ok ? 'PASS' : 'FAIL')));
+      cb1.appendChild(mkEl('div', '上游: ' + ((imp.upstreamCallers || []).slice(0, 4).map(function (x) { return x.rel || x; }).join('、') || '无')));
+      var prB1 = mkEl('div', null, 'ai-pill-row');
+      (imp.directMatches || []).slice(0, 4).forEach(function (m) { prB1.appendChild(mkEl('span', m.rel || m, 'ai-pill')); });
+      cb1.appendChild(prB1);
+      frag.appendChild(cb1);
+
+      var cb2 = mkEl('div', null, 'ai-eng-card lesson');
+      cb2.appendChild(mkEl('h4', '② 教训(防扭) ' + (dm.lessons || []).length + ' / 经验(做好) ' + (dm.experiences || []).length));
+      (dm.lessons || []).slice(0, 2).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', '防扭·' + (r.role || 'agent'), 'ai-pill lesson'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        cb2.appendChild(row);
+      });
+      (dm.experiences || []).slice(0, 2).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', '做好·' + (r.role || 'agent'), 'ai-pill exp'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        cb2.appendChild(row);
+      });
+      if (!(dm.lessons || []).length && !(dm.experiences || []).length) cb2.appendChild(mkEl('div', '当前作用域暂无直接命中条目。'));
+      frag.appendChild(cb2);
+
+      var cb3 = mkEl('div', null, 'ai-eng-card reframe');
+      cb3.appendChild(mkEl('h4', '③ 关联矛盾破局 (' + ((d.reframes && d.reframes.total) || 0) + ')'));
+      ((d.reframes && d.reframes.items) || []).slice(0, 2).forEach(function (it) {
+        cb3.appendChild(mkEl('div', '[' + (it.separationLabel || it.separation || '分离') + '] ' + (it.code || '') + '：' + (it.concreteMove || it.shift || '')));
+      });
+      frag.appendChild(cb3);
+
+      var cb4 = mkEl('div', null, 'ai-eng-card exp');
+      cb4.appendChild(mkEl('h4', '④ 施工前最小安全清单'));
+      (d.checklist || []).slice(0, 4).forEach(function (step) { cb4.appendChild(mkEl('div', step)); });
+      frag.appendChild(cb4);
     } else if (kind === 'pack') {
       var cp = mkEl('div', null, 'ai-eng-card');
       cp.appendChild(mkEl('h4', 'Context-Pack 速览 · ' + (d.projectId || 'demo')));
@@ -2163,6 +2207,20 @@
       renderAiStructuredView('impact', d);
       if ($('ai-op-toast')) {
         $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : ('定位失败：' + (d && d.code || 'unknown'));
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-eng-brief')) $('ai-eng-brief').addEventListener('click', function () {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || 'learning_spine.mjs';
+    var rl = ($('ai-exp-role') && $('ai-exp-role').value) || '';
+    var qs = 'projectId=' + encodeURIComponent(pid) + '&target=' + encodeURIComponent(q) + (rl ? '&role=' + encodeURIComponent(rl) : '');
+    fetch('/api/ego/engineer-brief?' + qs).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('engineer_brief', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : ('开工简报失败：' + (d && d.code || 'unknown'));
       }
     }).catch(function () {});
   });

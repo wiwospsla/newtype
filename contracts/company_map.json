@@ -111,6 +111,8 @@
         { "method": "POST", "path": "/api/ego/reframe", "audience": "both", "danger": "read", "summaryZh": "对指定矛盾码或张力对执行跳出框架重框并输出可验证落点" },
         { "method": "GET", "path": "/api/ego/impact", "audience": "both", "danger": "read", "summaryZh": "定点根因与波及面定位器：按文件/符号/关键词反查上下游依赖与挂接测试" },
         { "method": "POST", "path": "/api/ego/impact", "audience": "both", "danger": "read", "summaryZh": "对指定文件/函数/关键词执行全局+局部波及半径分析并生成施工清单" },
+        { "method": "GET", "path": "/api/ego/engineer-brief", "audience": "both", "danger": "read", "summaryZh": "一线工程师开工简报：单次汇总定点波及+双通道教训/经验+矛盾重框+实时门禁" },
+        { "method": "POST", "path": "/api/ego/engineer-brief", "audience": "both", "danger": "read", "summaryZh": "按目标模块/关键词/视角生成一线工程师统一开工简报" },
         { "method": "GET", "path": "/api/ego/context-pack", "audience": "both", "danger": "read", "summaryZh": "AI 专用单次调用立体约束包（目标+常识锚+注意力预算+语用+作用域经验+避雷热点）" },
         { "method": "GET", "path": "/api/ui/report", "audience": "both", "danger": "read", "summaryZh": "导出八节中文汇报" },
         { "method": "GET", "path": "/api/ui/snapshot", "audience": "both", "danger": "read", "summaryZh": "获取工作台聚合快照" },

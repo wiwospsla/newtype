@@ -12,6 +12,7 @@ import { probeEgoBubble, scanRepoTopologySpread } from './ego_bubble_and_general
 import { diagnosePragmaticIntent, getDefectAtlasSummary } from './llm_defect_atlas.mjs';
 import { expandIcebergWavefront } from './iceberg_navigator.mjs';
 import { locateImpactAndRootCause } from './impact_locator.mjs';
+import { buildEngineerBrief } from './engineer_brief.mjs';
 import { recallForProxyDirective, dispatchLearningSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot } from './learning_spine.mjs';
 
 export { recordLiveFlowEvent, getLiveFlowSnapshot };
@@ -127,6 +128,17 @@ export function dispatchCognitiveSpineRoute({
   if ((method === 'GET' || method === 'POST') && p === '/api/ego/impact') {
     const target = String(input?.target ?? input?.q ?? input?.symbol ?? '').trim();
     const out = locateImpactAndRootCause(repoRoot, { target, maxHops: input?.maxHops });
+    sendJson(res, out.ok ? 200 : 400, out);
+    return true;
+  }
+  if ((method === 'GET' || method === 'POST') && p === '/api/ego/engineer-brief') {
+    const target = String(input?.target ?? input?.q ?? input?.symbol ?? '').trim();
+    const stack = tExt.attentionStack(dataDir).getStack(pid);
+    const contradictions = [...new Set((stack.openDebts || []).map((d) => d.contradiction).filter(Boolean))];
+    const out = buildEngineerBrief({
+      repoRoot, dataDir, target, role: input?.role || '',
+      openDebts: stack.openDebts || [], contradictions, maxHops: input?.maxHops,
+    });
     sendJson(res, out.ok ? 200 : 400, out);
     return true;
   }
