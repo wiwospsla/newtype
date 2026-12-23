@@ -55,7 +55,7 @@ export function recordLiveFlowEvent({
   return { ok: obs.ok, observation: obs, rumination: rum };
 }
 
-function resolveEffectiveDrift({ stack, vault, pid, tExt }) {
+export function resolveEffectiveDrift({ stack, vault, pid, tExt }) {
   if (!vault || !stack) return stack?.baselineDrift || null;
   const vaultTaboos = vault.getVault(pid)?.persona?.taboos || [];
   const activeTaboos = [...new Set([

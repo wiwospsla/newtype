@@ -154,6 +154,7 @@
         <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
         <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
         <button id="ai-eng-brief" type="button" class="alt">开工简报(一线)</button>
+        <button id="ai-action-topo" type="button" class="alt">意识→操作拓扑</button>
         <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
         <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
         <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
@@ -2132,6 +2133,29 @@
       cb4.appendChild(mkEl('h4', '④ 施工前最小安全清单'));
       (d.checklist || []).slice(0, 4).forEach(function (step) { cb4.appendChild(mkEl('div', step)); });
       frag.appendChild(cb4);
+    } else if (kind === 'action_topology') {
+      var aa = d.antiAda || {};
+      var sumC = mkEl('div', null, 'ai-eng-card ' + (aa.passed ? 'exp' : 'lesson'));
+      var hS = mkEl('h4', '反Ada集成验收 · ' + (aa.passedCount || 0) + '/' + (aa.totalCount || 4));
+      hS.appendChild(mkEl('span', aa.passed ? '闭环就绪' : '未满·拒假绿', 'ai-pill ' + (aa.passed ? 'exp' : 'lesson')));
+      sumC.appendChild(hS);
+      (aa.checks || []).forEach(function (c) {
+        sumC.appendChild(mkEl('div', (c.ok ? '● ' : '○ ') + c.label + '（' + (c.detail || '') + '）'));
+      });
+      frag.appendChild(sumC);
+      (d.nodes || []).slice(0, 6).forEach(function (n) {
+        var nc = mkEl('div', null, 'ai-eng-card ' + (n.priority === 'P0' ? 'lesson' : 'reframe'));
+        var nh = mkEl('h4', '[' + n.priority + '] ' + (n.category || n.id));
+        nh.appendChild(mkEl('span', n.state || 'OPEN', 'ai-pill'));
+        nc.appendChild(nh);
+        nc.appendChild(mkEl('div', n.title || ''));
+        nc.appendChild(mkEl('div', '动作: ' + (n.endpoint || '')));
+        nc.appendChild(mkEl('div', '验证: ' + (n.verifyCheck || '')));
+        if (n.blockedBy && n.blockedBy.length) {
+          nc.appendChild(mkEl('div', '前置依赖: ' + n.blockedBy.join('、')));
+        }
+        frag.appendChild(nc);
+      });
     } else if (kind === 'pack') {
       var cp = mkEl('div', null, 'ai-eng-card');
       cp.appendChild(mkEl('h4', 'Context-Pack 速览 · ' + (d.projectId || 'demo')));
@@ -2223,6 +2247,19 @@
         $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : ('开工简报失败：' + (d && d.code || 'unknown'));
       }
     }).catch(function () {});
+  });
+  if ($('ai-action-topo')) $('ai-action-topo').addEventListener('click', function () {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    fetch('/api/ego/action-topology?projectId=' + encodeURIComponent(pid))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        lastPackText = JSON.stringify(d, null, 2);
+        if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+        renderAiStructuredView('action_topology', d);
+        if ($('ai-op-toast')) {
+          $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : '拓扑生成失败';
+        }
+      }).catch(function () {});
   });
   function expFilterQs() {
     var pol = ($('ai-exp-polarity') && $('ai-exp-polarity').value) || '';

@@ -13,7 +13,10 @@ import { diagnosePragmaticIntent, getDefectAtlasSummary } from './llm_defect_atl
 import { expandIcebergWavefront } from './iceberg_navigator.mjs';
 import { locateImpactAndRootCause } from './impact_locator.mjs';
 import { buildEngineerBrief } from './engineer_brief.mjs';
-import { recallForProxyDirective, dispatchLearningSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot } from './learning_spine.mjs';
+import { buildWorkspaceActionTopology } from './workspace_action_bridge.mjs';
+import {
+  recallForProxyDirective, dispatchLearningSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot, resolveEffectiveDrift,
+} from './learning_spine.mjs';
 
 export { recordLiveFlowEvent, getLiveFlowSnapshot };
 
@@ -200,6 +203,21 @@ export function dispatchCognitiveSpineRoute({
       ? { ...probe.iceberg, intent: probe.intent }
       : (p === '/api/ego/bubble' ? { ...probe.bubble, intent: probe.intent, iceberg: probe.iceberg } : probe);
     sendJson(res, 200, payload);
+    return true;
+  }
+  if ((method === 'GET' || method === 'POST') && p === '/api/ego/action-topology') {
+    const stack = tExt.attentionStack(dataDir).getStack(pid);
+    const contradictions = [...new Set((stack.openDebts || []).map((d) => d.contradiction).filter(Boolean))];
+    const effectiveDrift = resolveEffectiveDrift({ stack, vault, pid, tExt });
+    const topo = buildWorkspaceActionTopology({
+      dataDir,
+      repoRoot,
+      pid,
+      openDebts: stack.openDebts || [],
+      contradictions,
+      baselineDrift: effectiveDrift,
+    });
+    sendJson(res, 200, topo);
     return true;
   }
   if (dispatchLearningSpineRoute({
