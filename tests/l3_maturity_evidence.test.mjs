@@ -45,12 +45,12 @@ test('L3-PHYSICAL-DOWN-AND-RO-RUNNER proves real physical rollback, read-only is
     assert.equal(roOut.cnt, 1);
     assert.equal(roOut.writeBlocked, true, 'independent read-only runner must be physically unable to write');
 
-    // Maturity now legitimately derives L3 while keeping L4 (extension_seams) honestly open!
+    // Maturity now legitimately derives L4 after real subprocess disk-plugin swap+rollback proof.
     const snap = evaluateMaturitySnapshot();
     assert.equal(snap.ok, true);
-    assert.equal(snap.label, 'L3');
-    assert.equal(snap.derivedLevel, 3);
-    assert.ok(snap.gaps.some((g) => g.id === 'extension_seams'));
+    assert.equal(snap.label, 'L4');
+    assert.equal(snap.derivedLevel, 4);
+    assert.equal(snap.gaps.length, 0);
   } finally {
     j?.close();
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

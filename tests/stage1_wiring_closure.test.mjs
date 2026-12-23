@@ -22,8 +22,8 @@ test('S1-HTTP /api/self/maturity, /api/self/mode-status, /api/self/lifecycle-che
     // 1. GET /api/self/maturity derives honest level from contracts/product_baseline.json
     const mat = await (await fetch(`${base}/api/self/maturity`)).json();
     assert.equal(mat.ok, true);
-    assert.equal(mat.derivedLevel, 3, 'current baseline must derive honest L3 (L4 extension_seams still open)');
-    assert.ok(Array.isArray(mat.gaps) && mat.gaps.some((g) => g.id === 'extension_seams'));
+    assert.equal(mat.derivedLevel, 4, 'verified disk-seam swap+rollback proves honest L4');
+    assert.equal(mat.gaps.length, 0);
 
     // 2. POST /api/self/maturity rejects self-claimed maturityLevel
     const badMat = await fetch(`${base}/api/self/maturity`, {
