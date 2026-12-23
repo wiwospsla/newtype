@@ -1,0 +1,63 @@
+{
+  "schema": "newtype.product_baseline.v1",
+  "profile": "newtype-governance-runtime@1",
+  "updatedBy": "human_approved_baseline",
+  "dimensions": [
+    {
+      "id": "correctness",
+      "name": "运行正确性",
+      "requiredAt": 1,
+      "benchmark": { "product": "SQLite / Temporal", "source": "https://aws-samples.github.io/sample-autonomous-cloud-coding-agents/decisions/adr-008-definition-of-done/", "behavior": "核心业务路径可重复执行、幂等且输出确定" },
+      "requires": []
+    },
+    {
+      "id": "persistence_recovery",
+      "name": "持久化与崩溃恢复",
+      "requiredAt": 2,
+      "benchmark": { "product": "SQLite WAL", "source": "https://logicos.software/resources/blog/the-agent-trap", "behavior": "单事务原子提交，进程强杀重启后账本与栈不分裂不归零" },
+      "requires": ["correctness"]
+    },
+    {
+      "id": "dual_manuals",
+      "name": "AI 与人类双手册单源分离",
+      "requiredAt": 2,
+      "benchmark": { "product": "OpenAPI + Stripe Docs", "source": "https://nix-united.com/blog/ai-generated-code-production-readiness-checklist/", "behavior": "机读契约与人话指南由单一注册表生成，人册零泄漏内部接口与错误码" },
+      "requires": ["correctness"]
+    },
+    {
+      "id": "security_isolation",
+      "name": "权限与密钥安全",
+      "requiredAt": 2,
+      "benchmark": { "product": "OWASP DevSecOps", "source": "https://gravitydevops.com/ai-devsecops-pipeline-secure-ai-generated-code-2026/", "behavior": "密钥与运行数据排除出仓库，路径防穿越，写集越权与自证验收拦截" },
+      "requires": ["correctness"]
+    },
+    {
+      "id": "ux_real_pointer",
+      "name": "真实操作者体验与指针验真",
+      "requiredAt": 2,
+      "benchmark": { "product": "Playwright Accessibility", "source": "https://www.sdg.la/guides/vibe-coded-app-production-readiness-checklist/", "behavior": "无fixed遮挡按钮、隐藏元素真不可见、移动端375px零横向溢出" },
+      "requires": ["dual_manuals"]
+    },
+    {
+      "id": "schema_migration",
+      "name": "数据 Schema 迁移与回滚",
+      "requiredAt": 3,
+      "benchmark": { "product": "Flyway / Prisma Migrate", "source": "https://tdwi.org/articles/2026/06/24/ta-all-pilot-to-production-why-llm-features-stall.aspx", "behavior": "每次库表升级带版本号、可验证向后兼容与失败回滚恢复" },
+      "requires": ["persistence_recovery"]
+    },
+    {
+      "id": "concurrency_isolation",
+      "name": "多进程并发与独立 runner 权限隔离",
+      "requiredAt": 3,
+      "benchmark": { "product": "Temporal / GitHub Actions", "source": "https://logicos.software/resources/blog/the-agent-trap", "behavior": "双进程并发争抢仅 1 赢家，验收 runner 无实现代码写权限" },
+      "requires": ["security_isolation", "persistence_recovery"]
+    },
+    {
+      "id": "extension_seams",
+      "name": "可扩展接缝与第二实现替换",
+      "requiredAt": 4,
+      "benchmark": { "product": "VS Code / OpenTelemetry", "source": "https://stackoverflow.blog/2026/10/19/production-grade-llms-and-agents-a-field-guide/", "behavior": "替换第二实现无需修改核心调度代码，附明确回滚与纠偏路线" },
+      "requires": ["schema_migration", "concurrency_isolation"]
+    }
+  ]
+}

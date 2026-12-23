@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NewType v3 多轨工作台</title>
+<style>
+  :root { --bg: #14161a; --panel: #1d2026; --line: #2d323b; --fg: #e6e8ec; --dim: #8b93a1; --ok: #4cc38a; --bad: #ef6a6a; --acc: #5b9cf5; --ui-font: 14px; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: var(--ui-font)/1.55 "Microsoft YaHei", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header { flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 16px; }
+  #gov-banner { flex: 1 1 100%; min-width: 0; padding: 6px 10px; border: 1px solid #b8962e; border-radius: 4px; background: #3a3216;
+    color: #f2d675; white-space: pre-wrap; word-break: break-all; }
+  #gov-banner.bad { color: var(--bad); border-color: var(--bad); }
+  #status { color: var(--dim); }
+  main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+  .track { display: grid; grid-template-columns: 140px 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  .head { padding: 10px; border-right: 1px solid var(--line); font-weight: bold; }
+  .head small { display: block; color: var(--dim); font-weight: normal; }
+  .lane { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; min-width: 140px; }
+  textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+    font: 12px/1.4 Consolas, monospace; max-width: 100%; }
+  select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
+  button { background: var(--acc); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
+  button.alt { background: #3a4150; }
+  pre { margin: 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; max-height: 180px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #status.ok, .ok { color: var(--ok); }
+  #status.bad, .bad { color: var(--bad); }
+  #role-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  #role-bar button { padding: 4px 10px; font-size: 13px; background: #3a4150; max-width: 100%; }
+  #role-bar button[aria-pressed="true"] { background: var(--acc); color: #fff; outline: 2px solid #f2d675; outline-offset: 1px; }
+  #four-channels-compass { flex: 1 1 100%; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px;
+    background: var(--bg); color: var(--fg); font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  .stack-node { padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); display: flex; flex-wrap: wrap;
+    gap: 8px; align-items: center; }
+  .stack-node .info { flex: 1; min-width: 200px; }
+  .disconnect-banner { padding: 6px 10px; background: #3a1616; border: 1px solid var(--bad); border-radius: 4px; color: var(--bad);
+    margin-bottom: 8px; }
+  #dept-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; min-width: 0; align-items: center; }
+  #dept-bar button { padding: 5px 12px; font-size: 13px; background: #263042; border: 1px solid #3c4a66; }
+  #dept-bar button[aria-pressed="true"] { background: #1e4d3a; border-color: var(--ok); color: #d8ffe9; }
+  #global-project-box { display: inline-flex; align-items: center; gap: 6px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
+  #global-project-box label { font-size: 12px; color: var(--dim); }
+  #global-project { border: 0; padding: 3px 4px; min-width: 100px; width: 120px; background: transparent; color: #f2d675; }
+  .ai-toolbar-box { margin-top: 6px; padding: 8px; border: 1px dashed #4a5a78; border-radius: 6px; background: #11151d; }
+  .state-card { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); margin-top: 6px; }
+  .state-card summary { cursor: pointer; padding: 8px 10px; font-weight: bold; color: #f2d675; list-style: none; }
+  .state-card summary::-webkit-details-marker { display: none; }
+  .state-card summary::before { content: "▸ "; color: var(--acc); }
+  .state-card[open] summary::before { content: "▾ "; }
+  .state-card-body { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .state-group-lbl { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .plain-card { border: 1px solid #3c4a66; border-radius: 6px; padding: 10px 12px; background: #141922; line-height: 1.65; }
+  .plain-card.red { border-color: var(--bad); background: #261517; }
+  .plain-card.yellow { border-color: #b8962e; background: #241f12; }
+  .plain-card.green { border-color: var(--ok); background: #12221b; }
+  .plain-card strong { color: #f2d675; display: block; margin-bottom: 4px; }
+  #btn-lang-mode[aria-pressed="true"] { background: #1e4d3a; border: 1px solid var(--ok); color: #d8ffe9; }
+  body.mode-plain .tech-only { display: none !important; }
+  body.mode-tech .plain-only { display: none !important; }
+  #nt-tracks-toggle[aria-pressed="true"] { background: #2d4263; border: 1px solid var(--acc); color: #dcebff; }
+  body.nt-compact main { display: none !important; }
+  body.nt-compact #gov-banner, body.nt-compact #dept-bar, body.nt-compact #role-bar,
+  body.nt-compact #four-channels-compass, body.nt-compact #ai-toolbar-drawer { display: none !important; }
+  body.nt-view-human #ai-operator-console { display: none !important; }
+  body.nt-view-ai #plain-translator-bar, body.nt-view-ai #spatial-ego-bar { display: none !important; }
+  #nt-lens-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #nt-lens-bar button[aria-pressed="true"] { background: #d9b872; color: #0b0f17; font-weight: bold; }
+  .ai-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .ai-eng-card { border: 1px solid rgba(217,184,114,0.32); border-radius: 8px; padding: 9px 11px; background: rgba(16,22,34,0.88); font-size: 12.5px; line-height: 1.55; }
+  .ai-eng-card.lesson { border-color: rgba(239,106,106,0.52); background: rgba(42,20,24,0.72); }
+  .ai-eng-card.exp { border-color: rgba(76,195,138,0.48); background: rgba(18,36,29,0.72); }
+  .ai-eng-card.reframe { border-color: rgba(91,156,245,0.48); background: rgba(18,28,44,0.78); }
+  .ai-eng-card h4 { margin: 0 0 5px; font-size: 12.5px; color: var(--nt-accent); display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .ai-pill-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .ai-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); }
+  .ai-pill.lesson { border-color: var(--bad); color: #ffb3b3; }
+  .ai-pill.exp { border-color: var(--ok); color: #aef0cc; }
+  .ai-pill.risk-high { border-color: var(--bad); color: #ffb3b3; }
+  .ai-pill.risk-mid { border-color: #d9b872; color: #f2d675; }
+  .ai-pill.risk-low { border-color: var(--ok); color: #aef0cc; }
+  .ai-trace-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .ai-trace-step { padding: 3px 10px; border-radius: 6px; border: 1px solid var(--ok); background: rgba(76,195,138,0.14); color: #c8f7dc; font-size: 12px; font-weight: bold; }
+  .ai-raw-json-wrap summary { cursor: pointer; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  body.nt-skin-parchment .ai-eng-card { background: rgba(255,250,238,0.92); color: #2b2015; border-color: #9b774d; }
+  body.nt-skin-parchment .ai-eng-card h4 { color: #5c3a16; }
+  header { gap: 10px 14px; padding: 14px 18px; max-width: 1120px; margin: 0 auto; border: 0; background: transparent; }
+  body { background: #0d1117; }
+  .ai-toolbar-box { border-radius: 12px; padding: 14px 16px; background: var(--nt-win-bg); border: 2px solid var(--nt-border); outline: 1px solid var(--nt-inner); outline-offset: -6px; box-shadow: 0 14px 36px rgba(0,0,0,0.48); position: relative; }
+  .nt-skin-gilded { --nt-bg: radial-gradient(circle at 20% 0%, #1b2233 0%, #0b0e15 70%); --nt-win-bg: linear-gradient(180deg, rgba(19,25,38,0.92), rgba(11,15,24,0.96)); --nt-border: #d9b872; --nt-inner: rgba(242,214,138,0.28); --nt-fg: #f6f2e9; --nt-accent: #f2d675; }
+  .nt-skin-parchment { --nt-bg: #e7dcc4; --nt-win-bg: linear-gradient(180deg, rgba(244,235,214,0.96), rgba(229,215,186,0.98)); --nt-border: #7a5732; --nt-inner: rgba(122,87,50,0.28); --nt-fg: #2b2015; --nt-accent: #6e451d; }
+  .nt-skin-jade { --nt-bg: radial-gradient(circle at 20% 0%, #143638 0%, #09181a 75%); --nt-win-bg: linear-gradient(180deg, rgba(14,34,36,0.92), rgba(9,22,24,0.96)); --nt-border: #6fc6ba; --nt-inner: rgba(140,230,215,0.26); --nt-fg: #ebf7f5; --nt-accent: #8ee8dc; }
+  body.nt-skin-gilded, body.nt-skin-parchment, body.nt-skin-jade { background: var(--nt-bg); color: var(--nt-fg); }
+  body.nt-skin-parchment .plain-card { background: rgba(255,250,238,0.9); color: #2b2015; border-color: #9b774d; }
+  body.nt-skin-parchment .plain-card strong, body.nt-skin-parchment h1, body.nt-skin-parchment #sup-level,
+  body.nt-skin-parchment #plain-translator-bar strong, body.nt-skin-parchment #nav-thinking { color: #5c3a16 !important; border-color: #8c6a43 !important; }
+  body.nt-skin-parchment .nt-badge-human { color: #5c3a16; border-color: #8c6a43; background: rgba(122,87,50,0.12); }
+  body.nt-skin-parchment #status { color: #216e4e; }
+  body.nt-skin-parchment button.alt { background: rgba(94,63,33,0.14); color: #2b2015; border-color: #8c6a43; }
+  body.nt-skin-parchment input, body.nt-skin-parchment select { background: #fffaf0; color: #2b2015; border-color: #8c6a43; }
+  .nt-rm-corner { position: absolute; width: 8px; height: 8px; border: 1.5px solid var(--nt-border); background: var(--nt-border); transform: rotate(45deg); pointer-events: none; }
+  .nt-rm-corner.tl { top: -4px; left: -4px; } .nt-rm-corner.tr { top: -4px; right: -4px; }
+  .nt-rm-corner.bl { bottom: -4px; left: -4px; } .nt-rm-corner.br { bottom: -4px; right: -4px; }
+  .nt-badge-human { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--nt-border); background: rgba(217,184,114,0.12); color: var(--nt-accent); font-size: 12px; }
+  @media (max-width: 600px) { .track { grid-template-columns: 1fr; } .head { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body class="mode-plain nt-compact nt-skin-gilded nt-view-human">
+<header role="banner">
+  <h1 id="ui-title">NewType v3 多轨工作台</h1>
+  <span id="status">正在检查服务状态…</span>
+  <span id="global-project-box"><label for="global-project" id="gp-lbl">当前项目</label><input id="global-project" value="demo" placeholder="项目编号"></span>
+  <button id="btn-lang-mode" type="button" aria-pressed="true" title="默认大白话模式，点击展开技术代码/JSON原件">大白话模式（点击切技术代码）</button>
+  <span id="font-ctl" role="group" aria-label="字号调整" style="display:inline-flex;gap:4px">
+    <button id="btn-font-sm" type="button" class="alt" aria-label="缩小字号">A-</button>
+    <button id="btn-font-md" type="button" class="alt" aria-label="默认字号">A</button>
+    <button id="btn-font-lg" type="button" class="alt" aria-label="放大字号">A+</button>
+  </span>
+  <select id="ui-lang" aria-label="界面语言 / Language">
+    <option value="zh" selected>中文</option>
+    <option value="en">English</option>
+  </select>
+  <a id="nav-thinking" href="/thinking" style="color:#f0cf6e;font-size:13px;text-decoration:none;border:1px solid #f0cf6e;border-radius:4px;padding:4px 10px">思维与步骤坍缩页 →</a>
+  <button id="btn-export-report" type="button">导出八节中文汇报</button>
+  <select id="nt-skin-select" aria-label="窗口皮肤">
+    <option value="gilded" selected>皮肤：鎏金星夜</option>
+    <option value="parchment">皮肤：羊皮古卷</option>
+    <option value="jade">皮肤：松霜青玉</option>
+  </select>
+  <button id="nt-tracks-toggle" type="button" class="alt" aria-pressed="false">☰ 展开全部工具与轨道</button>
+  <span id="report-toast" role="status" aria-live="polite" style="font-size:13px;color:var(--ok)"></span>
+  <nav id="nt-lens-bar" aria-label="双透镜视角切换（保留潜意识剩余 r）">
+    <span style="font-size:12px;opacity:0.8">透镜视角：</span>
+    <button id="lens-btn-human" type="button" class="alt" aria-pressed="true">人类直观界面</button>
+    <button id="lens-btn-ai" type="button" class="alt" aria-pressed="false">AI 操作控制台</button>
+    <span id="lens-residual-pill" class="nt-badge-human" style="font-size:11.5px">表征剩余 r：读取中…</span>
+  </nav>
+  <section id="ai-operator-console" class="ai-toolbar-box" style="flex:1 1 100%;min-width:0" aria-label="AI 专用操作与观测控制台">
+    <span class="nt-rm-corner tl" aria-hidden="true"></span><span class="nt-rm-corner tr" aria-hidden="true"></span>
+    <span class="nt-rm-corner bl" aria-hidden="true"></span><span class="nt-rm-corner br" aria-hidden="true"></span>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <strong style="color:var(--nt-accent)">◆ AI 操作控制台（单次拿齐全部约束 · 实时门禁 · 表征坍缩与意志六步环）</strong>
+      <span class="row">
+        <button id="ai-load-pack" type="button">拉取 Context-Pack</button>
+        <button id="ai-load-rep" type="button" class="alt">表征/意志六步环</button>
+        <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
+        <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
+        <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
+        <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
+        <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
+      </span>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      <input id="ai-pack-query" placeholder="可选：输入当前任务或报错，用于匹配作用域经验与语用判定" style="flex:1 1 220px">
+      <select id="ai-exp-polarity" aria-label="极性筛选">
+        <option value="">极性: 全部</option>
+        <option value="lesson">教训(防扭)</option>
+        <option value="experience">经验(做好)</option>
+      </select>
+      <select id="ai-exp-role" aria-label="视角筛选">
+        <option value="">视角: 全部</option>
+        <option value="human_engineer">一线工程师</option>
+        <option value="operator">现场操作员</option>
+        <option value="agent">Agent 纪律</option>
+      </select>
+      <button id="ai-exp-filter" type="button" class="alt">筛选经验/教训</button>
+      <button id="ai-exp-export" type="button" class="alt">导出经验包</button>
+      <span id="ai-op-toast" style="font-size:12px;color:var(--ok)"></span>
+    </div>
+    <div id="ai-rep-summary" class="plain-card" style="padding:8px 10px;font-size:12.5px;margin-bottom:6px">点击「表征/意志六步环」或「拉取 Context-Pack」查看：实时静态门禁、潜意识剩余 r、语义坍缩 Z0 告警与 6 步意志环。</div>
+    <div id="ai-structured-view" class="ai-card-grid" aria-live="polite"></div>
+    <details id="ai-raw-json-wrap" class="ai-raw-json-wrap">
+      <summary>展开原始 JSON（AI 复制 / 审计用）</summary>
+      <pre id="ai-pack-out" style="max-height:260px;font-size:12px">等待拉取 /api/ego/context-pack…</pre>
+    </details>
+  </section>
+  <div id="gov-banner" role="status" aria-live="polite"></div>
+  <nav id="dept-bar" aria-label="公司部门映射导航">
+    <button id="dept-all" type="button" aria-pressed="true">全部部门</button>
+    <button id="dept-ops" type="button" aria-pressed="false">作战执行部</button>
+    <button id="dept-steering" type="button" aria-pressed="false">纠偏与思维部</button>
+    <button id="dept-ledger" type="button" aria-pressed="false">账房与记忆部</button>
+    <button id="dept-meta" type="button" aria-pressed="false">参谋与风控部</button>
+    <button id="btn-focus-gcd" type="button" class="alt" aria-pressed="false">极简关注（交集模式）</button>
+    <button id="btn-ai-toolbar" type="button" class="alt">AI 工具栏(JSON)</button>
+  </nav>
+  <details id="ai-toolbar-drawer" class="ai-toolbar-box" style="flex:1 1 100%;min-width:0">
+    <summary style="cursor:pointer;color:#9cc2ff;font-size:13px">展开 AI 侧部门工具栏（同源映射 /api/company-map?view=ai · 已自动屏蔽仅人工与破坏性写接口）</summary>
+    <pre id="ai-toolbar-out" style="margin-top:6px;max-height:220px">点击「AI 工具栏(JSON)」加载</pre>
+  </details>
+  <div id=role-bar role=group aria-label=多角色活模视角><button id=role-easy type=button aria-pressed=false>小白直达</button><button id=role-emperor type=button aria-pressed=true>掌舵总台</button><button id=role-audit type=button aria-pressed=false>审计排障</button><button id=role-explore type=button aria-pressed=false>探索学习</button></div><div id=four-channels-compass role=region aria-label=四口并照与双分录>正在读取四口并照…</div>
+  <section id="supervisor-brief-bar" class="ai-toolbar-box" style="flex:1 1 100%;min-width:0" aria-label="监督的监督官不失真简报">
+    <span class="nt-rm-corner tl" aria-hidden="true"></span><span class="nt-rm-corner tr" aria-hidden="true"></span>
+    <span class="nt-rm-corner bl" aria-hidden="true"></span><span class="nt-rm-corner br" aria-hidden="true"></span>
+    <div class="row" style="justify-content:space-between">
+      <strong id="sup-level" style="color:#f2d675">系统体检：正在检查（用大白话告诉你哪里跑偏了）</strong>
+      <span class="row">
+        <span id="llm-status-pill" class="nt-badge-human">AI 连接：检测中…</span>
+        <button id="llm-probe-btn" type="button" class="alt">测一下 AI 连接</button>
+        <button id="sup-refresh" type="button" class="alt">重新体检</button>
+      </span>
+    </div>
+    <div id="sup-flow-line" style="margin-top:6px;font-size:12px" class="nt-badge-human">联动流：等待简报同步…</div>
+    <div id="sup-plain-out" class="plain-only" style="margin-top:6px;display:grid;gap:6px"></div>
+    <pre id="sup-out" class="tech-only" style="margin-top:6px;max-height:160px">正常时零打扰；仅在过早闭合/意图偏移/待执行纠偏时亮卡并阻断静默交付</pre>
+  </section>
+  <section id="plain-translator-bar" class="ai-toolbar-box" style="flex:1 1 100%;min-width:0" aria-label="AI 实话翻译大闭环">
+    <span class="nt-rm-corner tl" aria-hidden="true"></span><span class="nt-rm-corner tr" aria-hidden="true"></span>
+    <span class="nt-rm-corner bl" aria-hidden="true"></span><span class="nt-rm-corner br" aria-hidden="true"></span>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <strong style="color:#f2d675">◆ 万能大白话翻译器（粘任何看不懂的报错、英文、技术词，直接说人话）</strong>
+      <span class="row">
+        <button id="pt-btn-brief" type="button" class="alt">翻懂当前红灯</button>
+        <button id="pt-btn-backend" type="button" class="alt">后端/仓库是啥</button>
+      </span>
+    </div>
+    <div class="row">
+      <input id="pt-input" placeholder="粘贴看不懂的报错、英文、JSON，或问：后端是啥 / 仓库是啥 / 为什么要接Key / 手机翻译器怎么搞" style="flex:1 1 320px">
+      <button id="pt-btn-run" type="button">翻成大白话</button>
+    </div>
+    <div id="pt-out" class="plain-card green" style="margin-top:6px;font-size:13px">随时粘一段技术词或报错进来，我会按「①发生了什么 ②为什么要接 ③对你意味着什么 ④下一步点哪里」实时说实话。</div>
+  </section>
+  <section id="spatial-ego-bar" class="ai-toolbar-box" style="flex:1 1 100%;min-width:0" aria-label="空间铺点场与自用 Ego 拓扑">
+    <span class="nt-rm-corner tl" aria-hidden="true"></span><span class="nt-rm-corner tr" aria-hidden="true"></span>
+    <span class="nt-rm-corner bl" aria-hidden="true"></span><span class="nt-rm-corner br" aria-hidden="true"></span>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <strong style="color:#f2d675">◆ 空间铺点场 · Ego 自用拓扑（从你的原话生出空间网，并反过来供 AI 自己调用）</strong>
+      <span class="row">
+        <select id="ego-perspective" aria-label="观察视角">
+          <option value="self">视角：本我（Ego 自身）</option>
+          <option value="human">视角：普通人（大白话接口）</option>
+          <option value="critic">视角：严审（反偷换概念/反过早闭合）</option>
+          <option value="world">视角：世界（多主体/制度拓扑）</option>
+        </select>
+        <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px"><input id="ego-self-toggle" type="checkbox" checked> 喂回代理自用</label>
+        <button id="ego-refresh" type="button" class="alt">重铺空间场</button>
+      </span>
+    </div>
+    <div id="ego-state-line" style="font-size:12px;margin-bottom:6px" class="nt-badge-human">基本态：读取中…</div>
+    <div id="ego-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start">
+      <svg id="ego-svg" viewBox="0 0 640 320" style="width:100%;height:auto;border:1px solid var(--nt-inner);border-radius:8px;background:rgba(7,10,16,0.72)" role="img" aria-label="概念空间铺点拓扑图"></svg>
+      <div style="display:grid;gap:6px;font-size:12.5px">
+        <div id="ego-warnings" class="plain-card yellow" style="padding:8px 10px">正在检测概念偷换与悬置未定态…</div>
+        <div id="ego-directive" class="plain-card green" style="padding:8px 10px;word-break:break-word">自我调用指令加载中…</div>
+        <div class="row">
+          <input id="ego-note-input" placeholder="钉入一条锚定认知（如：不准把空间问题压成清单）" style="flex:1 1 180px">
+          <button id="ego-note-btn" type="button" class="alt">钉入空间场</button>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--nt-inner);display:grid;gap:6px">
+      <div class="row" style="justify-content:space-between">
+        <strong style="color:var(--nt-accent);font-size:13px">◆ 万事皆有 Ego 泡 · 语用真意图识别 · 睡眠反刍 · 注意力预算（统一认知脊柱）</strong>
+        <span class="row">
+          <button id="ego-ruminate-btn" type="button" class="alt">反刍待审卡(≤3)</button>
+          <button id="ego-budget-btn" type="button" class="alt">注意力预算</button>
+          <button id="ego-brain-btn" type="button" class="alt">自主工程师心跳</button>
+          <button id="ego-iceberg-btn" type="button" class="alt">冰山四圈发散导航</button>
+          <button id="ego-atlas-btn" type="button" class="alt">看缺陷×理论图谱</button>
+          <button id="ego-repo-btn" type="button" class="alt">扫全仓立体拓扑</button>
+        </span>
+      </div>
+      <div class="row">
+        <input id="ego-bubble-input" placeholder="输入任意一句话/牢骚/需求/规则（如：唉算了你这ui乱七八糟根本看不懂用处是什么）" style="flex:1 1 260px">
+        <button id="ego-bubble-btn" type="button">测泡 + 辨真意图</button>
+      </div>
+      <div id="ego-bubble-out" class="plain-card" style="padding:8px 10px;font-size:12.5px">点「测泡 + 辨真意图」同时输出：① RSA 语用判定（分清牢骚/纠偏/施工）② 概念泡凹陷与拓扑洞 ③ 4 条泛化路径；点「看缺陷×理论图谱」查看 7 类常见 LLM 毛病与根因。</div>
+    </div>
+  </section>
+</header>
+<main role="main">
+  <section class="track">
+    <div class="head">动态投影<small>自由命令生成界面</small></div>
+    <div class="lane">
+      <form aria-label="自由命令" class="row" onsubmit="return false">
+        <input id="cmd-input" placeholder="run_task:项目:目标 或 ingest_repo:目录 或 snapshot:项目" value="run_task:demo:offline_audit">
+        <button id="cmd-submit" type="button">投影并执行</button>
+      </form>
+      <div id="a11y-stage" aria-live="polite"></div>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">能力自知<small>我能做什么、不能做什么</small></div>
+    <div class="lane"><pre id="cap-out">正在读取能力清单…</pre></div>
+  </section>
+  <section class="track">
+    <div class="head">任务轨<small>提交一次可追溯的任务</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="t-project" placeholder="项目编号" value="demo">
+        <input id="t-receipt" placeholder="回执编号（不可重复）">
+        <input id="t-goal" placeholder="目标" value="offline_audit">
+        <button id="t-run">运行任务</button>
+        <button id="t-example" class="alt">填入示例</button>
+      </div>
+      <pre id="t-out">尚未运行</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">世界轨<small>查看项目当前状态</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="w-project" placeholder="项目编号" value="demo">
+        <button id="w-load">查看快照</button>
+      </div>
+      <pre id="w-out">尚未查看</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">仓库接盘轨<small>读取本地目录</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="r-dir" placeholder="本地目录路径">
+        <button id="r-ingest">接盘仓库</button>
+      </div>
+      <pre id="r-out">尚未接盘</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">工具轨<small>全部 MCP 工具</small></div>
+    <div class="lane">
+      <div class="row"><button id="m-load" class="alt">刷新工具清单</button><span id="m-count"></span></div>
+      <pre id="m-out">尚未加载</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">许愿轨<small>配置与用户数据分开保存</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="s-app" placeholder="应用编号" value="my-app">
+        <input id="s-title" placeholder="标题" value="我的应用">
+        <button id="s-create">创建</button>
+        <button id="s-revise" class="alt">修改标题</button>
+        <button id="s-undo" class="alt">撤销上次修改</button>
+      </div>
+      <pre id="s-out">尚未操作</pre>
+    </div>
+  </section>
+  <section class="track" id="stack-track">
+    <div class="head">流程数据栈轨<small>时间地址×结构轨地址</small></div>
+    <div class="lane">
+      <div class="row">
+        <select id="st-scope"><option value="active">活跃</option><option value="all">全部</option><option value="archived">已归档</option></select>
+        <button id="st-load" type="button">刷新流程栈</button>
+        <button id="st-export" type="button" class="alt">导出栈切片 JSON</button>
+      </div>
+      <div id="st-list"></div>
+    </div>
+  </section>
+  <section class="track" id="shishan-track">
+    <div class="head">AI 意图石山诊断轨<small>宣称意图 vs 观测实现</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="sh-obligation" placeholder="义务/宣称意图" value="消除重复写入">
+        <input id="sh-quote" placeholder="用户原话出处" value="同一回执不得写两条">
+      </div>
+      <div class="row">
+        <select id="sh-kind"><option value="mainchain_wired">假集成检查</option><option value="idempotent_write" selected>代理指标刷绿检查</option><option value="read_only_duty">职责暗增检查</option></select>
+        <input id="sh-obs" placeholder="观测 JSON" value='{"gatesPassed":3,"persistedRowsOnDuplicate":2}'>
+        <button id="sh-run" type="button">运行意图-石山诊断</button>
+      </div>
+      <pre id="sh-out">尚未诊断</pre>
+      <div class="row">
+        <input id="scan-root" placeholder="真实仓目录路径" value="D:\project1_rp">
+        <input id="scan-claimed" placeholder="宣称已接入模块(逗号分隔)" value="src/core/festival_kernel.mjs,src/core/emergence_engine.mjs">
+        <input id="scan-ro" placeholder="宣称只读模块(逗号分隔)" value="src/core/festival_kernel.mjs">
+        <button id="scan-run" type="button">扫描真实目录石山</button>
+      </div>
+      <pre id="scan-out">尚未扫描真实目录</pre>
+    </div>
+  </section>
+  <section class="track" id="dual-view-track">
+    <div class="head">双视角与侧面分流<small>AI 过程态 ⊥ User 宏观态</small></div>
+    <div class="lane">
+      <div class="row">
+        <a href="/api/manual/ai" target="_blank" style="color:#5b9cf5">打开《AI 使用手册》(JSON)</a>
+        <a href="/api/guide/human" target="_blank" style="color:#4cc38a">打开《人类宏观映射指南》(MD)</a>
+        <button id="dv-load" type="button" class="alt">刷新双视角对账</button>
+      </div>
+      <div class="row">
+        <input id="dv-intent" placeholder="输入意图编号" value="">
+        <input id="dv-facet-id" placeholder="新侧面 ID (必填)" value="">
+        <input id="dv-writeset" placeholder="写集(逗号分隔)" value="">
+        <input id="dv-deps" placeholder="依赖前置侧面(逗号分隔)" value="">
+        <button id="dv-split-real" type="button">拆分提交侧面</button>
+      </div>
+      <div id="dv-facet-list"></div>
+      <div class="row">
+        <input id="dv-actor" placeholder="操作人/验收人" value="worker_a">
+        <input id="dv-evidence" placeholder="证据引用 (交接/验收必填)" value="">
+        <output id="dv-status"></output>
+      </div>
+      <div class="row">
+        <pre id="dv-ai-out" style="flex:1 1 240px">AI 视角：待读取</pre>
+        <pre id="dv-user-out" style="flex:1 1 240px">User 视角：待读取</pre>
+      </div>
+      <div class="row">
+        <button id="lc-check-btn" type="button" class="alt">刷新成熟度与6态自检</button>
+        <pre id="lc-health-out" style="flex:1 1 260px">成熟度 / 6态 / 契约：待读取</pre>
+      </div>
+    </div>
+  </section>
+  <section class="track" id="brain-display-track">
+    <div class="head">外置大脑显示器<small>态即本身 · 视界h ⊥ 剩余r · 思维链分流规划</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="sp-state-id" placeholder="态ID（如 design_ui）" value="alpha">
+        <button id="sp-switch" type="button">切换/创建此态</button>
+        <button id="sp-inspect" type="button" class="alt">检视此态全部</button>
+      </div>
+      <div class="row">
+        <input id="sp-fact-key" placeholder="事实维度键（如 cost）" value="goal">
+        <input id="sp-fact-val" placeholder="事实值" value="ship">
+        <input id="sp-learned" placeholder="此态学到的经验/教训" value="">
+        <input id="sp-loop-step" placeholder="回路步骤（逗号分隔）" value="">
+        <button id="sp-update" type="button">写入当前态（校验epoch）</button>
+      </div>
+      <div class="row">
+        <input id="sp-axes" placeholder="投影轴（逗号分隔，如 goal,cost）" value="goal,cost">
+        <button id="sp-project" type="button" class="alt">按轴降维（保留剩余r）</button>
+        <button id="sp-plan" type="button">Dijkstra 最优步骤试算</button>
+      </div>
+      <div id="sp-cards" aria-label="态下拉展开卡列表"></div>
+      <pre id="sp-out" style="flex:1 1 300px">外置大脑显示器待读取：先切换或创建态，再检视/按轴投影/规划最优步骤</pre>
+    </div>
+  </section>
+  <section class="track" id="intent-align-track">
+    <div class="head" id="ia-head">外置思维链与意图比对<small id="ia-sub">用户意图 ⇄ AI意图 · 实时态度纠偏</small></div>
+    <div class="lane">
+      <div class="row">
+        <span id="ia-status-bar" class="bad">校准状态：待比对</span>
+        <button id="ia-run-align" type="button">比对用户与 AI 意图</button>
+        <button id="ia-load-feed" type="button" class="alt">刷新思维链与纠偏队列</button>
+      </div>
+      <div class="row" style="align-items:stretch">
+        <textarea id="ia-user-json" rows="4" style="flex:1 1 220px" aria-label="你的意图">{"goals":["keep_old_module","add_bilingual_ui"],"taboos":["blind_rewrite"],"concepts":{"simple":"clear_structure_keep_features"},"stance":"challenge_and_verify"}</textarea>
+        <textarea id="ia-ai-json" rows="4" style="flex:1 1 220px" aria-label="AI 意图">{"goals":["keep_old_module","rewrite_scheduler"],"taboos":[],"concepts":{"simple":"delete_features"},"stance":"agree_and_rush"}</textarea>
+      </div>
+      <pre id="ia-diff-out">尚未比对（五类差异：对齐 / 缺口 / 越界 / 偷换概念 / 态度偏差）</pre>
+      <div class="row">
+        <input id="ia-adjust-text" placeholder="用户意图调整框（实时纠偏指令，如：禁止删除旧模块，先读源码）" style="flex:1 1 280px">
+        <input id="ia-adjust-taboo" placeholder="禁忌词（可选）" value="blind_rewrite">
+        <button id="ia-send-adjust" type="button">发送实时纠偏</button>
+      </div>
+      <pre id="ia-feed-out">尚无思维链或待执行纠偏指令</pre>
+    </div>
+  </section>
+  <section class="track" id="vault-adapters-track">
+    <div class="head" id="va-head">画像记忆与转接口<small id="va-sub">用户画像 · 可迁移经验 · 一键转接</small></div>
+    <div class="lane">
+      <div class="row">
+        <input id="va-name" placeholder="用户称呼/画像名" value="User-Main">
+        <select id="va-style" aria-label="交互风格">
+          <option value="direct_no_fluff" selected>直击重点·零废话</option>
+          <option value="deep_socratic">深挖追问·先辨概念</option>
+          <option value="minimal_exec">极简执行·只看结果</option>
+        </select>
+        <input id="va-taboos" placeholder="禁忌(逗号分隔)" value="blind_rewrite,fake_green">
+        <button id="va-save-persona" type="button">保存用户画像</button>
+      </div>
+      <div class="row">
+        <input id="va-search" placeholder="检索经验/教训关键词">
+        <button id="va-load-vault" type="button" class="alt">检索记忆库</button>
+        <button id="va-export-bundle" type="button" class="alt">导出可迁移包</button>
+        <button id="va-load-presets" type="button">显示客户端转接口预设</button>
+      </div>
+      <pre id="va-out">尚未读取画像记忆库或转接口预设</pre>
+    </div>
+  </section>
+  <section class="track">
+    <div class="head">八节汇报<small>如实列出成果与剩余风险</small></div>
+    <div class="lane"><pre id="report-out">点击页首"导出八节中文汇报"查看或下载当前项目的汇报</pre></div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ERR = {
+    EMPTY_GOAL_FORBIDDEN: '请填写具体目标，目标不能为空', EMPTY_PROJECT_ID: '请填写项目编号，项目编号不能为空',
+    ROOT_GOAL_DRIFT: '目标偏离了该项目最初的根目标，请换一个项目编号或回到原目标', GATE_DENIED: '安全门禁拒绝了这次操作',
+    REPLAYED_RECEIPT: '这个回执编号已经用过，请换一个新的回执编号', INVALID_JSON: '提交的内容格式有误',
+    INVALID_APP_ID: '应用编号只能包含字母、数字、点、下划线和短横线', DRAINING: '服务正在排水，暂时不接收新任务',
+    FACADE_CLOSED: '服务已关闭', INVALID_TASK: '任务信息不完整', NOT_FOUND: '没有找到对应的接口'
+  };
+  var busy = false;
+  var currentStackData = null;
+
+  function renderStage(ir) {
+    var stage = $('a11y-stage');
+    while (stage.firstChild) stage.removeChild(stage.firstChild);
+    (ir.nodes || []).forEach(function (n) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.setAttribute('data-node-id', n.id);
+      var label = document.createElement('span');
+      label.textContent = n.role + ' ' + n.name + ' [' + n.state + '] ' + n.value;
+      row.appendChild(label);
+      (n.actions || []).forEach(function (a) {
+        var b = document.createElement('button');
+        b.className = 'alt';
+        b.type = 'button';
+        b.textContent = a;
+        row.appendChild(b);
+      });
+      stage.appendChild(row);
+    });
+  }
+
+  $('cmd-submit').addEventListener('click', function () {
+    fetch('/api/ui/project', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: $('cmd-input').value, execute: true })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.ok && r.ir) renderStage(r.ir);
+      else $('a11y-stage').textContent = explain(r);
+    }).catch(function () { $('a11y-stage').textContent = '请求失败'; });
+  });
+
+  function show(id, data, ok) {
+    var el = $(id);
+    el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    el.className = ok === false ? 'bad' : '';
+  }
+
+  function explain(r) {
+    var code = r && (r.code || r.error);
+    return '操作未成功：' + (ERR[code] || ('错误码 ' + String(code || '未知')));
+  }
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+
+  function getJson(url) {
+    return fetch(url).then(function (r) { return r.json(); });
+  }
+
+  function setStatus(good) {
+    var s = $('status');
+    s.textContent = good ? '服务正常' : '服务离线或正在排水（不可用）';
+    s.className = good ? 'ok' : 'bad';
+  }
+
+  function checkReady() {
+    return fetch('/api/readyz').then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        setStatus(res.status === 200 && body.ready === true);
+      });
+    }).catch(function () { setStatus(false); });
+  }
+
+  function guard(id, fn) {
+    return function () {
+      checkReady();
+      Promise.resolve().then(fn).catch(function (e) { show(id, '请求失败：' + e.message, false); });
+    };
+  }
+
+  function loadWorld(projectId) {
+    return getJson('/api/world/snapshot?projectId=' + encodeURIComponent(projectId))
+      .then(function (r) { show('w-out', r, r.ok !== false); });
+  }
+
+  function loadCaps() {
+    return getJson('/api/self/capabilities').then(function (r) {
+      var inv = r.inventory || {};
+      var sim = (r.capabilities || []).filter(function (c) { return c.status !== 'VERIFIED'; }).map(function (c) { return c.id; });
+      show('cap-out', '已验证能力：' + inv.verifiedCount + ' 项\n未验证：' + inv.unverifiedCount + ' 项\n' +
+        '仅模拟项：' + (sim.length ? sim.join('、') : '无') + '\n边界说明：只有已验证的能力可以放心使用，未验证的只是清单登记，不保证可用。');
+    }).catch(function () { show('cap-out', '暂时无法读取能力清单', false); });
+  }
+
+  function loadBanner() {
+    var el = $('gov-banner');
+    var pid = (($('w-project') && $('w-project').value) || ($('t-project') && $('t-project').value) || '').trim() || 'demo';
+    return getJson('/api/ui/snapshot?projectId=' + encodeURIComponent(pid)).then(function (r) {
+      if (!r || r.ok !== true) throw new Error('snapshot');
+      var g = r.governance || {};
+      var v = r.vitality || {};
+      var four = (r.ir && r.ir.nodes && r.ir.nodes[0] && r.ir.nodes[0].fourElements) || {};
+      var af = four.allowedAndForbidden || {};
+      var state = g.esbLocked ? '急停锁' : (g.sopFrozen ? '冻结' : (g.yellowListed === true ? '黄榜隔离 / 异常' : '正常'));
+      var vit = v.overall === 'UNKNOWN' || v.overall === undefined ? '能动度：暂无样本' : '能动度：' + v.overall;
+      el.textContent = '制度全景：' + state + ' ｜ ' + vit + '\n当前态：' + (four.currentState || '未知') +
+        '\n允许：' + (af.allowed || []).join('、') + '\n禁止：' + (af.forbidden || []).join('、') +
+        '\n须交证据：' + (four.requiredEvidence || []).join('；') + '\n失职后果：' + (four.liabilityConsequence || '');
+      el.className = g.esbLocked || g.sopFrozen || g.yellowListed === true ? 'bad' : '';
+      renderCompass(r.fourChannels, r.dualEntry, r.growthLedger);
+    }).catch(function () {
+      el.textContent = '制度全景暂时无法读取';
+      el.className = 'bad';
+      var c = $('four-channels-compass');
+      if (c) c.textContent = '四口并照：UNKNOWN\n双分录：UNKNOWN（快照暂时无法读取）';
+    });
+  }
+
+  function honestValue(v) {
+    if (v === undefined || v === null || v === '') return 'UNKNOWN';
+    return String(v);
+  }
+
+  function renderCompass(fc, de, gl) {
+    var c = $('four-channels-compass');
+    if (!c) return;
+    var a = fc && typeof fc === 'object' ? fc : {};
+    var d = de && typeof de === 'object' ? de : null;
+    var fr = a.freedom && typeof a.freedom === 'object' ? a.freedom : {};
+    var canRefuse = fr.canRefuse === true ? '是' : (fr.canRefuse === false ? '否' : 'UNKNOWN');
+    var root = honestValue(a.rootAnchor);
+    var lines = [
+      '四口并照：根锚 ' + root + ' ｜ 善 ' + honestValue(a.goodCount) + ' ｜ 恶 ' + honestValue(a.badCount) +
+        ' ｜ 自由 分支 ' + honestValue(fr.activeBranches) + ' / 可拒绝 ' + canRefuse,
+      d ? ('双分录：世界 ' + honestValue(d.worldTotal) + ' ｜ 自我 ' + honestValue(d.selfTotal) +
+        ' ｜ 悬账 ' + honestValue(d.openSuspense) + ' ｜ 笔数 ' + honestValue(d.postingCount))
+        : '双分录：UNKNOWN'
+    ];
+    if (gl && typeof gl === 'object') {
+      lines.push('成长账簿：净验证能力 ' + honestValue(gl.netVerifiedCapabilities) + ' ｜ 提交回执 ' +
+        honestValue(gl.commitReceipts) + ' ｜ 拒假宣称 ' + honestValue(gl.unverifiedRejectedTotal));
+    }
+    c.textContent = lines.join('\n');
+  }
+
+  var ROLE_IDS = ['role-easy', 'role-emperor', 'role-audit', 'role-explore'];
+  var ROLE_TRACK_MAP = {
+    'role-easy': ['proj-track', 'task-track', 'wish-track', 'brain-display-track', 'intent-align-track', 'vault-adapters-track', 'report-track'],
+    'role-emperor': null,
+    'role-audit': ['stack-track', 'shishan-track', 'dual-view-track', 'brain-display-track', 'intent-align-track', 'vault-adapters-track', 'cap-track', 'world-track', 'report-track'],
+    'role-explore': ['world-track', 'repo-track', 'tool-track', 'dual-view-track', 'brain-display-track', 'intent-align-track', 'vault-adapters-track', 'shishan-track']
+  };
+  var TRACK_IDS = ['proj-track', 'cap-track', 'task-track', 'world-track', 'repo-track', 'tool-track', 'wish-track',
+    'stack-track', 'shishan-track', 'dual-view-track', 'brain-display-track', 'intent-align-track', 'vault-adapters-track', 'report-track'];
+  function applyRoleView(roleId) {
+    var allowed = ROLE_TRACK_MAP[roleId];
+    var sections = document.querySelectorAll('main > section.track');
+    sections.forEach(function (sec, idx) {
+      var sid = sec.id || TRACK_IDS[idx] || '';
+      if (!sec.id && sid) sec.id = sid;
+      sec.hidden = Array.isArray(allowed) ? allowed.indexOf(sid) === -1 : false;
+    });
+    if (roleId === 'role-audit' || roleId === 'role-explore') {
+      if (typeof loadProcessStack === 'function') loadProcessStack();
+      if (typeof loadDualView === 'function') loadDualView();
+    }
+    var st = $('status');
+    var labels = { 'role-easy': '小白直达', 'role-emperor': '掌舵总台', 'role-audit': '审计排障', 'role-explore': '探索学习' };
+    if (st) st.textContent = '视角：' + (labels[roleId] || roleId);
+  }
+  ROLE_IDS.forEach(function (id) {
+    var btn = $(id);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      ROLE_IDS.forEach(function (other) {
+        var b = $(other);
+        if (b) b.setAttribute('aria-pressed', other === id ? 'true' : 'false');
+      });
+      applyRoleView(id);
+    });
+  });
+
+  checkReady();
+  loadCaps();
+  loadBanner();
+
+  $('btn-export-report').addEventListener('click', function () {
+    checkReady();
+    var out = $('report-out');
+    var toast = $('report-toast');
+    var project = ($('global-project') && $('global-project').value.trim()) || ($('w-project').value || '').trim() || 'demo';
+    if (toast) { toast.style.color = '#f2d675'; toast.textContent = '正在导出「' + project + '」汇报…'; }
+    fetch('/api/ui/report?projectId=' + encodeURIComponent(project)).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function (text) {
+      out.className = '';
+      out.textContent = text;
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'newtype-report-' + project + '.txt';
+      a.textContent = '下载汇报 TXT';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      if (toast) { toast.style.color = '#4cc38a'; toast.textContent = '已导出：newtype-report-' + project + '.txt'; }
+    }).catch(function (e) {
+      out.className = 'bad';
+      out.textContent = '导出失败：' + e.message;
+      if (toast) { toast.style.color = '#ef6a6a'; toast.textContent = '导出失败：' + e.message; }
+    });
+  });
+
+  $('t-example').addEventListener('click', guard('t-out', function () {
+    $('t-project').value = 'demo-guide';
+    $('t-receipt').value = 'guide-' + Date.now();
+    $('t-goal').value = '梳理项目现状并给出下一步建议';
+    show('t-out', '已填入示例，点击"运行任务"即可');
+  }));
+
+  $('t-run').addEventListener('click', guard('t-out', function () {
+    if (busy) return null;
+    var project = $('t-project').value.trim();
+    if (!project) { show('t-out', ERR.EMPTY_PROJECT_ID, false); return null; }
+    if (!$('t-goal').value.trim()) { show('t-out', ERR.EMPTY_GOAL_FORBIDDEN, false); return null; }
+    var btn = $('t-run');
+    var receipt = $('t-receipt').value || 'rcpt-' + Date.now();
+    busy = true;
+    btn.disabled = true;
+    return post('/api/task/run', {
+      projectId: project, subjectId: 'ui', receiptId: receipt, branchId: 'b-' + receipt,
+      goal: $('t-goal').value, action: { capability: 'read', target: 'ui', reversibility: 'R0' }, lensPatch: { summary: receipt }
+    }).then(function (r) {
+      if (!r.ok) { show('t-out', explain(r), false); return null; }
+      show('t-out', r, true);
+      $('w-project').value = project;
+      return loadWorld(project);
+    }).finally(function () { busy = false; btn.disabled = false; });
+  }));
+
+  $('w-load').addEventListener('click', guard('w-out', function () {
+    return loadWorld($('w-project').value);
+  }));
+
+  $('r-ingest').addEventListener('click', guard('r-out', function () {
+    return post('/api/repo/ingest', { rootDir: $('r-dir').value.trim() }).then(function (r) {
+      if (!r.ok) { show('r-out', explain(r), false); return; }
+      var missing = r.missingImports || [];
+      show('r-out', '文件数：' + (r.files || []).length + '\n完整性：' + JSON.stringify(r.completeness) +
+        '\n缺失依赖：' + (missing.length ? JSON.stringify(missing) : '无'));
+    });
+  }));
+
+  $('m-load').addEventListener('click', guard('m-out', function () {
+    return getJson('/api/mcp/tools').then(function (r) {
+      $('m-count').textContent = '共 ' + r.tools.length + ' 个工具';
+      show('m-out', r.tools.map(function (t) { return t.name + '：' + t.description; }).join('\n'));
+      checkReady();
+    }).catch(function (e) {
+      $('m-count').textContent = '';
+      checkReady();
+      throw e;
+    });
+  }));
+
+  $('s-create').addEventListener('click', guard('s-out', function () {
+    return post('/api/wish/create', { appId: $('s-app').value, template: 'ledger', title: $('s-title').value })
+      .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+  }));
+  $('s-revise').addEventListener('click', guard('s-out', function () {
+    return post('/api/wish/revise', { appId: $('s-app').value, patch: { title: $('s-title').value } })
+      .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+  }));
+  $('s-undo').addEventListener('click', guard('s-out', function () {
+    var appId = $('s-app').value;
+    return getJson('/api/wish/snapshots?appId=' + encodeURIComponent(appId)).then(function (s) {
+      if (!s.ok || !s.latestSnapshotId) { show('s-out', '暂无可撤销的修改记录', false); return null; }
+      return post('/api/wish/undo', { appId: appId, snapshotId: s.latestSnapshotId })
+        .then(function (r) { show('s-out', r.ok ? r : explain(r), r.ok); });
+    });
+  }));
+
+  function loadProcessStack() {
+    var project = ($('t-project').value || '').trim() || 'demo';
+    var scope = $('st-scope').value;
+    return getJson('/api/self/process-stack?projectId=' + encodeURIComponent(project) + '&scope=' + encodeURIComponent(scope))
+      .then(function (r) {
+        if (!r || !r.ok) throw new Error('failed');
+        currentStackData = r;
+        renderProcessStack(r);
+      }).catch(function () {
+        var list = $('st-list');
+        while (list.firstChild) list.removeChild(list.firstChild);
+        var msg = document.createElement('div');
+        msg.textContent = '无法加载流程栈数据';
+        msg.className = 'bad';
+        list.appendChild(msg);
+      });
+  }
+
+  function renderProcessStack(data) {
+    var list = $('st-list');
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var st = data.stack || {};
+    var stack = Array.isArray(st) ? st : (st.nodes || []);
+    var disconnects = data.disconnects || st.disconnects || [];
+    if (disconnects.length > 0) {
+      var banner = document.createElement('div');
+      banner.className = 'disconnect-banner';
+      banner.textContent = 'DATA_DISCONNECT 警告 Z0：发现 ' + disconnects.length + ' 处数据断连';
+      list.appendChild(banner);
+    }
+    if (stack.length === 0) {
+      var empty = document.createElement('div');
+      empty.textContent = '当前范围无流程栈节点';
+      list.appendChild(empty);
+      return;
+    }
+    stack.forEach(function (node) {
+      var nodeEl = document.createElement('div');
+      nodeEl.className = 'stack-node';
+      var info = document.createElement('div');
+      info.className = 'info';
+      var track = node.track || 'UNKNOWN';
+      var step = node.stepId || 'UNKNOWN';
+      var status = node.status || 'UNKNOWN';
+      var shType = node.shishanType || 'NONE';
+      var inRefs = (node.inputRefs || []).join(', ') || '无';
+      var outRefs = (node.outputRefs || []).join(', ') || '无';
+      info.textContent = '[' + track + '] ' + step + ' | ' + status + ' | ' + shType + '\n输入: ' + inRefs + ' → 输出: ' + outRefs;
+      nodeEl.appendChild(info);
+      if (node.status !== 'archived') {
+        var archBtn = document.createElement('button');
+        archBtn.className = 'alt';
+        archBtn.type = 'button';
+        archBtn.textContent = '归档';
+        archBtn.addEventListener('click', function () {
+          var project = ($('t-project').value || '').trim() || 'demo';
+          post('/api/self/process-stack/archive', { projectId: project, stepId: step }).then(function (r) {
+            if (r && r.ok) return loadProcessStack();
+            else alert('归档失败: ' + explain(r));
+          }).catch(function () { alert('归档请求失败'); });
+        });
+        nodeEl.appendChild(archBtn);
+      }
+      list.appendChild(nodeEl);
+    });
+  }
+
+  $('st-load').addEventListener('click', function () {
+    checkReady();
+    loadProcessStack();
+  });
+
+  $('st-export').addEventListener('click', function () {
+    checkReady();
+    if (!currentStackData) {
+      alert('请先刷新流程栈数据');
+      return;
+    }
+    var json = JSON.stringify(currentStackData, null, 2);
+    var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'process-stack-' + Date.now() + '.json';
+    a.textContent = '下载';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $('sh-run').addEventListener('click', function () {
+    checkReady();
+    var out = $('sh-out');
+    var obsRaw = $('sh-obs').value.trim();
+    var observed;
+    try {
+      observed = JSON.parse(obsRaw);
+    } catch (e) {
+      out.textContent = '观测 JSON 解析失败：格式有误，请检查双引号和逗号';
+      out.className = 'bad';
+      return;
+    }
+    var project = ($('t-project').value || '').trim() || 'demo';
+    var payload = {
+      projectId: project, obligation: $('sh-obligation').value.trim(), sourceQuote: $('sh-quote').value.trim(),
+      expected: { kind: $('sh-kind').value }, observed: observed
+    };
+    post('/api/self/diagnose-intent', payload).then(function (r) {
+      if (!r || !r.ok) {
+        out.textContent = explain(r);
+        out.className = 'bad';
+        return;
+      }
+      var diag = r.diagnosis || r;
+      var verdict = diag.verdict || 'UNKNOWN';
+      var shType = diag.shishanType || 'NONE';
+      var counter = diag.counterexample || '无';
+      var repair = diag.repairPlan || '无';
+      var regTest = diag.regressionTest || '无';
+      out.textContent = '裁决：' + verdict + '\n石山类型：' + shType + '\n反例：' + counter + '\n修复方案：' + repair + '\n回归测试：' + regTest;
+      out.className = '';
+      return loadProcessStack();
+    }).catch(function () {
+      out.textContent = '诊断请求失败';
+      out.className = 'bad';
+    });
+  });
+
+  $('scan-run').addEventListener('click', function () {
+    checkReady();
+    var out = $('scan-out');
+    var rootDir = ($('scan-root').value || '').trim();
+    var splitList = function (v) {
+      return (v || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    };
+    var payload = {
+      rootDir: rootDir,
+      claimedIntegrated: splitList($('scan-claimed').value),
+      readOnlyPaths: splitList($('scan-ro').value)
+    };
+    post('/api/repo/shishan-scan', payload).then(function (r) {
+      if (!r || !r.ok) {
+        out.textContent = explain(r);
+        out.className = 'bad';
+        return;
+      }
+      var s = r.summary || {};
+      var lines = [
+        '完整度：' + r.completeness + ' ｜ 代码文件：' + s.codeFileCount + ' ｜ 入口可达：' + s.reachableCount,
+        '死链孤岛：' + s.deadIslandCount + ' ｜ 发现问题：' + s.findingCount
+      ];
+      (r.findings || []).slice(0, 12).forEach(function (f) {
+        lines.push('[' + f.shishanType + '] ' + f.file + ' — ' + f.evidence);
+      });
+      if ((r.findings || []).length > 12) lines.push('...另有 ' + (r.findings.length - 12) + ' 条');
+      out.textContent = lines.join('\n');
+      out.className = (r.findings || []).length > 0 ? 'bad' : 'ok';
+    }).catch(function () {
+      out.textContent = '真实目录扫描请求失败';
+      out.className = 'bad';
+    });
+  });
+
+  function dvAct(path, body) {
+    var st = $('dv-status');
+    return post(path, body).then(function (r) {
+      if (!r || !r.ok) {
+        st.textContent = '已拒绝：' + ((r && r.code) || 'ERROR');
+        st.className = 'bad';
+      } else {
+        st.textContent = '已更新：' + ((r.task && r.task.facetId) || '') + ' → ' + ((r.task && r.task.state) || 'OK');
+        st.className = 'ok';
+      }
+      return loadDualView();
+    }).catch(function () { st.textContent = '请求失败'; st.className = 'bad'; });
+  }
+  function renderFacetRows(facets, project) {
+    var box = $('dv-facet-list');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    (facets || []).forEach(function (f) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var lbl = document.createElement('span');
+      lbl.textContent = '[' + f.state + '] ' + f.facetId + ' 依赖:' + ((f.dependsOn || []).join(',') || '无') +
+        ' 令牌:' + f.fencingToken + ' 负责人:' + (f.owner || '无');
+      row.appendChild(lbl);
+      var mk = function (text, fn) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'alt'; b.textContent = text;
+        b.addEventListener('click', fn); row.appendChild(b);
+      };
+      var allowed = f.allowedTransitions || [];
+      if (allowed.indexOf('claim') !== -1) mk('认领', function () {
+        dvAct('/api/self/facets/claim', { projectId: project, facetId: f.facetId, owner: $('dv-actor').value.trim() || 'worker', now: Date.now() });
+      });
+      if (allowed.indexOf('handoff') !== -1) mk('交接', function () {
+        dvAct('/api/self/facets/handoff', {
+          projectId: project, facetId: f.facetId, fromOwner: f.owner, toOwner: $('dv-actor').value.trim() || 'qa',
+          fencingToken: f.fencingToken, evidenceRef: $('dv-evidence').value.trim(), summary: 'handoff'
+        });
+      });
+      if (allowed.indexOf('accept') !== -1) mk('确认接收', function () {
+        dvAct('/api/self/facets/accept', { projectId: project, facetId: f.facetId, actor: $('dv-actor').value.trim() || 'qa' });
+      });
+      if (allowed.indexOf('verify') !== -1) mk('独立验收', function () {
+        dvAct('/api/self/facets/verify', {
+          projectId: project, facetId: f.facetId, verifier: $('dv-actor').value.trim() || 'qa', evidenceRef: $('dv-evidence').value.trim()
+        });
+      });
+      if (allowed.indexOf('cancel') !== -1) mk('人工取消', function () {
+        dvAct('/api/self/facets/decide', {
+          projectId: project, decisionId: 'dec-' + Date.now() + '-' + f.facetId,
+          facetId: f.facetId, choice: 'cancel', reason: 'ui_cancel', actor: 'human'
+        });
+      });
+      box.appendChild(row);
+    });
+  }
+  function loadDualView() {
+    var project = ($('t-project').value || '').trim() || 'demo';
+    return getJson('/api/self/dual-view?projectId=' + encodeURIComponent(project)).then(function (r) {
+      if (!r || !r.ok) return;
+      var okTag = r.alignment && r.alignment.ok ? '已对账 OK' : '分叉告警!';
+      $('dv-ai-out').textContent = 'AI 过程态 (' + okTag + ' · sha=' + String(r.ai.stackSHA256 || '').slice(0, 8) + ')\n' +
+        JSON.stringify(r.ai.view, null, 2);
+      $('dv-user-out').textContent = 'User 宏观态 (' + okTag + ' · sha=' + String(r.user.stackSHA256 || '').slice(0, 8) + ')\n' +
+        JSON.stringify(r.user.view, null, 2);
+      renderFacetRows(r.ai.view && r.ai.view.facets, project);
+    }).catch(function () { $('dv-ai-out').textContent = '双视角读取失败'; });
+  }
+  $('dv-load').addEventListener('click', function () { checkReady(); loadDualView(); });
+  $('dv-split-real').addEventListener('click', function () {
+    checkReady();
+    var project = ($('t-project').value || '').trim() || 'demo';
+    var fid = ($('dv-facet-id').value || '').trim();
+    if (!fid) { $('dv-status').textContent = '请填写新侧面 ID'; $('dv-status').className = 'bad'; return; }
+    var splitList = function (v) { return (v || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean); };
+    dvAct('/api/self/facets/split', {
+      projectId: project, intentId: ($('dv-intent').value || '').trim() || 'intent_' + Date.now(),
+      facets: [{ facetId: fid, writeSet: splitList($('dv-writeset').value), dependsOn: splitList($('dv-deps').value) }]
+    });
+  });
+  function loadLifecycleHealth() {
+    var out = $('lc-health-out');
+    if (!out) return Promise.resolve();
+    return Promise.all([
+      getJson('/api/self/maturity'),
+      getJson('/api/self/mode-status'),
+      getJson('/api/self/lifecycle-check')
+    ]).then(function (rs) {
+      var m = rs[0] || {}, ms = rs[1] || {}, lc = rs[2] || {};
+      var gaps = (m.gaps || []).map(function (g) { return g.id + '(' + g.code + ')'; }).join('、') || '无';
+      out.textContent = '成熟度：' + (m.label || 'UNKNOWN') + ' ｜ 缺口(' + (m.gapCount ?? '?') + ')：' + gaps +
+        '\n6 态：' + ((ms.modes || []).join(' → ')) +
+        '\n契约 v' + ((lc.contract && lc.contract.version) || '?') + '：' + (lc.contract && lc.contract.ok ? 'PASS' : 'FAIL') +
+        ' ｜ 教训守卫：' + (lc.lessonGuards && lc.lessonGuards.ok ? 'PASS' : 'FAIL');
+      out.className = (lc.ok ? 'ok' : 'bad');
+    }).catch(function () { out.textContent = '自检读取失败'; out.className = 'bad'; });
+  }
+  var lcBtn = $('lc-check-btn');
+  if (lcBtn) lcBtn.addEventListener('click', function () { checkReady(); loadLifecycleHealth(); });
+  loadLifecycleHealth();
+
+  var currentStateHandle = null;
+  function spProject() { return ($('t-project').value || '').trim() || 'demo'; }
+  function spShow(obj, ok) {
+    var el = $('sp-out');
+    el.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    el.className = ok === false ? 'bad' : 'ok';
+  }
+  function renderStateCards(stateIds, activeId) {
+    var box = $('sp-cards');
+    if (!box) return;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    (stateIds || []).forEach(function (sid) {
+      var det = document.createElement('details');
+      det.className = 'state-card';
+      det.setAttribute('data-state-id', sid);
+      var sum = document.createElement('summary');
+      sum.textContent = '态：' + sid + (sid === activeId ? '（当前活跃）' : '（挂起·独立闭合）');
+      det.appendChild(sum);
+      var body = document.createElement('div');
+      body.className = 'state-card-body';
+      body.textContent = '展开以检视此态的事实维度 / 经验教训 / 执行回路步骤…';
+      det.appendChild(body);
+      det.addEventListener('toggle', function () {
+        if (!det.open) return;
+        getJson('/api/self/state-space/inspect?projectId=' + encodeURIComponent(spProject()) +
+          '&stateId=' + encodeURIComponent(sid)).then(function (r) {
+          if (!r || !r.ok) { body.textContent = '读取失败'; return; }
+          while (body.firstChild) body.removeChild(body.firstChild);
+          var addGroup = function (title, items) {
+            var lbl = document.createElement('div');
+            lbl.className = 'state-group-lbl';
+            lbl.textContent = title;
+            body.appendChild(lbl);
+            var pre = document.createElement('pre');
+            pre.textContent = items;
+            body.appendChild(pre);
+          };
+          addGroup('① 事实与边界 (rev ' + r.rev + ')', JSON.stringify(r.facts || {}, null, 2));
+          addGroup('② 链接的经验与教训 (' + (r.learned || []).length + ')',
+            (r.learned || []).map(function (x) { return '• ' + (x.rule || JSON.stringify(x)); }).join('\n') || '暂无');
+          addGroup('③ 执行回路与步骤 (' + (r.loops || []).length + ')',
+            (r.loops || []).map(function (x) { return '→ ' + ((x.steps || []).join(' → ')) + ' [' + (x.outcome || 'recorded') + ']'; }).join('\n') || '暂无');
+        }).catch(function () { body.textContent = '读取态详情失败'; });
+      });
+      if (sid === activeId) det.open = true;
+      box.appendChild(det);
+    });
+  }
+  function refreshStateCards(activeOverride) {
+    return getJson('/api/self/state-space/inspect?projectId=' + encodeURIComponent(spProject())).then(function (r) {
+      if (r && r.ok) renderStateCards(r.stateIds || [], activeOverride || r.activeId || '');
+    }).catch(function () { renderStateCards([], ''); });
+  }
+  $('sp-switch').addEventListener('click', function () {
+    checkReady();
+    var sid = ($('sp-state-id').value || '').trim();
+    if (!sid) { spShow('请填写态 ID', false); return; }
+    post('/api/self/state-space/switch', { projectId: spProject(), stateId: sid }).then(function (r) {
+      if (r && r.ok) currentStateHandle = { stateId: r.stateId, epoch: r.epoch };
+      spShow(r, Boolean(r && r.ok));
+      if (r && r.ok) renderStateCards(r.stateIds || [sid], r.stateId);
+    }).catch(function () { spShow('切换态失败', false); });
+  });
+  $('sp-inspect').addEventListener('click', function () {
+    checkReady();
+    var sid = ($('sp-state-id').value || '').trim();
+    var url = '/api/self/state-space/inspect?projectId=' + encodeURIComponent(spProject()) +
+      (sid ? '&stateId=' + encodeURIComponent(sid) : '');
+    getJson(url).then(function (r) {
+      spShow(r, Boolean(r && r.ok));
+      refreshStateCards(sid);
+    }).catch(function () { spShow('未找到此态（先点击切换/创建此态）', false); });
+  });
+  $('sp-update').addEventListener('click', function () {
+    checkReady();
+    if (!currentStateHandle) { spShow('请先切换/创建态以获得有效 epoch 句柄', false); return; }
+    var k = ($('sp-fact-key').value || '').trim();
+    var v = ($('sp-fact-val').value || '').trim();
+    var l = ($('sp-learned').value || '').trim();
+    var ls = ($('sp-loop-step') && $('sp-loop-step').value || '').trim();
+    var patch = {};
+    if (k) patch[k] = isNaN(Number(v)) || v === '' ? v : Number(v);
+    var body = { projectId: spProject(), handle: currentStateHandle, factPatch: k ? patch : null };
+    if (l) body.learnedEntry = { rule: l, at: Date.now() };
+    if (ls) body.loopEntry = { steps: ls.split(/[,，→]+/).map(function (s) { return s.trim(); }).filter(Boolean), outcome: 'ok' };
+    post('/api/self/state-space/update', body).then(function (r) {
+      spShow(r, Boolean(r && r.ok));
+      if (r && r.ok) refreshStateCards(currentStateHandle.stateId);
+    }).catch(function () { spShow('写入态失败', false); });
+  });
+  refreshStateCards();
+  $('sp-project').addEventListener('click', function () {
+    checkReady();
+    var sid = ($('sp-state-id').value || '').trim();
+    var axes = ($('sp-axes').value || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    post('/api/self/state-space/project', { projectId: spProject(), stateId: sid, axes: axes }).then(function (r) {
+      spShow(r, Boolean(r && r.ok));
+    }).catch(function () { spShow('按轴降维失败', false); });
+  });
+  $('sp-plan').addEventListener('click', function () {
+    checkReady();
+    post('/api/self/state-space/plan', {
+      start: 'S', goal: 'G', budget: 10,
+      actions: [
+        { id: 'bypass_taboo', from: 'S', to: 'G', cost: 1, taboo: true },
+        { id: 'read_evidence', from: 'S', to: 'M', cost: 2 },
+        { id: 'verify_fix', from: 'M', to: 'G', cost: 2 },
+        { id: 'blind_rewrite', from: 'S', to: 'G', cost: 9 }
+      ]
+    }).then(function (r) { spShow(r, Boolean(r && r.ok)); })
+      .catch(function () { spShow('规划试算失败', false); });
+  });
+
+  var I18N = {
+    zh: {
+      title: 'NewType v3 多轨工作台', exportBtn: '导出八节中文汇报',
+      iaHead: '外置思维链与意图比对', iaSub: '用户意图 ⇄ AI意图 · 实时态度纠偏',
+      vaHead: '画像记忆与转接口', vaSub: '用户画像 · 可迁移经验 · 一键转接',
+      runAlign: '比对用户与 AI 意图', loadFeed: '刷新思维链与纠偏队列', sendAdj: '发送实时纠偏',
+      aligned: '对齐', gap: '漏做缺口', overreach: '越界篡改', swap: '偷换概念', stance: '态度偏差',
+      statusWait: '校准状态：待比对', statusPrefix: '校准状态：',
+      mustResolve: '需人工逐项处置', okAligned: '已对齐',
+      roleEasy: '小白直达', roleEmp: '掌舵总台', roleAudit: '审计排障', roleExplore: '探索学习',
+      gpLbl: '当前项目', navThink: '思维与步骤坍缩页 →', aiToolBtn: 'AI 工具栏(JSON)',
+      deptAll: '全部部门', deptOps: '作战执行部', deptSteer: '纠偏与思维部', deptLedger: '账房与记忆部', deptMeta: '参谋与风控部',
+      focusGcd: '极简关注（交集模式）', supRefresh: '刷新监督官简报', llmProbeBtn: '检测 LLM 接入',
+      supBriefPrefix: '监督官简报：', supBlocked: ' ｜ 已阻断静默交付', supPass: ' ｜ 可放行',
+      supCards: ' ｜ 卡片 ', supMat: ' ｜ 成熟度 ', supCalm: 'GREEN：无需打扰人类（无基线漂移、无过早闭合、无意图偏移、无挂起纠偏）',
+      llmOriginLbl: 'LLM 上游：', llmUnset: 'LLM 上游：未配置占位', llmAnchorOk: ' ｜ U型锚定已就绪',
+      tracks: {
+        'proj-track': ['动态投影', '自由命令生成界面'],
+        'cap-track': ['能力自知', '我能做什么、不能做什么'],
+        'task-track': ['任务轨', '提交一次可追溯的任务'],
+        'world-track': ['世界轨', '查看项目当前状态'],
+        'repo-track': ['仓库接盘轨', '读取本地目录'],
+        'tool-track': ['工具轨', '全部 MCP 工具'],
+        'wish-track': ['许愿轨', '配置与用户数据分开保存'],
+        'stack-track': ['流程数据栈轨', '时间地址×结构轨地址'],
+        'shishan-track': ['AI 意图石山诊断轨', '宣称意图 vs 观测实现'],
+        'dual-view-track': ['双视角与侧面分流', 'AI 过程态 ⊥ User 宏观态'],
+        'brain-display-track': ['外置大脑显示器', '态即本身 · 视界h ⊥ 剩余r · 思维链分流规划'],
+        'intent-align-track': ['外置思维链与意图比对', '用户意图 ⇄ AI意图 · 实时态度纠偏'],
+        'vault-adapters-track': ['画像记忆与转接口', '用户画像 · 可迁移经验 · 一键转接'],
+        'report-track': ['八节汇报', '如实列出成果与剩余风险']
+      }
+    },
+    en: {
+      title: 'NewType v3 Multi-Track Desk', exportBtn: 'Export 8-Section Report',
+      iaHead: 'External CoT & Intent Alignment', iaSub: 'User Intent ⇄ AI Intent · Live Steering',
+      vaHead: 'Persona Vault & Adapters', vaSub: 'User Persona · Portable Memory · Quick Adapters',
+      runAlign: 'Compare User vs AI Intent', loadFeed: 'Refresh CoT & Steering Queue', sendAdj: 'Send Live Correction',
+      aligned: 'Aligned', gap: 'Gap', overreach: 'Overreach', swap: 'Concept-swap', stance: 'Stance',
+      statusWait: 'Alignment: Pending', statusPrefix: 'Alignment: ',
+      mustResolve: 'User disposition required', okAligned: 'Aligned',
+      roleEasy: 'Quick Start', roleEmp: 'Director Desk', roleAudit: 'Audit & Debug', roleExplore: 'Explore & Learn',
+      gpLbl: 'Project', navThink: 'Thinking & Collapse →', aiToolBtn: 'AI Toolbar (JSON)',
+      deptAll: 'All Depts', deptOps: 'Operations', deptSteer: 'Steering & Thinking', deptLedger: 'Ledger & Memory', deptMeta: 'Governance & Meta',
+      focusGcd: 'GCD Focus Mode', supRefresh: 'Refresh Brief', llmProbeBtn: 'Probe LLM',
+      supBriefPrefix: 'Supervisor Brief: ', supBlocked: ' | Auto-blocked', supPass: ' | Clear',
+      supCards: ' | Cards ', supMat: ' | Maturity ', supCalm: 'GREEN: zero interruption needed (no drift, closure block, intent gap, or pending steer)',
+      llmOriginLbl: 'LLM Upstream: ', llmUnset: 'LLM Upstream: placeholder unset', llmAnchorOk: ' | U-anchor ready',
+      tracks: {
+        'proj-track': ['Live Projection', 'Command-driven UI'],
+        'cap-track': ['Self Capability', 'Verified vs unverified'],
+        'task-track': ['Task Track', 'Traceable task run'],
+        'world-track': ['World Track', 'Project state snapshot'],
+        'repo-track': ['Repo Ingest', 'Read local directory'],
+        'tool-track': ['MCP Tools', 'All registered tools'],
+        'wish-track': ['Wish Track', 'Separated config vs data'],
+        'stack-track': ['Process Stack', 'Time addr × track addr'],
+        'shishan-track': ['Intent Shishan', 'Claimed vs observed'],
+        'dual-view-track': ['Dual View & Facets', 'AI process ⊥ User macro'],
+        'brain-display-track': ['External Brain Display', 'Self-closed State · h ⊥ r · Plan'],
+        'intent-align-track': ['External CoT & Alignment', 'User ⇄ AI Intent · Live Steering'],
+        'vault-adapters-track': ['Persona Vault & Adapters', 'Persona · Portable Memory · Presets'],
+        'report-track': ['8-Section Report', 'Honest summary & risks']
+      }
+    }
+  };
+  var lang = 'zh';
+  function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k; }
+  function applyLang(next) {
+    lang = next === 'en' ? 'en' : 'zh';
+    if ($('ui-title')) $('ui-title').textContent = t('title');
+    if ($('btn-export-report')) $('btn-export-report').textContent = t('exportBtn');
+    if ($('gp-lbl')) $('gp-lbl').textContent = t('gpLbl');
+    if ($('nav-thinking')) $('nav-thinking').textContent = t('navThink');
+    if ($('btn-ai-toolbar')) $('btn-ai-toolbar').textContent = t('aiToolBtn');
+    if ($('dept-all')) $('dept-all').textContent = t('deptAll');
+    if ($('dept-ops')) $('dept-ops').textContent = t('deptOps');
+    if ($('dept-steering')) $('dept-steering').textContent = t('deptSteer');
+    if ($('dept-ledger')) $('dept-ledger').textContent = t('deptLedger');
+    if ($('dept-meta')) $('dept-meta').textContent = t('deptMeta');
+    if ($('role-easy')) $('role-easy').textContent = t('roleEasy');
+    if ($('role-emperor')) $('role-emperor').textContent = t('roleEmp');
+    if ($('role-audit')) $('role-audit').textContent = t('roleAudit');
+    if ($('role-explore')) $('role-explore').textContent = t('roleExplore');
+    if ($('btn-focus-gcd')) $('btn-focus-gcd').textContent = t('focusGcd');
+    if ($('sup-refresh')) $('sup-refresh').textContent = t('supRefresh');
+    if ($('llm-probe-btn')) $('llm-probe-btn').textContent = t('llmProbeBtn');
+    if ($('ia-run-align')) $('ia-run-align').textContent = t('runAlign');
+    if ($('ia-load-feed')) $('ia-load-feed').textContent = t('loadFeed');
+    if ($('ia-send-adjust')) $('ia-send-adjust').textContent = t('sendAdj');
+    if (typeof loadSupervisorBrief === 'function') loadSupervisorBrief();
+    if (typeof loadLlmStatus === 'function') loadLlmStatus(false);
+    var trMap = (I18N[lang] && I18N[lang].tracks) || {};
+    document.querySelectorAll('main > section.track').forEach(function (sec, idx) {
+      var sid = sec.id || TRACK_IDS[idx] || '';
+      var pair = trMap[sid];
+      var h = sec.querySelector('.head');
+      if (!pair || !h) return;
+      if (h.firstChild) h.firstChild.textContent = pair[0];
+      var sm = h.querySelector('small');
+      if (sm) sm.textContent = pair[1];
+    });
+  }
+  var langSel = $('ui-lang');
+  if (langSel) langSel.addEventListener('change', function () { applyLang(langSel.value); });
+
+  function renderAlignment(a) {
+    var bar = $('ia-status-bar');
+    var out = $('ia-diff-out');
+    if (!a) { bar.textContent = t('statusWait'); return; }
+    bar.textContent = t('statusPrefix') + a.status + ' ｜ ' + (a.userDispositionRequired ? t('mustResolve') : t('okAligned'));
+    bar.className = a.status === 'GREEN' ? 'ok' : 'bad';
+    var lines = [
+      '[' + t('aligned') + '] ' + ((a.aligned || []).join(', ') || '—'),
+      '[' + t('gap') + '] ' + ((a.gaps || []).join(', ') || '—'),
+      '[' + t('overreach') + '] ' + ((a.overreach || []).join(', ') || '—'),
+      '[' + t('swap') + '] ' + ((a.conceptSwaps || []).map(function (s) {
+        return s.term + ' (U:' + s.userDef + ' ≠ AI:' + s.aiDef + ')';
+      }).join('; ') || '—'),
+      '[' + t('stance') + '] ' + (a.stanceDrift && !a.stanceDrift.matched
+        ? ('U:' + a.stanceDrift.userStance + ' ≠ AI:' + a.stanceDrift.aiStance) : 'OK')
+    ];
+    out.textContent = lines.join('\n');
+    out.className = a.status === 'GREEN' ? 'ok' : 'bad';
+  }
+  function loadSteerFeed() {
+    return getJson('/api/steer/feed?projectId=' + encodeURIComponent(spProject())).then(function (r) {
+      if (!r || !r.ok) return;
+      var parts = [];
+      if (r.compiledPromptDirective) parts.push(r.compiledPromptDirective);
+      parts.push('待执行纠偏：' + (r.pendingCorrections || []).length + ' ｜ 已确认生效：' + (r.appliedCorrections || []).length +
+        ' ｜ 思维链记录：' + (r.thoughts || []).length);
+      $('ia-feed-out').textContent = parts.join('\n\n');
+    }).catch(function () { $('ia-feed-out').textContent = '纠偏队列读取失败'; });
+  }
+  $('ia-run-align').addEventListener('click', function () {
+    checkReady();
+    var u, ai;
+    try { u = JSON.parse($('ia-user-json').value); ai = JSON.parse($('ia-ai-json').value); }
+    catch (_e) { $('ia-diff-out').textContent = '意图 JSON 格式有误'; $('ia-diff-out').className = 'bad'; return; }
+    post('/api/steer/align', { projectId: spProject(), userIntent: u, aiIntent: ai }).then(function (r) {
+      if (r && r.ok) renderAlignment(r.alignment);
+    }).catch(function () { $('ia-diff-out').textContent = '比对请求失败'; });
+  });
+  $('ia-load-feed').addEventListener('click', function () { checkReady(); loadSteerFeed(); });
+  $('ia-send-adjust').addEventListener('click', function () {
+    checkReady();
+    var dir = ($('ia-adjust-text').value || '').trim();
+    if (!dir) { $('ia-feed-out').textContent = '请先填写纠偏指令'; return; }
+    post('/api/steer/correct', {
+      projectId: spProject(), kind: 'attitude_and_scope', directive: dir,
+      taboo: ($('ia-adjust-taboo').value || '').trim() || null, priority: 'high'
+    }).then(function () { $('ia-adjust-text').value = ''; return loadSteerFeed(); });
+  });
+
+  function vaShow(obj, ok) {
+    var el = $('va-out');
+    el.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    el.className = ok === false ? 'bad' : 'ok';
+  }
+  $('va-save-persona').addEventListener('click', function () {
+    checkReady();
+    var taboos = ($('va-taboos').value || '').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    post('/api/memory/persona', {
+      projectId: spProject(),
+      persona: { name: ($('va-name').value || '').trim(), language: lang, style: $('va-style').value, taboos: taboos }
+    }).then(function (r) { vaShow(r, Boolean(r && r.ok)); })
+      .catch(function () { vaShow('保存用户画像失败', false); });
+  });
+  $('va-load-vault').addEventListener('click', function () {
+    checkReady();
+    var q = ($('va-search').value || '').trim();
+    getJson('/api/memory/vault?projectId=' + encodeURIComponent(spProject()) + (q ? '&q=' + encodeURIComponent(q) : ''))
+      .then(function (r) {
+        if (!r || !r.ok) { vaShow(r, false); return; }
+        var p = r.persona || {};
+        var lines = [
+          '画像：' + (p.name || '未命名') + ' ｜ 风格：' + (p.style || '') + ' ｜ 语言：' + (p.language || 'zh'),
+          '总计：经验 ' + (r.totals.allExperiences || 0) + ' 条（命中 ' + (r.experiences || []).length + '）｜ ' +
+            '教训 ' + (r.totals.allLessons || 0) + ' 条（命中 ' + (r.lessons || []).length + '）｜ ' +
+            '禁忌 ' + (r.totals.taboos || 0) + ' 条 ｜ 偏好 ' + (r.totals.preferences || 0) + ' 条'
+        ];
+        (r.lessons || []).slice(0, 6).forEach(function (l) {
+          lines.push('[教训] ' + (l.text || l.rule || l.summary || JSON.stringify(l).slice(0, 80)));
+        });
+        (r.experiences || []).slice(0, 6).forEach(function (e) {
+          lines.push('[经验] ' + (e.title || e.scene || e.id || '') + '：' + (e.fix || e.summary || JSON.stringify(e).slice(0, 80)));
+        });
+        vaShow(lines.join('\n'), true);
+      }).catch(function () { vaShow('读取记忆库失败', false); });
+  });
+  $('va-export-bundle').addEventListener('click', function () {
+    checkReady();
+    getJson('/api/memory/export?projectId=' + encodeURIComponent(spProject())).then(function (r) {
+      if (!r || !r.ok) { vaShow(r, false); return; }
+      vaShow('已生成可迁移包：' + r.bundle.schema + ' ｜ sha256=' + r.bundle.sha256.slice(0, 12) +
+        '\n经验=' + r.bundle.payload.experiences.length + ' 教训=' + r.bundle.payload.lessons.length +
+        ' 禁忌=' + (r.bundle.payload.persona.taboos || []).length +
+        ' 偏好=' + (r.bundle.payload.persona.preferences || []).length, true);
+    }).catch(function () { vaShow('导出失败', false); });
+  });
+  $('va-load-presets').addEventListener('click', function () {
+    checkReady();
+    getJson('/api/adapters/presets?baseUrl=' + encodeURIComponent(window.location.origin))
+      .then(function (r) { vaShow(r, Boolean(r && r.ok)); })
+      .catch(function () { vaShow('读取转接口预设失败', false); });
+  });
+
+  // Single-source Company Map wiring: sync global project context + 4-department human UI + AI toolbar drawer
+  var companyMap = null;
+  function syncGlobalProject(val) {
+    var clean = String(val || '').trim() || 'demo';
+    ['global-project', 't-project', 'w-project'].forEach(function (id) {
+      var el = $(id);
+      if (el && el.value !== clean) el.value = clean;
+    });
+  }
+  ['global-project', 't-project', 'w-project'].forEach(function (id) {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      var trimmed = String(el.value || '').trim();
+      if (trimmed) syncGlobalProject(trimmed);
+    });
+    el.addEventListener('change', function () {
+      syncGlobalProject(el.value);
+      if (typeof refreshStateCards === 'function') refreshStateCards();
+    });
+  });
+
+  var DEPT_BTNS = ['dept-all', 'dept-ops', 'dept-steering', 'dept-ledger', 'dept-meta'];
+  function applyDeptView(deptId) {
+    DEPT_BTNS.forEach(function (bid) {
+      var b = $(bid);
+      if (b) b.setAttribute('aria-pressed', bid === 'dept-' + deptId ? 'true' : 'false');
+    });
+    var allowed = null;
+    if (deptId !== 'all' && companyMap && Array.isArray(companyMap.departments)) {
+      var found = companyMap.departments.find(function (d) { return d.id === deptId; });
+      allowed = found ? found.tracks : null;
+    }
+    document.querySelectorAll('main > section.track').forEach(function (sec, idx) {
+      var sid = sec.id || TRACK_IDS[idx] || '';
+      if (!sec.id && sid) sec.id = sid;
+      sec.hidden = Array.isArray(allowed) ? allowed.indexOf(sid) === -1 : false;
+    });
+  }
+  DEPT_BTNS.forEach(function (bid) {
+    var b = $(bid);
+    if (!b) return;
+    b.addEventListener('click', function () { applyDeptView(bid.replace('dept-', '')); });
+  });
+  function loadAiToolbar() {
+    var drawer = $('ai-toolbar-drawer');
+    var out = $('ai-toolbar-out');
+    if (drawer) drawer.open = true;
+    return getJson('/api/company-map?view=ai').then(function (r) {
+      if (!r || !r.ok) { out.textContent = 'AI 工具栏读取失败'; return; }
+      out.textContent = JSON.stringify(r, null, 2);
+    }).catch(function () { out.textContent = 'AI 工具栏读取失败'; });
+  }
+  var aiBtn = $('btn-ai-toolbar');
+  if (aiBtn) aiBtn.addEventListener('click', loadAiToolbar);
+  getJson('/api/company-map?view=human').then(function (r) {
+    if (r && r.ok) companyMap = r;
+  }).catch(function () { companyMap = null; });
+
+  function loadSupervisorBrief() {
+    var lvl = $('sup-level');
+    var out = $('sup-out');
+    if (!lvl || !out) return Promise.resolve();
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    return getJson('/api/supervisor/brief?projectId=' + encodeURIComponent(pid)).then(function (r) {
+      if (!r || !r.ok) { out.textContent = '简报读取失败'; return; }
+      lvl.textContent = t('supBriefPrefix') + r.attentionLevel +
+        (r.autoBlocked ? t('supBlocked') : t('supPass')) +
+        t('supCards') + (r.cards || []).length + '/' + r.humanBudgetCap +
+        t('supMat') + r.maturitySummary +
+        (r.epistemicConfidence ? (' ｜ ' + r.epistemicConfidence.level + '(' + r.epistemicConfidence.score + ')') : '');
+      lvl.style.color = r.attentionLevel === 'RED' ? '#ef6a6a' : (r.attentionLevel === 'YELLOW' ? '#f2d675' : '#4cc38a');
+      var fl = $('sup-flow-line');
+      if (fl && r.liveFlow) {
+        var lf = r.liveFlow;
+        var lNum = lf.ladder ? lf.ladder.currentLayer + '/' + lf.ladder.targetLayer : '—';
+        fl.textContent = '联动流：第 ' + lNum + ' 层 ｜ 规则 ' + lf.activeRuleCount
+          + ' 条（召回 ' + lf.recallCount + ' / 拦截 ' + lf.blockedCrossContextCount
+          + '）｜ 观察 ' + lf.observationCount + ' ｜ 待拍板 ' + lf.pendingDraftCount
+          + ' 张' + (lf.attentionBudget ? (' ｜ ' + lf.attentionBudget.summaryZh) : '');
+      }
+      if (!r.cards || r.cards.length === 0) {
+        out.textContent = t('supCalm');
+        var pBox0 = $('sup-plain-out');
+        if (pBox0) {
+          pBox0.replaceChildren();
+          var gCard = document.createElement('div');
+          gCard.className = 'plain-card green';
+          gCard.textContent = t('supCalm');
+          pBox0.appendChild(gCard);
+        }
+        return;
+      }
+      var pBox = $('sup-plain-out');
+      if (pBox) {
+        pBox.replaceChildren();
+        r.cards.forEach(function (c, i) {
+          var card = document.createElement('div');
+          card.className = 'plain-card ' + (c.severity === 'RED' ? 'red' : 'yellow');
+          var title = document.createElement('strong');
+          var plainTitle = c.rawCode === 'BASELINE_DRIFT'
+            ? (lang === 'en' ? 'Off-track from original goal: ' : '偏离最初目标：') + c.title
+            : (c.rawCode === 'INTENT_RED'
+              ? (lang === 'en' ? 'AI misunderstood your intent' : 'AI 理解你的意思跑偏了')
+              : (c.rawCode === 'OPEN_CONTRADICTIONS_AND_DEBTS'
+                ? (lang === 'en' ? 'Unfinished long-term tasks still open' : '还有没收尾的长期任务欠账')
+                : c.title));
+          title.textContent = (i + 1) + '. ' + plainTitle;
+          var body = document.createElement('div');
+          body.textContent = (lang === 'en' ? 'What to do: ' : '一句话怎么办：') + (c.actionHint || '');
+          card.appendChild(title);
+          card.appendChild(body);
+          pBox.appendChild(card);
+        });
+      }
+      out.textContent = r.cards.map(function (c, i) {
+        return (i + 1) + '. [' + c.severity + '｜' + c.rawCode + '] ' + c.title +
+          '\n   证据/差异: ' + JSON.stringify(c.detail) +
+          '\n   建议动作: ' + c.actionHint;
+      }).join('\n');
+    }).catch(function () { out.textContent = '简报读取失败'; });
+  }
+  var supBtn = $('sup-refresh');
+  if (supBtn) supBtn.addEventListener('click', function () { checkReady(); loadSupervisorBrief(); });
+  function loadLlmStatus(probe) {
+    var pill = $('llm-status-pill');
+    if (!pill) return Promise.resolve();
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    return getJson('/api/llm/status?projectId=' + encodeURIComponent(pid) + (probe ? '&probe=1' : '')).then(function (r) {
+      if (!r || !r.ok) { pill.textContent = 'LLM 上游：读取失败'; return; }
+      var att = r.lastAttentionReport;
+      pill.textContent = (r.upstreamConfigured ? (t('llmOriginLbl') + r.upstreamOrigin) : t('llmUnset')) +
+        (probe ? (r.reachable ? ' ✓' : (' ✗' + (r.probeError || 'ERR'))) : '') +
+        (att ? (' ｜ dedup=' + att.dedupedCount) : t('llmAnchorOk'));
+      pill.style.color = !r.upstreamConfigured ? '#ef6a6a' : (probe && !r.reachable ? '#f2d675' : '#4cc38a');
+    }).catch(function () { pill.textContent = 'LLM 上游：探活失败'; });
+  }
+  var lpBtn = $('llm-probe-btn');
+  if (lpBtn) lpBtn.addEventListener('click', function () { checkReady(); loadLlmStatus(true); });
+  var gcdBtn = $('btn-focus-gcd');
+  if (gcdBtn) {
+    gcdBtn.addEventListener('click', function () {
+      var on = gcdBtn.getAttribute('aria-pressed') === 'true';
+      var next = !on;
+      gcdBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      var gcdKeep = ['brain-display-track', 'intent-align-track'];
+      document.querySelectorAll('main > section.track').forEach(function (sec, idx) {
+        var sid = sec.id || TRACK_IDS[idx] || '';
+        if (!sec.id && sid) sec.id = sid;
+        sec.hidden = next ? gcdKeep.indexOf(sid) === -1 : false;
+      });
+    });
+  }
+  var modeBtn = $('btn-lang-mode');
+  if (modeBtn) {
+    modeBtn.addEventListener('click', function () {
+      var isPlain = document.body.classList.contains('mode-plain');
+      if (isPlain) {
+        document.body.classList.remove('mode-plain');
+        document.body.classList.add('mode-tech');
+        modeBtn.setAttribute('aria-pressed', 'false');
+        modeBtn.textContent = lang === 'en' ? 'Tech Code View (Click for Plain)' : '技术代码模式（点击切大白话）';
+      } else {
+        document.body.classList.remove('mode-tech');
+        document.body.classList.add('mode-plain');
+        modeBtn.setAttribute('aria-pressed', 'true');
+        modeBtn.textContent = lang === 'en' ? 'Plain Language (Click for Tech)' : '大白话模式（点击切技术代码）';
+      }
+    });
+  }
+  function applyUiFont(px) {
+    var clean = Math.max(12, Math.min(20, Number(px) || 14));
+    document.documentElement.style.setProperty('--ui-font', clean + 'px');
+    try { localStorage.setItem('nt_ui_font', String(clean)); } catch (_e) { void _e; }
+  }
+  var savedFont = 14;
+  try { savedFont = Number(localStorage.getItem('nt_ui_font')) || 14; } catch (_e) { void _e; }
+  applyUiFont(savedFont);
+  if ($('btn-font-sm')) $('btn-font-sm').addEventListener('click', function () { applyUiFont(12); });
+  if ($('btn-font-md')) $('btn-font-md').addEventListener('click', function () { applyUiFont(14); });
+  if ($('btn-font-lg')) $('btn-font-lg').addEventListener('click', function () { applyUiFont(17); });
+  function runPlainTranslate(text) {
+    var out = $('pt-out');
+    if (!out) return Promise.resolve();
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    return fetch('/api/plain/translate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: pid, text: String(text || '') }),
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) { out.textContent = '翻译失败，请稍后重试。'; return; }
+      var box = document.createDocumentFragment();
+      var rows = [
+        ['① 现在发生了什么：', d.whatHappened],
+        ['② 为什么要接这个东西：', d.whyNeeded],
+        ['③ 对你意味着什么：', d.impact],
+        ['④ 下一步点哪 / 怎么办：', d.nextAction],
+        ['⑤ 需要接入什么：', (d.integrationsNeeded || []).join('；')],
+      ];
+      if (Array.isArray(d.matchedTerms) && d.matchedTerms.length > 1) {
+        rows.push(['⑥ 全部命中词条逐条解释：', d.matchedTerms.map(function (t) {
+          return '【' + t.term + '】' + t.meaning;
+        }).join(' ｜ ')]);
+      }
+      rows.forEach(function (pair) {
+        var row = document.createElement('div');
+        row.style.marginBottom = '3px';
+        var b = document.createElement('strong');
+        b.style.display = 'inline';
+        b.style.color = '#f2d675';
+        b.textContent = pair[0];
+        row.appendChild(b);
+        row.appendChild(document.createTextNode(pair[1] || '—'));
+        box.appendChild(row);
+      });
+      out.replaceChildren(box);
+    }).catch(function () { out.textContent = '翻译请求失败，请检查 18911 是否在线。'; });
+  }
+  if ($('pt-btn-run')) $('pt-btn-run').addEventListener('click', function () { runPlainTranslate($('pt-input').value); });
+  if ($('pt-input')) $('pt-input').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); runPlainTranslate($('pt-input').value); }
+  });
+  if ($('pt-btn-brief')) $('pt-btn-brief').addEventListener('click', function () {
+    var txt = ($('sup-out') && $('sup-out').textContent) || ($('sup-level') && $('sup-level').textContent) || 'baseline_drift';
+    if ($('pt-input')) $('pt-input').value = '请翻译当前红灯：' + txt.slice(0, 100);
+    runPlainTranslate(txt);
+  });
+  if ($('pt-btn-backend')) $('pt-btn-backend').addEventListener('click', function () {
+    var q = '后端和仓库是什么，为什么还要接 SQLite 和 API Key';
+    if ($('pt-input')) $('pt-input').value = q;
+    runPlainTranslate(q);
+  });
+  var trkBtn = $('nt-tracks-toggle');
+  if (trkBtn) {
+    trkBtn.addEventListener('click', function () {
+      var compact = document.body.classList.toggle('nt-compact');
+      trkBtn.setAttribute('aria-pressed', compact ? 'false' : 'true');
+      trkBtn.textContent = compact ? '☰ 展开全部工具与轨道' : '收起工具与轨道（回极简首页）';
+    });
+  }
+  var ntSkinSel = $('nt-skin-select');
+  function applyNtSkin(skinId) {
+    var clean = (skinId === 'parchment' || skinId === 'jade') ? skinId : 'gilded';
+    document.body.classList.remove('nt-skin-gilded', 'nt-skin-parchment', 'nt-skin-jade');
+    document.body.classList.add('nt-skin-' + clean);
+    if (ntSkinSel) ntSkinSel.value = clean;
+    try { localStorage.setItem('nt_ui_skin', clean); } catch (_e) { void _e; }
+  }
+  var savedNtSkin = 'gilded';
+  try { savedNtSkin = localStorage.getItem('nt_ui_skin') || 'gilded'; } catch (_e) { void _e; }
+  applyNtSkin(savedNtSkin);
+  if (ntSkinSel) ntSkinSel.addEventListener('change', function () { applyNtSkin(ntSkinSel.value); });
+  function humanizeSupTitle() {
+    var el = $('sup-level');
+    if (!el) return;
+    var t = el.textContent || '';
+    var next = t.replace(/RED/g, '有红灯待处理').replace(/YELLOW/g, '有提醒').replace(/GREEN/g, '一切正常')
+      .replace(/CAUTIOUS\([^)]+\)/g, '谨慎判断').replace(/成熟度|maturity/gi, '完成度')
+      .replace(/\(1 gaps\)/g, '（还差 1 项升下一级）').replace(/监督官简报/g, '系统体检');
+    if (next !== t) el.textContent = next;
+  }
+  if ($('sup-level') && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(function () { humanizeSupTitle(); })
+      .observe($('sup-level'), { childList: true, characterData: true, subtree: true });
+  }
+  loadSupervisorBrief();
+  setTimeout(humanizeSupTitle, 600);
+  if ($('sup-refresh')) $('sup-refresh').addEventListener('click', function () { setTimeout(humanizeSupTitle, 600); });
+  if ($('cap-out')) {
+    setTimeout(function () {
+      var capTxt = $('cap-out').textContent || '';
+      if (capTxt.includes('SIMULATED_ONLY')) {
+        $('cap-out').textContent = capTxt.replace('SIMULATED_ONLY', '仅能模拟演练（未接真桌面）');
+      }
+    }, 800);
+  }
+  function renderEgoField(d) {
+    if (!d || !d.ok) return;
+    if ($('ego-perspective') && d.perspective && d.perspective.id) $('ego-perspective').value = d.perspective.id;
+    if ($('ego-self-toggle') && d.config) $('ego-self-toggle').checked = Boolean(d.config.selfUseEnabled);
+    if ($('ego-state-line')) {
+      var inj = (d.config && d.config.injectCount) || 0;
+      $('ego-state-line').textContent = '基本态：' + d.baseState + ' ｜ 原话样本：' + d.utteranceCount
+        + ' 条 ｜ 悬置未定：' + d.openSuperpositionCount + ' 个 ｜ 已被代理自用：' + inj + ' 次';
+    }
+    if ($('ego-warnings')) {
+      $('ego-warnings').textContent = (d.driftWarnings && d.driftWarnings.length)
+        ? ('⚠ 空间与闭合告警：' + d.driftWarnings.join(' ｜ '))
+        : '✓ 空间视角与大白话接口距离健康，当前未触发偷换概念告警。';
+    }
+    if ($('ego-directive')) {
+      $('ego-directive').textContent = '自我调用指令（代理每次请求自动参考）：' + (d.selfDirective || '无');
+    }
+    var svg = $('ego-svg');
+    if (svg) {
+      var NS = 'http://www.w3.org/2000/svg';
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      var mk = function (tag, attrs, txt) {
+        var n = document.createElementNS(NS, tag);
+        Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+        if (txt != null) n.textContent = txt;
+        return n;
+      };
+      // Subtle axes labels showing Conceptual Space dimensions (x: 表层⇄底层, y: 局部⇄长程)
+      svg.appendChild(mk('line', { x1: 320, y1: 20, x2: 320, y2: 300, stroke: '#334155', 'stroke-dasharray': '4 4' }));
+      svg.appendChild(mk('line', { x1: 28, y1: 160, x2: 612, y2: 160, stroke: '#334155', 'stroke-dasharray': '4 4' }));
+      svg.appendChild(mk('text', { x: 320, y: 15, fill: '#94a3b8', 'font-size': 11, 'text-anchor': 'middle' }, '长程 / 全局 ↑'));
+      svg.appendChild(mk('text', { x: 320, y: 314, fill: '#94a3b8', 'font-size': 11, 'text-anchor': 'middle' }, '局部 / 当下 ↓'));
+      svg.appendChild(mk('text', { x: 16, y: 154, fill: '#94a3b8', 'font-size': 10 }, '← 表层'));
+      svg.appendChild(mk('text', { x: 624, y: 154, fill: '#94a3b8', 'font-size': 10, 'text-anchor': 'end' }, '底层 →'));
+      var byId = {};
+      (d.nodes || []).forEach(function (nd) { byId[nd.id] = nd; });
+      (d.edges || []).forEach(function (ed) {
+        var a = byId[ed.from];
+        var b = byId[ed.to];
+        if (!a || !b) return;
+        var stroke = ed.kind === 'tension' ? '#e87a7a' : (ed.kind === 'strange_loop' ? '#f2d675' : '#57c5b6');
+        svg.appendChild(mk('line', {
+          x1: a.px, y1: a.py, x2: b.px, y2: b.py, stroke: stroke,
+          'stroke-width': ed.kind === 'strange_loop' ? 2.4 : 1.4, opacity: 0.72,
+          'stroke-dasharray': ed.kind === 'tension' ? '5 3' : '',
+        }));
+      });
+      var colorOf = { core: '#f2d675', guard: '#57c5b6', interface: '#90cdf4', lens: '#d8a7f0', world: '#f6ad55', contradiction: '#e87a7a' };
+      (d.nodes || []).forEach(function (nd) {
+        var r = Math.max(8, Math.min(20, 8 + (nd.hits || 1) * 1.1));
+        var col = colorOf[nd.kind] || '#cbd5e1';
+        var c = mk('circle', {
+          cx: nd.px, cy: nd.py, r: r, fill: col, 'fill-opacity': nd.state === 'OPEN_SUPERPOSITION' ? 0.35 : 0.85,
+          stroke: col, 'stroke-width': nd.state === 'OPEN_SUPERPOSITION' ? 2 : 1.2,
+          'stroke-dasharray': nd.state === 'OPEN_SUPERPOSITION' ? '3 2' : '',
+        });
+        var titleEl = mk('title', {}, nd.label + ' [' + nd.state + ']：' + nd.plain);
+        c.appendChild(titleEl);
+        svg.appendChild(c);
+        svg.appendChild(mk('text', {
+          x: nd.px, y: nd.py - r - 5, fill: '#f1f5f9', 'font-size': 11, 'text-anchor': 'middle',
+        }, nd.label.slice(0, 14)));
+      });
+    }
+  }
+  function loadEgoField(perspOverride) {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = '?projectId=' + encodeURIComponent(pid) + (perspOverride ? '&perspective=' + encodeURIComponent(perspOverride) : '');
+    return fetch('/api/ego/field' + q).then(function (r) { return r.json(); }).then(renderEgoField).catch(function () {});
+  }
+  if ($('ego-perspective')) $('ego-perspective').addEventListener('change', function () {
+    var pv = $('ego-perspective').value;
+    fetch('/api/ego/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ perspective: pv }),
+    }).then(function () { return loadEgoField(pv); });
+  });
+  if ($('ego-self-toggle')) $('ego-self-toggle').addEventListener('change', function () {
+    fetch('/api/ego/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selfUseEnabled: $('ego-self-toggle').checked }),
+    }).then(function () { return loadEgoField(); });
+  });
+  if ($('ego-refresh')) $('ego-refresh').addEventListener('click', function () { loadEgoField(); });
+  if ($('ego-note-btn')) $('ego-note-btn').addEventListener('click', function () {
+    var txt = ($('ego-note-input') && $('ego-note-input').value.trim()) || '';
+    if (!txt) return;
+    fetch('/api/ego/note', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note: txt }),
+    }).then(function () {
+      if ($('ego-note-input')) $('ego-note-input').value = '';
+      return loadEgoField();
+    });
+  });
+  function renderBubble(d) {
+    var box = $('ego-bubble-out');
+    if (!box || !d || !d.ok) return;
+    var frag = document.createDocumentFragment();
+    var addLine = function (lbl, txt, col) {
+      var div = document.createElement('div');
+      div.style.marginBottom = '3px';
+      var b = document.createElement('strong');
+      b.style.display = 'inline';
+      b.style.color = col || '#f2d675';
+      b.textContent = lbl;
+      div.appendChild(b);
+      div.appendChild(document.createTextNode(txt));
+      frag.appendChild(div);
+    };
+    if (d.intent && d.intent.primaryAct) {
+      addLine('⓪ RSA 语用真意图识别：', d.intent.primaryAct.label + ' ｜ ' + d.intent.antiLiteralWarning
+        + ' ｜ 应对准则：' + d.intent.actionRule, '#d8a7f0');
+    }
+    addLine('① 泡与凹陷：', d.summaryZh, '#f2d675');
+    addLine('② 暴露出的拓扑洞（防过早闭合）：', (d.voids || []).map(function (v) {
+      return '【' + v.label + '】' + v.ask;
+    }).join(' ｜ '), '#e87a7a');
+    addLine('③ 牵动到的现有节点：', (d.depressedNodes || []).map(function (n) {
+      return n.label + '(' + Math.round(n.pull * 100) + '%)';
+    }).join('、') || '新坐标点（尚未与旧场重合）', '#57c5b6');
+    addLine('④ 4 条多方法泛化路径：', (d.generalizationPaths || []).map(function (g) {
+      return '【' + g.name + '】' + g.action;
+    }).join(' ｜ '), '#90cdf4');
+    box.replaceChildren(frag);
+  }
+  function runBubbleProbe(txt) {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    return fetch('/api/ego/bubble', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: pid, text: txt }),
+    }).then(function (r) { return r.json(); }).then(renderBubble).catch(function () {});
+  }
+  if ($('ego-bubble-btn')) $('ego-bubble-btn').addEventListener('click', function () {
+    var q = ($('ego-bubble-input') && $('ego-bubble-input').value.trim())
+      || '唉算了你这ui乱七八糟根本看不懂用处是什么';
+    if ($('ego-bubble-input')) $('ego-bubble-input').value = q;
+    runBubbleProbe(q);
+  });
+  if ($('ego-atlas-btn')) $('ego-atlas-btn').addEventListener('click', function () {
+    var box = $('ego-bubble-out');
+    if (!box) return;
+    fetch('/api/ego/defect-atlas').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var frag = document.createDocumentFragment();
+      var row = function (lbl, val, col) {
+        var el = document.createElement('div');
+        el.style.marginBottom = '4px';
+        var b = document.createElement('strong');
+        b.style.display = 'inline'; b.style.color = col || '#f2d675'; b.textContent = lbl;
+        el.appendChild(b); el.appendChild(document.createTextNode(val)); frag.appendChild(el);
+      };
+      row('◆ 根因自剖（为何之前连自己用处都说不清）：', (d.rootCauses || []).map(function (c) {
+        return '【' + c.cause + '】→ ' + c.lesson;
+      }).join(' ｜ '), '#e87a7a');
+      row('◆ 已接实账：', '共 ' + d.total + ' 条经典 LLM 缺陷映射（' + d.wiredCount + ' 条已接通 / '
+        + d.partialOrHeuristicCount + ' 条部分或启发式，绝不吹满）', '#57c5b6');
+      (d.entries || []).forEach(function (e) {
+        var stZh = e.status === 'WIRED' ? '已接通' : (e.status === 'WIRED_HEURISTIC' ? '启发式已接' : '部分接通');
+        row('• ' + e.complaint + ' [' + stZh + ']：', e.theory + ' → ' + e.mechanism + '（缺口：' + e.gap + '）', '#90cdf4');
+      });
+      box.replaceChildren(frag);
+    }).catch(function () {});
+  });
+  function renderRuminationCards(d) {
+    var box = $('ego-bubble-out');
+    if (!box || !d || !d.ok) return;
+    var frag = document.createDocumentFragment();
+    var head = document.createElement('div');
+    head.style.marginBottom = '6px';
+    head.style.color = '#f2d675';
+    head.textContent = '◆ 睡眠反刍（第 ' + (d.runs || 0) + ' 轮）｜ 覆盖率 '
+      + Math.round((d.coverageRatio || 0) * 100) + '% ｜ 待拍板草稿 '
+      + ((d.pendingCards || []).length) + ' 张 ｜ 已采纳 ' + (d.approvedCount || 0) + ' / 已跳过 ' + (d.dismissedCount || 0);
+    frag.appendChild(head);
+    var cards = d.pendingCards || [];
+    if (cards.length === 0) {
+      var okDiv = document.createElement('div');
+      okDiv.style.color = '#57c5b6';
+      okDiv.textContent = '当前没有待你拍板的草稿卡（已安静收敛）。';
+      frag.appendChild(okDiv);
+    } else {
+      cards.forEach(function (c) {
+        var card = document.createElement('div');
+        card.className = 'plain-card yellow';
+        card.style.marginBottom = '6px';
+        card.style.padding = '8px 10px';
+        var title = document.createElement('strong');
+        title.textContent = '[' + c.severity + ' · ' + c.boundary + '] ' + (c.symptom || '').slice(0, 72);
+        var desc = document.createElement('div');
+        desc.style.fontSize = '12px';
+        desc.style.margin = '4px 0';
+        desc.textContent = '建议硬规矩：' + c.rule + '（来源：' + c.evidenceRef + '）';
+        var ops = document.createElement('div');
+        ops.className = 'row';
+        var bOk = document.createElement('button');
+        bOk.type = 'button'; bOk.textContent = '采纳转正';
+        var bNo = document.createElement('button');
+        bNo.type = 'button'; bNo.className = 'alt'; bNo.textContent = '跳过归档';
+        var decide = function (action) {
+          fetch('/api/ego/draft/decide', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ruleId: c.ruleId, action: action }),
+          }).then(function () { return fetch('/api/ego/ruminate'); })
+            .then(function (r) { return r.json(); }).then(renderRuminationCards);
+        };
+        bOk.addEventListener('click', function () { decide('approve'); });
+        bNo.addEventListener('click', function () { decide('dismiss'); });
+        ops.appendChild(bOk); ops.appendChild(bNo);
+        card.appendChild(title); card.appendChild(desc); card.appendChild(ops);
+        frag.appendChild(card);
+      });
+    }
+    box.replaceChildren(frag);
+  }
+  if ($('ego-ruminate-btn')) $('ego-ruminate-btn').addEventListener('click', function () {
+    fetch('/api/ego/ruminate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ maxCards: 3 }),
+    }).then(function (r) { return r.json(); }).then(renderRuminationCards).catch(function () {});
+  });
+  if ($('ego-budget-btn')) $('ego-budget-btn').addEventListener('click', function () {
+    var box = $('ego-bubble-out');
+    if (!box) return;
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = ($('ego-bubble-input') && $('ego-bubble-input').value.trim()) || '';
+    fetch('/api/ego/attention-budget?projectId=' + encodeURIComponent(pid) + '&q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) return;
+        var frag = document.createDocumentFragment();
+        var head = document.createElement('div');
+        head.style.color = '#f2d675'; head.style.marginBottom = '4px'; head.style.fontWeight = 'bold';
+        head.textContent = '◆ ' + d.summaryZh;
+        frag.appendChild(head);
+        (d.lanes || []).forEach(function (l) {
+          var div = document.createElement('div');
+          div.style.marginBottom = '3px';
+          div.textContent = '• ' + l.label + ' [' + l.sharePct + '% / ' + l.owner + ']：'
+            + (l.items || []).join('；') + '（原则：' + l.rule + '）';
+          frag.appendChild(div);
+        });
+        box.replaceChildren(frag);
+      }).catch(function () {});
+  });
+  if ($('ego-brain-btn')) $('ego-brain-btn').addEventListener('click', function () {
+    var box = $('ego-bubble-out');
+    if (!box) return;
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    fetch('/api/ego/brain/tick', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: pid }),
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var frag = document.createDocumentFragment();
+      var row = function (lbl, val, col) {
+        var el = document.createElement('div');
+        el.style.marginBottom = '4px';
+        var b = document.createElement('strong');
+        b.style.display = 'inline'; b.style.color = col || '#f2d675'; b.textContent = lbl;
+        el.appendChild(b); el.appendChild(document.createTextNode(val)); frag.appendChild(el);
+      };
+      var rd = d.readiness || {};
+      var ls = d.learningSummary || {};
+      var ld = d.ladder || {};
+      row('◆ 自主工程师大脑等级：', (rd.level || '—') + '（' + (rd.passed || 0) + '/' + (rd.total || 6) + ' 项回路闭合）'
+        + ' ｜ 巡检心跳：第 ' + (d.heartbeatCount || 0) + ' 次', '#f2d675');
+      if (ld.summaryZh) {
+        row('◆ 分层距离（防跳步）：', ld.summaryZh, '#d8a7f0');
+      }
+      row('◆ 作用域学习状态：', '已沉淀规则 ' + (ls.ruleCount || 0) + ' 条 ｜ 自动召回 ' + (ls.recallCount || 0)
+        + ' 次 ｜ 拦截跨界误用 ' + (ls.blockedCrossContextCount || 0) + ' 次 ｜ 拒绝无证据猜测 '
+        + (d.rejectedUnverifiedCount || 0) + ' 次', '#57c5b6');
+      row('◆ 自己算出的最小待办（最多 3 条）：', (d.autoBacklog || []).map(function (b) {
+        return '[' + b.priority + '] ' + b.title + ' → ' + b.action;
+      }).join(' ｜ ') || '当前无阻塞待办', '#e87a7a');
+      row('◆ 诚实边界：', d.disclaimer || '', '#90cdf4');
+      box.replaceChildren(frag);
+    }).catch(function () {});
+  });
+  if ($('ego-iceberg-btn')) $('ego-iceberg-btn').addEventListener('click', function () {
+    var box = $('ego-bubble-out');
+    if (!box) return;
+    var q = ($('ego-bubble-input') && $('ego-bubble-input').value.trim())
+      || '为什么一个表面小问题下面总是压着冰山且迟迟不闭合，怎么逐圈发散找路标';
+    if ($('ego-bubble-input')) $('ego-bubble-input').value = q;
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    fetch('/api/ego/iceberg', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: pid, text: q }),
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var frag = document.createDocumentFragment();
+      var row = function (lbl, val, col) {
+        var el = document.createElement('div');
+        el.style.marginBottom = '4px';
+        var b = document.createElement('strong');
+        b.style.display = 'inline'; b.style.color = col || '#f2d675'; b.textContent = lbl;
+        el.appendChild(b); el.appendChild(document.createTextNode(val)); frag.appendChild(el);
+      };
+      (d.rings || []).forEach(function (rg) {
+        var col = rg.ring === 0 ? '#f2d675' : (rg.ring === 1 ? '#e87a7a' : (rg.ring === 2 ? '#d8a7f0' : '#57c5b6'));
+        row(rg.title + '：', (rg.items || []).map(function (it) { return it.detail; }).join(' ｜ '), col);
+      });
+      if (d.obstructions && d.obstructions.length) {
+        row('◆ 层论粘合障碍（为何不闭合）：', d.obstructions.map(function (o) { return o.msg; }).join(' ｜ '), '#f6ad55');
+      }
+      row('◆ 代理自用路标：', d.signpostLine || '', '#90cdf4');
+      box.replaceChildren(frag);
+    }).catch(function () {});
+  });
+  if ($('ego-repo-btn')) $('ego-repo-btn').addEventListener('click', function () {
+    var box = $('ego-bubble-out');
+    if (!box) return;
+    fetch('/api/ego/repo-topology').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var frag = document.createDocumentFragment();
+      var row = function (lbl, val, col) {
+        var el = document.createElement('div');
+        el.style.marginBottom = '3px';
+        var b = document.createElement('strong');
+        b.style.display = 'inline'; b.style.color = col || '#f2d675'; b.textContent = lbl;
+        el.appendChild(b); el.appendChild(document.createTextNode(val)); frag.appendChild(el);
+      };
+      row('全仓立体规模：', d.totalFiles + ' 个模块 / ' + d.totalInternalEdges + ' 条内部依赖边 / 孤立 ' + d.isolatedCount + ' 个', '#f2d675');
+      row('被依赖最多的中枢（fan-in）：', (d.hubsByFanIn || []).map(function (h) {
+        return h.rel + '(' + h.fanIn + ')';
+      }).join('、'), '#57c5b6');
+      row('最容易成面条的瓶颈（fan-out）：', (d.hubsByFanOut || []).map(function (h) {
+        return h.rel + '(' + h.fanOut + ')';
+      }).join('、'), '#e87a7a');
+      row('反过早闭合自迭代建议：', (d.selfIterationAdvice || []).join(' ｜ '), '#90cdf4');
+      box.replaceChildren(frag);
+    }).catch(function () {});
+  });
+  // Dual-Lens Switcher (Human Intuitive View <-> AI Operator Console) preserving explicit residual `r`.
+  var lastRepData = null;
+  var lastPackText = '';
+  function setLensView(mode) {
+    var isAi = mode === 'ai';
+    document.body.classList.toggle('nt-view-human', !isAi);
+    document.body.classList.toggle('nt-view-ai', isAi);
+    if ($('lens-btn-human')) $('lens-btn-human').setAttribute('aria-pressed', isAi ? 'false' : 'true');
+    if ($('lens-btn-ai')) $('lens-btn-ai').setAttribute('aria-pressed', isAi ? 'true' : 'false');
+    if (lastRepData && $('lens-residual-pill')) {
+      var v = isAi ? lastRepData.views.ai : lastRepData.views.human;
+      $('lens-residual-pill').textContent = (isAi ? 'AI 透镜未照到剩余 r：' : '人类透镜未照到剩余 r：')
+        + v.residualKeys.length + ' 项（可切另一透镜查看）';
+    }
+    if (isAi) { loadAiPack(); loadRepresentationCheck(); }
+  }
+  function loadRepresentationCheck() {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    return fetch('/api/ego/representation?projectId=' + encodeURIComponent(pid))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        lastRepData = d;
+        var isAi = document.body.classList.contains('nt-view-ai');
+        var v = isAi ? d.views.ai : d.views.human;
+        if ($('lens-residual-pill')) {
+          $('lens-residual-pill').textContent = (isAi ? 'AI 透镜未照到剩余 r：' : '人类透镜未照到剩余 r：')
+            + v.residualKeys.length + ' 项 ｜ 意志环 ' + d.willActiveCount + '/6';
+        }
+        var sum = $('ai-rep-summary');
+        if (!sum) return;
+        var frag = document.createDocumentFragment();
+        var row = function (lbl, val, col) {
+          var el = document.createElement('div');
+          el.style.marginBottom = '3px';
+          var b = document.createElement('strong');
+          b.style.display = 'inline'; b.style.color = col || '#f2d675'; b.textContent = lbl;
+          el.appendChild(b); el.appendChild(document.createTextNode(val)); frag.appendChild(el);
+        };
+        row('◆ 实时静态门禁：', (d.liveGates.ok ? 'PASS' : 'FAIL') + '（扫描 ' + d.liveGates.fileCount
+          + ' 个模块，违规 ' + d.liveGates.violationCount + ' 处）', d.liveGates.ok ? '#4cc38a' : '#ef6a6a');
+        row('◆ 表征坍缩风险：', d.collapse.collapseRisk + ' ｜ '
+          + ((d.collapse.alerts || []).map(function (a) { return '[' + a.code + '] ' + a.msg; }).join('；') || '无告警'),
+        d.collapse.collapseRisk === 'HIGH' ? '#ef6a6a' : '#f2d675');
+        row('◆ 意志六步环（' + d.willActiveCount + '/6 激活）：', (d.willLoop || []).map(function (w) {
+          return (w.active ? '●' : '○') + w.step + '.' + w.name.split('（')[0] + '(' + w.detail + ')';
+        }).join(' ｜ '), '#57c5b6');
+        row('◆ ' + (isAi ? 'AI' : '人类') + '透镜剩余 r：', v.residualSummary, '#90cdf4');
+        sum.replaceChildren(frag);
+      }).catch(function () {});
+  }
+  function mkEl(tag, text, cls) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = String(text);
+    return el;
+  }
+  function renderAiStructuredView(kind, d) {
+    var box = $('ai-structured-view');
+    if (!box || !d || !d.ok) return;
+    var frag = document.createDocumentFragment();
+    if (kind === 'impact') {
+      var rCls = d.riskLevel === 'HIGH' ? 'risk-high' : (d.riskLevel === 'LOW' ? 'risk-low' : 'risk-mid');
+      var c1 = mkEl('div', null, 'ai-eng-card');
+      var h1 = mkEl('h4', '定点波及摘要 · ' + (d.target || ''));
+      h1.appendChild(mkEl('span', '风险 ' + (d.riskLevel || 'UNKNOWN'), 'ai-pill ' + rCls));
+      c1.appendChild(h1);
+      c1.appendChild(mkEl('div', d.summaryZh || ''));
+      var pr1 = mkEl('div', null, 'ai-pill-row');
+      (d.matchedFiles || []).slice(0, 6).forEach(function (f) { pr1.appendChild(mkEl('span', f.rel || f, 'ai-pill')); });
+      c1.appendChild(pr1);
+      frag.appendChild(c1);
+      var c2 = mkEl('div', null, 'ai-eng-card');
+      c2.appendChild(mkEl('h4', '上游调用 / 挂接测试'));
+      c2.appendChild(mkEl('div', '上游: ' + ((d.upstreamCallers || []).slice(0, 5).map(function (x) { return x.rel || x; }).join('、') || '无')));
+      c2.appendChild(mkEl('div', '下游: ' + ((d.downstreamDeps || []).slice(0, 5).map(function (x) { return x.rel || x; }).join('、') || '无')));
+      var pr2 = mkEl('div', null, 'ai-pill-row');
+      (d.linkedTests || []).slice(0, 6).forEach(function (t) { pr2.appendChild(mkEl('span', t, 'ai-pill exp')); });
+      c2.appendChild(pr2);
+      frag.appendChild(c2);
+    } else if (kind === 'reframe') {
+      (d.items || []).slice(0, 6).forEach(function (it) {
+        var c = mkEl('div', null, 'ai-eng-card reframe');
+        var h = mkEl('h4', it.code || 'CONTRADICTION');
+        h.appendChild(mkEl('span', it.separationLabel || it.separation || '分离', 'ai-pill'));
+        c.appendChild(h);
+        if (it.hiddenPremise) c.appendChild(mkEl('div', '隐含前提: ' + it.hiddenPremise));
+        if (it.shift) c.appendChild(mkEl('div', '破局切法: ' + it.shift));
+        if (it.concreteMove) c.appendChild(mkEl('div', '立刻可做: ' + it.concreteMove));
+        frag.appendChild(c);
+      });
+    } else if (kind === 'seam') {
+      var cs = mkEl('div', null, 'ai-eng-card exp');
+      cs.appendChild(mkEl('h4', '接缝热替换与回滚轨迹 (' + (d.hook || 'onBrief') + ')'));
+      var tr = mkEl('div', null, 'ai-trace-row');
+      (d.trace || []).forEach(function (step, idx) {
+        if (idx > 0) tr.appendChild(mkEl('span', '→'));
+        tr.appendChild(mkEl('span', step, 'ai-trace-step'));
+      });
+      cs.appendChild(tr);
+      frag.appendChild(cs);
+    } else if (kind === 'learning') {
+      var list = d.entries || d.rules || [];
+      var lessons = list.filter(function (x) { return x.polarity === 'lesson'; });
+      var exps = list.filter(function (x) { return x.polarity !== 'lesson'; });
+      var cl = mkEl('div', null, 'ai-eng-card lesson');
+      cl.appendChild(mkEl('h4', '教训通道 · 防扭/防复发 (' + lessons.length + ')'));
+      lessons.slice(0, 5).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', r.role || 'agent', 'ai-pill lesson'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        cl.appendChild(row);
+      });
+      frag.appendChild(cl);
+      var ce = mkEl('div', null, 'ai-eng-card exp');
+      ce.appendChild(mkEl('h4', '经验通道 · 做好/可复用 (' + exps.length + ')'));
+      exps.slice(0, 5).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', r.role || 'agent', 'ai-pill exp'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        ce.appendChild(row);
+      });
+      frag.appendChild(ce);
+    } else if (kind === 'pack') {
+      var cp = mkEl('div', null, 'ai-eng-card');
+      cp.appendChild(mkEl('h4', 'Context-Pack 速览 · ' + (d.projectId || 'demo')));
+      cp.appendChild(mkEl('div', '成熟度: ' + (d.maturityLabel || '?') + ' ｜ 缺口: ' + ((d.maturityGaps || []).join('、') || '无')));
+      cp.appendChild(mkEl('div', '静态门禁: ' + (d.liveGates && d.liveGates.ok ? 'PASS' : 'FAIL') + ' ｜ 重框方案: ' + ((d.reframes || []).length) + ' 条'));
+      cp.appendChild(mkEl('div', '常识锚点: ' + ((d.commonsenseAnchors || []).length) + ' 条 ｜ 悬置矛盾: ' + ((d.contradictions || []).length) + ' 条'));
+      frag.appendChild(cp);
+      if (d.repoHotspotsToAvoid && d.repoHotspotsToAvoid.length) {
+        var ch = mkEl('div', null, 'ai-eng-card lesson');
+        ch.appendChild(mkEl('h4', '避雷热点模块（高扇出）'));
+        var prh = mkEl('div', null, 'ai-pill-row');
+        d.repoHotspotsToAvoid.slice(0, 6).forEach(function (h) { prh.appendChild(mkEl('span', h.rel || h, 'ai-pill lesson')); });
+        ch.appendChild(prh);
+        frag.appendChild(ch);
+      }
+    }
+    box.replaceChildren(frag);
+  }
+  function loadAiPack() {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || '';
+    return fetch('/api/ego/context-pack?projectId=' + encodeURIComponent(pid) + '&q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        lastPackText = JSON.stringify(d, null, 2);
+        if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+        renderAiStructuredView('pack', d);
+      }).catch(function () {});
+  }
+  function copyText(txt, msg) {
+    if (!txt) return;
+    var ok = function () { if ($('ai-op-toast')) $('ai-op-toast').textContent = msg; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok).catch(function () { ok(); });
+    } else { ok(); }
+  }
+  if ($('lens-btn-human')) $('lens-btn-human').addEventListener('click', function () { setLensView('human'); });
+  if ($('lens-btn-ai')) $('lens-btn-ai').addEventListener('click', function () { setLensView('ai'); });
+  if ($('ai-load-pack')) $('ai-load-pack').addEventListener('click', loadAiPack);
+  if ($('ai-load-rep')) $('ai-load-rep').addEventListener('click', loadRepresentationCheck);
+  if ($('ai-reframe')) $('ai-reframe').addEventListener('click', function () {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var extra = 'HISTORIC_FILE_CAP_VS_LIVE_MODULES,L4_SEAM_SELFTEST_VS_REAL_HOST_SEAM,DEMO_YELLOW_DEBT_HONEST_OPEN';
+    fetch('/api/ego/reframe?projectId=' + encodeURIComponent(pid) + '&codes=' + encodeURIComponent(extra))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        lastPackText = JSON.stringify(d, null, 2);
+        if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+        renderAiStructuredView('reframe', d);
+        if ($('ai-op-toast')) {
+          $('ai-op-toast').textContent = d && d.ok ? (d.summaryZh || ('已重框 ' + d.total + ' 条矛盾')) : '重框失败';
+        }
+      }).catch(function () {});
+  });
+  if ($('ai-check-seam')) $('ai-check-seam').addEventListener('click', function () {
+    fetch('/api/plugins/seam-check?hook=onBrief').then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('seam', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok
+          ? '接缝热替换自检 PASS（' + (d.trace || []).join(' → ') + '）'
+          : '接缝自检未通过';
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-impact')) $('ai-impact').addEventListener('click', function () {
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || 'learning_spine.mjs';
+    fetch('/api/ego/impact?target=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('impact', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : ('定位失败：' + (d && d.code || 'unknown'));
+      }
+    }).catch(function () {});
+  });
+  function expFilterQs() {
+    var pol = ($('ai-exp-polarity') && $('ai-exp-polarity').value) || '';
+    var rl = ($('ai-exp-role') && $('ai-exp-role').value) || '';
+    var qs = [];
+    if (pol) qs.push('polarity=' + encodeURIComponent(pol));
+    if (rl) qs.push('role=' + encodeURIComponent(rl));
+    return qs.length ? ('?' + qs.join('&')) : '';
+  }
+  if ($('ai-exp-filter')) $('ai-exp-filter').addEventListener('click', function () {
+    fetch('/api/ego/learning-loop' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('learning', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok ? ('已筛选 ' + (d.rules || []).length + ' 条（教训/经验双通道）') : '筛选失败';
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-exp-export')) $('ai-exp-export').addEventListener('click', function () {
+    fetch('/api/ego/learning-export' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('learning', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok
+          ? ('经验包就绪：共 ' + d.totalCount + ' 条（教训 ' + d.lessonCount + ' / 经验 ' + d.experienceCount + '）')
+          : '导出失败';
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-copy-pack')) $('ai-copy-pack').addEventListener('click', function () {
+    copyText(lastPackText || ($('ai-pack-out') && $('ai-pack-out').textContent) || '', '已复制 Context-Pack JSON');
+  });
+  if ($('ai-copy-proxy')) $('ai-copy-proxy').addEventListener('click', function () {
+    var sample = 'baseURL: http://127.0.0.1:18911/v1\nHeader: x-nt-project: demo\nContext: GET http://127.0.0.1:18911/api/ego/context-pack?projectId=demo&q=当前任务';
+    copyText(sample, '已复制 /v1 接入示例');
+  });
+  loadEgoField();
+  loadRepresentationCheck();
+  loadLlmStatus(false);
+})();
+</script>
+</body>
+</html>
