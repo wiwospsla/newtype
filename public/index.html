@@ -2135,6 +2135,12 @@
       var cb4 = mkEl('div', null, 'ai-eng-card exp');
       cb4.appendChild(mkEl('h4', '④ 施工前最小安全清单'));
       (d.checklist || []).slice(0, 4).forEach(function (step) { cb4.appendChild(mkEl('div', step)); });
+      if (d.recentFriction && d.recentFriction.length) {
+        cb4.appendChild(mkEl('div', '── 近期真实摩擦（' + d.recentFriction.length + '）──'));
+        d.recentFriction.slice(0, 3).forEach(function (o) {
+          cb4.appendChild(mkEl('div', '[' + (o.kind || 'obs') + '] ' + (o.symptom || '') + ' (' + (o.evidenceRef || 'no-ref') + ')'));
+        });
+      }
       frag.appendChild(cb4);
     } else if (kind === 'action_topology') {
       var aa = d.antiAda || {};

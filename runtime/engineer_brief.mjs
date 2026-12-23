@@ -10,6 +10,7 @@ import { locateImpactAndRootCause } from './impact_locator.mjs';
 import { createScopedLearningStore, inferDomainBoundary } from './scoped_learning_loop.mjs';
 import { reframeContradictionSet } from './contradiction_reframer.mjs';
 import { probeLiveGates } from './live_gate_probe.mjs';
+import { createEngineerBrainStore } from './engineer_brain.mjs';
 
 const DEFAULT_ARCH_CONTRADICTIONS = [
   'HISTORIC_FILE_CAP_VS_LIVE_MODULES',
@@ -86,12 +87,21 @@ export function buildEngineerBrief({
     lessons = sameDomain.filter((r) => pickPol(r) === 'lesson').slice(0, 3).map(normRule);
     experiences = sameDomain.filter((r) => pickPol(r) === 'experience').slice(0, 3).map(normRule);
   }
+  const brainObs = createEngineerBrainStore(dataDir).getState().observations || [];
+  const baseTarget = cleanTarget.replace(/\\/g, '/').split('/').pop().toLowerCase();
+  const recentFriction = [...brainObs].reverse().filter((o) => {
+    const sym = String(o?.symptom || '').toLowerCase();
+    const ref = String(o?.evidenceRef || '').toLowerCase();
+    return o?.boundary === targetBoundary || sym.includes(baseTarget) || ref.includes(baseTarget);
+  }).slice(0, 4);
+
   const summaryZh = [
     impact.summaryZh,
     `作用域「${targetBoundary}」命中 教训(防扭) ${lessons.length} 条 / 经验(做好) ${experiences.length} 条。`,
+    recentFriction.length > 0 ? `近期真实摩擦 ${recentFriction.length} 条。` : '',
     `实时静态门禁：${liveGates.ok ? 'PASS' : 'FAIL'}（${liveGates.fileCount} 模块 / ${liveGates.violationCount} 违规）。`,
     `关联矛盾重框：${reframes.total} 条。`,
-  ].join(' ');
+  ].filter(Boolean).join(' ');
 
   return {
     ok: true,
@@ -114,6 +124,7 @@ export function buildEngineerBrief({
       blockedCrossContextCount: (recallRes.blockedCrossContext || []).length,
       summaryLine: recallRes.summaryLine,
     },
+    recentFriction,
     reframes: {
       total: reframes.total,
       items: (reframes.items || []).slice(0, 4),
