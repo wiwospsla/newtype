@@ -74,6 +74,24 @@
   body.nt-view-ai #plain-translator-bar, body.nt-view-ai #spatial-ego-bar { display: none !important; }
   #nt-lens-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; align-items: center; }
   #nt-lens-bar button[aria-pressed="true"] { background: #d9b872; color: #0b0f17; font-weight: bold; }
+  .ai-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .ai-eng-card { border: 1px solid rgba(217,184,114,0.32); border-radius: 8px; padding: 9px 11px; background: rgba(16,22,34,0.88); font-size: 12.5px; line-height: 1.55; }
+  .ai-eng-card.lesson { border-color: rgba(239,106,106,0.52); background: rgba(42,20,24,0.72); }
+  .ai-eng-card.exp { border-color: rgba(76,195,138,0.48); background: rgba(18,36,29,0.72); }
+  .ai-eng-card.reframe { border-color: rgba(91,156,245,0.48); background: rgba(18,28,44,0.78); }
+  .ai-eng-card h4 { margin: 0 0 5px; font-size: 12.5px; color: var(--nt-accent); display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .ai-pill-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .ai-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); }
+  .ai-pill.lesson { border-color: var(--bad); color: #ffb3b3; }
+  .ai-pill.exp { border-color: var(--ok); color: #aef0cc; }
+  .ai-pill.risk-high { border-color: var(--bad); color: #ffb3b3; }
+  .ai-pill.risk-mid { border-color: #d9b872; color: #f2d675; }
+  .ai-pill.risk-low { border-color: var(--ok); color: #aef0cc; }
+  .ai-trace-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .ai-trace-step { padding: 3px 10px; border-radius: 6px; border: 1px solid var(--ok); background: rgba(76,195,138,0.14); color: #c8f7dc; font-size: 12px; font-weight: bold; }
+  .ai-raw-json-wrap summary { cursor: pointer; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  body.nt-skin-parchment .ai-eng-card { background: rgba(255,250,238,0.92); color: #2b2015; border-color: #9b774d; }
+  body.nt-skin-parchment .ai-eng-card h4 { color: #5c3a16; }
   header { gap: 10px 14px; padding: 14px 18px; max-width: 1120px; margin: 0 auto; border: 0; background: transparent; }
   body { background: #0d1117; }
   .ai-toolbar-box { border-radius: 12px; padding: 14px 16px; background: var(--nt-win-bg); border: 2px solid var(--nt-border); outline: 1px solid var(--nt-inner); outline-offset: -6px; box-shadow: 0 14px 36px rgba(0,0,0,0.48); position: relative; }
@@ -134,6 +152,7 @@
         <button id="ai-load-pack" type="button">拉取 Context-Pack</button>
         <button id="ai-load-rep" type="button" class="alt">表征/意志六步环</button>
         <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
+        <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
         <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
         <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
         <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
@@ -157,7 +176,11 @@
       <span id="ai-op-toast" style="font-size:12px;color:var(--ok)"></span>
     </div>
     <div id="ai-rep-summary" class="plain-card" style="padding:8px 10px;font-size:12.5px;margin-bottom:6px">点击「表征/意志六步环」或「拉取 Context-Pack」查看：实时静态门禁、潜意识剩余 r、语义坍缩 Z0 告警与 6 步意志环。</div>
-    <pre id="ai-pack-out" style="max-height:260px;font-size:12px">等待拉取 /api/ego/context-pack…</pre>
+    <div id="ai-structured-view" class="ai-card-grid" aria-live="polite"></div>
+    <details id="ai-raw-json-wrap" class="ai-raw-json-wrap">
+      <summary>展开原始 JSON（AI 复制 / 审计用）</summary>
+      <pre id="ai-pack-out" style="max-height:260px;font-size:12px">等待拉取 /api/ego/context-pack…</pre>
+    </details>
   </section>
   <div id="gov-banner" role="status" aria-live="polite"></div>
   <nav id="dept-bar" aria-label="公司部门映射导航">
@@ -1993,6 +2016,96 @@
         sum.replaceChildren(frag);
       }).catch(function () {});
   }
+  function mkEl(tag, text, cls) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = String(text);
+    return el;
+  }
+  function renderAiStructuredView(kind, d) {
+    var box = $('ai-structured-view');
+    if (!box || !d || !d.ok) return;
+    var frag = document.createDocumentFragment();
+    if (kind === 'impact') {
+      var rCls = d.riskLevel === 'HIGH' ? 'risk-high' : (d.riskLevel === 'LOW' ? 'risk-low' : 'risk-mid');
+      var c1 = mkEl('div', null, 'ai-eng-card');
+      var h1 = mkEl('h4', '定点波及摘要 · ' + (d.target || ''));
+      h1.appendChild(mkEl('span', '风险 ' + (d.riskLevel || 'UNKNOWN'), 'ai-pill ' + rCls));
+      c1.appendChild(h1);
+      c1.appendChild(mkEl('div', d.summaryZh || ''));
+      var pr1 = mkEl('div', null, 'ai-pill-row');
+      (d.matchedFiles || []).slice(0, 6).forEach(function (f) { pr1.appendChild(mkEl('span', f.rel || f, 'ai-pill')); });
+      c1.appendChild(pr1);
+      frag.appendChild(c1);
+      var c2 = mkEl('div', null, 'ai-eng-card');
+      c2.appendChild(mkEl('h4', '上游调用 / 挂接测试'));
+      c2.appendChild(mkEl('div', '上游: ' + ((d.upstreamCallers || []).slice(0, 5).map(function (x) { return x.rel || x; }).join('、') || '无')));
+      c2.appendChild(mkEl('div', '下游: ' + ((d.downstreamDeps || []).slice(0, 5).map(function (x) { return x.rel || x; }).join('、') || '无')));
+      var pr2 = mkEl('div', null, 'ai-pill-row');
+      (d.linkedTests || []).slice(0, 6).forEach(function (t) { pr2.appendChild(mkEl('span', t, 'ai-pill exp')); });
+      c2.appendChild(pr2);
+      frag.appendChild(c2);
+    } else if (kind === 'reframe') {
+      (d.items || []).slice(0, 6).forEach(function (it) {
+        var c = mkEl('div', null, 'ai-eng-card reframe');
+        var h = mkEl('h4', it.code || 'CONTRADICTION');
+        h.appendChild(mkEl('span', it.separationLabel || it.separation || '分离', 'ai-pill'));
+        c.appendChild(h);
+        if (it.hiddenPremise) c.appendChild(mkEl('div', '隐含前提: ' + it.hiddenPremise));
+        if (it.shift) c.appendChild(mkEl('div', '破局切法: ' + it.shift));
+        if (it.concreteMove) c.appendChild(mkEl('div', '立刻可做: ' + it.concreteMove));
+        frag.appendChild(c);
+      });
+    } else if (kind === 'seam') {
+      var cs = mkEl('div', null, 'ai-eng-card exp');
+      cs.appendChild(mkEl('h4', '接缝热替换与回滚轨迹 (' + (d.hook || 'onBrief') + ')'));
+      var tr = mkEl('div', null, 'ai-trace-row');
+      (d.trace || []).forEach(function (step, idx) {
+        if (idx > 0) tr.appendChild(mkEl('span', '→'));
+        tr.appendChild(mkEl('span', step, 'ai-trace-step'));
+      });
+      cs.appendChild(tr);
+      frag.appendChild(cs);
+    } else if (kind === 'learning') {
+      var list = d.entries || d.rules || [];
+      var lessons = list.filter(function (x) { return x.polarity === 'lesson'; });
+      var exps = list.filter(function (x) { return x.polarity !== 'lesson'; });
+      var cl = mkEl('div', null, 'ai-eng-card lesson');
+      cl.appendChild(mkEl('h4', '教训通道 · 防扭/防复发 (' + lessons.length + ')'));
+      lessons.slice(0, 5).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', r.role || 'agent', 'ai-pill lesson'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        cl.appendChild(row);
+      });
+      frag.appendChild(cl);
+      var ce = mkEl('div', null, 'ai-eng-card exp');
+      ce.appendChild(mkEl('h4', '经验通道 · 做好/可复用 (' + exps.length + ')'));
+      exps.slice(0, 5).forEach(function (r) {
+        var row = mkEl('div', null);
+        row.appendChild(mkEl('span', r.role || 'agent', 'ai-pill exp'));
+        row.appendChild(document.createTextNode(' ' + (r.rule || r.ruleId)));
+        ce.appendChild(row);
+      });
+      frag.appendChild(ce);
+    } else if (kind === 'pack') {
+      var cp = mkEl('div', null, 'ai-eng-card');
+      cp.appendChild(mkEl('h4', 'Context-Pack 速览 · ' + (d.projectId || 'demo')));
+      cp.appendChild(mkEl('div', '成熟度: ' + (d.maturityLabel || '?') + ' ｜ 缺口: ' + ((d.maturityGaps || []).join('、') || '无')));
+      cp.appendChild(mkEl('div', '静态门禁: ' + (d.liveGates && d.liveGates.ok ? 'PASS' : 'FAIL') + ' ｜ 重框方案: ' + ((d.reframes || []).length) + ' 条'));
+      cp.appendChild(mkEl('div', '常识锚点: ' + ((d.commonsenseAnchors || []).length) + ' 条 ｜ 悬置矛盾: ' + ((d.contradictions || []).length) + ' 条'));
+      frag.appendChild(cp);
+      if (d.repoHotspotsToAvoid && d.repoHotspotsToAvoid.length) {
+        var ch = mkEl('div', null, 'ai-eng-card lesson');
+        ch.appendChild(mkEl('h4', '避雷热点模块（高扇出）'));
+        var prh = mkEl('div', null, 'ai-pill-row');
+        d.repoHotspotsToAvoid.slice(0, 6).forEach(function (h) { prh.appendChild(mkEl('span', h.rel || h, 'ai-pill lesson')); });
+        ch.appendChild(prh);
+        frag.appendChild(ch);
+      }
+    }
+    box.replaceChildren(frag);
+  }
   function loadAiPack() {
     var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
     var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || '';
@@ -2002,6 +2115,7 @@
         if (!d || !d.ok) return;
         lastPackText = JSON.stringify(d, null, 2);
         if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+        renderAiStructuredView('pack', d);
       }).catch(function () {});
   }
   function copyText(txt, msg) {
@@ -2021,7 +2135,9 @@
     fetch('/api/ego/reframe?projectId=' + encodeURIComponent(pid) + '&codes=' + encodeURIComponent(extra))
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if ($('ai-pack-out')) $('ai-pack-out').textContent = JSON.stringify(d, null, 2);
+        lastPackText = JSON.stringify(d, null, 2);
+        if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+        renderAiStructuredView('reframe', d);
         if ($('ai-op-toast')) {
           $('ai-op-toast').textContent = d && d.ok ? (d.summaryZh || ('已重框 ' + d.total + ' 条矛盾')) : '重框失败';
         }
@@ -2029,11 +2145,24 @@
   });
   if ($('ai-check-seam')) $('ai-check-seam').addEventListener('click', function () {
     fetch('/api/plugins/seam-check?hook=onBrief').then(function (r) { return r.json(); }).then(function (d) {
-      if ($('ai-pack-out')) $('ai-pack-out').textContent = JSON.stringify(d, null, 2);
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('seam', d);
       if ($('ai-op-toast')) {
         $('ai-op-toast').textContent = d && d.ok
           ? '接缝热替换自检 PASS（' + (d.trace || []).join(' → ') + '）'
           : '接缝自检未通过';
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-impact')) $('ai-impact').addEventListener('click', function () {
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || 'learning_spine.mjs';
+    fetch('/api/ego/impact?target=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('impact', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : ('定位失败：' + (d && d.code || 'unknown'));
       }
     }).catch(function () {});
   });
@@ -2049,6 +2178,7 @@
     fetch('/api/ego/learning-loop' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
       lastPackText = JSON.stringify(d, null, 2);
       if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('learning', d);
       if ($('ai-op-toast')) {
         $('ai-op-toast').textContent = d && d.ok ? ('已筛选 ' + (d.rules || []).length + ' 条（教训/经验双通道）') : '筛选失败';
       }
@@ -2058,6 +2188,7 @@
     fetch('/api/ego/learning-export' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
       lastPackText = JSON.stringify(d, null, 2);
       if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('learning', d);
       if ($('ai-op-toast')) {
         $('ai-op-toast').textContent = d && d.ok
           ? ('经验包就绪：共 ' + d.totalCount + ' 条（教训 ' + d.lessonCount + ' / 经验 ' + d.experienceCount + '）')

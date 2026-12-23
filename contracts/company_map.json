@@ -109,6 +109,8 @@
         { "method": "GET", "path": "/api/ego/representation", "audience": "both", "danger": "read", "summaryZh": "表征意识检查：三透镜投影与潜意识剩余 r、三类表征坍缩告警与意志六步环状态" },
         { "method": "GET", "path": "/api/ego/reframe", "audience": "both", "danger": "read", "summaryZh": "矛盾跳出框架重框器：按时间/空间/条件/升维四分离为未解 A⊥B 生成可执行解" },
         { "method": "POST", "path": "/api/ego/reframe", "audience": "both", "danger": "read", "summaryZh": "对指定矛盾码或张力对执行跳出框架重框并输出可验证落点" },
+        { "method": "GET", "path": "/api/ego/impact", "audience": "both", "danger": "read", "summaryZh": "定点根因与波及面定位器：按文件/符号/关键词反查上下游依赖与挂接测试" },
+        { "method": "POST", "path": "/api/ego/impact", "audience": "both", "danger": "read", "summaryZh": "对指定文件/函数/关键词执行全局+局部波及半径分析并生成施工清单" },
         { "method": "GET", "path": "/api/ego/context-pack", "audience": "both", "danger": "read", "summaryZh": "AI 专用单次调用立体约束包（目标+常识锚+注意力预算+语用+作用域经验+避雷热点）" },
         { "method": "GET", "path": "/api/ui/report", "audience": "both", "danger": "read", "summaryZh": "导出八节中文汇报" },
         { "method": "GET", "path": "/api/ui/snapshot", "audience": "both", "danger": "read", "summaryZh": "获取工作台聚合快照" },

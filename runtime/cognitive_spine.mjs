@@ -11,6 +11,7 @@ import { buildSpatialEgoField, createSpatialEgoStore, collectLocalUtterances } f
 import { probeEgoBubble, scanRepoTopologySpread } from './ego_bubble_and_generalize.mjs';
 import { diagnosePragmaticIntent, getDefectAtlasSummary } from './llm_defect_atlas.mjs';
 import { expandIcebergWavefront } from './iceberg_navigator.mjs';
+import { locateImpactAndRootCause } from './impact_locator.mjs';
 import { recallForProxyDirective, dispatchLearningSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot } from './learning_spine.mjs';
 
 export { recordLiveFlowEvent, getLiveFlowSnapshot };
@@ -121,6 +122,12 @@ export function dispatchCognitiveSpineRoute({
   }
   if (method === 'GET' && p === '/api/ego/repo-topology') {
     sendJson(res, 200, scanRepoTopologySpread(repoRoot));
+    return true;
+  }
+  if ((method === 'GET' || method === 'POST') && p === '/api/ego/impact') {
+    const target = String(input?.target ?? input?.q ?? input?.symbol ?? '').trim();
+    const out = locateImpactAndRootCause(repoRoot, { target, maxHops: input?.maxHops });
+    sendJson(res, out.ok ? 200 : 400, out);
     return true;
   }
   if (method === 'POST' && p === '/api/ego/config') {
