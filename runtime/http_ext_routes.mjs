@@ -10,6 +10,7 @@ import {
 } from './cognitive_spine.mjs';
 import { dispatchMetabolicMirrorRoute } from './metabolic_intake.mjs';
 import { exploreHypotheses } from './hypothesis_explorer.mjs';
+import { runAgentLoop, listAgentRuns } from './agent_loop.mjs';
 
 export { buildUnifiedEgoDirective as buildEgoSelfDirective, recordLiveFlowEvent };
 
@@ -251,6 +252,27 @@ export async function dispatchExtendedRoute({
     });
     const out = translateToPlainTruth(input.text ?? input.payload ?? '', { context: { brief, stack } });
     sendJson(res, 200, out); return true;
+  }
+  if (method === 'GET' && p === '/api/agent/runs') {
+    const runs = listAgentRuns(dataDir);
+    sendJson(res, 200, { ok: true, count: runs.length, runs });
+    return true;
+  }
+  if (method === 'POST' && p === '/api/agent/run') {
+    const out = await runAgentLoop({
+      goal: input?.goal ?? input?.task ?? '',
+      repoRoot,
+      dataDir,
+      maxSteps: input?.maxSteps,
+      applyPatch: Boolean(input?.applyPatch),
+      llm: {
+        baseUrl: input?.baseUrl || '',
+        model: input?.model || '',
+        apiKey: req?.headers?.['x-agent-key'] || input?.apiKey || '',
+      },
+    });
+    sendJson(res, out.code === 'EMPTY_GOAL' || out.code === 'MISSING_LLM_CONFIG' ? 400 : 200, out);
+    return true;
   }
   if ((method === 'GET' || method === 'POST') && p === '/api/ego/explore') {
     const stack = tExt.attentionStack(dataDir).getStack(pid);

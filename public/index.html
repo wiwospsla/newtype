@@ -147,40 +147,54 @@
     <span class="nt-rm-corner tl" aria-hidden="true"></span><span class="nt-rm-corner tr" aria-hidden="true"></span>
     <span class="nt-rm-corner bl" aria-hidden="true"></span><span class="nt-rm-corner br" aria-hidden="true"></span>
     <div class="row" style="justify-content:space-between;margin-bottom:6px">
-      <strong style="color:var(--nt-accent)">◆ AI 操作控制台（单次拿齐全部约束 · 实时门禁 · 表征坍缩与意志六步环）</strong>
+      <strong style="color:var(--nt-accent)">◆ AI 执行核控制台（定目标真跑闭环 · 其余工具已收纳折叠）</strong>
       <span class="row">
-        <button id="ai-load-pack" type="button">拉取 Context-Pack</button>
+        <button id="ai-agent-run" type="button">定目标跑闭环</button>
+        <button id="ai-action-topo" type="button" class="alt">真实状态与缺口</button>
+        <button id="ai-agent-history" type="button" class="alt">历史轨迹</button>
+        <button id="ai-copy-pack" type="button" class="alt">复制 JSON</button>
+      </span>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      <input id="ai-pack-query" placeholder="输入真实工程目标（如：检查 runtime/facade.mjs 最大耦合点并跑门禁核验）" style="flex:1 1 300px">
+      <select id="ai-agent-steps" aria-label="最大步数">
+        <option value="3">最多 3 步</option>
+        <option value="5" selected>最多 5 步</option>
+        <option value="8">最多 8 步</option>
+      </select>
+      <span id="ai-op-toast" style="font-size:12px;color:var(--ok)"></span>
+    </div>
+    <details style="margin-bottom:6px;font-size:12px">
+      <summary style="cursor:pointer;color:var(--dim)">展开辅助透视与经验工具（零删减保留）</summary>
+      <div class="row" style="margin-top:6px">
+        <button id="ai-load-pack" type="button" class="alt">Context-Pack</button>
         <button id="ai-load-rep" type="button" class="alt">表征/意志六步环</button>
         <button id="ai-reframe" type="button" class="alt">跳出框架解矛盾</button>
         <button id="ai-explore" type="button" class="alt">三路弹性发散</button>
         <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
         <button id="ai-eng-brief" type="button" class="alt">开工简报(一线)</button>
-        <button id="ai-action-topo" type="button" class="alt">意识→操作拓扑</button>
         <button id="ai-mirror-micro" type="button" class="alt">镜面:微观</button>
         <button id="ai-mirror-meso" type="button" class="alt">镜面:中观</button>
         <button id="ai-mirror-macro" type="button" class="alt">镜面:宏观</button>
         <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
-        <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
-        <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
-      </span>
-    </div>
-    <div class="row" style="margin-bottom:6px">
-      <input id="ai-pack-query" placeholder="可选：输入当前任务或报错，用于匹配作用域经验与语用判定" style="flex:1 1 220px">
-      <select id="ai-exp-polarity" aria-label="极性筛选">
-        <option value="">极性: 全部</option>
-        <option value="lesson">教训(防扭)</option>
-        <option value="experience">经验(做好)</option>
-      </select>
-      <select id="ai-exp-role" aria-label="视角筛选">
-        <option value="">视角: 全部</option>
-        <option value="human_engineer">一线工程师</option>
-        <option value="operator">现场操作员</option>
-        <option value="agent">Agent 纪律</option>
-      </select>
-      <button id="ai-exp-filter" type="button" class="alt">筛选经验/教训</button>
-      <button id="ai-exp-export" type="button" class="alt">导出经验包</button>
-      <span id="ai-op-toast" style="font-size:12px;color:var(--ok)"></span>
-    </div>
+        <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 示例</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <select id="ai-exp-polarity" aria-label="极性筛选">
+          <option value="">极性: 全部</option>
+          <option value="lesson">教训(防扭)</option>
+          <option value="experience">经验(做好)</option>
+        </select>
+        <select id="ai-exp-role" aria-label="视角筛选">
+          <option value="">视角: 全部</option>
+          <option value="human_engineer">一线工程师</option>
+          <option value="operator">现场操作员</option>
+          <option value="agent">Agent 纪律</option>
+        </select>
+        <button id="ai-exp-filter" type="button" class="alt">筛选经验/教训</button>
+        <button id="ai-exp-export" type="button" class="alt">导出经验包</button>
+      </div>
+    </details>
     <div id="ai-rep-summary" class="plain-card" style="padding:8px 10px;font-size:12.5px;margin-bottom:6px">点击「表征/意志六步环」或「拉取 Context-Pack」查看：实时静态门禁、潜意识剩余 r、语义坍缩 Z0 告警与 6 步意志环。</div>
     <div id="ai-structured-view" class="ai-card-grid" aria-live="polite"></div>
     <details id="ai-raw-json-wrap" class="ai-raw-json-wrap">
@@ -2231,6 +2245,41 @@
         }
         frag.appendChild(nc);
       });
+    } else if (kind === 'agent_run') {
+      var stCls = d.status === 'finished' ? 'exp' : (d.status === 'needs_human' ? 'reframe' : 'lesson');
+      var cr = mkEl('div', null, 'ai-eng-card ' + stCls);
+      var hr = mkEl('h4', '执行核回执 · ' + (d.model || 'LLM'));
+      hr.appendChild(mkEl('span', d.status + ' · ' + (d.stepsUsed || 0) + '/' + (d.stepsCap || 5) + ' 步', 'ai-pill ' + stCls));
+      cr.appendChild(hr);
+      cr.appendChild(mkEl('div', '目标: ' + (d.goal || '')));
+      if (d.summary) cr.appendChild(mkEl('div', '结论: ' + d.summary));
+      if (d.question) cr.appendChild(mkEl('div', '需人工拍板: ' + d.question));
+      if (d.residuals && d.residuals.length) cr.appendChild(mkEl('div', '剩余/未验证 r: ' + d.residuals.join('；')));
+      if (d.fedFailures > 0) cr.appendChild(mkEl('div', '已自动回流失败观察: ' + d.fedFailures + ' 条'));
+      frag.appendChild(cr);
+      var ct = mkEl('div', null, 'ai-eng-card');
+      ct.appendChild(mkEl('h4', '真实工具轨迹 (' + ((d.trace || []).length) + ')'));
+      (d.trace || []).forEach(function (t) {
+        var line = '#' + t.step + ' ' + t.action + (t.target ? ' → ' + t.target : '')
+          + (t.exitCode !== null && t.exitCode !== undefined ? ' [exit=' + t.exitCode + ']' : '')
+          + (t.ok ? ' ✓' : ' ✗ ' + (t.code || ''));
+        ct.appendChild(mkEl('div', line));
+      });
+      frag.appendChild(ct);
+    } else if (kind === 'agent_runs') {
+      var listR = d.runs || [];
+      if (!listR.length) {
+        frag.appendChild(mkEl('div', '尚无主动执行记录。输入目标并点「定目标跑闭环」运行第一次。', 'ai-eng-card'));
+      } else {
+        listR.slice(0, 6).forEach(function (r) {
+          var rc = mkEl('div', null, 'ai-eng-card ' + (r.status === 'finished' ? 'exp' : 'reframe'));
+          var rh = mkEl('h4', (r.goal || '').slice(0, 40));
+          rh.appendChild(mkEl('span', r.status + ' ' + (r.stepsUsed || 0) + '步', 'ai-pill'));
+          rc.appendChild(rh);
+          if (r.summary) rc.appendChild(mkEl('div', r.summary));
+          frag.appendChild(rc);
+        });
+      }
     } else if (kind === 'explore') {
       var p = d.posture || {};
       var ch = mkEl('div', null, 'ai-eng-card exp');
@@ -2387,6 +2436,39 @@
           $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : '拓扑生成失败';
         }
       }).catch(function () {});
+  });
+  if ($('ai-agent-run')) $('ai-agent-run').addEventListener('click', function () {
+    var goal = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || '';
+    if (!goal) {
+      if ($('ai-op-toast')) $('ai-op-toast').textContent = '请先在输入框填一个真实工程目标';
+      return;
+    }
+    var steps = Number(($('ai-agent-steps') && $('ai-agent-steps').value) || 5);
+    if ($('ai-op-toast')) $('ai-op-toast').textContent = '正在执行闭环（真实调 LLM + 本地工具）…';
+    fetch('/api/agent/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goal: goal, maxSteps: steps, applyPatch: false }),
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      if (d && d.schema === 'newtype.agent_loop_run.v1') renderAiStructuredView('agent_run', d);
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.schema
+          ? ('闭环结束：' + d.status + '（' + d.stepsUsed + '/' + d.stepsCap + ' 步）')
+          : ('启动失败：' + ((d && d.code) || 'unknown'));
+      }
+    }).catch(function (e) {
+      if ($('ai-op-toast')) $('ai-op-toast').textContent = '调用失败：' + String(e && e.message || e);
+    });
+  });
+  if ($('ai-agent-history')) $('ai-agent-history').addEventListener('click', function () {
+    fetch('/api/agent/runs').then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('agent_runs', d);
+      if ($('ai-op-toast')) $('ai-op-toast').textContent = '历史轨迹：共 ' + ((d && d.count) || 0) + ' 次运行';
+    }).catch(function () {});
   });
   if ($('ai-explore')) $('ai-explore').addEventListener('click', function () {
     var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';

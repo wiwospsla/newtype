@@ -120,6 +120,8 @@
         { "method": "POST", "path": "/api/ego/mirror", "audience": "both", "danger": "read", "summaryZh": "按指定尺度与目标模块生成多尺度镜面切片" },
         { "method": "GET", "path": "/api/ego/explore", "audience": "both", "danger": "read", "summaryZh": "弹性思维发散器：按问题自动切换姿态(探索/排障/验收/重构)，并行保留3条可逆思路与证伪点" },
         { "method": "POST", "path": "/api/ego/explore", "audience": "both", "danger": "read", "summaryZh": "只锁3条硬底线，其余按异质假设开放探索（防越管越死板）" },
+        { "method": "POST", "path": "/api/agent/run", "audience": "both", "danger": "write", "summaryZh": "主动执行核：定目标后真实调用 LLM + 受限本地工具(read/search/list/run_check/propose_patch)，失败自动回流代谢口" },
+        { "method": "GET", "path": "/api/agent/runs", "audience": "both", "danger": "read", "summaryZh": "查看最近主动执行闭环记录、工具轨迹、退出码与残差 r" },
         { "method": "GET", "path": "/api/ego/context-pack", "audience": "both", "danger": "read", "summaryZh": "AI 专用单次调用立体约束包（目标+常识锚+注意力预算+语用+作用域经验+避雷热点）" },
         { "method": "GET", "path": "/api/ui/report", "audience": "both", "danger": "read", "summaryZh": "导出八节中文汇报" },
         { "method": "GET", "path": "/api/ui/snapshot", "audience": "both", "danger": "read", "summaryZh": "获取工作台聚合快照" },
