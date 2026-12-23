@@ -175,7 +175,7 @@ test('W2-1b 生产主链 facade.runTask 在 strictDataOnly + 纯数据 providers
   }
 });
 
-test('W2-5 第二批收编瘦身：合并 3 个独立微文件(institution_scorecard / nine_step_driver / appeal_review)，生产文件总数 <= 58', () => {
+test('W2-5 第二批收编瘦身：3 个微文件保持删除，且架构健康门禁全绿（升维替代旧总数<=58）', async () => {
   const removed = [
     'runtime/institution_scorecard.mjs',
     'runtime/nine_step_driver.mjs',
@@ -184,10 +184,7 @@ test('W2-5 第二批收编瘦身：合并 3 个独立微文件(institution_score
   for (const rel of removed) {
     assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `应已收编删除: ${rel}`);
   }
-  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    return e.isDirectory() ? walk(full) : (e.name.endsWith('.mjs') ? [full] : []);
-  });
-  const totalProd = ['kernel', 'dims', 'runtime', 'adapters'].flatMap((d) => walk(path.join(ROOT, d))).length;
-  assert.ok(totalProd <= 58, `Wave 2 收编后生产文件总数应 <= 58，实际 ${totalProd}`);
+  const { probeLiveGates } = await import('../runtime/live_gate_probe.mjs');
+  const gates = probeLiveGates(ROOT);
+  assert.equal(gates.ok, true, `架构健康门禁应全绿（替代旧文件总数<=58），违规: ${(gates.violations || []).join(', ')}`);
 });

@@ -114,7 +114,7 @@ test('W1-3 L1 唯一事务原子消费 confirmToken：CAS 冲突回滚时令牌�
   }
 });
 
-test('W1-4 首批收编净减文件：6 个空壳/微碎文件已被真正收编删除，生产文件总数 <= 61', () => {
+test('W1-4 首批收编净减文件：6 个空壳/微碎文件保持删除，且架构健康门禁全绿（升维替代旧总数<=61）', async () => {
   const removed = [
     'runtime/mandate.mjs',
     'runtime/emergency_stop.mjs',
@@ -126,12 +126,9 @@ test('W1-4 首批收编净减文件：6 个空壳/微碎文件已被真正收编
   for (const rel of removed) {
     assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `空壳/微碎文件应已收编删除: ${rel}`);
   }
-  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    return e.isDirectory() ? walk(full) : (e.name.endsWith('.mjs') ? [full] : []);
-  });
-  const totalProd = ['kernel', 'dims', 'runtime', 'adapters'].flatMap((d) => walk(path.join(ROOT, d))).length;
-  assert.ok(totalProd <= 61, `Wave 1 收编后生产文件总数应 <= 61，实际 ${totalProd}`);
+  const { probeLiveGates } = await import('../runtime/live_gate_probe.mjs');
+  const gates = probeLiveGates(ROOT);
+  assert.equal(gates.ok, true, `架构健康门禁应全绿（替代旧文件总数<=61），违规: ${(gates.violations || []).join(', ')}`);
 });
 
 test('W1-5 彻底废除数文件假满分：全新空数据目录查 /api/institution/vitality 严禁返回 100，必返 UNKNOWN + sampleCount:0', async () => {
