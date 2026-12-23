@@ -11,6 +11,8 @@
 | **协同学**（Haken） | 很多微观混乱变量互相碰撞时，会被少数“序参量”锁定，宏观上瞬间涌现出整齐结构，同时反向支配微观（[Haken Synergetics](https://us.sagepub.com/sites/default/files/upm-assets/40045_book_item_40045.pdf#3)） | 对应社会行为/理论自带“意志惯性”：微观散念聚成共识或制度后，会反过来塑形每一个新进个体 |
 | **技术革命与金融泡沫**（Carlota Perez） | 历史上的重大技术浪潮几乎都走同一条路：**导入期狂热吹泡沫 → 崩溃转折点 → 泡沫砸下来的钱和经验沉淀成铁路/电网/光缆等固定基础设施 → 进入部署期惠及普通人**（[泡沫不是事故，是技术革命的必经一幕](https://paper.cnstock.com/html/2026-06/29/content_2236575.htm#1)、[Technological Paradigm Revolutions](https://www.cambridge.org/core/books/abs/technoeconomic-paradigms/financial-experimentation-technological-paradigm-revolutions-and-financial-crises/42E5F2BF58DC46C9505FF907B150052D#1)） | 直接印证你说的“**吹很大 → 坍缩固化成固定结构**”——崩盘本身不是终点，沉淀下来的通用底座才是 |
 | **创造性破坏与模块化公共品** | 旧外壳在膨胀后失灵，靠模块化拆解把可用骨干保留为公共底座，避免整套系统归零（[Modularity and the commons](https://zenodo.org/records/3924235#1)） | 对应把零散项目经验打包成 `newtype.experience_pack.v1` 和可热替换插件接缝 |
+| **自组织临界（SOC）**（Per Bak） | 复杂系统不需要外部总管精确微调，会在持续输入下自己演化到“临界坡度”——平时靠小崩塌释压，攒过阈值就触发大重组（[Evolution as a self-organized critical phenomenon](http://staging.europepmc.org/backend/articlerender.fcgi?accid=PMC41878#1)） | 对应工程里的日常小纠偏（单次 `brain/observe` 与测试失败）与结构级重组（模块拆分/接缝替换），防止小问题憋成总崩盘 |
+| **超循环（Hypercycle）**（Manfred Eigen） | 单个自复制单元信息容量有限，多个单元互为催化、首尾相扣成闭环后，就能跨过“错误阈值”稳住复杂信息（[Metabolic Hypercycles](https://rd.springer.com/chapter/10.1007/978-3-0348-8119-7_26#1)） | 对应多部件互相校验的工程闭环：`metabolic_intake` → `scoped_learning_loop` → `engineer_brief` → `live_gate_probe` → 回流 `observe` |
 
 ## 2. 恒星 / 创世大爆炸类比（标清物理边界）
 

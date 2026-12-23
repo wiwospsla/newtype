@@ -155,6 +155,9 @@
         <button id="ai-impact" type="button" class="alt">定点根因/波及面</button>
         <button id="ai-eng-brief" type="button" class="alt">开工简报(一线)</button>
         <button id="ai-action-topo" type="button" class="alt">意识→操作拓扑</button>
+        <button id="ai-mirror-micro" type="button" class="alt">镜面:微观</button>
+        <button id="ai-mirror-meso" type="button" class="alt">镜面:中观</button>
+        <button id="ai-mirror-macro" type="button" class="alt">镜面:宏观</button>
         <button id="ai-check-seam" type="button" class="alt">接缝热替换自检</button>
         <button id="ai-copy-pack" type="button" class="alt">一键复制 JSON</button>
         <button id="ai-copy-proxy" type="button" class="alt">复制 /v1 接入示例</button>
@@ -2221,6 +2224,36 @@
         }
         frag.appendChild(nc);
       });
+    } else if (kind === 'mirror') {
+      var cm1 = mkEl('div', null, 'ai-eng-card reframe');
+      var hm1 = mkEl('h4', d.scaleLabel || ('镜面切片 · ' + (d.scale || 'meso')));
+      hm1.appendChild(mkEl('span', (d.scale || 'meso').toUpperCase(), 'ai-pill'));
+      cm1.appendChild(hm1);
+      cm1.appendChild(mkEl('div', d.summaryZh || ''));
+      if (d.blindSpot) cm1.appendChild(mkEl('div', '本尺度盲区: ' + d.blindSpot));
+      frag.appendChild(cm1);
+      var cm2 = mkEl('div', null, 'ai-eng-card');
+      if (d.scale === 'micro') {
+        cm2.appendChild(mkEl('h4', '直接命中与近 5 条真实观察'));
+        var prM = mkEl('div', null, 'ai-pill-row');
+        (d.directMatches || []).slice(0, 6).forEach(function (m) { prM.appendChild(mkEl('span', m.rel || m, 'ai-pill')); });
+        cm2.appendChild(prM);
+        (d.recentObservations || []).slice(0, 4).forEach(function (o) {
+          cm2.appendChild(mkEl('div', '[' + (o.kind || 'obs') + '] ' + (o.symptom || '') + ' (' + (o.evidenceRef || 'no-ref') + ')'));
+        });
+      } else if (d.scale === 'macro') {
+        cm2.appendChild(mkEl('h4', '宏观稳态与立即可做项'));
+        cm2.appendChild(mkEl('div', '成熟度: ' + (d.maturity && d.maturity.label || '?') + ' ｜ 意志环: ' + (d.willActiveCount || 0) + '/6'));
+        if (d.antiAda) cm2.appendChild(mkEl('div', '反Ada自检: ' + d.antiAda.passedCount + '/' + d.antiAda.totalCount + ' (' + d.antiAda.verdict + ')'));
+        (d.topActions || []).slice(0, 3).forEach(function (a) { cm2.appendChild(mkEl('div', '[' + a.priority + '] ' + a.title)); });
+      } else {
+        cm2.appendChild(mkEl('h4', '中观依赖与挂接测试（风险 ' + (d.riskLevel || '?') + '）'));
+        cm2.appendChild(mkEl('div', '上游: ' + ((d.upstreamCallers || []).slice(0, 5).map(function (x) { return x.rel || x; }).join('、') || '无')));
+        var prT = mkEl('div', null, 'ai-pill-row');
+        (d.linkedTests || []).slice(0, 6).forEach(function (t) { prT.appendChild(mkEl('span', t, 'ai-pill exp')); });
+        cm2.appendChild(prT);
+      }
+      frag.appendChild(cm2);
     } else if (kind === 'pack') {
       var cp = mkEl('div', null, 'ai-eng-card');
       cp.appendChild(mkEl('h4', 'Context-Pack 速览 · ' + (d.projectId || 'demo')));
@@ -2326,6 +2359,21 @@
         }
       }).catch(function () {});
   });
+  function loadMirror(scale) {
+    var pid = ($('global-project') && $('global-project').value.trim()) || 'demo';
+    var q = ($('ai-pack-query') && $('ai-pack-query').value.trim()) || 'learning_spine.mjs';
+    var url = '/api/ego/mirror?projectId=' + encodeURIComponent(pid)
+      + '&scale=' + encodeURIComponent(scale) + '&target=' + encodeURIComponent(q);
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      renderAiStructuredView('mirror', d);
+      if ($('ai-op-toast')) $('ai-op-toast').textContent = d && d.ok ? d.summaryZh : '镜面加载失败';
+    }).catch(function () {});
+  }
+  if ($('ai-mirror-micro')) $('ai-mirror-micro').addEventListener('click', function () { loadMirror('micro'); });
+  if ($('ai-mirror-meso')) $('ai-mirror-meso').addEventListener('click', function () { loadMirror('meso'); });
+  if ($('ai-mirror-macro')) $('ai-mirror-macro').addEventListener('click', function () { loadMirror('macro'); });
   function expFilterQs() {
     var pol = ($('ai-exp-polarity') && $('ai-exp-polarity').value) || '';
     var rl = ($('ai-exp-role') && $('ai-exp-role').value) || '';

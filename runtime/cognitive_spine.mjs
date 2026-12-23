@@ -18,7 +18,7 @@ import {
   recallForProxyDirective, dispatchLearningSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot, resolveEffectiveDrift,
 } from './learning_spine.mjs';
 
-export { recordLiveFlowEvent, getLiveFlowSnapshot };
+export { recordLiveFlowEvent, getLiveFlowSnapshot, resolveEffectiveDrift };
 
 export function buildUnifiedEgoDirective({
   dataDir,

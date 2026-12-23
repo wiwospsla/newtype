@@ -5,7 +5,10 @@ import path from 'node:path';
 import { inferDecisionProfile, createPluginRegistryStore } from './profile_and_plugins.mjs';
 import { createPluginRunner } from './plugin_runner.mjs';
 import { translateToPlainTruth } from './plain_translator.mjs';
-import { buildUnifiedEgoDirective, dispatchCognitiveSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot } from './cognitive_spine.mjs';
+import {
+  buildUnifiedEgoDirective, dispatchCognitiveSpineRoute, recordLiveFlowEvent, getLiveFlowSnapshot, resolveEffectiveDrift,
+} from './cognitive_spine.mjs';
+import { dispatchMetabolicMirrorRoute } from './metabolic_intake.mjs';
 
 export { buildUnifiedEgoDirective as buildEgoSelfDirective, recordLiveFlowEvent };
 
@@ -248,6 +251,9 @@ export async function dispatchExtendedRoute({
     const out = translateToPlainTruth(input.text ?? input.payload ?? '', { context: { brief, stack } });
     sendJson(res, 200, out); return true;
   }
+  if (dispatchMetabolicMirrorRoute({
+    method, p, input, pid, dataDir, repoRoot, facade, tExt, resolveEffectiveDrift, vault, sendJson, res,
+  })) return true;
   if (dispatchCognitiveSpineRoute({
     method, p, input, pid, dataDir, repoRoot, facade, tExt, vault, sendJson, res,
   })) return true;
