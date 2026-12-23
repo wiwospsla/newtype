@@ -140,7 +140,20 @@
       </span>
     </div>
     <div class="row" style="margin-bottom:6px">
-      <input id="ai-pack-query" placeholder="可选：输入当前任务或报错，用于匹配作用域经验与语用判定" style="flex:1 1 260px">
+      <input id="ai-pack-query" placeholder="可选：输入当前任务或报错，用于匹配作用域经验与语用判定" style="flex:1 1 220px">
+      <select id="ai-exp-polarity" aria-label="极性筛选">
+        <option value="">极性: 全部</option>
+        <option value="lesson">教训(防扭)</option>
+        <option value="experience">经验(做好)</option>
+      </select>
+      <select id="ai-exp-role" aria-label="视角筛选">
+        <option value="">视角: 全部</option>
+        <option value="human_engineer">一线工程师</option>
+        <option value="operator">现场操作员</option>
+        <option value="agent">Agent 纪律</option>
+      </select>
+      <button id="ai-exp-filter" type="button" class="alt">筛选经验/教训</button>
+      <button id="ai-exp-export" type="button" class="alt">导出经验包</button>
       <span id="ai-op-toast" style="font-size:12px;color:var(--ok)"></span>
     </div>
     <div id="ai-rep-summary" class="plain-card" style="padding:8px 10px;font-size:12.5px;margin-bottom:6px">点击「表征/意志六步环」或「拉取 Context-Pack」查看：实时静态门禁、潜意识剩余 r、语义坍缩 Z0 告警与 6 步意志环。</div>
@@ -2021,6 +2034,34 @@
         $('ai-op-toast').textContent = d && d.ok
           ? '接缝热替换自检 PASS（' + (d.trace || []).join(' → ') + '）'
           : '接缝自检未通过';
+      }
+    }).catch(function () {});
+  });
+  function expFilterQs() {
+    var pol = ($('ai-exp-polarity') && $('ai-exp-polarity').value) || '';
+    var rl = ($('ai-exp-role') && $('ai-exp-role').value) || '';
+    var qs = [];
+    if (pol) qs.push('polarity=' + encodeURIComponent(pol));
+    if (rl) qs.push('role=' + encodeURIComponent(rl));
+    return qs.length ? ('?' + qs.join('&')) : '';
+  }
+  if ($('ai-exp-filter')) $('ai-exp-filter').addEventListener('click', function () {
+    fetch('/api/ego/learning-loop' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok ? ('已筛选 ' + (d.rules || []).length + ' 条（教训/经验双通道）') : '筛选失败';
+      }
+    }).catch(function () {});
+  });
+  if ($('ai-exp-export')) $('ai-exp-export').addEventListener('click', function () {
+    fetch('/api/ego/learning-export' + expFilterQs()).then(function (r) { return r.json(); }).then(function (d) {
+      lastPackText = JSON.stringify(d, null, 2);
+      if ($('ai-pack-out')) $('ai-pack-out').textContent = lastPackText;
+      if ($('ai-op-toast')) {
+        $('ai-op-toast').textContent = d && d.ok
+          ? ('经验包就绪：共 ' + d.totalCount + ' 条（教训 ' + d.lessonCount + ' / 经验 ' + d.experienceCount + '）')
+          : '导出失败';
       }
     }).catch(function () {});
   });

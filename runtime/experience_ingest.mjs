@@ -120,3 +120,44 @@ export function seedDefaultExperiencesIfEmpty({ dataDir, repoRoot } = {}) {
   const entries = loadSeedExperiences(repoRoot);
   return ingestExperiencesIntoStore({ dataDir, entries, source: 'seeded_experiences_v1' });
 }
+
+export function exportExperiencePack({ dataDir, polarity = '', role = '', boundary = '' } = {}) {
+  const store = createScopedLearningStore(dataDir);
+  const st = store.getState();
+  const pol = VALID_POLARITIES.has(polarity) ? polarity : '';
+  const rl = VALID_ROLES.has(role) ? role : '';
+  const bd = VALID_BOUNDARIES.has(boundary) ? boundary : '';
+  const all = (st.rules || []).filter((r) => !r.revoked).map((r) => ({
+    ruleId: r.ruleId,
+    boundary: r.boundary,
+    severity: r.severity || 'P1',
+    polarity: inferPolarity(r),
+    role: inferRole(r),
+    symptom: r.symptom || '',
+    rootCause: r.rootCause || '',
+    antiPattern: r.antiPattern || '',
+    rule: r.rule || '',
+    triggers: Array.isArray(r.triggers) ? r.triggers : [],
+    evidenceRef: (r.evidenceRefs && r.evidenceRefs[0]) || r.evidenceRef || 'local_store',
+    status: r.status || 'ACTIVE',
+    counterexamples: Array.isArray(r.counterexamples) && r.counterexamples.length ? r.counterexamples : ['不得脱离原作用域套用'],
+    rawExcerpt: r.rawExcerpt || '',
+  }));
+  const filtered = all.filter((r) => (!pol || r.polarity === pol) && (!rl || r.role === rl) && (!bd || r.boundary === bd));
+  return {
+    ok: true,
+    schema: 'newtype.experience_pack.v1',
+    filters: { polarity: pol || 'all', role: rl || 'all', boundary: bd || 'all' },
+    totalCount: filtered.length,
+    lessonCount: filtered.filter((r) => r.polarity === 'lesson').length,
+    experienceCount: filtered.filter((r) => r.polarity === 'experience').length,
+    entries: filtered,
+  };
+}
+
+export function importExperiencePack({ dataDir, pack = null, source = 'experience_pack_import' } = {}) {
+  const entries = Array.isArray(pack) ? pack : (Array.isArray(pack?.entries) ? pack.entries : null);
+  if (!entries) return { ok: false, code: 'INVALID_EXPERIENCE_PACK' };
+  const res = ingestExperiencesIntoStore({ dataDir, entries, source });
+  return { ...res, packSchema: pack?.schema || 'newtype.experience_pack.v1' };
+}

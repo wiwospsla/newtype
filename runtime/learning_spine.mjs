@@ -5,7 +5,10 @@
 
 import { createScopedLearningStore } from './scoped_learning_loop.mjs';
 import { createEngineerBrainStore, computeSubsumptionLadder } from './engineer_brain.mjs';
-import { ingestExperiencesIntoStore, loadSeedExperiences, seedDefaultExperiencesIfEmpty } from './experience_ingest.mjs';
+import {
+  ingestExperiencesIntoStore, loadSeedExperiences, seedDefaultExperiencesIfEmpty,
+  exportExperiencePack, importExperiencePack,
+} from './experience_ingest.mjs';
 import { mineUncoveredExperiences } from './experience_miner.mjs';
 import { createRuminationStore, buildAiContextPack, buildAttentionBudget } from './rumination_and_grounding.mjs';
 import { probeLiveGates } from './live_gate_probe.mjs';
@@ -106,7 +109,26 @@ export function dispatchLearningSpineRoute({
   if (method === 'GET' && p === '/api/ego/learning-loop') {
     seedDefaultExperiencesIfEmpty({ dataDir, repoRoot });
     const st = createScopedLearningStore(dataDir).getState();
-    sendJson(res, 200, { ok: true, schema: 'newtype.scoped_learning_loop.v1', ...st });
+    const pol = String(input?.polarity || '').trim();
+    const rl = String(input?.role || '').trim();
+    const bd = String(input?.boundary || '').trim();
+    const rules = (pol || rl || bd)
+      ? exportExperiencePack({ dataDir, polarity: pol, role: rl, boundary: bd }).entries
+      : st.rules;
+    sendJson(res, 200, { ok: true, schema: 'newtype.scoped_learning_loop.v1', ...st, rules });
+    return true;
+  }
+  if (method === 'GET' && p === '/api/ego/learning-export') {
+    seedDefaultExperiencesIfEmpty({ dataDir, repoRoot });
+    const out = exportExperiencePack({
+      dataDir, polarity: String(input?.polarity || ''), role: String(input?.role || ''), boundary: String(input?.boundary || ''),
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === 'POST' && p === '/api/ego/learning-import') {
+    const out = importExperiencePack({ dataDir, pack: input?.pack ?? input, source: String(input?.source || 'api_pack_import') });
+    sendJson(res, out.ok ? 200 : 400, out);
     return true;
   }
   if (method === 'POST' && p === '/api/ego/learning-seed') {
