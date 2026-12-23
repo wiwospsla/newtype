@@ -151,14 +151,18 @@ export function createRuminationStore(dataDir) {
       const hygiene = inspectRuleHygiene(learning.rules || []);
       const mined = mineUncoveredExperiences({ dataDir, repoRoot, maxDrafts: 16 });
       const dismissed = new Set(st.dismissedIds || []);
-      const existingRefs = new Set((st.pendingCards || []).map((c) => c.evidenceRef));
-      const nextPending = (st.pendingCards || []).filter((c) => !dismissed.has(c.ruleId));
+      const cap = Math.max(1, Math.min(5, Number(maxCards) || 3));
+      const freshByRef = new Map((mined.ok ? (mined.drafts || []) : []).map((d) => [d.evidenceRef, d]));
+      const nextPending = (st.pendingCards || [])
+        .filter((c) => !dismissed.has(c.ruleId))
+        .map((c) => (freshByRef.has(c.evidenceRef) ? freshByRef.get(c.evidenceRef) : c));
+      const existingRefs = new Set(nextPending.map((c) => c.evidenceRef));
 
       if (mined.ok) {
         st.coverageRatio = mined.coverageRatio;
         st.uncoveredSubstantiveCount = mined.uncoveredSubstantiveCount;
         for (const dr of (mined.drafts || [])) {
-          if (nextPending.length >= Math.max(1, Math.min(5, Number(maxCards) || 3))) break;
+          if (nextPending.length >= cap) break;
           if (dismissed.has(dr.ruleId) || existingRefs.has(dr.evidenceRef)) continue;
           nextPending.push(dr);
           existingRefs.add(dr.evidenceRef);

@@ -112,23 +112,34 @@ function locateUserDataFile(repoRoot) {
 // Derive tailored rule, antiPattern & real topic triggers from the actual utterance text.
 function buildTailoredDraft(item, activeRuleCount) {
   const cleanExcerpt = item.text.replace(/[\r\n]+/g, ' ').trim();
-  const base = DRAFT_RECIPES[item.boundary] || DRAFT_RECIPES.general;
+  const validBounds = new Set([
+    'global', 'ui_layout', 'proxy_llm', 'persistence_db', 'narrative_rp', 'arch_gates', 'spatial_ego', 'communication',
+  ]);
+  const safeBoundary = validBounds.has(item.boundary) ? item.boundary : 'global';
+  const base = DRAFT_RECIPES[safeBoundary] || DRAFT_RECIPES[item.boundary] || DRAFT_RECIPES.general;
   const hit = INTENT_PATTERNS.find((p) => p.re.test(cleanExcerpt));
-  const rawTokens = cleanExcerpt.match(/[\u4e00-\u9fa5]{2,5}|[a-zA-Z][a-zA-Z0-9_-]{2,}/g) || [];
+  const rawTokens = cleanExcerpt.match(/[\u4e00-\u9fa5]{2,5}|[a-zA-Z][a-zA-Z0-9_-]{3,}/g) || [];
   const stopTok = new Set([
     '你们', '我们', '自己', '这个', '那个', '怎么', '什么', '不是', '就是', '因为', '所以', '而且', '其实',
     '如果', '已经', '觉得', '应该', '可以', '还是', '这么', '那么', '这种', '那种', '一下', '一个', '一些',
-    '然后', '或者', '但是', '不过', '没有', '现在', '以后', '之前', '问题', '部分', '感觉',
+    '然后', '或者', '但是', '不过', '没有', '现在', '以后', '之前', '问题', '部分', '感觉', 'new', 'newt',
   ]);
-  const kw = [...new Set([
-    ...(hit ? hit.triggers : []),
-    ...rawTokens.filter((t) => !stopTok.has(t.toLowerCase()) && !/^[0-9]+$/.test(t)),
-  ])].slice(0, 5);
-  const triggers = kw.length > 0 ? kw : [item.boundary];
+  const ventRe = /煞笔|傻逼|他妈|妈的|cnm|nmd|白痴|你们这群|我是让你|滚去|滚回|卧槽/;
+  const cleanRaw = rawTokens.filter((t) => !stopTok.has(t.toLowerCase()) && !/^[0-9]+$/.test(t) && !ventRe.test(t));
+  const kw = hit
+    ? [...new Set(hit.triggers)].slice(0, 5)
+    : [...new Set(cleanRaw)].slice(0, 5);
+  const triggers = kw.length > 0 ? kw : [safeBoundary];
+  const role = ['arch_gates', 'spatial_ego', 'persistence_db'].includes(safeBoundary)
+    ? 'human_engineer'
+    : (['ui_layout', 'communication'].includes(safeBoundary) ? 'operator' : 'agent');
+  const polarity = item.kind === 'taboo' ? 'lesson' : 'experience';
   return {
-    ruleId: `draft_${item.boundary}_${item.kind}_${item.idx}`,
-    boundary: item.boundary,
+    ruleId: `draft_${safeBoundary}_${item.kind}_${item.idx}`,
+    boundary: safeBoundary,
     severity: item.kind === 'taboo' ? 'P1' : 'P2',
+    polarity,
+    role,
     symptom: cleanExcerpt.slice(0, 120),
     rootCause: `待审复核：源自历史${item.kind === 'taboo' ? '禁忌' : '偏好'}（未命中既有 ${activeRuleCount} 条主规则触发词）`
       + (hit ? `，识别到「${hit.triggers[0]}」模式。` : '。'),
@@ -167,7 +178,7 @@ export function mineUncoveredExperiences({ dataDir, repoRoot, maxDrafts = 12 } =
       continue;
     }
     if (item.text.length < 8 || STOP_RE.test(item.text)) continue;
-    const dom = inferDomainBoundary(item.text, 'general');
+    const dom = inferDomainBoundary(item.text, 'global');
     byBoundary[dom] = (byBoundary[dom] || 0) + 1;
     uncovered.push({ ...item, boundary: dom });
   }
