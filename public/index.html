@@ -2266,6 +2266,36 @@
         ct.appendChild(mkEl('div', line));
       });
       frag.appendChild(ct);
+      (d.stagedPatches || []).forEach(function (pt, idx) {
+        if (!pt || pt.applied) return;
+        var pc = mkEl('div', null, 'ai-eng-card reframe');
+        var ph = mkEl('h4', '暂存补丁 #' + (idx + 1) + ' · ' + (pt.path || ''));
+        ph.appendChild(mkEl('span', '待人确认', 'ai-pill'));
+        pc.appendChild(ph);
+        pc.appendChild(mkEl('div', '原文: ' + (pt.oldPreview || pt.oldText || '').slice(0, 140)));
+        pc.appendChild(mkEl('div', '改为: ' + (pt.newPreview || pt.newText || '').slice(0, 140)));
+        var btn = mkEl('button', '确认应用并跑门禁(失败自动回滚)', 'alt');
+        btn.type = 'button';
+        btn.style.marginTop = '6px';
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          fetch('/api/agent/apply-patch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ runId: d.runId, patchIndex: idx, patch: pt, check: 'arch_fitness' }),
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            if ($('ai-op-toast')) {
+              $('ai-op-toast').textContent = res && res.ok
+                ? ('补丁已应用并通过门禁：' + (res.path || ''))
+                : ('未应用/已回滚：' + ((res && res.code) || 'unknown'));
+            }
+            if (res && res.ok) btn.textContent = '已应用并通过 ✓';
+            else btn.disabled = false;
+          }).catch(function () { btn.disabled = false; });
+        });
+        pc.appendChild(btn);
+        frag.appendChild(pc);
+      });
     } else if (kind === 'agent_runs') {
       var listR = d.runs || [];
       if (!listR.length) {
@@ -2277,6 +2307,13 @@
           rh.appendChild(mkEl('span', r.status + ' ' + (r.stepsUsed || 0) + '步', 'ai-pill'));
           rc.appendChild(rh);
           if (r.summary) rc.appendChild(mkEl('div', r.summary));
+          if (r.stagedPatches && r.stagedPatches.length) {
+            var spBtn = mkEl('button', '查看 ' + r.stagedPatches.length + ' 条暂存补丁', 'alt');
+            spBtn.type = 'button';
+            spBtn.style.marginTop = '6px';
+            spBtn.addEventListener('click', function () { renderAiStructuredView('agent_run', r); });
+            rc.appendChild(spBtn);
+          }
           frag.appendChild(rc);
         });
       }

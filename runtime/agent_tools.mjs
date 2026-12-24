@@ -91,8 +91,10 @@ export async function runSafeCheck(rootDir, checkName, testPath = '') {
     args = ['--test', clean];
   }
   try {
+    const childEnv = { ...process.env };
+    delete childEnv.NODE_TEST_CONTEXT;
     const { stdout, stderr } = await execFileAsync(process.execPath, args, {
-      cwd: rootDir, encoding: 'utf8', timeout: 30_000, maxBuffer: 4 * 1024 * 1024,
+      cwd: rootDir, env: childEnv, encoding: 'utf8', timeout: 30_000, maxBuffer: 4 * 1024 * 1024,
     });
     return {
       ok: true, check: name, exitCode: 0,
@@ -128,6 +130,35 @@ export function proposePatch(rootDir, { relPath, oldText, newText, applyPatch = 
   }
   return {
     ok: true, applied: false, staged: true, path: relPath, beforeLen: src.length, afterLen: next.length,
+    oldText: oldStr, newText: String(newText ?? ''),
     oldPreview: oldStr.slice(0, 200), newPreview: String(newText ?? '').slice(0, 200),
+  };
+}
+
+// Human-confirmed apply of a staged patch with automatic rollback if post-apply check fails.
+export async function applyStagedPatchWithRollback(rootDir, patch, { checkName = 'arch_fitness', testPath = '' } = {}) {
+  const relPath = String(patch?.path || '').trim();
+  const oldText = String(patch?.oldText ?? '');
+  const newText = String(patch?.newText ?? '');
+  if (!relPath || !oldText) return { ok: false, code: 'INVALID_STAGED_PATCH' };
+  const full = safeResolveRepoPath(rootDir, relPath);
+  if (!full || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    return { ok: false, code: 'BAD_OR_MISSING_FILE', path: relPath };
+  }
+  const orig = fs.readFileSync(full, 'utf8');
+  if (!orig.includes(oldText)) return { ok: false, code: 'STAGED_ANCHOR_DRIFTED', path: relPath };
+  const matches = orig.split(oldText).length - 1;
+  if (matches !== 1) return { ok: false, code: 'OLD_TEXT_NOT_UNIQUE', path: relPath, matches };
+  fs.writeFileSync(full, orig.replace(oldText, newText), 'utf8');
+  const check = await runSafeCheck(rootDir, checkName, testPath);
+  if (!check.ok) {
+    fs.writeFileSync(full, orig, 'utf8');
+    return {
+      ok: false, code: 'PATCH_ROLLED_BACK', applied: false, rolledBack: true,
+      path: relPath, check,
+    };
+  }
+  return {
+    ok: true, applied: true, rolledBack: false, path: relPath, check,
   };
 }

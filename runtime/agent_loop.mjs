@@ -4,7 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ingestMetabolicEvents } from './metabolic_intake.mjs';
-import { walkList, searchCode, readSlice, runSafeCheck, proposePatch } from './agent_tools.mjs';
+import {
+  walkList, searchCode, readSlice, runSafeCheck, proposePatch, applyStagedPatchWithRollback,
+} from './agent_tools.mjs';
+
+export { applyStagedPatchWithRollback };
 
 const DEFAULT_MAX_STEPS = 5;
 const SYSTEM_PROMPT = [
@@ -85,6 +89,43 @@ export function listAgentRuns(dataDir) {
   } catch {
     return [];
   }
+}
+
+export async function dispatchAgentRoute({ method, p, req, input, dataDir, repoRoot, sendJson, res }) {
+  if (method === 'GET' && p === '/api/agent/runs') {
+    const runs = listAgentRuns(dataDir);
+    sendJson(res, 200, { ok: true, count: runs.length, runs });
+    return true;
+  }
+  if (method === 'POST' && p === '/api/agent/apply-patch') {
+    const runs = listAgentRuns(dataDir);
+    const run = runs.find((r) => r.runId === String(input?.runId || '')) || null;
+    const idx = Math.max(0, Number(input?.patchIndex) || 0);
+    const patch = run?.stagedPatches?.[idx] || input?.patch || null;
+    const out = await applyStagedPatchWithRollback(repoRoot, patch, {
+      checkName: String(input?.check || 'arch_fitness'),
+      testPath: String(input?.testPath || ''),
+    });
+    sendJson(res, out.ok ? 200 : (out.code === 'PATCH_ROLLED_BACK' ? 409 : 400), out);
+    return true;
+  }
+  if (method === 'POST' && p === '/api/agent/run') {
+    const out = await runAgentLoop({
+      goal: input?.goal ?? input?.task ?? '',
+      repoRoot,
+      dataDir,
+      maxSteps: input?.maxSteps,
+      applyPatch: Boolean(input?.applyPatch),
+      llm: {
+        baseUrl: input?.baseUrl || '',
+        model: input?.model || '',
+        apiKey: req?.headers?.['x-agent-key'] || input?.apiKey || '',
+      },
+    });
+    sendJson(res, out.code === 'EMPTY_GOAL' || out.code === 'MISSING_LLM_CONFIG' ? 400 : 200, out);
+    return true;
+  }
+  return false;
 }
 
 export async function runAgentLoop({

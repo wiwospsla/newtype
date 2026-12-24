@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runAgentLoop, listAgentRuns } from '../runtime/agent_loop.mjs';
+import { runAgentLoop, listAgentRuns, applyStagedPatchWithRollback } from '../runtime/agent_loop.mjs';
 import { createRuntimeFacade } from '../runtime/facade.mjs';
 import { createV3Server } from '../adapters/http.mjs';
 
@@ -89,5 +89,43 @@ test('AGENT-LOOP-3 HTTP /api/agent/runs & /api/agent/run validation', async () =
     await srv.stop({ drainTimeoutMs: 500 });
     facade.close();
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('AGENT-LOOP-4 applyStagedPatchWithRollback applies valid patch and rolls back failing check', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-al-rb-'));
+  try {
+    fs.mkdirSync(path.join(repo, 'runtime'), { recursive: true });
+    fs.mkdirSync(path.join(repo, 'tests'), { recursive: true });
+    const target = path.join(repo, 'runtime', 'sample.mjs');
+    fs.writeFileSync(target, 'export const val = 1;\n', 'utf8');
+    fs.writeFileSync(
+      path.join(repo, 'tests', 'sample.test.mjs'),
+      "import test from 'node:test'; import assert from 'node:assert/strict'; "
+      + "import { val } from '../runtime/sample.mjs'; test('ok', () => assert.equal(val, 2));\n",
+      'utf8',
+    );
+
+    const bad = await applyStagedPatchWithRollback(
+      repo,
+      { path: 'runtime/sample.mjs', oldText: 'val = 1', newText: 'val = 999' },
+      { checkName: 'node_test', testPath: 'tests/sample.test.mjs' },
+    );
+    assert.equal(bad.ok, false);
+    assert.equal(bad.code, 'PATCH_ROLLED_BACK');
+    assert.equal(bad.rolledBack, true);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'export const val = 1;\n', 'must restore original on failure');
+
+    const good = await applyStagedPatchWithRollback(
+      repo,
+      { path: 'runtime/sample.mjs', oldText: 'val = 1', newText: 'val = 2' },
+      { checkName: 'node_test', testPath: 'tests/sample.test.mjs' },
+    );
+    assert.equal(good.ok, true);
+    assert.equal(good.applied, true);
+    assert.equal(good.rolledBack, false);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'export const val = 2;\n');
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

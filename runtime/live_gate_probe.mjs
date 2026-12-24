@@ -1,7 +1,7 @@
 // runtime/live_gate_probe.mjs - Real, lightweight, zero-subprocess static invariant check for live NewType v3.
 // Replaces hardcoded gatesPassed=true in ladder & brief snapshots with honest on-disk verification:
 //   - Scans kernel/, dims/, runtime/, adapters/ for line-width <= 140, module length caps, empty catch blocks,
-//     and checks core files (contracts/experience_schema.json, contracts/seeded_experiences.json, contracts/company_map.json).
+//     and checks 4 required contract files (product_baseline, company_map, experience_schema, seeded_experiences).
 // Zero external dependencies; strict <= 120L, <= 140 cols, no raw newline split, no empty catch.
 
 import fs from 'node:fs';
